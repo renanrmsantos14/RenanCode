@@ -33,7 +33,7 @@ Usage aggregates history across Codex, Claude Code, Grok Build, OpenCode, Antigr
 **Usage → Limits** pools subscription quotas per provider across connected environments and hubs (deduplicating the same account signed in on multiple machines).
 
 - **Claude meter**: With a Claude account connected, the composer shows each account's weekly use next to today's goal, for example `Claude 36/60`. Select it, or run `/usage-limits`, for the reset time, the 5-hour window, the exhaustion forecast and your other providers' limits. The goal grows by 20% each business day of the cycle (Monday to Friday, America/Sao_Paulo time). The numbers dim and show their age when the last reading is more than three minutes old.
-- **Context window**: Turn on **Settings → Appearance → Thread details → Context window** to show the thread's context use against the model's limit.
+- **Context window**: Turn on **Settings → Appearance → Thread details → Context window** to show the thread's context use against the model's limit. Drag the grip at an item's left edge to move it on the thread details card.
 - **Reset credits**: Click an account segment/row to inspect plan details and redeem banked Codex/Claude reset credits via **Use reset** (Claude resets unavailable on macOS Keychain logins).
 - **Provider notes**:
   - **OpenCode**: OpenCode 2 servers with usage reporting show Go allowances and Console budgets for the connected workspace. Local servers can also report Go usage from a Go API key (`OPENCODE_API_KEY`).

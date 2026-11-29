@@ -6,9 +6,9 @@ import {
   useClientSettings,
 } from "../../hooks/useSettings";
 import {
-  resolveSidebarRowVisibility,
-  setSidebarRowItem,
-  SIDEBAR_ROW_ITEMS,
+  resolveSidebarFolderRowVisibility,
+  setSidebarFolderRowItem,
+  SIDEBAR_FOLDER_ROW_ITEMS,
 } from "../sidebar/sidebarRowItems";
 import { Switch } from "../ui/switch";
 import {
@@ -80,7 +80,7 @@ function BoringSidebarMultilineRow() {
       devicePreference
       className="px-0 py-2 sm:px-0"
       description={gt(
-        "Show folder threads on two lines: the title, then the branch, pull request, and agent.",
+        "Show folder threads on two lines: the title, then the items you place on the sidebar thread card in Appearance.",
       )}
       control={
         <Switch
@@ -99,9 +99,9 @@ function SidebarRowItemsRows() {
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
   const m = useMessages();
-  const visibility = useClientSettings(resolveSidebarRowVisibility);
+  const visibility = useClientSettings(resolveSidebarFolderRowVisibility);
   const multiline = useClientSettings((settings) => settings.boringSidebarMultilineRows);
-  const hidden = SIDEBAR_ROW_ITEMS.filter((item) => !visibility[item.id]).length;
+  const hidden = SIDEBAR_FOLDER_ROW_ITEMS.filter((item) => !visibility[item.id]).length;
   return (
     <>
       <SettingsRow
@@ -118,7 +118,7 @@ function SidebarRowItemsRows() {
           )
         }
       />
-      {SIDEBAR_ROW_ITEMS.map((item) => (
+      {SIDEBAR_FOLDER_ROW_ITEMS.map((item) => (
         <SettingsRow
           key={item.id}
           id={`sidebar-row-item-${item.id}`}
@@ -129,7 +129,7 @@ function SidebarRowItemsRows() {
               checked={visibility[item.id]}
               onCheckedChange={(checked) =>
                 updateClientSettings({
-                  sidebarRowItems: setSidebarRowItem(
+                  sidebarRowItems: setSidebarFolderRowItem(
                     getClientSettings(),
                     item.id,
                     Boolean(checked),

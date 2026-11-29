@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  moveThreadDetailsBlock,
+  resolveThreadDetailsOrder,
   resolveThreadDetailsVisibility,
   setThreadDetailsItem,
   THREAD_DETAILS_ITEMS,
@@ -31,5 +33,45 @@ describe("thread details items", () => {
 
     const hidden = { threadDetailsItems: { servers: false }, threadDetailsUsageEnabled: false };
     expect(setThreadDetailsItem(hidden, servers, true)).toEqual({});
+  });
+
+  it("orders blocks from the saved list, keeping unknown ids out and missing ones near their default neighbor", () => {
+    expect(
+      resolveThreadDetailsOrder({
+        threadDetailsOrder: ["relationships", "retired", "environment", "branch", "relationships"],
+      }),
+    ).toEqual([
+      "relationships",
+      "tasks",
+      "context",
+      "design",
+      "checklist",
+      "machineLoad",
+      "environment",
+      "openIn",
+      "scripts",
+      "branch",
+      "git",
+      "repositories",
+      "servers",
+      "automations",
+    ]);
+  });
+
+  it("saves an order equal to the default as empty", () => {
+    const order = resolveThreadDetailsOrder({ threadDetailsOrder: [] });
+    const moved = moveThreadDetailsBlock(order, "context", "environment");
+    expect(moved[0]).toBe("context");
+    expect(
+      moveThreadDetailsBlock(
+        resolveThreadDetailsOrder({ threadDetailsOrder: moved }),
+        "context",
+        "tasks",
+      ),
+    ).toEqual([]);
+    expect(moveThreadDetailsBlock(order, "environment", "openIn").slice(0, 2)).toEqual([
+      "openIn",
+      "environment",
+    ]);
   });
 });

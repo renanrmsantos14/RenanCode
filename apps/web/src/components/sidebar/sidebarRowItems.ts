@@ -1,35 +1,46 @@
 import type { ClientSettings } from "@t3tools/contracts";
 import { msg } from "gt-react";
 
+import type { SidebarRowItemId } from "./sidebarRowLayout";
+
 // Ids are stored in client settings, so never rename one.
-export const SIDEBAR_ROW_ITEMS = [
+export const SIDEBAR_FOLDER_ROW_ITEMS = [
   { id: "pullRequestStatus", label: msg("Pull request status"), twoLineOnly: false },
   { id: "branch", label: msg("Branch", { $context: "sidebar row detail" }), twoLineOnly: true },
   { id: "pullRequest", label: msg("Pull request number"), twoLineOnly: true },
-  { id: "diff", label: msg("Changed lines"), twoLineOnly: true },
   { id: "agent", label: msg("Agent", { $context: "sidebar row detail" }), twoLineOnly: false },
   { id: "machine", label: msg("Remote machine"), twoLineOnly: false },
 ] as const;
 
-export type SidebarRowItem = (typeof SIDEBAR_ROW_ITEMS)[number];
-export type SidebarRowItemId = SidebarRowItem["id"];
-export type SidebarRowVisibility = Readonly<Record<SidebarRowItemId, boolean>>;
+export type SidebarFolderRowItem = (typeof SIDEBAR_FOLDER_ROW_ITEMS)[number];
+export type SidebarFolderRowItemId = SidebarFolderRowItem["id"];
+export type SidebarFolderRowVisibility = Readonly<Record<SidebarFolderRowItemId, boolean>>;
 
-type SidebarRowItemSettings = Pick<ClientSettings, "sidebarRowItems">;
+/** The thread row layout item each folder row detail turns off. */
+export const FOLDER_ROW_ITEM_FOR_LAYOUT_ITEM: Partial<
+  Record<SidebarRowItemId, SidebarFolderRowItemId>
+> = {
+  branch: "branch",
+  pullRequest: "pullRequest",
+  agents: "agent",
+  environment: "machine",
+};
+
+type SidebarFolderRowItemSettings = Pick<ClientSettings, "sidebarRowItems">;
 
 /** Every item shows unless turned off. */
-export function resolveSidebarRowVisibility(
-  settings: SidebarRowItemSettings,
-): SidebarRowVisibility {
+export function resolveSidebarFolderRowVisibility(
+  settings: SidebarFolderRowItemSettings,
+): SidebarFolderRowVisibility {
   return Object.fromEntries(
-    SIDEBAR_ROW_ITEMS.map((item) => [item.id, settings.sidebarRowItems[item.id] ?? true]),
-  ) as Record<SidebarRowItemId, boolean>;
+    SIDEBAR_FOLDER_ROW_ITEMS.map((item) => [item.id, settings.sidebarRowItems[item.id] ?? true]),
+  ) as Record<SidebarFolderRowItemId, boolean>;
 }
 
 /** Stores only items turned off, so a later item reaches everyone shown. */
-export function setSidebarRowItem(
-  settings: SidebarRowItemSettings,
-  id: SidebarRowItemId,
+export function setSidebarFolderRowItem(
+  settings: SidebarFolderRowItemSettings,
+  id: SidebarFolderRowItemId,
   visible: boolean,
 ): ClientSettings["sidebarRowItems"] {
   const { [id]: _previous, ...rest } = settings.sidebarRowItems;

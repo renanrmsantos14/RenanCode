@@ -7,6 +7,7 @@ import { useClientSettings } from "../../hooks/useSettings";
 import { useEnvironmentMachines } from "../../state/environments";
 import { useVisibleThreadShells } from "../../state/entities";
 import { sidebarProviderEntriesAtom } from "../sidebar/sidebarProviderEntries";
+import { resolveSidebarRowLayout } from "../sidebar/sidebarRowLayout";
 import { SidebarThreadRow, type SidebarProviderEntry } from "../sidebar/SidebarThreadRow";
 
 const NOOP = () => {};
@@ -111,6 +112,9 @@ export function SidebarRowPreview() {
   const shells = useVisibleThreadShells();
   const multiline = useClientSettings((settings) => settings.boringSidebarMultilineRows);
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
+  const rowLayout = resolveSidebarRowLayout(
+    useClientSettings((settings) => settings.sidebarRowLayout),
+  );
   const providerEntriesByEnvironment = useAtomValue(sidebarProviderEntriesAtom);
   const machineById = useEnvironmentMachines();
   const recent = shells
@@ -153,6 +157,7 @@ export function SidebarRowPreview() {
                 readOpensPullRequestsInRightPanel={opensPullRequestsInline}
                 jumpLabel={null}
                 currentEnvironmentId={source.environmentId}
+                layout={rowLayout}
                 environmentLabel={null}
                 environmentMachine={machineById.get(source.environmentId) ?? "server"}
                 project={null}
