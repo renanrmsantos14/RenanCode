@@ -54,6 +54,17 @@ describe("parseNewThreadLink", () => {
         moduleId: null,
       },
     });
+    for (const repo of [
+      "https://github.com/octocat/Hello-World?tab=readme-ov-file",
+      "https://github.com/octocat/Hello-World/?tab=readme-ov-file#readme",
+      "https://github.com/octocat/Hello-World#readme",
+    ]) {
+      const link = parseNewThreadLink(new URLSearchParams({ prompt: "x", repo }).toString());
+      expect(link.ok && link.value.kind === "new" && link.value.repository).toEqual({
+        owner: "octocat",
+        name: "Hello-World",
+      });
+    }
   });
 
   it("reads an optional work module and rejects a malformed one", () => {
@@ -88,6 +99,10 @@ describe("parseNewThreadLink", () => {
     expect(parseNewThreadLink("?prompt=%E2%80%8B").ok).toBe(false);
     expect(parseThreadLinkPrompt("?prompt=%E2%80%8B").ok).toBe(false);
     expect(parseNewThreadLink("?prompt=x&repo=../etc").ok).toBe(false);
+    const treeLink = "https://github.com/octocat/Hello-World/tree/main?tab=readme-ov-file";
+    expect(
+      parseNewThreadLink(new URLSearchParams({ prompt: "x", repo: treeLink }).toString()).ok,
+    ).toBe(false);
     expect(parseNewThreadLink(`?prompt=${"x".repeat(8_001)}`).ok).toBe(false);
   });
 });
