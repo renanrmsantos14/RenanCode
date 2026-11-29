@@ -16,7 +16,7 @@ import {
   PlayIcon,
   XIcon,
 } from "lucide-react";
-import { type ComponentProps, type Ref, useLayoutEffect, useRef } from "react";
+import { type ComponentProps, type Ref, use, useLayoutEffect, useRef } from "react";
 
 import {
   type ComposerFileAttachment,
@@ -45,6 +45,7 @@ import { AttachmentImage } from "../media/AttachmentImage";
 import { Button } from "../ui/button";
 import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
+import { MediaReviewContext } from "./review/useReviewMode";
 import { ComposerImageThumbnail } from "./ComposerImageThumbnail";
 import { composerFloatingLayerProps } from "./composerEventScope";
 import type { PreparingComposerImage } from "./preparingComposerImages";
@@ -569,6 +570,7 @@ export function ComposerFilePreviewDialog({
 }) {
   const gt = useGT();
   const onClose = () => onPreviewFileIdChange(null);
+  const openMedia = use(MediaReviewContext);
   return (
     <Dialog
       open
@@ -582,27 +584,43 @@ export function ComposerFilePreviewDialog({
         showCloseButton={false}
       >
         <DialogTitle className="sr-only">{file.name}</DialogTitle>
-        <AttachmentFilePreview
-          key={file.id}
-          name={file.name}
-          mimeType={file.mimeType}
-          sizeBytes={file.sizeBytes}
-          file={file.file}
-          origin={gt("Draft", { $context: "where an attachment comes from: the unsent message" })}
-          {...(file.uploadedAttachmentId && file.uploadEnvironmentId
-            ? {
-                asset: {
-                  environmentId: file.uploadEnvironmentId,
-                  attachmentId: file.uploadedAttachmentId,
-                },
-              }
-            : {})}
-          onRemove={() => {
-            onRemove(file.id);
+        <MediaReviewContext
+          value={(preview, options) => {
+            const source = file.file;
+            // Closing the dialog revokes the preview's blob URL, so review gets its own.
+            const images = source
+              ? preview.images.map((image) =>
+                  image.src?.startsWith("blob:")
+                    ? { ...image, src: URL.createObjectURL(source), ownsSrc: true }
+                    : image,
+                )
+              : preview.images;
             onClose();
+            openMedia({ ...preview, images }, options);
           }}
-          onClose={onClose}
-        />
+        >
+          <AttachmentFilePreview
+            key={file.id}
+            name={file.name}
+            mimeType={file.mimeType}
+            sizeBytes={file.sizeBytes}
+            file={file.file}
+            origin={gt("Draft", { $context: "where an attachment comes from: the unsent message" })}
+            {...(file.uploadedAttachmentId && file.uploadEnvironmentId
+              ? {
+                  asset: {
+                    environmentId: file.uploadEnvironmentId,
+                    attachmentId: file.uploadedAttachmentId,
+                  },
+                }
+              : {})}
+            onRemove={() => {
+              onRemove(file.id);
+              onClose();
+            }}
+            onClose={onClose}
+          />
+        </MediaReviewContext>
       </DialogPopup>
     </Dialog>
   );
