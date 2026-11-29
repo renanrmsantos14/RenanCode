@@ -1711,7 +1711,7 @@ export default function ChatView(props: ChatViewProps) {
     setHeldApprovalRequestIds((current) => (shallow(current, requestIds) ? current : requestIds));
   });
   // Without a mounted Claude indicator (no Claude account) the detail has nothing to open; show the page.
-  const usageLimitsOffered =
+  const providerOffersUsageLimits =
     activeProviderStatus !== null &&
     hasProviderUsageLimits(
       activeProviderStatus.driver,
@@ -1722,6 +1722,8 @@ export default function ChatView(props: ChatViewProps) {
   const openUsageLimits = useStableCallback(() => {
     if (!usageDetail.open()) void navigate({ to: "/usage" });
   });
+  // Updating a queued message saves `/usage-limits` as its text.
+  const usageLimitsOffered = providerOffersUsageLimits && !queuedRunEdit.isEditing;
   const {
     beginLocalDispatch,
     resetLocalDispatch,
