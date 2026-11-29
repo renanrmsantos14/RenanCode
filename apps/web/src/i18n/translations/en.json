@@ -3355,10 +3355,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "on the computer that opened this page"
-      ]
+      "c": [" ", "on the computer that opened this page"]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3370,10 +3367,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "· whoever runs it gets this access"
-      ]
+      "c": [" ", "· whoever runs it gets this access"]
     }
   ],
   "c54cc9c75db9dc58": "Only approve a sign-in you just started.",
@@ -13606,8 +13600,10 @@
   "e3baa1d5c822a835": "Show screenshot",
   "267cc83b60e5e771": "Show accessibility JSON",
   "478e3b4551be4db3": "Show extracted text",
+  "e1abc4e22afc6c41": "Draw on image",
   "3db42651e0a20eea": "Show media {position} of {total}",
   "5aef5779976596b7": "Media review",
+  "a992afd4cdaa1317": "Cancel drawing",
   "597d215d43879a3c": "Close media review",
   "47bae54b5f532ff3": "Previous media",
   "c53bc5a4b0314342": "Next media",

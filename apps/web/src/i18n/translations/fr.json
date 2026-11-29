@@ -3355,10 +3355,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "sur l’ordinateur qui a ouvert cette page"
-      ]
+      "c": [" ", "sur l’ordinateur qui a ouvert cette page"]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3370,10 +3367,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "· quiconque l’exécute obtient cet accès"
-      ]
+      "c": [" ", "· quiconque l’exécute obtient cet accès"]
     }
   ],
   "c54cc9c75db9dc58": "N’approuvez qu’une connexion que vous venez de lancer.",
@@ -13597,8 +13591,10 @@
   "e3baa1d5c822a835": "Afficher la capture d’écran",
   "267cc83b60e5e771": "Afficher le JSON d’accessibilité",
   "478e3b4551be4db3": "Afficher le texte extrait",
+  "e1abc4e22afc6c41": "Dessiner sur l'image",
   "3db42651e0a20eea": "Afficher le média {position} sur {total}",
   "5aef5779976596b7": "Revue des médias",
+  "a992afd4cdaa1317": "Annuler le dessin",
   "597d215d43879a3c": "Fermer la revue des médias",
   "47bae54b5f532ff3": "Média précédent",
   "c53bc5a4b0314342": "Média suivant",

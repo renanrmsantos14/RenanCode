@@ -14,6 +14,7 @@ import {
 import type { MediaActionSource } from "../../media/MediaActions";
 import { resolveProtocolRelativeMediaUrl } from "../../media/mediaContent";
 import type { ExpandedImageItem, ExpandedImagePreview } from "../ExpandedImagePreview";
+import type { ImageAnnotationTarget } from "../ImageAnnotationOverlay";
 
 /** The part of a timeline entry the gallery reads, so any `TimelineEntry` fits. */
 export interface ReviewGalleryEntry {
@@ -52,6 +53,8 @@ export interface ReviewItem {
   readonly originalUrl?: string | undefined;
   readonly srcFragment?: string | undefined;
   readonly actionsSource?: MediaActionSource | undefined;
+  /** A draft image the user can draw on. */
+  readonly edit?: ImageAnnotationTarget | undefined;
 }
 
 export type ReviewItemTarget =
@@ -206,6 +209,7 @@ export function reviewItemsFromPreview(preview: ExpandedImagePreview): ReadonlyA
     originalUrl: image.originalUrl,
     srcFragment: image.srcFragment,
     actionsSource: image.actionsSource,
+    edit: image.edit,
   }));
 }
 

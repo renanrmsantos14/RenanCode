@@ -3356,10 +3356,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "auf dem Computer, der diese Seite geöffnet hat"
-      ]
+      "c": [" ", "auf dem Computer, der diese Seite geöffnet hat"]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3371,10 +3368,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "· wer es ausführt, erhält diesen Zugriff"
-      ]
+      "c": [" ", "· wer es ausführt, erhält diesen Zugriff"]
     }
   ],
   "c54cc9c75db9dc58": "Genehmige nur eine Anmeldung, die du gerade selbst gestartet hast.",
@@ -13598,8 +13592,10 @@
   "e3baa1d5c822a835": "Screenshot anzeigen",
   "267cc83b60e5e771": "Barrierefreiheits-JSON anzeigen",
   "478e3b4551be4db3": "Extrahierten Text anzeigen",
+  "e1abc4e22afc6c41": "Auf Bild zeichnen",
   "3db42651e0a20eea": "Medium {position} von {total} anzeigen",
   "5aef5779976596b7": "Medienansicht",
+  "a992afd4cdaa1317": "Zeichnen abbrechen",
   "597d215d43879a3c": "Medienansicht schließen",
   "47bae54b5f532ff3": "Vorheriges Medium",
   "c53bc5a4b0314342": "Nächstes Medium",

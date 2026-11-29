@@ -3355,10 +3355,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "på datorn som öppnade den här sidan"
-      ]
+      "c": [" ", "på datorn som öppnade den här sidan"]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3370,10 +3367,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "· den som kör den får den här åtkomsten"
-      ]
+      "c": [" ", "· den som kör den får den här åtkomsten"]
     }
   ],
   "c54cc9c75db9dc58": "Godkänn bara en inloggning som du själv precis har startat.",
@@ -13605,8 +13599,10 @@
   "e3baa1d5c822a835": "Visa skärmbild",
   "267cc83b60e5e771": "Visa tillgänglighets-JSON",
   "478e3b4551be4db3": "Visa extraherad text",
+  "e1abc4e22afc6c41": "Rita på bilden",
   "3db42651e0a20eea": "Visa media {position} av {total}",
   "5aef5779976596b7": "Mediegranskning",
+  "a992afd4cdaa1317": "Avbryt ritning",
   "597d215d43879a3c": "Stäng mediegranskning",
   "47bae54b5f532ff3": "Föregående media",
   "c53bc5a4b0314342": "Nästa media",

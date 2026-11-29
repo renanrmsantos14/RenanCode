@@ -1,7 +1,7 @@
 import type { SnapShotSource } from "@t3tools/contracts";
 import { use } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
+import { cdp, page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { render } from "../../../../test/render";
@@ -73,6 +73,44 @@ async function openReview(preview: ExpandedImagePreview) {
 }
 
 const region = () => page.getByRole("region", { name: "Media review" });
+
+/** Real mouse input, so pointer capture and the click target follow the browser's rules. */
+function mouse(type: "mousePressed" | "mouseMoved" | "mouseReleased", x: number, y: number) {
+  const frame = window.frameElement?.getBoundingClientRect() ?? { left: 0, top: 0 };
+  return cdp().send("Input.dispatchMouseEvent", {
+    type,
+    x: frame.left + x,
+    y: frame.top + y,
+    button: "left",
+    buttons: type === "mouseReleased" ? 0 : 1,
+    clickCount: 1,
+  });
+}
+
+async function drag(from: { x: number; y: number }, to: { x: number; y: number }) {
+  await mouse("mousePressed", from.x, from.y);
+  await mouse("mouseMoved", to.x, to.y);
+  await mouse("mouseReleased", to.x, to.y);
+}
+
+/** The black stage around the image; the gallery's arrows sit on it. */
+function stageEmptyPoint() {
+  const stage = page.getByRole("button", { name: "Next media" }).element().parentElement;
+  if (!stage) throw new Error("stage not found");
+  const box = stage.getBoundingClientRect();
+  const point = { x: box.left + 4, y: box.bottom - 4 };
+  expect(document.elementFromPoint(point.x, point.y)).toBe(stage);
+  return point;
+}
+
+async function drawableImage(size: number) {
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const src = canvas.toDataURL("image/png");
+  const file = new File([await (await fetch(src)).blob()], "shot.png", { type: "image/png" });
+  return { src, file };
+}
 
 describe("ReviewViewer", () => {
   it("opens media outside the gallery alone, focuses Close and returns focus on Escape", async () => {
@@ -271,4 +309,133 @@ describe("ReviewViewer", () => {
     expect(pointerFraction().x).toBeCloseTo(anchor.x, 1);
     expect(pointerFraction().y).toBeCloseTo(anchor.y, 1);
   });
+
+  it("draws in place: the image and its controls stay put, and Close cancels the drawing", async () => {
+    const { file } = await drawableImage(1);
+    const save = vi.fn(async () => null);
+    await using screen = await openReview({
+      images: [
+        {
+          src: PIXEL,
+          name: "shot.png",
+          mimeType: "image/png",
+          edit: { file, name: "shot.png", mimeType: "image/png", save },
+        },
+        { src: PIXEL, name: "other.png" },
+      ],
+      index: 0,
+    });
+    const image = screen.getByRole("img", { name: "shot.png", exact: true });
+    const drawButton = page.getByRole("button", { name: "Draw on image" });
+    await expect.element(image).toBeVisible();
+    const rects = () =>
+      [image, drawButton].map((locator) => locator.element().getBoundingClientRect().toJSON());
+    const before = rects();
+
+    await userEvent.click(page.getByRole("button", { name: "Draw on image" }));
+    await expect.element(page.getByRole("button", { name: "Done" })).toHaveFocus();
+    expect(rects()).toEqual(before);
+    await expect
+      .element(page.getByRole("button", { name: "Draw on image" }))
+      .toHaveAttribute("aria-pressed", "true");
+    // Nothing is drawn yet, so the gallery can still move.
+    await expect.element(page.getByRole("button", { name: "Next media" })).toBeEnabled();
+
+    await userEvent.click(page.getByRole("button", { name: "Cancel drawing" }));
+    await expect.element(page.getByRole("button", { name: "Done" })).not.toBeInTheDocument();
+    await expect.element(page.getByRole("button", { name: "Close media review" })).toBeVisible();
+    expect(rects()).toEqual(before);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("an unsaved drawing holds the review; Escape cancels it first and Enter saves", async () => {
+    const { src, file } = await drawableImage(64);
+    const saved = await drawableImage(64);
+    const save = vi.fn(async (next: File) => ({ src: saved.src, file: next }));
+    await using _screen = await openReview({
+      images: [
+        {
+          src,
+          name: "shot.png",
+          mimeType: "image/png",
+          edit: { file, name: "shot.png", mimeType: "image/png", save },
+        },
+        { src: PIXEL, name: "other.png" },
+      ],
+      index: 0,
+    });
+    const strokes = () => overlay.element().querySelectorAll(":scope > path").length;
+    const drawStroke = async () => {
+      const box = overlay.element().getBoundingClientRect();
+      await drag({ x: box.left + 10, y: box.top + 12 }, { x: box.left + 40, y: box.top + 12 });
+      await vi.waitFor(() => expect(strokes()).toBe(1));
+    };
+
+    await userEvent.click(page.getByRole("button", { name: "Draw on image" }));
+    let overlay = page.getByRole("img", { name: "Draw on shot.png" });
+    await expect.element(overlay).toBeVisible();
+    await drawStroke();
+
+    await expect.element(page.getByRole("button", { name: "Next media" })).toBeDisabled();
+    await expect.element(page.getByRole("button", { name: "Show media 2 of 2" })).toBeDisabled();
+    await userEvent.keyboard("{ArrowRight}");
+    await expect.element(region().getByText("1 / 2")).toBeVisible();
+    const empty = stageEmptyPoint();
+    await drag(empty, empty);
+    expect(strokes()).toBe(1);
+
+    // Escape drops the drawing and leaves the review open; a second one closes it.
+    await userEvent.keyboard("{Escape}");
+    await expect.element(overlay).not.toBeInTheDocument();
+    await expect.element(region()).toBeVisible();
+    expect(save).not.toHaveBeenCalled();
+
+    await userEvent.click(page.getByRole("button", { name: "Draw on image" }));
+    overlay = page.getByRole("img", { name: "Draw on shot.png" });
+    await expect.element(overlay).toBeVisible();
+    await drawStroke();
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(save).toHaveBeenCalledOnce());
+    await expect.element(overlay).not.toBeInTheDocument();
+    await expect.element(page.getByRole("button", { name: "Next media" })).toBeEnabled();
+    expect(
+      page.getByRole("img", { name: "shot.png", exact: true }).element().getAttribute("src"),
+    ).toBe(saved.src);
+
+    await userEvent.keyboard("{Escape}");
+    await expect.element(region()).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { gesture: "stage to image", closes: false },
+    { gesture: "image to stage", closes: false },
+    { gesture: "stage to stage", closes: true },
+  ])(
+    "a press dragged from the $gesture closes the review: $closes",
+    async ({ gesture, closes }) => {
+      await using screen = await openReview({
+        images: [
+          { src: PIXEL, name: "first.png" },
+          { src: PIXEL, name: "second.png" },
+        ],
+        index: 0,
+      });
+      const image = screen.getByRole("img", { name: "first.png", exact: true });
+      await expect.element(image).toBeVisible();
+      const imageBox = image.element().getBoundingClientRect();
+      const onImage = {
+        x: imageBox.left + imageBox.width / 2,
+        y: imageBox.top + imageBox.height / 2,
+      };
+      const empty = stageEmptyPoint();
+
+      await drag(
+        gesture.startsWith("image") ? onImage : empty,
+        gesture.endsWith("image") ? onImage : empty,
+      );
+
+      if (closes) await expect.element(region()).not.toBeInTheDocument();
+      else await expect.element(image).toBeVisible();
+    },
+  );
 });

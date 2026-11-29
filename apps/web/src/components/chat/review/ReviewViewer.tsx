@@ -6,10 +6,20 @@ import {
   ImageIcon,
   PanelRightCloseIcon,
   PanelRightOpenIcon,
+  PencilIcon,
   TextIcon,
   XIcon,
 } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type PointerEvent,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+} from "react";
 
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useAssetUrlState } from "../../../assets/assetUrls";
@@ -38,6 +48,11 @@ import {
   SnapShotCopyButton,
   snapShotAccessibilityDetails,
 } from "../SnapShotAttachmentDetails";
+import {
+  ImageAnnotationOverlay,
+  type EditedImage,
+  type ImageAnnotationStatus,
+} from "../ImageAnnotationOverlay";
 import { ZoomableImage, type ZoomableImageHandle } from "../ZoomableImage";
 import {
   reviewItemTarget,
@@ -94,6 +109,33 @@ function useReviewImageUrl(
 
 type StageSize = { readonly width: number; readonly height: number };
 
+/** Closes on a press that starts and ends on the element itself; a drag across it does not. */
+function useEmptyAreaPress(onPress: (() => void) | null) {
+  const pressRef = useRef(false);
+  return {
+    onPointerDown: (event: PointerEvent<HTMLElement>) => {
+      pressRef.current = event.target === event.currentTarget;
+    },
+    // A press released on a child still clicks this element, their common ancestor.
+    onPointerUp: (event: PointerEvent<HTMLElement>) => {
+      if (event.target !== event.currentTarget) pressRef.current = false;
+    },
+    onClick: (event: MouseEvent<HTMLElement>) => {
+      if (pressRef.current && event.target === event.currentTarget) onPress?.();
+      pressRef.current = false;
+    },
+  };
+}
+
+interface ReviewEdit {
+  readonly editing: boolean;
+  readonly status: ImageAnnotationStatus;
+  readonly onToggle: () => void;
+  readonly onStatusChange: (status: ImageAnnotationStatus) => void;
+  readonly onSaved: (edited: EditedImage) => void;
+  readonly onExit: () => void;
+}
+
 function useStageSize() {
   const [size, setSize] = useState<StageSize | null>(null);
   const attach = (element: HTMLDivElement) => {
@@ -115,6 +157,7 @@ function ReviewStageImage({
   size,
   zoomRef,
   contents,
+  edit,
 }: {
   readonly item: ReviewItem;
   readonly source: ReviewImageSource;
@@ -122,6 +165,7 @@ function ReviewStageImage({
   readonly zoomRef: RefObject<ZoomableImageHandle | null>;
   /** The screenshot's text, shown in place of the image. */
   readonly contents: ReturnType<typeof snapShotAccessibilityDetails>;
+  readonly edit: ReviewEdit;
 }) {
   const gt = useGT();
   const { url, failed } = useReviewImageUrl(item, source);
@@ -160,6 +204,16 @@ function ReviewStageImage({
       mimeType={expandedMediaMimeType({ ...item, src: url })}
       bounds={size}
       onError={() => setFailedUrl(url)}
+      overlay={
+        edit.editing && item.edit ? (
+          <ImageAnnotationOverlay
+            target={item.edit}
+            onStatusChange={edit.onStatusChange}
+            onSaved={edit.onSaved}
+            onExit={edit.onExit}
+          />
+        ) : undefined
+      }
     />
   );
 }
@@ -168,16 +222,21 @@ function ReviewStage({
   item,
   source,
   zoomRef,
+  edit,
+  editButtonRef,
   onClose,
   children,
 }: {
   readonly item: ReviewItem;
   readonly source: ReviewImageSource;
   readonly zoomRef: RefObject<ZoomableImageHandle | null>;
+  readonly edit: ReviewEdit;
+  readonly editButtonRef: Ref<HTMLButtonElement>;
   readonly onClose: () => void;
   readonly children?: ReactNode;
 }) {
   const gt = useGT();
+  const emptyAreaPress = useEmptyAreaPress(edit.editing ? null : onClose);
   const [size, attachStage] = useStageSize();
   const [showContents, setShowContents] = useState(false);
   const target = reviewItemTarget(item, source);
@@ -219,9 +278,7 @@ function ReviewStage({
               } as React.CSSProperties)
             : undefined
         }
-        onClick={(event) => {
-          if (event.target === event.currentTarget) onClose();
-        }}
+        {...emptyAreaPress}
       >
         {size === null ? null : (
           <MediaActions source={actionsSource} showTooltip={false}>
@@ -242,6 +299,7 @@ function ReviewStage({
                   size={size}
                   zoomRef={zoomRef}
                   contents={showContents ? details : undefined}
+                  edit={edit}
                 />
               )}
             </div>
@@ -249,14 +307,15 @@ function ReviewStage({
         )}
         {children}
       </div>
-      {item.source ? (
+      {item.source || (item.edit && item.kind === "image") ? (
         <div className="flex shrink-0 items-center justify-center gap-1.5 pb-2">
-          {details ? (
+          {!item.source ? null : details ? (
             <SharedTooltipTrigger
               render={
                 <Button
                   aria-label={contentsLabel}
                   aria-pressed={showContents}
+                  disabled={edit.editing}
                   onClick={() => setShowContents((shown) => !shown)}
                   size="icon-micro"
                   variant="overlay"
@@ -273,6 +332,24 @@ function ReviewStage({
           ) : (
             <SnapShotContentsButton source={item.source} side="top" />
           )}
+          {item.edit && item.kind === "image" ? (
+            <SharedTooltipTrigger
+              render={
+                <Button
+                  ref={editButtonRef}
+                  aria-label={gt("Draw on image")}
+                  aria-pressed={edit.editing}
+                  disabled={showContents || edit.status.saving}
+                  onClick={edit.onToggle}
+                  size="icon-micro"
+                  variant={edit.editing ? "default" : "overlay"}
+                />
+              }
+              label={gt("Draw on image")}
+            >
+              <PencilIcon className="size-3" aria-hidden="true" />
+            </SharedTooltipTrigger>
+          ) : null}
           {item.onCopySnapshot ? (
             <div className="-my-1.5">
               <SnapShotCopyButton onCopy={item.onCopySnapshot} />
@@ -321,6 +398,7 @@ function ReviewThumbnail({
   current,
   position,
   total,
+  disabled,
   onSelect,
 }: {
   readonly image: ReviewItem;
@@ -328,12 +406,14 @@ function ReviewThumbnail({
   readonly current: boolean;
   readonly position: number;
   readonly total: number;
+  readonly disabled: boolean;
   readonly onSelect: () => void;
 }) {
   const gt = useGT();
   return (
     <button
       type="button"
+      disabled={disabled}
       aria-label={gt("Show media {position} of {total}", { position, total })}
       aria-current={current ? "true" : undefined}
       onClick={onSelect}
@@ -372,30 +452,90 @@ export function ReviewViewer({
   const gt = useGT();
   const gallery = useReviewGallery({ scope, entries, source });
   const { images, index } = gallery;
-  const image = images[index];
+  // Saved drawings replace the shown bytes; `from` ties each to the source it was drawn on.
+  const [editedImages, setEditedImages] = useState<
+    Readonly<Record<string, EditedImage & { readonly from: string | null }>>
+  >({});
+  const shown = images[index];
+  const edited = shown ? editedImages[shown.key] : undefined;
+  const image =
+    shown && edited && edited.from === shown.src
+      ? {
+          ...shown,
+          src: edited.src,
+          name: edited.file.name,
+          mimeType: edited.file.type,
+          ...(shown.edit
+            ? {
+                edit: {
+                  ...shown.edit,
+                  file: edited.file,
+                  name: edited.file.name,
+                  mimeType: edited.file.type,
+                },
+              }
+            : {}),
+        }
+      : shown;
   const total = images.length;
   const zoomRef = useRef<ZoomableImageHandle>(null);
+  const editButtonRef = useRef<HTMLButtonElement>(null);
+  const [editingKey, setEditingKey] = useState<string | null>(null);
+  const [editStatus, setEditStatus] = useState<ImageAnnotationStatus>({
+    dirty: false,
+    saving: false,
+  });
+  const editing = image !== undefined && editingKey === image.key && image.edit !== undefined;
+  const exitEdit = () => {
+    setEditingKey(null);
+    setEditStatus({ dirty: false, saving: false });
+    editButtonRef.current?.focus({ preventScroll: true });
+  };
+  const cancelEdit = () => {
+    if (!editStatus.saving) exitEdit();
+  };
+  const edit: ReviewEdit = {
+    editing,
+    status: editStatus,
+    onToggle: () => (editing ? cancelEdit() : setEditingKey(image?.key ?? null)),
+    onStatusChange: setEditStatus,
+    onSaved: (saved) => {
+      if (!shown) return;
+      setEditedImages((current) => ({ ...current, [shown.key]: { ...saved, from: shown.src } }));
+      exitEdit();
+    },
+    onExit: exitEdit,
+  };
+  // An unsaved drawing holds the review on its image; a clean one ends on leaving.
+  const navigationLocked = editing && editStatus.dirty;
+  const thumbnailsPress = useEmptyAreaPress(editing ? null : review.close);
+  const navigate = (move: () => void) => {
+    if (navigationLocked) return;
+    if (editing) exitEdit();
+    move();
+  };
   const onKeyDown = useStableCallback((event: KeyboardEvent) => {
     if (event.defaultPrevented || isContextMenuOpen() || isCommandPaletteOpen()) return;
     // A dialog over the review owns Escape and the arrow keys.
     if (event.target instanceof Element && event.target.closest(DIALOG_SELECTOR)) return;
     if (event.key === "Escape") {
       event.preventDefault();
-      review.close();
+      if (editing) cancelEdit();
+      else review.close();
       return;
     }
     if (event.target instanceof HTMLVideoElement) return;
     if (document.activeElement instanceof HTMLIFrameElement) return;
     if (isEditableFocused()) return;
     if (event.target instanceof Element && event.target.closest(ARROW_OWNER_SELECTOR)) return;
-    if (zoomRef.current?.pan(event.key)) {
+    if (!editing && zoomRef.current?.pan(event.key)) {
       event.preventDefault();
       return;
     }
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     event.preventDefault();
-    gallery.step(event.key === "ArrowLeft" ? -1 : 1);
+    navigate(() => gallery.step(event.key === "ArrowLeft" ? -1 : 1));
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- document key listener for Esc and the arrow keys while review mode is open
   useEffect(() => {
@@ -446,12 +586,12 @@ export function ReviewViewer({
           type="button"
           size="sm"
           variant="media-close"
-          aria-label={gt("Close media review")}
+          aria-label={editing ? gt("Cancel drawing") : gt("Close media review")}
           data-review-close=""
-          onClick={review.close}
+          onClick={editing ? cancelEdit : review.close}
         >
           <XIcon aria-hidden="true" />
-          <T>Close</T>
+          {editing ? gt("Cancel drawing") : <T>Close</T>}
         </Button>
         <p className="min-w-0 flex-1 truncate text-center text-xs text-white/80">
           <span aria-live="polite" aria-atomic="true">
@@ -477,6 +617,8 @@ export function ReviewViewer({
         item={image}
         source={source}
         zoomRef={zoomRef}
+        edit={edit}
+        editButtonRef={editButtonRef}
         onClose={review.close}
       >
         {total > 1 ? (
@@ -487,7 +629,8 @@ export function ReviewViewer({
               variant="media-navigation"
               className="left-1"
               aria-label={gt("Previous media")}
-              onClick={() => gallery.step(-1)}
+              disabled={navigationLocked}
+              onClick={() => navigate(() => gallery.step(-1))}
             >
               <ChevronLeftIcon className="size-5" />
             </Button>
@@ -497,7 +640,8 @@ export function ReviewViewer({
               variant="media-navigation"
               className="right-1"
               aria-label={gt("Next media")}
-              onClick={() => gallery.step(1)}
+              disabled={navigationLocked}
+              onClick={() => navigate(() => gallery.step(1))}
             >
               <ChevronRightIcon className="size-5" />
             </Button>
@@ -509,9 +653,7 @@ export function ReviewViewer({
       {total > 1 ? (
         <div
           className="flex shrink-0 justify-center gap-1.5 overflow-x-auto px-3 pb-3 max-md:pb-20"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) review.close();
-          }}
+          {...thumbnailsPress}
         >
           {thumbnails.map((thumbnail, offset) => (
             <ReviewThumbnail
@@ -521,7 +663,8 @@ export function ReviewViewer({
               current={thumbStart + offset === index}
               position={thumbStart + offset + 1}
               total={total}
-              onSelect={() => gallery.goTo(thumbStart + offset)}
+              disabled={navigationLocked}
+              onSelect={() => navigate(() => gallery.goTo(thumbStart + offset))}
             />
           ))}
         </div>
