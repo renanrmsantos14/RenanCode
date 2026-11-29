@@ -29,6 +29,7 @@ import {
   type ThreadId,
   type ProviderTeamId,
   type TurnItemId,
+  type ThreadToolOverrides,
   type ThreadEnvMode,
   type UploadChatAttachment,
   type GuestMessageId,
@@ -183,6 +184,10 @@ export interface AnswerThreadMcpServerRequestInput extends ThreadCommandInput {
   readonly enable: boolean;
 }
 
+export interface SetThreadToolOverridesInput extends ThreadCommandInput {
+  readonly toolOverrides: ThreadToolOverrides;
+}
+
 interface StartThreadBootstrap {
   readonly createThread?: {
     readonly projectId: ProjectId;
@@ -290,6 +295,12 @@ export interface PromoteQueuedRunInput extends ThreadCommandInput {
 
 export interface CancelQueuedRunInput extends ThreadCommandInput {
   readonly runId: RunId;
+}
+
+export interface ReorderQueuedRunInput extends ThreadCommandInput {
+  readonly runId: RunId;
+  /** The queued run it moves ahead of; null moves it to the end. */
+  readonly beforeRunId: RunId | null;
 }
 
 export interface RetryWorkspacePreparationInput extends ThreadCommandInput {
@@ -840,6 +851,16 @@ export const answerThreadMcpServerRequest = Effect.fn(
   });
 });
 
+export const setThreadToolOverrides = Effect.fn("EnvironmentCommands.setThreadToolOverrides")(
+  function* (input: SetThreadToolOverridesInput) {
+    return yield* dispatch({
+      type: "thread.tool-overrides.set",
+      commandId: yield* allocateCommandId(input),
+      threadId: input.threadId,
+      toolOverrides: input.toolOverrides,
+    });
+  },
+);
 // Servers without native resume dispatch command.text verbatim; newer ones clear
 // it when manualContinuationOfRunId is set.
 const MANUAL_CONTINUATION_FALLBACK_TEXT = "Continue where you left off.";
@@ -1265,6 +1286,18 @@ export const cancelQueuedRun = Effect.fn("EnvironmentCommands.cancelQueuedRun")(
     commandId: yield* allocateCommandId(input),
     threadId: input.threadId,
     runId: input.runId,
+  });
+});
+
+export const reorderQueuedRun = Effect.fn("EnvironmentCommands.reorderQueuedRun")(function* (
+  input: ReorderQueuedRunInput,
+) {
+  return yield* dispatch({
+    type: "queued-run.reorder",
+    commandId: yield* allocateCommandId(input),
+    threadId: input.threadId,
+    runId: input.runId,
+    beforeRunId: input.beforeRunId,
   });
 });
 
