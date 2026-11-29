@@ -57,6 +57,7 @@ import {
   setThreadTeam,
   answerThreadMcpServerRequest,
   setThreadRuntimeMode,
+  setThreadToolOverrides,
   pinThread,
   reorderPinnedThread,
   reorderActiveThread,
@@ -432,6 +433,12 @@ export function createThreadEnvironmentAtoms<R, E, StateError>(
     answerMcpServerRequest: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:answer-mcp-server-request",
       execute: answerThreadMcpServerRequest,
+      scheduler,
+      concurrency,
+    }),
+    setToolOverrides: createEnvironmentCommand(runtime, {
+      label: "environment-data:commands:thread:set-tool-overrides",
+      execute: setThreadToolOverrides,
       scheduler,
       concurrency,
     }),

@@ -29,6 +29,7 @@ import {
   type ThreadId,
   type ProviderTeamId,
   type TurnItemId,
+  type ThreadToolOverrides,
   type ThreadEnvMode,
   type UploadChatAttachment,
   type GuestMessageId,
@@ -181,6 +182,10 @@ export interface SetThreadTeamInput extends ThreadCommandInput {
 export interface AnswerThreadMcpServerRequestInput extends ThreadCommandInput {
   readonly turnItemId: TurnItemId;
   readonly enable: boolean;
+}
+
+export interface SetThreadToolOverridesInput extends ThreadCommandInput {
+  readonly toolOverrides: ThreadToolOverrides;
 }
 
 interface StartThreadBootstrap {
@@ -846,6 +851,16 @@ export const answerThreadMcpServerRequest = Effect.fn(
   });
 });
 
+export const setThreadToolOverrides = Effect.fn("EnvironmentCommands.setThreadToolOverrides")(
+  function* (input: SetThreadToolOverridesInput) {
+    return yield* dispatch({
+      type: "thread.tool-overrides.set",
+      commandId: yield* allocateCommandId(input),
+      threadId: input.threadId,
+      toolOverrides: input.toolOverrides,
+    });
+  },
+);
 // Servers without native resume dispatch command.text verbatim; newer ones clear
 // it when manualContinuationOfRunId is set.
 const MANUAL_CONTINUATION_FALLBACK_TEXT = "Continue where you left off.";
