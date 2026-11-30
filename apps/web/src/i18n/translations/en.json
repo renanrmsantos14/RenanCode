@@ -318,6 +318,8 @@
   "0a55eb6413bba1c0": "{count, plural, one {Tried to list pending questions {count} time} other {Tried to list pending questions {count} times}}",
   "f48c226689763b05": "{count, plural, one {Saved {count} file to Downloads} other {Saved {count} files to Downloads}}",
   "ec42636a32eaa869": "{count, plural, one {Tried to save {count} file to Downloads} other {Tried to save {count} files to Downloads}}",
+  "857e92a89b6b6257": "{count, plural, one {Read {count} file} other {Read {count} files}}",
+  "1c43f1365148d85b": "{count, plural, one {Tried to read {count} file} other {Tried to read {count} files}}",
   "0fe29df8ebf2a4c8": "{count, plural, one {Sent {count} file to a linked environment} other {Sent {count} files to a linked environment}}",
   "ec205e45170de250": "{count, plural, one {Tried to send {count} file to a linked environment} other {Tried to send {count} files to a linked environment}}",
   "831a83d6d4172025": "{count, plural, one {Listed workspace branches {count} time} other {Listed workspace branches {count} times}}",
@@ -1015,8 +1017,6 @@
   "0112efa1861c7a30": "Stopped command",
   "930808342aac8010": "Ran command",
   "3ab6b281a0991766": "{count, plural, =1 {Checked linked pull requests} other {Checked linked pull requests {count} times}}",
-  "857e92a89b6b6257": "{count, plural, one {Read {count} file} other {Read {count} files}}",
-  "1c43f1365148d85b": "{count, plural, one {Tried to read {count} file} other {Tried to read {count} files}}",
   "466ac7fcdb97bb76": "{count, plural, one {Changed {count} file} other {Changed {count} files}}",
   "85e7e6dd7b82b428": "{count, plural, one {Ran {count} command} other {Ran {count} commands}}",
   "2f32bc94342dfe05": "{count, plural, one {Searched the web {count} time} other {Searched the web {count} times}}",
@@ -5024,6 +5024,81 @@
   "877cb42d60a049ac": "Cancel download",
   "664e063ad59d3538": "Voice settings",
   "822ad2526e8f464c": "Start dictating",
+  "1ffd6e764bf3ef66": "{count, plural, =1 {Waste receipt: 1 finding} other {Waste receipt: {count} findings}}",
+  "48ad221c71512f89": [
+    "Thresholds live under ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "wasteReceipt"
+    },
+    " in the server settings.json and apply without a rebuild."
+  ],
+  "220099b5df570b82": [
+    "Read",
+    " ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    " times"
+  ],
+  "db2e89ee13c52742": "Same file and range each time; the first read was already in context.",
+  "9be0d30681e51af7": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " of output from",
+    " ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    }
+  ],
+  "2de4b502813004ac": "Large even after filtering; narrow the filter or the range.",
+  "dc088828dde05931": "Read whole; pipe it through head, tail or rg, or read a range.",
+  "645aafcd530f3ee5": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ",
+    "ran the ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    " search subagent"
+  ],
+  "03a580347dce166d": "Searching does not need the heaviest model; a small one such as Haiku does it.",
+  "3845c4393ea5c1da": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ",
+    "only read and searched (",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    " calls)"
+  ],
+  "9287c03b9efbe789": "A lookup-only turn fits a smaller model or a search subagent.",
   "e1b975f7dae41d69": "Workflow started: {title}",
   "220a38fc2b0771c5": "{title} phase",
   "ad6717b82320da35": "Show full script",
@@ -5187,8 +5262,8 @@
   "c9852e2500018a3c": "Send a message before you submit feedback.",
   "837c3082352db701": "Choose a project first",
   "afd7fcc36ec8ad4c": "This draft no longer points to an available project.",
-  "6089053212c74376": "Select a base branch before sending in New worktree mode.",
   "371daaa4878aa8c9": "Draft changed while preparing this message. Review it and send again.",
+  "6089053212c74376": "Select a base branch before sending in New worktree mode.",
   "e328eb3ee46ef008": "Retry or remove failed uploads before sending.",
   "0830bd81f19bb753": "Send approval feedback without attachments or added context.",
   "02934daf8913625f": "Send again when it's ready.",
@@ -12737,6 +12812,7 @@
   "9ca8e667746136de": "{name} is almost out of disk space",
   "84930cd1713e96e5": "Machine overloaded",
   "10970ce8145804c6": "{name} is overloaded",
+  "cf52a36d7e3addbc": "Dismiss notice",
   "4eea40e490415662": "Agents keep waiting while the system frees up memory, so they may stop responding. Stopping the largest agent helps the rest.",
   "a349392bbf6b17e8": "Agents fail once the disk is full. Remove worktrees you no longer need.",
   "b78c605daf75aedf": "{free} left where RenanCode keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need.",
@@ -13729,6 +13805,5 @@
   "27d76249d09eb69f": "Review guide ready",
   "faa3bb26abb39c93": "Review guide failed",
   "b7df38b7d8792d78": "Open guide",
-  "9e91e9a77b664e4e": "Could not start a review guide",
-  "cf52a36d7e3addbc": "Dismiss notice"
+  "9e91e9a77b664e4e": "Could not start a review guide"
 }

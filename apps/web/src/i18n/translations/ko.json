@@ -318,6 +318,8 @@
   "0a55eb6413bba1c0": "{count, plural, other {대기 중인 질문 목록 조회 {count}회 시도함}}",
   "f48c226689763b05": "{count, plural, other {파일 {count}개를 다운로드에 저장함}}",
   "ec42636a32eaa869": "{count, plural, other {파일 {count}개를 다운로드에 저장하려고 시도함}}",
+  "857e92a89b6b6257": "{count, plural, other {파일 {count}개 읽음}}",
+  "1c43f1365148d85b": "{count, plural, other {파일 {count}개 읽기를 시도함}}",
   "0fe29df8ebf2a4c8": "{count, plural, other {파일 {count}개를 연결된 환경으로 보냄}}",
   "ec205e45170de250": "{count, plural, other {파일 {count}개를 연결된 환경으로 보내려고 시도함}}",
   "831a83d6d4172025": "{count, plural, other {작업 영역 브랜치 목록 {count}회 조회함}}",
@@ -1015,8 +1017,6 @@
   "0112efa1861c7a30": "명령 중지됨",
   "930808342aac8010": "명령 실행함",
   "3ab6b281a0991766": "{count, plural, =1 {연결된 풀 리퀘스트 확인함} other {연결된 풀 리퀘스트 {count}번 확인함}}",
-  "857e92a89b6b6257": "{count, plural, other {파일 {count}개 읽음}}",
-  "1c43f1365148d85b": "{count, plural, other {파일 {count}개 읽기를 시도함}}",
   "466ac7fcdb97bb76": "{count, plural, other {파일 {count}개 변경함}}",
   "85e7e6dd7b82b428": "{count, plural, other {명령 {count}개 실행함}}",
   "2f32bc94342dfe05": "{count, plural, other {웹 {count}번 검색함}}",
@@ -5007,6 +5007,81 @@
   "877cb42d60a049ac": "다운로드 취소",
   "664e063ad59d3538": "음성 설정",
   "822ad2526e8f464c": "받아쓰기 시작",
+  "1ffd6e764bf3ef66": "{count, plural, =1 {Waste receipt: 1 finding} other {Waste receipt: {count} findings}}",
+  "48ad221c71512f89": [
+    "Thresholds live under ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "wasteReceipt"
+    },
+    " in the server settings.json and apply without a rebuild."
+  ],
+  "220099b5df570b82": [
+    "Read",
+    " ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    " times"
+  ],
+  "db2e89ee13c52742": "Same file and range each time; the first read was already in context.",
+  "9be0d30681e51af7": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " of output from",
+    " ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    }
+  ],
+  "2de4b502813004ac": "Large even after filtering; narrow the filter or the range.",
+  "dc088828dde05931": "Read whole; pipe it through head, tail or rg, or read a range.",
+  "645aafcd530f3ee5": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ",
+    "ran the ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    " search subagent"
+  ],
+  "03a580347dce166d": "Searching does not need the heaviest model; a small one such as Haiku does it.",
+  "3845c4393ea5c1da": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ",
+    "only read and searched (",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    " calls)"
+  ],
+  "9287c03b9efbe789": "A lookup-only turn fits a smaller model or a search subagent.",
   "e1b975f7dae41d69": "워크플로 시작됨: {title}",
   "220a38fc2b0771c5": "{title} 단계",
   "ad6717b82320da35": "전체 스크립트 표시",
@@ -5170,8 +5245,8 @@
   "c9852e2500018a3c": "피드백을 제출하기 전에 메시지를 보내세요.",
   "837c3082352db701": "먼저 프로젝트를 선택하세요",
   "afd7fcc36ec8ad4c": "이 초안은 더 이상 사용 가능한 프로젝트를 가리키지 않습니다.",
-  "6089053212c74376": "새 워크트리 모드에서 보내기 전에 기본 브랜치를 선택하세요.",
   "371daaa4878aa8c9": "이 메시지를 준비하는 동안 초안이 변경되었습니다. 검토한 후 다시 보내세요.",
+  "6089053212c74376": "새 워크트리 모드에서 보내기 전에 기본 브랜치를 선택하세요.",
   "e328eb3ee46ef008": "보내기 전에 실패한 업로드를 다시 시도하거나 제거하세요.",
   "0830bd81f19bb753": "첨부 파일이나 추가 컨텍스트 없이 승인 피드백을 보내세요.",
   "02934daf8913625f": "준비되면 다시 보내세요.",
@@ -12673,6 +12748,7 @@
   "9ca8e667746136de": "{name}의 디스크 공간이 거의 없음",
   "84930cd1713e96e5": "머신 과부하",
   "10970ce8145804c6": "{name} 과부하",
+  "cf52a36d7e3addbc": "알림 닫기",
   "4eea40e490415662": "시스템이 메모리를 확보하는 동안 에이전트가 계속 기다리므로 응답하지 않을 수 있습니다. 가장 큰 에이전트를 중지하면 나머지에 도움이 됩니다.",
   "a349392bbf6b17e8": "디스크가 가득 차면 에이전트가 실패합니다. 더 이상 필요 없는 워크트리를 삭제하세요.",
   "b78c605daf75aedf": "RenanCode가 데이터와 워크트리를 보관하는 곳에 {free} 남았습니다. 가득 차면 에이전트가 실패합니다. 더 이상 필요 없는 워크트리를 삭제하세요.",
@@ -13652,6 +13728,5 @@
   "27d76249d09eb69f": "검토 가이드 준비됨",
   "faa3bb26abb39c93": "검토 가이드 실패",
   "b7df38b7d8792d78": "가이드 열기",
-  "9e91e9a77b664e4e": "검토 가이드를 시작할 수 없습니다",
-  "cf52a36d7e3addbc": "알림 닫기"
+  "9e91e9a77b664e4e": "검토 가이드를 시작할 수 없습니다"
 }

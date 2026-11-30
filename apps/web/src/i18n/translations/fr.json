@@ -318,6 +318,8 @@
   "0a55eb6413bba1c0": "{count, plural, one {Tentative de lister les questions en attente {count} fois} other {Tentative de lister les questions en attente {count} fois}}",
   "f48c226689763b05": "{count, plural, one {{count} fichier enregistré dans Téléchargements} other {{count} fichiers enregistrés dans Téléchargements}}",
   "ec42636a32eaa869": "{count, plural, one {Tentative d’enregistrement de {count} fichier dans Téléchargements} other {Tentative d’enregistrement de {count} fichiers dans Téléchargements}}",
+  "857e92a89b6b6257": "{count, plural, one {{count} fichier lu} other {{count} fichiers lus}}",
+  "1c43f1365148d85b": "{count, plural, one {A tenté de lire {count} fichier} other {A tenté de lire {count} fichiers}}",
   "0fe29df8ebf2a4c8": "{count, plural, one {{count} fichier envoyé à un environnement associé} other {{count} fichiers envoyés à un environnement associé}}",
   "ec205e45170de250": "{count, plural, one {Tentative d’envoi de {count} fichier à un environnement associé} other {Tentative d’envoi de {count} fichiers à un environnement associé}}",
   "831a83d6d4172025": "{count, plural, one {Branches de l’espace de travail listées {count} fois} other {Branches de l’espace de travail listées {count} fois}}",
@@ -1015,8 +1017,6 @@
   "0112efa1861c7a30": "Commande arrêtée",
   "930808342aac8010": "Commande exécutée",
   "3ab6b281a0991766": "{count, plural, =1 {Pull requests associées vérifiées} other {Pull requests associées vérifiées {count} fois}}",
-  "857e92a89b6b6257": "{count, plural, one {{count} fichier lu} other {{count} fichiers lus}}",
-  "1c43f1365148d85b": "{count, plural, one {A tenté de lire {count} fichier} other {A tenté de lire {count} fichiers}}",
   "466ac7fcdb97bb76": "{count, plural, one {{count} fichier modifié} other {{count} fichiers modifiés}}",
   "85e7e6dd7b82b428": "{count, plural, one {{count} commande exécutée} other {{count} commandes exécutées}}",
   "2f32bc94342dfe05": "{count, plural, one {Recherche web effectuée {count} fois} other {Recherche web effectuée {count} fois}}",
@@ -5023,6 +5023,81 @@
   "877cb42d60a049ac": "Annuler le téléchargement",
   "664e063ad59d3538": "Paramètres vocaux",
   "822ad2526e8f464c": "Commencer la dictée",
+  "1ffd6e764bf3ef66": "{count, plural, =1 {Waste receipt: 1 finding} other {Waste receipt: {count} findings}}",
+  "48ad221c71512f89": [
+    "Thresholds live under ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "wasteReceipt"
+    },
+    " in the server settings.json and apply without a rebuild."
+  ],
+  "220099b5df570b82": [
+    "Read",
+    " ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    " times"
+  ],
+  "db2e89ee13c52742": "Same file and range each time; the first read was already in context.",
+  "9be0d30681e51af7": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " of output from",
+    " ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    }
+  ],
+  "2de4b502813004ac": "Large even after filtering; narrow the filter or the range.",
+  "dc088828dde05931": "Read whole; pipe it through head, tail or rg, or read a range.",
+  "645aafcd530f3ee5": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ",
+    "ran the ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    " search subagent"
+  ],
+  "03a580347dce166d": "Searching does not need the heaviest model; a small one such as Haiku does it.",
+  "3845c4393ea5c1da": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ",
+    "only read and searched (",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    " calls)"
+  ],
+  "9287c03b9efbe789": "A lookup-only turn fits a smaller model or a search subagent.",
   "e1b975f7dae41d69": "Workflow démarré : {title}",
   "220a38fc2b0771c5": "Phase {title}",
   "ad6717b82320da35": "Afficher le script complet",
@@ -5186,8 +5261,8 @@
   "c9852e2500018a3c": "Envoyez un message avant de soumettre des commentaires.",
   "837c3082352db701": "Choisissez d’abord un projet",
   "afd7fcc36ec8ad4c": "Ce brouillon ne renvoie plus à un projet disponible.",
-  "6089053212c74376": "Sélectionnez une branche de base avant d’envoyer en mode Nouveau worktree.",
   "371daaa4878aa8c9": "Le brouillon a changé pendant la préparation de ce message. Relisez-le et renvoyez-le.",
+  "6089053212c74376": "Sélectionnez une branche de base avant d’envoyer en mode Nouveau worktree.",
   "e328eb3ee46ef008": "Relancez ou retirez les envois en échec avant d’envoyer.",
   "0830bd81f19bb753": "Envoyez votre réponse à l’approbation sans pièces jointes ni contexte ajouté.",
   "02934daf8913625f": "Renvoyez quand ce sera prêt.",
@@ -12728,6 +12803,7 @@
   "9ca8e667746136de": "{name} n’a presque plus d’espace disque",
   "84930cd1713e96e5": "Machine surchargée",
   "10970ce8145804c6": "{name} est surchargé",
+  "cf52a36d7e3addbc": "Masquer l’avis",
   "4eea40e490415662": "Les agents attendent sans cesse que le système libère de la mémoire, ils peuvent donc cesser de répondre. Arrêter le plus gros agent aide les autres.",
   "a349392bbf6b17e8": "Les agents échouent une fois le disque plein. Supprimez les worktrees dont vous n’avez plus besoin.",
   "b78c605daf75aedf": "Il reste {free} là où RenanCode conserve ses données et ses worktrees. Les agents échouent une fois l’espace plein. Supprimez les worktrees dont vous n’avez plus besoin.",
@@ -13721,6 +13797,5 @@
   "27d76249d09eb69f": "Guide de revue prêt",
   "faa3bb26abb39c93": "Échec du guide de revue",
   "b7df38b7d8792d78": "Ouvrir le guide",
-  "9e91e9a77b664e4e": "Impossible de démarrer un guide de revue",
-  "cf52a36d7e3addbc": "Masquer l’avis"
+  "9e91e9a77b664e4e": "Impossible de démarrer un guide de revue"
 }

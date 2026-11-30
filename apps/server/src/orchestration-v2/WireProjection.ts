@@ -172,7 +172,12 @@ export function projectTurnItemForWire(item: OrchestrationV2TurnItem): Orchestra
       return {
         ...projected,
         ...(failed ? { outputIndicatesFailure: true } : {}),
-        ...(output?.trim() ? { outputOmitted: true } : {}),
+        ...(output?.trim()
+          ? {
+              outputOmitted: true,
+              outputBytes: item.outputBytes ?? Buffer.byteLength(output, "utf8"),
+            }
+          : {}),
       };
     }
     case "file_change": {
@@ -195,7 +200,9 @@ export function projectTurnItemForWire(item: OrchestrationV2TurnItem): Orchestra
         ...projected,
         input: summarizeDynamicValue(item.input),
         ...(output === undefined ? {} : { output }),
-        ...(hasDynamicValue(rawOutput) ? { outputOmitted: true } : {}),
+        ...(hasDynamicValue(rawOutput)
+          ? { outputOmitted: true, outputBytes: item.outputBytes ?? dynamicValueBytes(rawOutput) }
+          : {}),
         ...(hasServableOutputImage(rawOutput) ? { outputHasImage: true } : {}),
       };
     }
@@ -207,6 +214,23 @@ export function projectTurnItemForWire(item: OrchestrationV2TurnItem): Orchestra
 function hasServableOutputImage(output: unknown): boolean {
   const data = toolOutputImages(output)[0]?.data;
   return data !== undefined && data.length <= MAX_TOOL_OUTPUT_IMAGE_BASE64_LENGTH;
+}
+
+const dynamicValueByteCounts = new WeakMap<object, number>();
+
+function dynamicValueBytes(value: unknown): number {
+  if (typeof value === "string") return Buffer.byteLength(value, "utf8");
+  if (typeof value !== "object" || value === null) return Buffer.byteLength(String(value), "utf8");
+  const cached = dynamicValueByteCounts.get(value);
+  if (cached !== undefined) return cached;
+  let bytes = 0;
+  try {
+    bytes = Buffer.byteLength(JSON.stringify(value) ?? "", "utf8");
+  } catch {
+    // Unserializable values have no meaningful size; zero keeps them out of size checks.
+  }
+  dynamicValueByteCounts.set(value, bytes);
+  return bytes;
 }
 
 function hasDynamicValue(value: unknown): boolean {

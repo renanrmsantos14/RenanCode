@@ -2092,6 +2092,8 @@ export const OrchestrationV2TurnItem = Schema.Union([
     output: Schema.optional(Schema.String),
     /** Set on the wire when output was withheld; fetch it with getTurnItem. */
     outputOmitted: Schema.optional(Schema.Boolean),
+    /** UTF-8 size of the withheld output, so clients can weigh it without fetching it. */
+    outputBytes: Schema.optional(NonNegativeInt),
     outputIndicatesFailure: Schema.optional(Schema.Boolean),
     exitCode: Schema.optional(Schema.Int),
     /** Set when the command is a monitor, so background work lists it as a monitor. */
@@ -2249,6 +2251,8 @@ export const OrchestrationV2TurnItem = Schema.Union([
     output: Schema.optional(Schema.Unknown),
     /** Set on the wire when output was withheld; fetch it with getTurnItem. */
     outputOmitted: Schema.optional(Schema.Boolean),
+    /** UTF-8 size of the withheld output, so clients can weigh it without fetching it. */
+    outputBytes: Schema.optional(NonNegativeInt),
     /** Set on the wire when the withheld output holds a servable image (tool-output-image asset 0). */
     outputHasImage: Schema.optional(Schema.Boolean),
   }),
@@ -3019,6 +3023,8 @@ export const OrchestrationV2TurnItemJson = Schema.Union([
     output: Schema.optional(Schema.String),
     /** Set on the wire when output was withheld; fetch it with getTurnItem. */
     outputOmitted: Schema.optional(Schema.Boolean),
+    /** UTF-8 size of the withheld output, so clients can weigh it without fetching it. */
+    outputBytes: Schema.optional(NonNegativeInt),
     outputIndicatesFailure: Schema.optional(Schema.Boolean),
     exitCode: Schema.optional(Schema.Int),
     /** Set when the command is a monitor, so background work lists it as a monitor. */
@@ -3169,6 +3175,8 @@ export const OrchestrationV2TurnItemJson = Schema.Union([
     output: Schema.optional(Schema.Unknown),
     /** Set on the wire when output was withheld; fetch it with getTurnItem. */
     outputOmitted: Schema.optional(Schema.Boolean),
+    /** UTF-8 size of the withheld output, so clients can weigh it without fetching it. */
+    outputBytes: Schema.optional(NonNegativeInt),
     /** Set on the wire when the withheld output holds a servable image (tool-output-image asset 0). */
     outputHasImage: Schema.optional(Schema.Boolean),
   }),
