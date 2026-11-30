@@ -39,6 +39,7 @@ import * as DateTime from "effect/DateTime";
 import {
   ChevronRightIcon,
   CircleAlertIcon,
+  ArrowUpRightIcon,
   ExternalLinkIcon,
   XIcon,
   RotateCcwIcon,
@@ -49,6 +50,7 @@ import { observeResize } from "../../lib/observeResize";
 import { useThreadShell } from "../../state/entities";
 import {
   threadReadTargetId,
+  childThreadTargetId,
   threadReadTargetTitle,
   workEntryDisplayLabel,
   workEntryReadOutput,
@@ -83,6 +85,14 @@ import { inspectorHasDetail } from "./V2ItemInspector.logic";
 
 export function useThreadReadTarget(entry: TimelineWorkEntry, environmentId: EnvironmentId) {
   const rawThreadId = threadReadTargetId(entry);
+  const threadId = rawThreadId === null ? null : ThreadId.make(rawThreadId);
+  const shell = useThreadShell(threadId ? scopeThreadRef(environmentId, threadId) : null);
+  const title = threadReadTargetTitle(shell);
+  return threadId && title ? { threadId, title } : null;
+}
+
+function useChildThreadTarget(entry: TimelineWorkEntry, environmentId: EnvironmentId) {
+  const rawThreadId = childThreadTargetId(entry);
   const threadId = rawThreadId === null ? null : ThreadId.make(rawThreadId);
   const shell = useThreadShell(threadId ? scopeThreadRef(environmentId, threadId) : null);
   const title = threadReadTargetTitle(shell);
@@ -297,6 +307,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
   const { threadRef, onImageExpand, timestampFormat } = ctx;
   const { retryableWorkspacePreparationRunIds, onRetryWorkspacePreparation } = ctx;
   const threadTarget = useThreadReadTarget(workEntry, ctx.activeThreadEnvironmentId);
+  const childThread = useChildThreadTarget(workEntry, ctx.activeThreadEnvironmentId);
   const createdThread =
     workEntry.projectedItem?.item.type === "thread_created"
       ? workEntry.projectedItem.item
@@ -671,6 +682,21 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
             >
               <T>Open chat</T>
             </button>
+          ) : null}
+          {childThread && !createdThread ? (
+            <InlineButton
+              className="min-w-0 max-w-48 shrink"
+              aria-label={gt("Open {title}", { title: childThread.title })}
+              title={childThread.title}
+              onClick={(event) => {
+                event.stopPropagation();
+                ctx.onOpenThread(childThread.threadId);
+              }}
+              onKeyDown={stopRowToggle}
+            >
+              <span className="min-w-0 truncate">{childThread.title}</span>
+              <ArrowUpRightIcon aria-hidden className="size-3 shrink-0" />
+            </InlineButton>
           ) : null}
           {notifiedSubagentThreadId ? (
             <InlineButton

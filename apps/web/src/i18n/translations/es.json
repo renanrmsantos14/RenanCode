@@ -3599,7 +3599,7 @@
   "c0c3aa756405c1df": "Se restablece {time}",
   "15d35431acfaff37": "Aún no hay lectura semanal",
   "6df4c22a9ae17336": "Gestionar uso",
-  "83be831d782b2e47": "Uso de Claude: {summary}",
+  "a4a9ebf428fb8071": "Límites de uso: {summary}",
   "9f5056c4dd092f87": "Caché caducada",
   "e2a7846f343b46ea": "Caché caducada · relectura estimada {cost}",
   "859ba9e9d1c00dfa": "Este hilo tiene unos {tokens} tokens y su caché de prompt caducó, así que al enviar se vuelve a leer todo el historial a precio completo. El coste es una estimación.",

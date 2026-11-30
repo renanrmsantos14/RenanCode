@@ -3599,7 +3599,7 @@
   "c0c3aa756405c1df": "Resets {time}",
   "15d35431acfaff37": "No weekly reading yet",
   "6df4c22a9ae17336": "Manage usage",
-  "83be831d782b2e47": "Claude usage: {summary}",
+  "a4a9ebf428fb8071": "Usage limits: {summary}",
   "9f5056c4dd092f87": "Cache expired",
   "e2a7846f343b46ea": "Cache expired · estimated re-read {cost}",
   "859ba9e9d1c00dfa": "This thread has about {tokens} tokens and its prompt cache expired, so sending re-reads the whole history at full price. The cost is an estimate.",

@@ -20,6 +20,7 @@ import {
   withUsageLimitsCommands,
   collectLimitAccounts,
   limitAccountsBesideClaude,
+  tightestLimitWindow,
   collectExternalUsageLinks,
   collectLimitPools,
   elapsedShare,
@@ -2288,6 +2289,13 @@ describe("Claude account summary", () => {
     expect(claudeVerdictText({ used: 14, goal: null, over: false })).toBe(null);
     expect(claudeUsageValueText({ used: 14, goal: 100 })).toBe("14 / 100");
     expect(claudeUsageValueText({ used: 14, goal: null })).toBe("14%");
+  });
+
+  it("sums up another provider by its tightest window", () => {
+    const session = { ...usageWindow("primary", "Session", 12), kind: "session" as const };
+    const weekly = usageWindow("secondary", "Weekly", 48.4);
+    expect(tightestLimitWindow([session, weekly])).toEqual({ window: weekly, used: 48 });
+    expect(tightestLimitWindow([])).toBe(null);
   });
 
   it("hides a model window with no use", () => {

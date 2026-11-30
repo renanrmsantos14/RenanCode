@@ -3599,7 +3599,7 @@
   "c0c3aa756405c1df": "Reset o {time}",
   "15d35431acfaff37": "Brak jeszcze odczytu tygodniowego",
   "6df4c22a9ae17336": "Zarządzaj użyciem",
-  "83be831d782b2e47": "Użycie Claude: {summary}",
+  "a4a9ebf428fb8071": "Limity użycia: {summary}",
   "9f5056c4dd092f87": "Cache wygasł",
   "e2a7846f343b46ea": "Cache wygasł · szacowany koszt ponownego odczytu {cost}",
   "859ba9e9d1c00dfa": "Ten wątek ma około {tokens} tokenów, a jego cache promptu wygasł, więc wysłanie spowoduje ponowny odczyt całej historii po pełnej cenie. Koszt jest szacunkowy.",
