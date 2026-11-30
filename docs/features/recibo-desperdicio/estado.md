@@ -3,7 +3,7 @@
 - Nível: 1 (um comportamento novo sob a resposta; sem banco, flow ou plugin; toca contrato de wire e settings)
 - Etapa: 4 de 4 Entregar (PR em rascunho)
 - Próximo passo: QA do Renan no app real (turno com Opus lendo o mesmo arquivo 3 vezes) · com você
-- Branch e PR: t3/recibo-desperdicio-tokens · ainda não
+- Branch e PR: t3/recibo-desperdicio-tokens · #234 (rascunho)
 - Protótipo: sem protótipo (linha recolhível no padrão da meta da resposta)
 - Go: dispensado no nível 1; trabalho autônomo pedido pelo orquestrador em 30/11/2026 01:00 (Renan dormindo)
 - PROD: não se aplica (fork; PR só em rascunho)
