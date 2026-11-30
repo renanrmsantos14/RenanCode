@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  matchHtmlVariantOption,
   findHtmlVariantChoice,
   htmlRenderFileName,
   htmlVariantChoiceTag,
@@ -351,5 +352,31 @@ describe("readHtmlRenderContentWidth", () => {
     expect(readHtmlRenderContentHeight(message({ height: 300, width: 440 }))).toBe(300);
     expect(readHtmlRenderContentWidth(message({ height: 300 }))).toBe(undefined);
     expect(readHtmlRenderContentWidth(message({ height: 300, width: "440" }))).toBe(undefined);
+  });
+});
+
+describe("matchHtmlVariantOption", () => {
+  const options = [
+    { label: "A Pendência numa linha (Recomendado)" },
+    { label: "B Pendentes primeiro" },
+    { label: "C Ícones de checklist" },
+  ];
+
+  it("matches the option that names the variant's letter", () => {
+    expect(matchHtmlVariantOption(options, 0, "Pendência numa linha só")).toBe(0);
+    expect(matchHtmlVariantOption([{ label: "Opção B" }, { label: "Opção A" }], 0, "x")).toBe(1);
+  });
+
+  it("falls back to the label, ignoring accents and the recommended mark", () => {
+    const unlettered = [{ label: "Pendentes primeiro" }, { label: "Icones de checklist" }];
+    expect(matchHtmlVariantOption(unlettered, 2, "Ícones de checklist")).toBe(1);
+  });
+
+  it("does not guess when nothing or several options match", () => {
+    expect(matchHtmlVariantOption([{ label: "Sim" }, { label: "Não" }], 0, "Compacto")).toBe(-1);
+    expect(matchHtmlVariantOption([{ label: "Ana" }, { label: "a nova" }], 0, "Outra")).toBe(-1);
+    expect(
+      matchHtmlVariantOption([{ label: "Card" }, { label: "Card compacto" }], 3, "Card"),
+    ).toBe(-1);
   });
 });

@@ -162,6 +162,13 @@ export function readHtmlVariantReferences(
   return variants.length === value.length ? variants : undefined;
 }
 
+/** A picked variant: its position, its label and the localized sentence the composer gets. */
+export interface HtmlVariantChoice {
+  readonly index: number;
+  readonly label: string;
+  readonly text: string;
+}
+
 export const htmlVariantLetter = (index: number) => String.fromCharCode(65 + index);
 
 export const htmlVariantFollowUpText = (index: number, label: string) =>
@@ -170,6 +177,45 @@ export const htmlVariantFollowUpText = (index: number, label: string) =>
 /** `B (label): ` — the part every localized choice prefix ends with, so history can recognize it. */
 export const htmlVariantChoiceTag = (index: number, label: string) =>
   `${htmlVariantLetter(index)} (${label}): `;
+
+const OPTION_PREFIX = /^\s*(?:op[çc][ãa]o|opci[óo]n|option|variante?|vers[ãa]o|versi[óo]n|version)\s+(?=[A-Z])/iu;
+const OPTION_LETTER = /^\s*([A-Z])(?=$|[\s).:·—–-])/u;
+const optionLetter = (label: string) => OPTION_LETTER.exec(label.replace(OPTION_PREFIX, ""))?.[1];
+const withoutOptionLetter = (label: string) =>
+  label.replace(OPTION_PREFIX, "").replace(OPTION_LETTER, "");
+const normalizeOptionText = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/\((?:recomendad[oa]|recommended)\)/giu, "")
+    .toLowerCase()
+    .replace(/\s+/gu, " ")
+    .trim();
+
+/**
+ * Which question option names this variant: its letter ("A", "Option A") first, else its label.
+ * Returns -1 unless exactly one option matches, so an unclear question is never answered for the user.
+ */
+export function matchHtmlVariantOption(
+  options: ReadonlyArray<{ readonly label: string }>,
+  index: number,
+  label: string,
+): number {
+  const letter = htmlVariantLetter(index);
+  const unique = (matches: ReadonlyArray<number>) => (matches.length === 1 ? matches[0]! : -1);
+  const byLetter = unique(
+    options.flatMap((option, at) => (optionLetter(option.label) === letter ? [at] : [])),
+  );
+  if (byLetter !== -1) return byLetter;
+  const wanted = normalizeOptionText(label);
+  if (wanted === "") return -1;
+  return unique(
+    options.flatMap((option, at) => {
+      const text = normalizeOptionText(withoutOptionLetter(option.label));
+      return text !== "" && (text.includes(wanted) || wanted.includes(text)) ? [at] : [];
+    }),
+  );
+}
 
 const CHOICE_PREFIX_MAX_LENGTH = 40;
 // Up to four words before the tag ("Escolhi", "Continue with variant"), so a mention mid-sentence is not a choice.

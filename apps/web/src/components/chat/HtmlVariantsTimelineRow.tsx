@@ -3,6 +3,7 @@ import {
   htmlVariantChoiceTag,
   htmlVariantLetter,
   htmlVariantsFrameHeight,
+  type HtmlVariantChoice,
   type HtmlVariantReference,
 } from "@t3tools/shared/htmlRender";
 import { RadioGroup } from "@base-ui/react/radio-group";
@@ -27,7 +28,7 @@ export function HtmlVariantsGrid(props: {
     index: number,
     minHeight: number,
   ) => ReactNode;
-  readonly onFollow?: ((text: string) => boolean) | undefined;
+  readonly onFollow?: ((choice: HtmlVariantChoice) => boolean) | undefined;
   /** Opens one option in the live viewer; unset, the cell has no open button. */
   readonly onOpen?: ((index: number) => void) | undefined;
 }) {
@@ -125,7 +126,11 @@ export function HtmlVariantsGrid(props: {
             onClick={() => {
               if (chosen === null || chosenVariant === undefined) return;
               const tag = htmlVariantChoiceTag(chosen, chosenVariant.label).trimEnd();
-              props.onFollow?.(`${gt("I chose {choice}", { choice: tag })} `);
+              props.onFollow?.({
+                index: chosen,
+                label: chosenVariant.label,
+                text: `${gt("I chose {choice}", { choice: tag })} `,
+              });
             }}
           >
             {chosen === null

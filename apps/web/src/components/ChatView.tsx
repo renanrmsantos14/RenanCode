@@ -475,7 +475,11 @@ const ACTIVE_RUN_STATUSES: ReadonlySet<string> = new Set([
 const EMPTY_PROVIDER_MODELS: ServerProvider["models"] = [];
 const EMPTY_USAGE_LIMIT_SOURCES: UsageLimitSourceSnapshots = [];
 import type { CodexArtifactTemplate } from "@t3tools/shared/codexArtifactTemplates";
-import { htmlRenderFileName, type HtmlRenderReference } from "@t3tools/shared/htmlRender";
+import {
+  htmlRenderFileName,
+  type HtmlRenderReference,
+  type HtmlVariantChoice,
+} from "@t3tools/shared/htmlRender";
 
 const EMPTY_FEEDBACK_SUBMISSIONS: ReadonlyArray<CodexFeedbackSubmission> = [];
 const EMPTY_PROVIDER_SKILLS: ServerProvider["skills"] = [];
@@ -748,9 +752,13 @@ export default function ChatView(props: ChatViewProps) {
     return inserted;
   };
   const citeAssistantTextStable = useStableCallback(citeAssistantText);
-  const followHtmlVariant = (text: string) => {
+  const followHtmlVariant = (choice: HtmlVariantChoice) => {
+    if (onChooseHtmlVariant(choice.index, choice.label)) return true;
     const composer = composerRef.current;
-    const inserted = composer?.insertTextAtEnd(text, { ensureLeadingBoundary: true }) ?? false;
+    // The viewer and the timeline both have a Choose button; picking twice keeps one sentence.
+    const already = promptRef.current.trimEnd().endsWith(choice.text.trimEnd());
+    const inserted =
+      already || (composer?.insertTextAtEnd(choice.text, { ensureLeadingBoundary: true }) ?? false);
     if (inserted) {
       composer?.focusAtEnd();
     } else {
@@ -1628,6 +1636,7 @@ export default function ChatView(props: ChatViewProps) {
     onAdvanceActivePendingUserInput,
     onAdvanceActivePendingUserInputStable,
     onPreviousActivePendingUserInputQuestion: onPreviousActivePendingUserInputQuestionStable,
+    onChooseHtmlVariant,
   } = usePendingThreadRequests({
     environmentId,
     activeThreadId,
