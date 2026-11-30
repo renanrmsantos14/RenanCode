@@ -178,6 +178,7 @@ import {
 } from "@t3tools/shared/composerContextReferences";
 import {
   shouldUseCompactComposerPrimaryActions,
+  shouldUseCompactComposerUsage,
   shouldUseCompactComposerFooter,
 } from "../composerFooterLayout";
 import {
@@ -1233,6 +1234,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const [isDragOverComposer, setIsDragOverComposer] = useState(false);
   const [isComposerFooterCompact, setIsComposerFooterCompact] = useState(false);
   const [isComposerPrimaryActionsCompact, setIsComposerPrimaryActionsCompact] = useState(false);
+  const [isComposerUsageCompact, setIsComposerUsageCompact] = useState(false);
   const [isComposerModelPickerOpen, setIsComposerModelPickerOpen] = useState(false);
   const isMobileViewport = useMediaQuery("max-sm");
   const isSoftwareKeyboardOpen = useSoftwareKeyboardOpen();
@@ -1791,6 +1793,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         shouldUseCompactComposerFooter(composerFormWidth, options) &&
           shouldUseCompactComposerPrimaryActions(composerFormWidth, options),
       );
+      setIsComposerUsageCompact(shouldUseCompactComposerUsage(composerFormWidth, options));
     };
 
     measureCompactLayouts();
@@ -2196,6 +2199,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     ownerKey: composerDraftTargetKey,
     enabled:
       settings.voiceTranscription.apiKey !== "" &&
+      !speechInput.available &&
       !isLiteralPendingAnswer &&
       readEnvironmentScope(environmentId, AuthOrchestrationOperateScope),
     prompt,
@@ -4411,7 +4415,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   <ComposerFooterPrimaryActions
                     environmentId={environmentId}
                     usageDetail={usageDetail}
-                    usageCompact={isComposerFooterCompact || isComposerPrimaryActionsCompact}
+                    usageCompact={isComposerUsageCompact}
                     // Stop state belongs to one thread; the composer stays mounted across threads.
                     key={`${environmentId}:${activeThreadId ?? "new"}`}
                     compact={isComposerPrimaryActionsCompact}

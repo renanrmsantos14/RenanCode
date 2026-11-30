@@ -48,7 +48,12 @@ import {
   type TimelineEntry,
   type WorkLogEntry,
 } from "../../session-logic";
-import { type ChatMessage, type ProposedPlan, type TurnDiffSummary } from "../../types";
+import {
+  type ChatMessage,
+  type ProposedPlan,
+  type ThreadShell,
+  type TurnDiffSummary,
+} from "../../types";
 import {
   idleCompactionOf,
   isCompactionCommandMessage,
@@ -243,6 +248,29 @@ export function workEntryDisplayLabel(
   }
   const heading = normalizeCompactToolLabel(entry.toolTitle || entry.label);
   return `${heading.charAt(0).toUpperCase()}${heading.slice(1)}`;
+}
+
+/** The thread a launch, send or wait call acted on, so the row can link to the worker. */
+export function childThreadTargetId(entry: Pick<WorkLogEntry, "structuredPayload">) {
+  const item = entry.structuredPayload;
+  if (item?.type !== "dynamic_tool") return null;
+  const action = resolveT3McpToolDefinition(item.toolName)?.summaryAction;
+  const source =
+    action === "thread-create"
+      ? item.output
+      : action === "thread-send" || action === "thread-wait"
+        ? item.input
+        : null;
+  const threadId =
+    source !== null && typeof source === "object" && "threadId" in source ? source.threadId : null;
+  return typeof threadId === "string" && threadId.trim().length > 0 ? threadId.trim() : null;
+}
+
+export function threadReadTargetTitle(
+  shell: Pick<ThreadShell, "title" | "archivedAt" | "deletedAt"> | null,
+) {
+  if (!shell || shell.archivedAt !== null || shell.deletedAt !== null) return null;
+  return shell.title.trim() || null;
 }
 
 export function workEntryReadOutput(

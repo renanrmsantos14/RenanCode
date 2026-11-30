@@ -17,6 +17,7 @@ import {
   deriveTimelineEntriesFromVisibleTurnItemsWithState,
   workEntryDisplayIndicatesToolFailure,
   type TimelineEntry,
+  type WorkLogEntry,
 } from "../../session-logic";
 import {
   makeStreamingTimelineFixture,
@@ -28,6 +29,7 @@ import { KEEP_WARM_PING_TEXT } from "@t3tools/shared/promptCache";
 import { describe, expect, it } from "vite-plus/test";
 import { MessageId, RunId } from "@t3tools/contracts";
 import {
+  childThreadTargetId,
   computeStableMessagesTimelineRows,
   deriveMessagesTimelineRows,
   timelineTurnFoldRunIdsByEntryId,
@@ -5371,6 +5373,30 @@ describe("isTimelineMinimapTurnVisible", () => {
     expect(isTimelineMinimapTurnVisible(500, undefined, 200, 210)).toBe(false);
     expect(isTimelineMinimapTurnVisible(10, 500, 500, 510)).toBe(false);
     expect(isTimelineMinimapTurnVisible(10, 500, null, null)).toBe(false);
+  });
+});
+
+describe("childThreadTargetId", () => {
+  const call = (toolName: string, input: unknown, output: unknown) =>
+    ({
+      structuredPayload: { type: "dynamic_tool", toolName, input, output },
+    }) as unknown as Pick<WorkLogEntry, "structuredPayload">;
+
+  it("links the worker a launch, send or wait call acted on", () => {
+    expect(childThreadTargetId(call("t3-code.t3_thread_launch", {}, { threadId: "child-1" }))).toBe(
+      "child-1",
+    );
+    expect(childThreadTargetId(call("t3-code.t3_thread_send", { threadId: "child-2" }, {}))).toBe(
+      "child-2",
+    );
+    expect(childThreadTargetId(call("t3-code.t3_thread_wait", { threadId: "child-3" }, null))).toBe(
+      "child-3",
+    );
+  });
+
+  it("ignores reads and calls without a thread", () => {
+    expect(childThreadTargetId(call("t3-code.t3_thread_read", { threadId: "x" }, {}))).toBe(null);
+    expect(childThreadTargetId(call("t3-code.t3_thread_launch", {}, { error: "nope" }))).toBe(null);
   });
 });
 

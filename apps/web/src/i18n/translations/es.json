@@ -13203,7 +13203,6 @@
   "f7adc227aaaf81ed": "Abrir",
   "4ed1dc40a9fb1b93": "Se restablece {time} · en {duration}",
   "15d35431acfaff37": "Aún no hay lectura semanal",
-  "83be831d782b2e47": "Uso de Claude: {summary}",
   "9f5056c4dd092f87": "Caché caducada",
   "e2a7846f343b46ea": "Caché caducada · relectura estimada {cost}",
   "859ba9e9d1c00dfa": "Este hilo tiene unos {tokens} tokens y su caché de prompt caducó, así que al enviar se vuelve a leer todo el historial a precio completo. El coste es una estimación.",
@@ -13848,5 +13847,6 @@
   "f47533fed3606ffb": "Terminar dictado",
   "519bab23da8d4d9b": "Descartar",
   "e3403752d00d96e7": "Dictar",
-  "df24020f2d195d1c": "Falló la grabación del micrófono."
+  "df24020f2d195d1c": "Falló la grabación del micrófono.",
+  "a4a9ebf428fb8071": "Límites de uso: {summary}"
 }

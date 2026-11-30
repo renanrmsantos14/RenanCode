@@ -13207,7 +13207,6 @@
   "f7adc227aaaf81ed": "Ouvrir",
   "4ed1dc40a9fb1b93": "Réinitialisation {time} · dans {duration}",
   "15d35431acfaff37": "Pas encore de relevé hebdomadaire",
-  "83be831d782b2e47": "Utilisation de Claude : {summary}",
   "9f5056c4dd092f87": "Cache expiré",
   "e2a7846f343b46ea": "Cache expiré · relecture estimée {cost}",
   "859ba9e9d1c00dfa": "Ce fil compte environ {tokens} tokens et son cache de prompt a expiré : l’envoi relit donc tout l’historique au prix fort. Le coût est une estimation.",
@@ -13853,5 +13852,6 @@
   "f47533fed3606ffb": "Terminer la dictée",
   "519bab23da8d4d9b": "Ignorer",
   "e3403752d00d96e7": "Dicter",
-  "df24020f2d195d1c": "L’enregistrement du micro a échoué."
+  "df24020f2d195d1c": "L’enregistrement du micro a échoué.",
+  "a4a9ebf428fb8071": "Limites d’utilisation : {summary}"
 }

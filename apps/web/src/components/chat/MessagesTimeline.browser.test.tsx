@@ -2195,6 +2195,38 @@ describe("MessagesTimeline automation prompts", () => {
   });
 });
 
+describe("MessagesTimeline child thread link", () => {
+  it("opens the thread a send call reached beside this one", async () => {
+    setup();
+    const childThreadId = ThreadId.make("child-worker");
+    const shell = Atom.make({ title: "Child worker", archivedAt: null, deletedAt: null });
+    const missing = Atom.make(null);
+    using _threadShell = vi
+      .spyOn(environmentThreadShells, "threadShellAtom")
+      .mockImplementation((ref) => (ref.threadId === childThreadId ? shell : missing) as never);
+    const onOpenThread = vi.fn();
+    await using screen = await renderTimeline(
+      [
+        work("send-child", {
+          label: "Sent to a T3 thread",
+          tone: "tool",
+          itemType: "dynamic_tool",
+          toolLifecycleStatus: "completed",
+          structuredPayload: {
+            type: "dynamic_tool",
+            toolName: "t3-code.t3_thread_send",
+            input: { threadId: childThreadId },
+            output: {},
+          },
+        }),
+      ],
+      { onOpenThread },
+    );
+    await click(screen.button("Open Child worker"));
+    expect(onOpenThread).toHaveBeenCalledExactlyOnceWith(childThreadId, undefined, "primary");
+  });
+});
+
 const SENDER_THREAD_ID = ThreadId.make("thread-sender");
 const AGENT_MESSAGE = "Review finished\n\nThe migration drops the index before backfilling it.";
 

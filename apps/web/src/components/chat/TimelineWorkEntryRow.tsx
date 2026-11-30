@@ -9,7 +9,7 @@ import {
 import {
   ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
   type EnvironmentId,
-  type ThreadId,
+  ThreadId,
 } from "@t3tools/contracts";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { useSyncLayout } from "@legendapp/list/react";
@@ -43,10 +43,12 @@ import * as DateTime from "effect/DateTime";
 import {
   ChevronRightIcon,
   CircleAlertIcon,
+  ArrowUpRightIcon,
   ExternalLinkIcon,
   XIcon,
   RotateCcwIcon,
 } from "lucide-react";
+import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
 import { Button, InlineButton } from "../ui/button";
 import { useAssetUrls } from "../../assets/assetUrls";
 import { observeResize } from "../../lib/observeResize";
@@ -57,7 +59,12 @@ import { environmentPresentations } from "../../state/presentation";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { useEnvironmentQuerySelector } from "../../state/query";
-import { workEntryDisplayLabel, workEntryReadOutput } from "./MessagesTimeline.logic";
+import {
+  childThreadTargetId,
+  threadReadTargetTitle,
+  workEntryDisplayLabel,
+  workEntryReadOutput,
+} from "./MessagesTimeline.logic";
 import { cn } from "~/lib/utils";
 import type { MessageResolver } from "~/i18n/messages";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
@@ -131,6 +138,14 @@ export function useThreadReadTarget(
     useLinkedRoute: remote && connectionPhase === null,
     checkLinkedRoute: remote && !connected,
   };
+}
+
+function useChildThreadTarget(entry: TimelineWorkEntry, environmentId: EnvironmentId) {
+  const rawThreadId = childThreadTargetId(entry);
+  const threadId = rawThreadId === null ? null : ThreadId.make(rawThreadId);
+  const shell = useThreadShell(threadId ? scopeThreadRef(environmentId, threadId) : null);
+  const title = threadReadTargetTitle(shell);
+  return threadId && title ? { threadId, title } : null;
 }
 
 const THREAD_READ_STATUSES = ["inProgress", "completed", "failed", "declined", "stopped"] as const;
@@ -359,6 +374,11 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
     ctx.activeThreadEnvironmentId,
     ctx.threadRef !== null,
   );
+  const childThread = useChildThreadTarget(workEntry, ctx.activeThreadEnvironmentId);
+  const sideThreadTrigger = useSideThreadTrigger();
+  const childThreadTrigger = childThread
+    ? sideThreadTrigger((intent) => ctx.onOpenThread(childThread.threadId, undefined, intent))
+    : {};
   const createdThread =
     workEntry.projectedItem?.item.type === "thread_created"
       ? workEntry.projectedItem.item
@@ -732,6 +752,25 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
             >
               <T>Open chat</T>
             </button>
+          ) : null}
+          {childThread && !createdThread ? (
+            <InlineButton
+              className="min-w-0 max-w-48 shrink"
+              aria-label={gt("Open {title}", { title: childThread.title })}
+              title={childThread.title}
+              {...childThreadTrigger}
+              onClick={(event) => {
+                event.stopPropagation();
+                childThreadTrigger.onClick?.(event);
+              }}
+              onKeyDown={(event) => {
+                stopRowToggle(event);
+                childThreadTrigger.onKeyDown?.(event);
+              }}
+            >
+              <span className="min-w-0 truncate">{childThread.title}</span>
+              <ArrowUpRightIcon aria-hidden className="size-3 shrink-0" />
+            </InlineButton>
           ) : null}
           {notifiedSubagentThreadId ? (
             <InlineButton

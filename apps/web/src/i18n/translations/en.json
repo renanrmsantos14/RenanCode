@@ -13215,7 +13215,6 @@
   "f7adc227aaaf81ed": "Open",
   "4ed1dc40a9fb1b93": "Resets {time} · in {duration}",
   "15d35431acfaff37": "No weekly reading yet",
-  "83be831d782b2e47": "Claude usage: {summary}",
   "9f5056c4dd092f87": "Cache expired",
   "e2a7846f343b46ea": "Cache expired · estimated re-read {cost}",
   "859ba9e9d1c00dfa": "This thread has about {tokens} tokens and its prompt cache expired, so sending re-reads the whole history at full price. The cost is an estimate.",
@@ -13861,5 +13860,6 @@
   "f47533fed3606ffb": "Finish dictation",
   "519bab23da8d4d9b": "Dismiss",
   "e3403752d00d96e7": "Dictate",
-  "df24020f2d195d1c": "Microphone recording failed."
+  "df24020f2d195d1c": "Microphone recording failed.",
+  "a4a9ebf428fb8071": "Usage limits: {summary}"
 }

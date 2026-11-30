@@ -13215,7 +13215,6 @@
   "f7adc227aaaf81ed": "Otwórz",
   "4ed1dc40a9fb1b93": "Reset {time} · za {duration}",
   "15d35431acfaff37": "Brak jeszcze odczytu tygodniowego",
-  "83be831d782b2e47": "Użycie Claude: {summary}",
   "9f5056c4dd092f87": "Cache wygasł",
   "e2a7846f343b46ea": "Cache wygasł · szacowany koszt ponownego odczytu {cost}",
   "859ba9e9d1c00dfa": "Ten wątek ma około {tokens} tokenów, a jego cache promptu wygasł, więc wysłanie spowoduje ponowny odczyt całej historii po pełnej cenie. Koszt jest szacunkowy.",
@@ -13861,5 +13860,6 @@
   "f47533fed3606ffb": "Zakończ dyktowanie",
   "519bab23da8d4d9b": "Zamknij",
   "e3403752d00d96e7": "Dyktuj",
-  "df24020f2d195d1c": "Nagrywanie z mikrofonu nie powiodło się."
+  "df24020f2d195d1c": "Nagrywanie z mikrofonu nie powiodło się.",
+  "a4a9ebf428fb8071": "Limity użycia: {summary}"
 }

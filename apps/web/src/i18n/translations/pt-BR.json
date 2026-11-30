@@ -13206,7 +13206,6 @@
   "f7adc227aaaf81ed": "Abrir",
   "4ed1dc40a9fb1b93": "Reinicia {time} · em {duration}",
   "15d35431acfaff37": "Ainda sem leitura semanal",
-  "83be831d782b2e47": "Uso do Claude: {summary}",
   "9f5056c4dd092f87": "Cache expirado",
   "e2a7846f343b46ea": "Cache expirado · releitura estimada {cost}",
   "859ba9e9d1c00dfa": "Esta thread tem cerca de {tokens} tokens e o cache do prompt expirou, então enviar relê todo o histórico pelo preço cheio. O custo é uma estimativa.",
@@ -13852,5 +13851,6 @@
   "f47533fed3606ffb": "Concluir ditado",
   "519bab23da8d4d9b": "Descartar",
   "e3403752d00d96e7": "Ditar",
-  "df24020f2d195d1c": "A gravação do microfone falhou."
+  "df24020f2d195d1c": "A gravação do microfone falhou.",
+  "a4a9ebf428fb8071": "Limites de uso: {summary}"
 }

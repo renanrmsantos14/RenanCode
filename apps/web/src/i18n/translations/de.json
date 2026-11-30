@@ -13207,7 +13207,6 @@
   "f7adc227aaaf81ed": "Öffnen",
   "4ed1dc40a9fb1b93": "Wird {time} zurückgesetzt · in {duration}",
   "15d35431acfaff37": "Noch kein Wochenwert",
-  "83be831d782b2e47": "Claude-Nutzung: {summary}",
   "9f5056c4dd092f87": "Cache abgelaufen",
   "e2a7846f343b46ea": "Cache abgelaufen · geschätztes erneutes Lesen {cost}",
   "859ba9e9d1c00dfa": "Dieser Thread hat etwa {tokens} Tokens und sein Prompt-Cache ist abgelaufen. Beim Senden wird daher der gesamte Verlauf zum vollen Preis neu gelesen. Die Kosten sind eine Schätzung.",
@@ -13852,5 +13851,6 @@
   "f47533fed3606ffb": "Diktat beenden",
   "519bab23da8d4d9b": "Verwerfen",
   "e3403752d00d96e7": "Diktieren",
-  "df24020f2d195d1c": "Mikrofonaufnahme fehlgeschlagen."
+  "df24020f2d195d1c": "Mikrofonaufnahme fehlgeschlagen.",
+  "a4a9ebf428fb8071": "Nutzungslimits: {summary}"
 }

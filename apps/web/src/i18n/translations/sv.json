@@ -13215,7 +13215,6 @@
   "f7adc227aaaf81ed": "Öppna",
   "4ed1dc40a9fb1b93": "Återställs {time} · om {duration}",
   "15d35431acfaff37": "Ingen veckoavläsning än",
-  "83be831d782b2e47": "Claude-användning: {summary}",
   "9f5056c4dd092f87": "Cachen har gått ut",
   "e2a7846f343b46ea": "Cachen har gått ut · uppskattad omläsning {cost}",
   "859ba9e9d1c00dfa": "Den här tråden har cirka {tokens} tokens och dess prompt-cache har gått ut, så när du skickar läses hela historiken om till fullt pris. Kostnaden är en uppskattning.",
@@ -13860,5 +13859,6 @@
   "f47533fed3606ffb": "Avsluta diktering",
   "519bab23da8d4d9b": "Stäng",
   "e3403752d00d96e7": "Diktera",
-  "df24020f2d195d1c": "Mikrofoninspelningen misslyckades."
+  "df24020f2d195d1c": "Mikrofoninspelningen misslyckades.",
+  "a4a9ebf428fb8071": "Användningsgränser: {summary}"
 }

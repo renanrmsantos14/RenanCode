@@ -1332,6 +1332,18 @@ export function claudeWeeklyReading(
   return { used, goal: account.goal, over: account.goal !== null && used > account.goal };
 }
 
+/** The window closest to running out, so one number in the composer stands for the whole account. */
+export function tightestLimitWindow(
+  windows: readonly ServerProviderUsageWindow[],
+): { readonly window: ServerProviderUsageWindow; readonly used: number } | null {
+  let tightest: { readonly window: ServerProviderUsageWindow; readonly used: number } | null = null;
+  for (const window of windows) {
+    const used = usedPercent(window);
+    if (!tightest || used > tightest.used) tightest = { window, used };
+  }
+  return tightest;
+}
+
 /** "Used 36% · today's goal 60%" for the account's weekly window; model windows have no goal. */
 export function claudeGoalSummary(
   window: ServerProviderUsageWindow,
@@ -1476,6 +1488,14 @@ export function formatGoalZoneInstant(
   if (day === dayFormat.format(now)) return `today ${time}`;
   if (day === dayFormat.format(now + DAY)) return `tomorrow ${time}`;
   return `${weekdayFormat.format(ms)} ${time}`;
+}
+
+/** Driver plus display name, never the e-mail: it labels a meter visible over the shoulder. */
+export function limitMeterLabel(account: LimitAccount, driverLabel: string): string {
+  const name = account.displayName?.trim();
+  return name && name.toLowerCase() !== driverLabel.toLowerCase()
+    ? `${driverLabel} · ${name}`
+    : driverLabel;
 }
 
 /** The account owner's name or email when it differs from the driver label (case-insensitive). */
