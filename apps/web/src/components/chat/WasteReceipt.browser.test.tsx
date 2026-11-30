@@ -20,6 +20,15 @@ vi.mock(import("../../state/entities"), async (original) => ({
   ...(await original()),
   readRunWasteInput: (() => runWaste.value) as never,
 }));
+// The real hook subscribes to the environment connection, which retries discovery forever here.
+vi.mock(import("~/hooks/useSettings"), async (original) => {
+  const { DEFAULT_UNIFIED_SETTINGS } = await import("@t3tools/contracts");
+  return {
+    ...(await original()),
+    useEnvironmentSettings: ((_environmentId: unknown, selector: (settings: unknown) => unknown) =>
+      selector(DEFAULT_UNIFIED_SETTINGS)) as never,
+  };
+});
 
 import { WasteReceipt } from "./WasteReceipt";
 
