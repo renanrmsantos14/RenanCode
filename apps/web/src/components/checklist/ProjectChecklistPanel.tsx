@@ -50,7 +50,7 @@ import { Checkbox } from "~/components/ui/checkbox";
 import { Input } from "~/components/ui/input";
 import { Toggle } from "~/components/ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
-import { WorkDueDatePicker } from "~/components/work/WorkDueDatePicker";
+import { ChecklistDueDatePicker } from "./ChecklistDueDatePicker";
 import { useNowMinute } from "~/hooks/useNowMinute";
 import { cn } from "~/lib/utils";
 import { projectChecklistEnvironment } from "~/state/projectChecklist";
@@ -251,7 +251,7 @@ function ChecklistRow(props: {
           )}
         </div>
         <div className={cn("flex shrink-0", item.dueDate === null && REVEAL_ON_HOVER)}>
-          <WorkDueDatePicker
+          <ChecklistDueDatePicker
             size="xs"
             value={item.dueDate}
             overdue={overdue}

@@ -119,6 +119,7 @@ export const OrchestrationEffectRequestV2 = Schema.Union([
   Schema.Struct({
     type: Schema.Literal("scheduled-tasks.cleanup"),
   }),
+  // Legacy effect from the removed Work module; rows may still sit in users' outboxes.
   Schema.Struct({
     type: Schema.Literal("work-modules.cleanup"),
   }),

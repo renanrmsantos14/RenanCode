@@ -96,12 +96,6 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.projectChecklistUpsert]: AuthOrchestrationOperateScope,
   [WS_METHODS.projectChecklistMove]: AuthOrchestrationOperateScope,
   [WS_METHODS.projectChecklistDelete]: AuthOrchestrationOperateScope,
-  [WS_METHODS.workModulesUpsert]: AuthOrchestrationOperateScope,
-  [WS_METHODS.workModulesMove]: AuthOrchestrationOperateScope,
-  [WS_METHODS.workModulesDelete]: AuthOrchestrationOperateScope,
-  [WS_METHODS.workModulesLinkThread]: AuthOrchestrationOperateScope,
-  [WS_METHODS.workModulesUnlinkThread]: AuthOrchestrationOperateScope,
-  [WS_METHODS.workModulesConfirmSuggestion]: AuthOrchestrationOperateScope,
   [ORCHESTRATION_V2_WS_METHODS.stopWorkflow]: AuthOrchestrationOperateScope,
   // An answer, a resume and a cancel each decide what a run's agents do next.
   [WS_METHODS.workflowsAnswer]: AuthOrchestrationOperateScope,

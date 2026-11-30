@@ -3,7 +3,6 @@ import {
   ArrowRightIcon,
   ChartNoAxesColumnIcon,
   InboxIcon,
-  ListTreeIcon,
   SettingsIcon,
 } from "lucide-react";
 import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
@@ -331,11 +330,6 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
     void navigate({ to: "/decisoes" });
   };
 
-  const handleWorkClick = () => {
-    closeMobileSidebar();
-    void navigate({ to: "/work" });
-  };
-
   const handleBackClick = () => {
     closeMobileSidebar();
     void navigateToMainApp();
@@ -367,11 +361,6 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
               onClick={handlePullRequestsClick}
             />
           ) : null}
-          <SidebarUtilityItem
-            icon={<ListTreeIcon />}
-            label={gt("Work", { $context: "sidebar link to the work modules board" })}
-            onClick={handleWorkClick}
-          />
           {issuesSupported ? (
             <SidebarUtilityItem
               icon={<IssueGlyph.issue />}

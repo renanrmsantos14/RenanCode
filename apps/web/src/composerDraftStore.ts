@@ -30,7 +30,6 @@ import {
   type ScopedThreadRef,
   ThreadId,
   SnapShotSource,
-  WorkModuleId,
 } from "@t3tools/contracts";
 import {
   parseScopedProjectKey,
@@ -418,7 +417,6 @@ const PersistedDraftThreadState = Schema.Struct({
   worktreePath: Schema.NullOr(Schema.String),
   envMode: DraftThreadEnvModeSchema,
   startFromOrigin: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  workModuleId: Schema.optionalKey(Schema.String),
   workspaceExplicit: Schema.optionalKey(Schema.Boolean),
   checkoutPullRequest: Schema.optionalKey(
     Schema.Struct({ url: Schema.String, branch: Schema.String }),
@@ -523,7 +521,6 @@ export interface DraftSessionState {
   worktreePath: string | null;
   envMode: DraftThreadEnvMode;
   startFromOrigin: boolean;
-  workModuleId?: WorkModuleId;
   /** The user chose the workspace; without it a draft moving machine takes the new project's default. */
   workspaceExplicit?: true;
   /** Linked to the thread when the draft is sent on this branch. */
@@ -645,7 +642,6 @@ interface ComposerDraftStoreState {
       worktreeRepositories?: ReadonlyArray<string> | null;
     },
   ) => void;
-  setDraftWorkModule: (threadRef: ComposerThreadTarget, moduleId: WorkModuleId | null) => void;
   clearProjectDraftThreadId: (projectRef: ScopedProjectRef) => void;
   clearProjectDraftThreadById: (
     projectRef: ScopedProjectRef,
@@ -1803,9 +1799,6 @@ function createDraftThreadState(
     envMode:
       options?.envMode ?? (nextWorktreePath ? "worktree" : (existingThread?.envMode ?? "local")),
     startFromOrigin: nextStartFromOrigin,
-    ...(existingThread?.workModuleId !== undefined && !projectChanged
-      ? { workModuleId: existingThread.workModuleId }
-      : {}),
     ...((options?.workspaceExplicit ?? existingThread?.workspaceExplicit)
       ? { workspaceExplicit: true as const }
       : {}),
@@ -2050,10 +2043,6 @@ function normalizePersistedDraftThreads(
           : candidateDraftThread.loadBalancedEnvironmentId === null
             ? { loadBalancedEnvironmentId: null }
             : {}),
-        ...(typeof candidateDraftThread.workModuleId === "string" &&
-        candidateDraftThread.workModuleId.length > 0
-          ? { workModuleId: candidateDraftThread.workModuleId }
-          : {}),
         ...(checkoutPullRequest ? { checkoutPullRequest } : {}),
         ...(Array.isArray(candidateDraftThread.worktreeRepositories)
           ? {
@@ -2843,9 +2832,6 @@ function toHydratedDraftThreadState(
             persistedDraftThread.loadBalancedEnvironmentId as EnvironmentId | null,
         }
       : {}),
-    ...(persistedDraftThread.workModuleId
-      ? { workModuleId: WorkModuleId.make(persistedDraftThread.workModuleId) }
-      : {}),
     ...(persistedDraftThread.checkoutPullRequest
       ? { checkoutPullRequest: persistedDraftThread.checkoutPullRequest }
       : {}),
@@ -3145,9 +3131,6 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
               envMode:
                 options.envMode ?? (nextWorktreePath ? "worktree" : (existing.envMode ?? "local")),
               startFromOrigin: nextStartFromOrigin,
-              ...(existing.workModuleId !== undefined && !projectChanged
-                ? { workModuleId: existing.workModuleId }
-                : {}),
               ...((options.workspaceExplicit ?? existing.workspaceExplicit)
                 ? { workspaceExplicit: true as const }
                 : {}),
@@ -3185,21 +3168,6 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
               draftThreadsByThreadKey: {
                 ...state.draftThreadsByThreadKey,
                 [threadKey]: nextDraftThread,
-              },
-            };
-          });
-        },
-        setDraftWorkModule: (threadRef, moduleId) => {
-          const threadKey = resolveComposerDraftKey(get(), threadRef) ?? "";
-          if (threadKey.length === 0) return;
-          set((state) => {
-            const existing = state.draftThreadsByThreadKey[threadKey];
-            if (existing === undefined) return state;
-            const { workModuleId: _previous, ...rest } = existing;
-            return {
-              draftThreadsByThreadKey: {
-                ...state.draftThreadsByThreadKey,
-                [threadKey]: moduleId === null ? rest : { ...rest, workModuleId: moduleId },
               },
             };
           });

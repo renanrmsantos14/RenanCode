@@ -7,7 +7,9 @@ import {
   ProjectId,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
-import { WorkModuleDueDate } from "./workModule.ts";
+
+export const ProjectChecklistDueDate = Schema.String.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/));
+export type ProjectChecklistDueDate = typeof ProjectChecklistDueDate.Type;
 
 const ProjectChecklistTitle = TrimmedNonEmptyString.check(Schema.isMaxLength(200));
 
@@ -18,7 +20,7 @@ export const ProjectChecklistItem = Schema.Struct({
   parentId: Schema.NullOr(ProjectChecklistItemId),
   title: ProjectChecklistTitle,
   done: Schema.Boolean,
-  dueDate: Schema.NullOr(WorkModuleDueDate),
+  dueDate: Schema.NullOr(ProjectChecklistDueDate),
   position: Schema.Int,
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
@@ -43,7 +45,7 @@ export const ProjectChecklistUpsertInput = Schema.Struct({
   }),
   title: Schema.optional(ProjectChecklistTitle),
   done: Schema.optional(Schema.Boolean),
-  dueDate: Schema.optional(Schema.NullOr(WorkModuleDueDate)),
+  dueDate: Schema.optional(Schema.NullOr(ProjectChecklistDueDate)),
 });
 export type ProjectChecklistUpsertInput = typeof ProjectChecklistUpsertInput.Type;
 
