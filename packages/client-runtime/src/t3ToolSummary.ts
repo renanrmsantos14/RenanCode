@@ -1122,6 +1122,20 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
+    case "file-read": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg("{count, plural, one {Read {count} file} other {Read {count} files}}", { count }),
+          )
+        : resolve(
+            msg(
+              "{count, plural, one {Tried to read {count} file} other {Tried to read {count} files}}",
+              { count },
+            ),
+          );
+      break;
+    }
     case "file-send": {
       const count = selected.length;
       label = done

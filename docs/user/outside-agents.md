@@ -38,6 +38,7 @@ Tools that act as a running T3 thread (`delegate_task`, `create_threads`, `reque
 
 - Use `t3_thread_launch` + `t3_thread_wait` / `t3_thread_read` to run and follow work.
 - Pass `projectId` or `threadId` explicitly (or `allProjects: true` on `t3_thread_list`).
+- `t3_file_read` reads a file on this machine by absolute or `~/` path, such as a screenshot a thread saved: images up to 3.75 MB come back as images, text by lines (`offset`, `limit`), and anything else as name, size and type (20 MB max). It only opens T3 attachments, T3 worktrees, Claude scratchpads, and registered projects, and refuses keys, credentials, `.env` files, and T3's own state. Read-only clients cannot use it.
 - **MCP Events (`io.modelcontextprotocol/events`)**: Bots can poll, stream, or subscribe via HTTPS webhooks (up to 1-hour leases; latest 1,000 milestones buffered in memory) for turn, approval, guest, PR watch, and workflow events. For local webhook testing, set `T3CODE_MCP_WEBHOOK_ALLOWED_HOSTS=localhost,127.0.0.1` on the server.
 
 ## Host scripts (`t3 thread`)

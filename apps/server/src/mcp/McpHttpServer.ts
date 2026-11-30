@@ -83,7 +83,7 @@ import { ThemeToolkit } from "./toolkits/theme/tools.ts";
 import * as ThemeHandlers from "./toolkits/theme/handlers.ts";
 import { ProjectToolkit } from "./toolkits/project/tools.ts";
 import * as ProjectHandlers from "./toolkits/project/handlers.ts";
-import { AttachmentToolkit } from "./toolkits/attachment/tools.ts";
+import { AttachmentToolkit, FileReadTool, FileReadToolkit } from "./toolkits/attachment/tools.ts";
 import * as AttachmentHandlers from "./toolkits/attachment/handlers.ts";
 import { ThreadToolkit } from "./toolkits/thread/tools.ts";
 import { WorkflowToolkit } from "./toolkits/workflow/tools.ts";
@@ -864,15 +864,21 @@ const registerPreviewSnapshot = Effect.fn("McpHttpServer.registerPreviewSnapshot
   });
 });
 
+interface ImagePixels {
+  readonly mimeType: string;
+  readonly data: string;
+  readonly width?: number;
+  readonly height?: number;
+}
+
 interface ImageToolResult {
-  readonly screenshot?: {
-    readonly mimeType: "image/png";
-    readonly data: string;
-    readonly width: number;
-    readonly height: number;
-  };
+  readonly screenshot?: ImagePixels;
+  /** A file's own image, as stored. */
+  readonly image?: ImagePixels;
   readonly [key: string]: unknown;
 }
+
+const describePixels = ({ data: _data, ...rest }: ImagePixels) => rest;
 
 /** Expose only undescribed failures' tags; remote messages may contain renderer or device output. */
 const imageToolFailure =
@@ -969,31 +975,26 @@ const registerImageTool = Effect.fn("McpHttpServer.registerImageTool")(function*
           Effect.matchCauseEffect({
             onFailure: imageToolFailure(tool.name, operation, failureText),
             onSuccess: ({ encodedResult }) => {
-              const { screenshot, ...rest } = encodedResult as ImageToolResult;
-              const metadata =
-                screenshot === undefined
-                  ? rest
-                  : {
-                      ...rest,
-                      screenshot: {
-                        mimeType: screenshot.mimeType,
-                        width: screenshot.width,
-                        height: screenshot.height,
-                      },
-                    };
+              const { screenshot, image, ...rest } = encodedResult as ImageToolResult;
+              const pixels = screenshot ?? image;
+              const metadata = {
+                ...rest,
+                ...(screenshot === undefined ? {} : { screenshot: describePixels(screenshot) }),
+                ...(image === undefined ? {} : { image: describePixels(image) }),
+              };
               return Effect.succeed(
                 new McpSchema.CallToolResult({
                   isError: false,
                   structuredContent: metadata,
                   content: [
                     { type: "text", text: JSON.stringify(metadata) },
-                    ...(screenshot === undefined
+                    ...(pixels === undefined
                       ? []
                       : [
                           {
                             type: "image" as const,
-                            data: new Uint8Array(Buffer.from(screenshot.data, "base64")),
-                            mimeType: screenshot.mimeType,
+                            data: new Uint8Array(Buffer.from(pixels.data, "base64")),
+                            mimeType: pixels.mimeType,
                           },
                         ]),
                   ],
@@ -1036,6 +1037,25 @@ const registerDeviceScreenshot = Effect.fn("McpHttpServer.registerDeviceScreensh
 });
 
 const isOrchestratorMcpFailure = Schema.is(OrchestratorMcpFailure);
+
+const registerFileRead = Effect.fn("McpHttpServer.registerFileRead")(function* () {
+  const threads = yield* ThreadManagementService.ThreadManagementService;
+  const built = yield* decodeAsAdvertised(FileReadToolkit);
+  yield* registerImageTool(
+    FileReadTool,
+    (payload) =>
+      built
+        .handle("t3_file_read", payload)
+        .pipe(Stream.unwrap, Stream.run(Sink.last()), Effect.flatMap(Effect.fromOption)),
+    (effect) =>
+      effect.pipe(Effect.provideService(ThreadManagementService.ThreadManagementService, threads)),
+    "read",
+    (error) =>
+      isOrchestratorMcpFailure(error)
+        ? error.message
+        : (parameterValidationMessage(error) ?? "File read failed."),
+  );
+});
 const isDeviceToolError = Schema.is(DeviceToolError);
 
 const registerHtmlPreview = Effect.fn("McpHttpServer.registerHtmlPreview")(function* () {
@@ -1631,6 +1651,11 @@ export const layerAttachmentToolkit = toolkitRegistration(
   AttachmentHandlers.layer,
 );
 
+export const layerFileReadToolkit = imageToolRegistration(
+  registerFileRead(),
+  AttachmentHandlers.layerFileRead,
+);
+
 export const layerPullRequestsToolkit = toolkitRegistration(
   PullRequestsToolkit,
   PullRequestsHandlers.layer,
@@ -1689,6 +1714,7 @@ export const layerTools = Layer.mergeAll(
   layerThreadToolkit,
   layerWorkflowToolkit,
   layerAttachmentToolkit,
+  layerFileReadToolkit,
   layerProjectRegistration,
   layerFeedbackToolkit,
   layerEnvironmentToolkit,
