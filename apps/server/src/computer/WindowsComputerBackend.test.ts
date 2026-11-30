@@ -92,6 +92,7 @@ describe("makeWindowsHost", () => {
         );
         const script = Buffer.from(fake.spawns[0]!.args.at(-1)!, "base64").toString("utf16le");
         expect(script).toContain("SetProcessDPIAware");
+        expect(script).toContain("GetSystemMetrics(78)");
         expect(script).not.toContain("Remove-Item");
         expect(fake.decoded()[0]).toEqual({ op: "type", text: "$(Remove-Item C:\\) é" });
       }),
