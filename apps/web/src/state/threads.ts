@@ -1,8 +1,5 @@
 import { createCachedThreadReader } from "@t3tools/client-runtime/state/threadContinuation";
-import {
-  createChildThreadApprovalsAtom,
-  createDecisionQueueAtom,
-} from "@t3tools/client-runtime/state/thread-requests";
+import { createChildThreadApprovalsAtom } from "@t3tools/client-runtime/state/thread-requests";
 import { useAtomValue } from "@effect/atom-react";
 import { enabledEnvironmentIds } from "@t3tools/client-runtime/state/connections";
 import { arrayElementsEqual } from "@t3tools/client-runtime/state/entities";
@@ -55,11 +52,6 @@ export const childThreadApprovalsAtom = createChildThreadApprovalsAtom({
   childThreadInputsAtom: environmentThreadShells.childThreadInputsAtom,
   pendingRequestsAtom: environmentThreadDetails.pendingRequestsAtom,
 });
-
-/** Hidden threads stay out, as in the sidebar; quiet shells keep streaming ticks away. */
-export const decisionQueueAtom = createDecisionQueueAtom(
-  environmentThreadShells.quietThreadShellsAtom,
-);
 
 const EMPTY_THREAD_STATE_ATOM = Atom.make(AsyncResult.success(EMPTY_ENVIRONMENT_THREAD_STATE)).pipe(
   Atom.withLabel("web-environment-thread:empty"),

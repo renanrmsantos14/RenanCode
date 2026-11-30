@@ -15,14 +15,11 @@ import {
 import { describe, expect, it, vi } from "vite-plus/test";
 import { Atom, AtomRegistry, AsyncResult } from "effect/reactivity";
 import * as Cause from "effect/Cause";
-import * as DateTime from "effect/DateTime";
 import { applyOrchestrationV2ProjectionEvent } from "./orchestrationV2Projection.ts";
 import { v2Now, v2Projection, v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
 import {
   createQuestionHistoryProjector,
   createChildThreadApprovalsAtom,
-  createDecisionQueueAtom,
-  deriveDecisionQueue,
   type PendingThreadRequests,
   derivePendingThreadRequests,
   APPROVAL_TEXT_LIMIT,
@@ -948,72 +945,4 @@ it("splits a megabyte of approval text the same way as a short one", () => {
   // Every other character named: one run each.
   expect(count(fill("a\r"))).toEqual([size, size / 2]);
   expect(count(fill("a"))).toEqual([1, 0]);
-});
-
-describe("decision queue", () => {
-  const local = EnvironmentId.make("local");
-  const remote = EnvironmentId.make("remote");
-  const asking = (
-    environmentId: EnvironmentId,
-    id: string,
-    kind: "user_input" | "command" | "auth_refresh",
-    createdAt: string,
-    overrides: Partial<typeof v2ThreadShell> = {},
-  ) =>
-    presentThreadShell(environmentId, {
-      ...v2ThreadShell,
-      id: ThreadId.make(id),
-      title: id,
-      ...overrides,
-      pendingRuntimeRequest: {
-        id: RuntimeRequestId.make(`${id}-request`),
-        kind,
-        createdAt: DateTime.makeUnsafe(createdAt),
-      },
-    });
-
-  it("lists every answerable request across environments, oldest first", () => {
-    const queue = deriveDecisionQueue([
-      asking(local, "newer-question", "user_input", "2026-11-30T03:00:00Z"),
-      presentThreadShell(local, v2ThreadShell),
-      asking(remote, "older-approval", "command", "2026-11-30T01:00:00Z"),
-      asking(local, "re-auth", "auth_refresh", "2026-11-30T00:00:00Z"),
-      asking(local, "archived", "user_input", "2026-11-30T00:00:00Z", {
-        archivedAt: DateTime.makeUnsafe("2026-11-30T02:00:00Z"),
-      }),
-      asking(local, "native-subagent", "command", "2026-11-30T00:00:00Z", {
-        creationSource: "provider",
-        lineage: { ...v2ThreadShell.lineage, relationshipToParent: "subagent" },
-      }),
-    ]);
-    expect(queue.map((entry) => [entry.thread, entry.kind, entry.requestId])).toEqual([
-      [
-        { environmentId: remote, threadId: ThreadId.make("older-approval") },
-        "approval",
-        RuntimeRequestId.make("older-approval-request"),
-      ],
-      [
-        { environmentId: local, threadId: ThreadId.make("newer-question") },
-        "user_input",
-        RuntimeRequestId.make("newer-question-request"),
-      ],
-    ]);
-  });
-
-  it("keeps the same list while unrelated thread fields change", () => {
-    const shells = Atom.make([asking(local, "question", "user_input", "2026-11-30T03:00:00Z")]);
-    const queueAtom = createDecisionQueueAtom(shells);
-    const registry = AtomRegistry.make();
-    const unmount = registry.mount(queueAtom);
-    const first = registry.get(queueAtom);
-    registry.set(
-      shells,
-      registry.get(shells).map((thread) => ({ ...thread, updatedAt: "2026-11-30T04:00:00Z" })),
-    );
-    expect(registry.get(queueAtom)).toBe(first);
-    registry.set(shells, []);
-    expect(registry.get(queueAtom)).toEqual([]);
-    unmount();
-    registry.dispose();
-  });
 });
