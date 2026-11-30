@@ -768,6 +768,24 @@ describe("withMessageSenderNote", () => {
       "[T3 Code: the user sent this message from the T3 Code mobile app.]\n\nHi",
     ],
     [{ createdBy: "user", creationSource: "mobile" }, "/compact", "/compact"],
+    [
+      {
+        createdBy: "user",
+        creationSource: "web",
+        senderDevice: 'the desktop app on computer "Studio-Mac" (macOS)',
+      },
+      "Hi",
+      '[T3 Code: the user sent this message from the desktop app on computer "Studio-Mac" (macOS).]\n\nHi',
+    ],
+    [
+      {
+        createdBy: "user",
+        creationSource: "mobile",
+        senderDevice: "the mobile app on device (Pixel 8, Android)",
+      },
+      "Hi",
+      "[T3 Code: the user sent this message from the mobile app on device (Pixel 8, Android).]\n\nHi",
+    ],
     [{ createdBy: "agent", creationSource: "server" }, "Hi", "Hi"],
   ] as const)("labels %j's message %j for the provider", (message, text, expected) => {
     expect(withMessageSenderNote(message, text)).toBe(expected);

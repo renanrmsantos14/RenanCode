@@ -11,6 +11,7 @@ import * as Semaphore from "effect/Semaphore";
 
 import * as Electron from "electron";
 import { msg } from "gt-i18n";
+import * as NodeOS from "node:os";
 
 import {
   type DatabaseMigrationProgress,
@@ -29,6 +30,7 @@ import { getDesktopOrigin, getDesktopUrl } from "../electron/ElectronProtocol.ts
 import * as ElectronShell from "../electron/ElectronShell.ts";
 import * as ElectronTheme from "../electron/ElectronTheme.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
+import { CLIENT_NAME_ARGUMENT_PREFIX } from "../ipc/clientName.ts";
 import {
   MENU_ACTION_CHANNEL,
   QUIT_SHORTCUT_CHANNEL,
@@ -525,6 +527,8 @@ export const make = Effect.gen(function* () {
         nodeIntegration: false,
         sandbox: true,
         webviewTag: true,
+        // The sandboxed preload cannot read the computer's name; it names this device to servers.
+        additionalArguments: [`${CLIENT_NAME_ARGUMENT_PREFIX}${NodeOS.hostname()}`],
         // Guest fullscreen propagates to the embedder; both must opt out to keep it inside the webview.
         // The app's own fullscreen elements reach OS fullscreen through syncHtmlFullscreen.
         disableHtmlFullscreenWindowResize: true,
