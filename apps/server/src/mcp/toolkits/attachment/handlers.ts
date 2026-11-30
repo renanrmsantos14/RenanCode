@@ -4,10 +4,16 @@ import {
   MessageId,
   OrchestratorMcpFailure,
 } from "@t3tools/contracts";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as AssetSigner from "../../../assets/AssetSigner.ts";
+import * as ServerConfig from "../../../config.ts";
+import { claudeTaskOutputRoot } from "../../../orchestration-v2/Adapters/ClaudeTaskOutputTail.ts";
+import * as KnownWorkspaces from "../../../workspace/KnownWorkspaces.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as Upload from "../../../assets/AttachmentUpload.ts";
 import { saveToDownloads } from "../../../assets/SaveToDownloads.ts";
@@ -17,7 +23,8 @@ import * as ThreadMessageIntake from "../../../orchestration-v2/ThreadMessageInt
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { isThreadManagementError, threadManagementFailure } from "../../OrchestratorMcpService.ts";
 import { dispatchFailure, newCommandId, readThread, unavailable } from "../../threadAccess.ts";
-import { AttachmentToolkit } from "./tools.ts";
+import { readFile } from "./fileRead.ts";
+import { AttachmentToolkit, FileReadToolkit } from "./tools.ts";
 
 export function resolveAttachmentReferences(
   requested: ReadonlyArray<ChatAttachment>,
@@ -165,6 +172,50 @@ export const layer = McpToolAccess.toLayer(
               status: result.run.status,
             };
           }),
+      ),
+    };
+  }),
+);
+
+export const layerFileRead = McpToolAccess.toLayer(
+  FileReadToolkit,
+  Effect.gen(function* () {
+    const config = yield* ServerConfig.ServerConfig;
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const workspaces = yield* KnownWorkspaces.KnownWorkspaces;
+    const home = yield* HostProcess.HomeDirectory;
+    // A root missing at startup still resolves its parent, as macOS /tmp is /private/tmp.
+    const realRoot = (value: string) =>
+      fileSystem.realPath(value).pipe(
+        Effect.catch(() =>
+          fileSystem
+            .realPath(path.dirname(value))
+            .pipe(Effect.map((parent) => path.join(parent, path.basename(value)))),
+        ),
+        Effect.orElseSucceed(() => path.resolve(value)),
+      );
+    const scratchpadRoot = claudeTaskOutputRoot(
+      yield* HostProcess.Environment,
+      path,
+      null,
+      yield* HostProcess.Platform,
+    );
+    const attachmentsDir = yield* realRoot(config.attachmentsDir);
+    const roots = {
+      roots: [attachmentsDir, yield* realRoot(config.worktreesDir)],
+      scratchpadRoot: scratchpadRoot === undefined ? undefined : yield* realRoot(scratchpadRoot),
+      stateDir: yield* realRoot(config.stateDir),
+      attachmentsDir,
+      isKnownWorkspace: workspaces.contains,
+    };
+    return {
+      // Reads this host's disk, so read-only clients and fenced links may not.
+      t3_file_read: McpToolAccess.writes((input) =>
+        readFile(input, home, roots).pipe(
+          Effect.provideService(FileSystem.FileSystem, fileSystem),
+          Effect.provideService(Path.Path, path),
+        ),
       ),
     };
   }),

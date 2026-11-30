@@ -1002,6 +1002,7 @@
   "930808342aac8010": "Commande exécutée",
   "3ab6b281a0991766": "{count, plural, =1 {Pull requests associées vérifiées} other {Pull requests associées vérifiées {count} fois}}",
   "857e92a89b6b6257": "{count, plural, one {{count} fichier lu} other {{count} fichiers lus}}",
+  "1c43f1365148d85b": "{count, plural, one {A tenté de lire {count} fichier} other {A tenté de lire {count} fichiers}}",
   "466ac7fcdb97bb76": "{count, plural, one {{count} fichier modifié} other {{count} fichiers modifiés}}",
   "85e7e6dd7b82b428": "{count, plural, one {{count} commande exécutée} other {{count} commandes exécutées}}",
   "2f32bc94342dfe05": "{count, plural, one {Recherche web effectuée {count} fois} other {Recherche web effectuée {count} fois}}",

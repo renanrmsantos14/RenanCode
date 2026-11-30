@@ -76,6 +76,41 @@ const FileSendTool = Tool.make("t3_file_send", {
 })
   .annotate(Tool.Destructive, true)
   .annotate(Tool.OpenWorld, true);
+export const FileReadTool = Tool.make("t3_file_read", {
+  failure: OrchestratorMcpFailure,
+  dependencies: [
+    McpInvocationContext.McpInvocationContext,
+    ThreadManagementService.ThreadManagementService,
+  ],
+  description:
+    "Read a file on this machine. Images (png, jpg, webp, gif) up to 3.75 MB return as image content, text as lines from `offset` (default 1), up to `limit` (default 2000), other files as name, size and type. Only T3 attachments, T3 worktrees, Claude scratchpads, and registered projects. Max 20 MB.",
+  parameters: Schema.Struct({
+    path: Schema.String.check(Schema.isNonEmpty(), Schema.isMaxLength(4096)),
+    offset: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))),
+    limit: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 10000 }))),
+  }),
+  success: Schema.Struct({
+    path: Schema.String,
+    name: Schema.String,
+    sizeBytes: Schema.Number,
+    kind: Schema.Literals(["image", "text", "binary"]),
+    mimeType: Schema.optional(Schema.String),
+    image: Schema.optional(Schema.Struct({ mimeType: Schema.String, data: Schema.String })),
+    text: Schema.optional(Schema.String),
+    startLine: Schema.optional(Schema.Int),
+    endLine: Schema.optional(Schema.Int),
+    totalLines: Schema.optional(Schema.Int),
+    truncated: Schema.optional(Schema.Boolean),
+    note: Schema.optional(Schema.String),
+  }),
+})
+  .annotate(Tool.Title, "Read a file")
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, true)
+  .annotate(Tool.OpenWorld, false);
+/** Registered apart: an image result needs image content, not JSON text. */
+export const FileReadToolkit = Toolkit.make(FileReadTool);
 const AttachmentSendTool = Tool.make("t3_thread_send_attachments", {
   ...shared,
   dependencies: [...shared.dependencies, DocumentText.DocumentText],

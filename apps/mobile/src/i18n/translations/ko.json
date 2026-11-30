@@ -1002,6 +1002,7 @@
   "930808342aac8010": "명령 실행함",
   "3ab6b281a0991766": "{count, plural, =1 {연결된 풀 리퀘스트 확인함} other {연결된 풀 리퀘스트 {count}번 확인함}}",
   "857e92a89b6b6257": "{count, plural, other {파일 {count}개 읽음}}",
+  "1c43f1365148d85b": "{count, plural, other {파일 {count}개 읽기를 시도함}}",
   "466ac7fcdb97bb76": "{count, plural, other {파일 {count}개 변경함}}",
   "85e7e6dd7b82b428": "{count, plural, other {명령 {count}개 실행함}}",
   "2f32bc94342dfe05": "{count, plural, other {웹 {count}번 검색함}}",

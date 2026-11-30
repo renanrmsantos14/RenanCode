@@ -55,6 +55,7 @@ import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerHttp from "../http.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as KnownWorkspaces from "../workspace/KnownWorkspaces.ts";
 import { advertisedJsonSchema } from "./advertisedJsonSchema.ts";
 import * as McpHttpServer from "./McpHttpServer.ts";
 import * as McpToolAccess from "./McpToolAccess.ts";
@@ -1764,6 +1765,110 @@ it.effect("gives outside clients an upload URL on the origin their request reach
       expect(new URL(proxied.uploadUrl).protocol).toBe("https:");
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("returns an attachment image to an outside client as MCP image content", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const token = "fileReadToken";
+      const scope: McpInvocationContext.McpInvocationScope = {
+        environmentId,
+        requestNamespace: `client:${token}`,
+        thread: undefined,
+        client: { sessionId: token, label: "Hosted agent", access: "full-access" },
+        capabilities: new Set(["orchestration"]),
+        issuedAt: 1,
+      };
+      const configLayer = ServerConfig.layerTest(process.cwd(), { prefix: "t3-mcp-file-read-" });
+      const config = yield* ServerConfig.ServerConfig.pipe(
+        Effect.provide(configLayer.pipe(Layer.provide(NodeServices.layer))),
+      );
+      const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+      const fileSystem = yield* FileSystem.FileSystem;
+      yield* fileSystem.makeDirectory(config.attachmentsDir, { recursive: true });
+      const shot = `${config.attachmentsDir}/shot.png`;
+      yield* fileSystem.writeFile(shot, png);
+      const serverLayer = McpHttpServer.layerMcpTransport(McpHttpServer.layerFileReadToolkit).pipe(
+        Layer.provide(ServerSettings.layerTest()),
+        Layer.provide(McpToolAccessTestkit.liveThreadsLayer),
+        Layer.provide(
+          Layer.mock(KnownWorkspaces.KnownWorkspaces)({ contains: () => Effect.succeed(false) }),
+        ),
+        Layer.provide(
+          Layer.mock(McpSessionRegistry.McpSessionRegistry)({ resolve: () => Effect.undefined }),
+        ),
+        Layer.provide(
+          Layer.succeed(McpHttpServer.McpClientAuthenticator)({
+            authenticate: (request) =>
+              Effect.succeed(
+                request.headers.authorization === `Bearer ${token}` ? scope : undefined,
+              ),
+          }),
+        ),
+        Layer.provide(Layer.succeed(ServerConfig.ServerConfig)(config)),
+        Layer.provide(NodeServices.layer),
+      );
+      yield* HttpRouter.serve(serverLayer, { disableListenLog: true, disableLogger: true }).pipe(
+        Layer.build,
+      );
+      const httpClient = yield* HttpClient.HttpClient;
+      const headers = {
+        accept: "application/json, text/event-stream",
+        authorization: `Bearer ${token}`,
+      };
+      const initialize = yield* httpClient.post("/mcp", {
+        headers,
+        body: HttpBody.text(
+          `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"probe","version":"1.0.0"}}}`,
+          "application/json",
+        ),
+      });
+      const call = (path: string) =>
+        httpClient
+          .post("/mcp", {
+            headers: {
+              ...headers,
+              "mcp-session-id": initialize.headers["mcp-session-id"]!,
+              "mcp-protocol-version": "2025-06-18",
+            },
+            body: HttpBody.text(
+              JSON.stringify({
+                jsonrpc: "2.0",
+                id: 2,
+                method: "tools/call",
+                params: { name: "t3_file_read", arguments: { path } },
+              }),
+              "application/json",
+            ),
+          })
+          .pipe(
+            Effect.flatMap((response) => response.json),
+            Effect.map(
+              (body) =>
+                (
+                  body as {
+                    result: {
+                      isError?: boolean;
+                      content: ReadonlyArray<{ type: string; data?: string; mimeType?: string }>;
+                    };
+                  }
+                ).result,
+            ),
+          );
+
+      const image = yield* call(shot);
+      expect(image.isError).not.toBe(true);
+      expect(image.content.find((block) => block.type === "image")).toEqual({
+        type: "image",
+        data: Buffer.from(png).toString("base64"),
+        mimeType: "image/png",
+      });
+
+      yield* fileSystem.writeFileString(`${config.stateDir}/settings.json`, "{}");
+      const refused = yield* call(`${config.stateDir}/settings.json`);
+      expect(refused.isError).toBe(true);
+    }),
+  ).pipe(Effect.provide(Layer.mergeAll(NodeHttpServer.layerTest, NodeServices.layer))),
 );
 
 it.effect("hides tools for links and refuses another environment while the beta is off", () =>
