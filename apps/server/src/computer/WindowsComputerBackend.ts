@@ -9,7 +9,10 @@ type Runner = ProcessRunner["Service"];
 
 // Inputs travel in T3_CU_* environment variables, so the script stays a constant and agent text
 // is never parsed as PowerShell. SetProcessDPIAware makes every size and point physical pixels.
+// Progress off and UTF-8 out: otherwise stderr carries a CLIXML progress record and OEM-encoded text.
 const SCRIPT = String.raw`$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
 try {
 Add-Type -TypeDefinition @'
 using System;
@@ -163,6 +166,15 @@ const unavailable = (reason: string, cause?: unknown) =>
 // CopyFromScreen and SendInput fail this way with no interactive desktop to draw on.
 const NO_DESKTOP = /handle is invalid|access is denied/i;
 
+/** The readable part of PowerShell's stderr, without the CLIXML records it can prepend. */
+export function windowsErrorDetail(stderr: string): string {
+  const text = stderr
+    .replace(/^#< CLIXML\r?\n?/m, "")
+    .replace(/<Objs\b[\s\S]*?<\/Objs>/g, "")
+    .trim();
+  return text.slice(0, 400) || "no output";
+}
+
 export function makeWindowsComputerBackend(
   runner: Runner,
   env: NodeJS.ProcessEnv,
@@ -200,7 +212,7 @@ export function makeWindowsComputerBackend(
         ),
         Effect.flatMap((output) => {
           if (output.code === 0) return Effect.succeed(output.stdout);
-          const detail = output.stderr.trim().slice(0, 400) || "no output";
+          const detail = windowsErrorDetail(output.stderr);
           return Effect.fail(
             unavailable(
               NO_DESKTOP.test(detail)
