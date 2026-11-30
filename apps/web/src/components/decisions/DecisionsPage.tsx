@@ -250,7 +250,7 @@ function LoadingDecision() {
 
 function ShortcutHints({ kind }: { kind: DecisionQueueEntry["kind"] }) {
   return (
-    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border px-4 py-2 text-xs text-muted-foreground">
+    <p className="hidden flex-wrap items-center gap-x-3 gap-y-1 border-t border-border px-4 py-2 text-xs text-muted-foreground md:flex">
       <span>
         <Kbd>J</Kbd> <Kbd>K</Kbd> <T>move</T>
       </span>

@@ -273,13 +273,14 @@ function SidebarDecisionsItem({ onClick }: { onClick: () => void }) {
   if (count === 0) return null;
   return (
     <SidebarUtilityItem
+      // The badge sits on the menu item, outside the button's overflow clip.
       icon={
-        <span className="relative">
+        <>
           <InboxIcon />
-          <span className="absolute -end-1.5 -top-1.5 min-w-3.5 rounded-full bg-primary px-0.5 text-center text-3xs leading-3.5 font-medium text-primary-foreground tabular-nums">
+          <span className="pointer-events-none absolute end-0 top-0 min-w-3.5 rounded-full bg-primary px-0.5 text-center text-3xs leading-3.5 font-medium text-primary-foreground tabular-nums">
             {count > 99 ? "99+" : count}
           </span>
-        </span>
+        </>
       }
       label={gt("Decisions ({count})", { count })}
       onClick={onClick}
