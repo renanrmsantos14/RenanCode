@@ -1016,6 +1016,7 @@
   "930808342aac8010": "Wykonano polecenie",
   "3ab6b281a0991766": "{count, plural, =1 {Sprawdzono powiązane pull requesty} other {Sprawdzono powiązane pull requesty {count} razy}}",
   "857e92a89b6b6257": "{count, plural, one {Odczytano {count} plik} few {Odczytano {count} pliki} many {Odczytano {count} plików} other {Odczytano {count} plików}}",
+  "1c43f1365148d85b": "{count, plural, one {Próbowano odczytać {count} plik} few {Próbowano odczytać {count} pliki} many {Próbowano odczytać {count} plików} other {Próbowano odczytać {count} pliku}}",
   "466ac7fcdb97bb76": "{count, plural, one {Zmieniono {count} plik} few {Zmieniono {count} pliki} many {Zmieniono {count} plików} other {Zmieniono {count} plików}}",
   "85e7e6dd7b82b428": "{count, plural, one {Wykonano {count} polecenie} few {Wykonano {count} polecenia} many {Wykonano {count} poleceń} other {Wykonano {count} poleceń}}",
   "2f32bc94342dfe05": "{count, plural, one {Przeszukano internet {count} raz} few {Przeszukano internet {count} razy} many {Przeszukano internet {count} razy} other {Przeszukano internet {count} razy}}",

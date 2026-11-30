@@ -64,6 +64,7 @@ export type T3McpToolSummaryAction =
   | "attachment-save"
   | "attachment-send"
   | "file-send"
+  | "file-read"
   | "link-pr"
   | "unlink-pr"
   | "list-prs"
@@ -452,6 +453,7 @@ const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
     "attachment-save",
   ),
   t3_file_send: tool(["Send", "Sending", "Sent", "a file to a linked environment"], "file-send"),
+  t3_file_read: tool(["Read", "Reading", "Read", "a file on this machine"], "file-read"),
   t3_thread_send_attachments: tool(["Send", "Sending", "Sent", "attachments"], "attachment-send"),
   html_preview: tool(["Preview", "Previewing", "Previewed", "an HTML page"], "html-preview"),
   html_render: tool(["Render", "Rendering", "Rendered", "an HTML page"], "html-render"),
