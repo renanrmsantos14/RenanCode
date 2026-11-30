@@ -45,17 +45,38 @@ export function DecisionsPage() {
   const selectedIndex =
     foundIndex === -1 ? Math.min(selection.index, queue.length - 1) : foundIndex;
   const selected = queue[selectedIndex] ?? null;
+  // Pin what is on screen, so an earlier decision leaving the queue does not swap the one in progress.
+  if (selected !== null && selection.requestId !== selected.requestId) {
+    setSelection({ requestId: selected.requestId, index: selectedIndex });
+  }
+  const listRef = useRef<HTMLOListElement>(null);
+  const projectOf = (entry: DecisionQueueEntry) =>
+    projects.find(
+      (project) =>
+        project.id === entry.projectId && project.environmentId === entry.thread.environmentId,
+    );
 
   const select = (index: number) => {
     const entry = queue[index];
-    if (entry) setSelection({ requestId: entry.requestId, index });
+    if (!entry) return;
+    setSelection({ requestId: entry.requestId, index });
+    listRef.current?.children[index]?.scrollIntoView({ block: "nearest" });
   };
   const openThread = (thread: ScopedThreadRef) =>
     void navigate({ to: "/$environmentId/$threadId", params: thread });
 
   const onKeyDown = useStableCallback((event: globalThis.KeyboardEvent) => {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-    if (isEditableFocused(event.target)) return;
+    const target = event.target;
+    if (isEditableFocused(target)) return;
+    if (
+      target instanceof HTMLElement &&
+      target.closest(
+        '[role="dialog"], [aria-modal="true"], [role="menu"], [role="combobox"], [data-slot$="popup"]',
+      )
+    ) {
+      return;
+    }
     if (event.key === "j" || event.key === "ArrowDown") select(selectedIndex + 1);
     else if (event.key === "k" || event.key === "ArrowUp") select(selectedIndex - 1);
     else if (event.key === "o" && selected) openThread(selected.thread);
@@ -94,18 +115,15 @@ export function DecisionsPage() {
         </Empty>
       ) : (
         <div className="grid min-h-0 flex-1 grid-rows-[auto_1fr] md:grid-cols-[18rem_1fr] md:grid-rows-1">
-          <ol className="max-h-56 overflow-y-auto border-b border-border p-2 md:max-h-none md:border-e md:border-b-0">
+          <ol
+            ref={listRef}
+            className="max-h-56 overflow-y-auto border-b border-border p-2 md:max-h-none md:border-e md:border-b-0"
+          >
             {queue.map((entry, index) => (
               <li key={entry.requestId}>
                 <DecisionRow
                   entry={entry}
-                  projectTitle={
-                    projects.find(
-                      (project) =>
-                        project.id === entry.projectId &&
-                        project.environmentId === entry.thread.environmentId,
-                    )?.title ?? null
-                  }
+                  projectTitle={projectOf(entry)?.title ?? null}
                   selected={index === selectedIndex}
                   onSelect={() => select(index)}
                 />
@@ -127,6 +145,7 @@ export function DecisionsPage() {
                 <DecisionQuestion
                   key={selected.requestId}
                   entry={selected}
+                  workspaceRoot={projectOf(selected)?.workspaceRoot}
                   onMove={() => openThread(selected.thread)}
                 />
               )}
@@ -170,21 +189,27 @@ function DecisionRow(props: {
 }
 
 function DecisionApproval({ entry }: { entry: DecisionQueueEntry }) {
-  const approval = useAtomValue(environmentThreadDetails.pendingRequestsAtom(entry.thread))
-    ?.approvals[0];
+  const approvals =
+    useAtomValue(environmentThreadDetails.pendingRequestsAtom(entry.thread))?.approvals ?? [];
+  const approval =
+    approvals.find((candidate) => candidate.requestId === entry.requestId) ?? approvals[0];
   if (!approval) return <LoadingDecision />;
   return <ChildApproval entry={{ thread: entry.thread, title: entry.title, approval }} />;
 }
 
-function DecisionQuestion({ entry, onMove }: { entry: DecisionQueueEntry; onMove: () => void }) {
+function DecisionQuestion({
+  entry,
+  workspaceRoot,
+  onMove,
+}: {
+  entry: DecisionQueueEntry;
+  workspaceRoot: string | undefined;
+  onMove: () => void;
+}) {
   const gt = useGT();
   const canOperate = useEnvironmentScope(entry.thread.environmentId, AuthOrchestrationOperateScope);
   const projection = useQuietThreadProjection(entry.thread)?.projection ?? null;
   const shell = useQuietThreadShell(entry.thread);
-  const workspaceRoot = useProjects().find(
-    (project) =>
-      project.id === entry.projectId && project.environmentId === entry.thread.environmentId,
-  )?.workspaceRoot;
   const setComposerDraftPrompt = useComposerDraftStore((store) => store.setPrompt);
   const promptRef = useRef("");
   const composerRef = useRef(null);
@@ -207,6 +232,7 @@ function DecisionQuestion({ entry, onMove }: { entry: DecisionQueueEntry; onMove
         });
     },
     questionPlacement: "side",
+    ignorePlacementOverride: true,
   });
   if (requests.pendingUserInputs.length === 0) return <LoadingDecision />;
   return (

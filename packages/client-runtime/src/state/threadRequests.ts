@@ -727,7 +727,7 @@ export function deriveDecisionQueue(
       createdAt: DateTime.formatIso(request.createdAt),
     });
   }
-  return [...entries].sort((left, right) => left.createdAt.localeCompare(right.createdAt));
+  return entries.sort((left, right) => left.createdAt.localeCompare(right.createdAt));
 }
 
 export function createDecisionQueueAtom(
@@ -744,6 +744,8 @@ export function createDecisionQueueAtom(
           old.requestId === entry.requestId &&
           old.kind === entry.kind &&
           old.title === entry.title &&
+          old.projectId === entry.projectId &&
+          old.createdAt === entry.createdAt &&
           threadKey(old.thread) === threadKey(entry.thread)
         );
       })

@@ -297,6 +297,8 @@ export function usePendingThreadRequests(input: {
   readonly setThreadError: (threadId: ThreadId, error: string | null) => void;
   /** The placement setting; a question moved from its header overrides it. */
   readonly questionPlacement: QuestionPlacement;
+  /** The decisions page has no composer, so a question moved to one still answers in the panel. */
+  readonly ignorePlacementOverride?: boolean;
 }) {
   const {
     environmentId,
@@ -309,6 +311,7 @@ export function usePendingThreadRequests(input: {
     composerRef,
     setThreadError,
     questionPlacement,
+    ignorePlacementOverride = false,
   } = input;
   const respondToThreadApproval = useOrchestrationCommand(threadEnvironment.respondToApproval, {
     reportFailure: false,
@@ -351,7 +354,9 @@ export function usePendingThreadRequests(input: {
       : derivePendingUserInputs(pendingRequests.userInputs);
   const activePendingUserInput = pendingUserInputs[0] ?? null;
   const activeQuestionPlacementOverride = useQuestionPlacementOverrides((state) =>
-    activePendingUserInput ? state[activePendingUserInput.requestId] : undefined,
+    activePendingUserInput && !ignorePlacementOverride
+      ? state[activePendingUserInput.requestId]
+      : undefined,
   );
   // Answered beside the composer, the question must leave the thread draft and its cursor alone.
   const activeQuestionInSidePanel =
