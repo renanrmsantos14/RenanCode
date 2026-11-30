@@ -75,6 +75,21 @@ describe("deriveWasteReceipt", () => {
     ]);
   });
 
+  it("does not count a read after an edit of the same file as repeated", () => {
+    const read = () => tool("Read", { file_path: "/repo/App.tsx" });
+    const editTool = () => tool("Edit", { file_path: "repo/App.tsx", old_string: "a" });
+    expect(
+      deriveWasteReceipt({
+        items: [read(), edit(), read(), editTool(), read(), edit()],
+        model: null,
+        rules,
+      }),
+    ).toEqual([]);
+    expect(
+      deriveWasteReceipt({ items: [read(), read(), read(), edit(), read()], model: null, rules }),
+    ).toEqual([{ kind: "repeated-read", target: "/repo/App.tsx", count: 3 }]);
+  });
+
   it("counts identical shell reads as repeated reads", () => {
     const items = [
       command("cat src/a.ts"),

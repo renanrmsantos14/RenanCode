@@ -19,6 +19,7 @@ export type WasteFinding =
 const READ_TOOLS = new Set(["read", "read_file", "readfile", "view"]);
 const SEARCH_TOOLS = new Set(["grep", "glob", "ls", "search", "find", "list_dir"]);
 const SUBAGENT_TOOLS = new Set(["agent", "task"]);
+const EDIT_TOOLS = new Set(["edit", "write", "multiedit", "notebookedit"]);
 const READ_PROGRAMS = new Set(["cat", "head", "tail", "sed", "nl", "bat", "less"]);
 const SEARCH_PROGRAMS = new Set(["rg", "grep", "find", "fd", "ls", "tree", "wc"]);
 // A pipe into one of these, or a quiet flag, already trims what the model reads.
@@ -42,18 +43,33 @@ function toolName(item: Extract<ThreadStructureTurnItem, { type: "dynamic_tool" 
   return (item.toolName ?? "").toLowerCase();
 }
 
-function readKey(item: ThreadStructureTurnItem): { key: string; target: string } | null {
+function editedPath(item: ThreadStructureTurnItem): string | undefined {
+  if (item.type === "file_change") return item.fileName;
+  if (item.type === "dynamic_tool" && EDIT_TOOLS.has(toolName(item))) {
+    return inputString(item.input, ["file_path", "path", "filePath", "notebook_path"]);
+  }
+  return undefined;
+}
+
+// Providers report the edited file relative to the workspace and the read path absolute, or vice versa.
+function samePath(a: string, b: string): boolean {
+  return a === b || a.endsWith(`/${b}`) || b.endsWith(`/${a}`);
+}
+
+function readKey(
+  item: ThreadStructureTurnItem,
+): { key: string; target: string; file: string | null } | null {
   if (item.type === "dynamic_tool" && READ_TOOLS.has(toolName(item))) {
     const path = inputString(item.input, ["file_path", "path", "filePath"]);
     if (path === undefined) return null;
     const range = [inputField(item.input, ["offset"]), inputField(item.input, ["limit"])];
-    return { key: `read:${path}:${range.join(":")}`, target: path };
+    return { key: `read:${path}:${range.join(":")}`, target: path, file: path };
   }
   if (item.type === "command_execution") {
     const program = commandProgramName(item.input);
     if (program === null || !READ_PROGRAMS.has(program)) return null;
     const command = commandDisplayText(item.input).trim();
-    return { key: `command:${command}`, target: command };
+    return { key: `command:${command}`, target: command, file: null };
   }
   return null;
 }
@@ -131,19 +147,37 @@ export function deriveWasteReceipt(input: {
   if (!rules.enabled) return [];
 
   const findings: WasteFinding[] = [];
-  const reads = new Map<string, { target: string; count: number }>();
+  // A read after an edit is fresh, so an edit restarts the count and keeps the worst streak.
+  const reads = new Map<
+    string,
+    { target: string; file: string | null; count: number; worst: number }
+  >();
   const searchSubagents = new Set(rules.searchSubagents.map((name) => name.toLowerCase()));
   let tools = 0;
   let searchOnly = true;
 
   for (const item of items) {
+    const edited = editedPath(item);
+    if (edited !== undefined) {
+      for (const entry of reads.values()) {
+        if (entry.file !== null && samePath(entry.file, edited)) {
+          entry.worst = Math.max(entry.worst, entry.count);
+          entry.count = 0;
+        }
+      }
+    }
     if (!isToolCall(item)) continue;
     tools += 1;
     if (!isReadOrSearch(item)) searchOnly = false;
 
     const read = readKey(item);
     if (read !== null) {
-      const entry = reads.get(read.key) ?? { target: read.target, count: 0 };
+      const entry = reads.get(read.key) ?? {
+        target: read.target,
+        file: read.file,
+        count: 0,
+        worst: 0,
+      };
       entry.count += 1;
       reads.set(read.key, entry);
     }
@@ -164,7 +198,8 @@ export function deriveWasteReceipt(input: {
     }
   }
 
-  for (const { target, count } of reads.values()) {
+  for (const { target, count: last, worst } of reads.values()) {
+    const count = Math.max(worst, last);
     if (count >= rules.repeatedReads) findings.push({ kind: "repeated-read", target, count });
   }
   if (searchOnly && tools >= rules.searchOnlyTools && heavyModel(model, rules)) {
