@@ -20,7 +20,7 @@ describe("HtmlVariantsGrid", () => {
     await expect.element(screen.getByRole("button", { name: "Choose" })).toBeDisabled();
     await userEvent.click(screen.getByText("B · Airy"));
     await userEvent.click(screen.getByRole("button", { name: "Choose B" }));
-    expect(onFollow).toHaveBeenCalledWith("I chose B (Airy): ");
+    expect(onFollow).toHaveBeenCalledWith({ index: 1, label: "Airy", text: "I chose B (Airy): " });
 
     await screen.rerender(<HtmlVariantsGrid variants={variants} renderVariant={() => <div />} />);
     await expect.element(screen.getByRole("button", { name: "Choose B" })).not.toBeInTheDocument();
