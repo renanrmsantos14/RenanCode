@@ -2404,9 +2404,11 @@ function appendToolGroupRows(
     latestActivity.workEntry.toolIcon ??
     activities.findLast((activity) => activity.workEntry.toolIcon !== undefined)?.workEntry
       .toolIcon;
-  const summaryToolIcon = live
+  const liveToolIcon = live
     ? resolveWorkEntryToolPresentation(latestActivity.workEntry, undefined, resolve)?.icon
     : undefined;
+  // Computer use takes its symbol from the group summary kind.
+  const summaryToolIcon = liveToolIcon === "computer" ? undefined : liveToolIcon;
   result.push({
     type: "work-toggle",
     id,

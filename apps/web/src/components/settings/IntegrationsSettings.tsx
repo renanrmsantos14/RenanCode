@@ -891,6 +891,7 @@ function DeviceIntegrationSettings() {
           enabled={settings.enableDeviceSupport}
           agentAccessEnabled={settings.enableAgentDeviceAccess}
         />
+        <AgentComputerUseSetting />
       </SettingsSection>
       <DeviceSourcesSettings
         supportsEas={state.supportsEasHosts === true}
@@ -1101,6 +1102,48 @@ function DeviceIntegrationControls({
         />
       ) : null}
     </>
+  );
+}
+
+function AgentComputerUseSetting() {
+  const searchableSetting = useSearchableSetting();
+  const gt = useGT();
+  const { scope } = useSettingsScope();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  // The screen belongs to the host, so there is no per-project override.
+  const isProjectScope = scope.kind === "project" || scope.kind === "checkout";
+
+  return (
+    <SettingsRow
+      serverScoped
+      settingKeys={["enableAgentComputerUse"]}
+      {...searchableSetting("agent-computer-use")}
+      description={gt(
+        "Allow agents to see and control this computer's screen, mouse and keyboard. Needs a server running on a machine with a display. Applies when the agent session next starts.",
+      )}
+      resetAction={
+        settings.enableAgentComputerUse !== DEFAULT_SERVER_SETTINGS.enableAgentComputerUse ? (
+          <SettingResetButton
+            ariaLabel={gt("Reset computer use to default")}
+            onClick={() =>
+              updateSettings({
+                enableAgentComputerUse: DEFAULT_SERVER_SETTINGS.enableAgentComputerUse,
+              })
+            }
+          />
+        ) : null
+      }
+      control={
+        <ScopedSwitch
+          settingKeys={["enableAgentComputerUse"]}
+          aria-label={gt("Computer use")}
+          checked={settings.enableAgentComputerUse}
+          disabled={isProjectScope}
+          onCheckedChange={(enabled) => updateSettings({ enableAgentComputerUse: enabled })}
+        />
+      }
+    />
   );
 }
 
