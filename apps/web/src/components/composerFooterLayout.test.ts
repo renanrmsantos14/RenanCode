@@ -4,6 +4,8 @@ import { resolveContextStripLabelsCompact } from "./BranchToolbar.logic";
 import {
   resolveRestingComposerControlsLayout,
   resolveRestingComposerControlsNaturalWidth,
+  shouldUseCompactComposerFooter,
+  shouldUseCompactComposerUsage,
 } from "./composerFooterLayout";
 
 describe("context strip labels and resting composer controls", () => {
@@ -92,5 +94,21 @@ describe("progressive composer controls", () => {
         previous = next;
       }
     }
+  });
+});
+
+describe("shouldUseCompactComposerUsage", () => {
+  it("keeps the usage meters where only the footer as a whole goes compact", () => {
+    expect(shouldUseCompactComposerFooter(548)).toBe(true);
+    expect(shouldUseCompactComposerUsage(548)).toBe(false);
+    expect(shouldUseCompactComposerUsage(480)).toBe(false);
+  });
+
+  it("collapses to the icon only on narrow composers or when wide actions need the room", () => {
+    expect(shouldUseCompactComposerUsage(479)).toBe(true);
+    expect(shouldUseCompactComposerUsage(336)).toBe(true);
+    expect(shouldUseCompactComposerUsage(700, { hasWideActions: true })).toBe(true);
+    expect(shouldUseCompactComposerUsage(800, { hasWideActions: true })).toBe(false);
+    expect(shouldUseCompactComposerUsage(null)).toBe(false);
   });
 });

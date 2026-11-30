@@ -3600,7 +3600,7 @@
   "c0c3aa756405c1df": "Renova {time}",
   "15d35431acfaff37": "Ainda sem leitura semanal",
   "6df4c22a9ae17336": "Gerenciar uso",
-  "83be831d782b2e47": "Uso do Claude: {summary}",
+  "a4a9ebf428fb8071": "Limites de uso: {summary}",
   "9f5056c4dd092f87": "Cache expirado",
   "e2a7846f343b46ea": "Cache expirado · releitura estimada {cost}",
   "859ba9e9d1c00dfa": "Esta thread tem cerca de {tokens} tokens e o cache do prompt expirou, então enviar relê todo o histórico pelo preço cheio. O custo é uma estimativa.",

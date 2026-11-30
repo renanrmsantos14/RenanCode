@@ -3601,7 +3601,7 @@
   "c0c3aa756405c1df": "Wird {time} zurückgesetzt",
   "15d35431acfaff37": "Noch kein Wochenwert",
   "6df4c22a9ae17336": "Nutzung verwalten",
-  "83be831d782b2e47": "Claude-Nutzung: {summary}",
+  "a4a9ebf428fb8071": "Nutzungslimits: {summary}",
   "9f5056c4dd092f87": "Cache abgelaufen",
   "e2a7846f343b46ea": "Cache abgelaufen · geschätztes erneutes Lesen {cost}",
   "859ba9e9d1c00dfa": "Dieser Thread hat etwa {tokens} Tokens und sein Prompt-Cache ist abgelaufen. Beim Senden wird daher der gesamte Verlauf zum vollen Preis neu gelesen. Die Kosten sind eine Schätzung.",

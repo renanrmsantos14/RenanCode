@@ -260,6 +260,22 @@ export function threadReadTargetId(entry: Pick<WorkLogEntry, "structuredPayload"
   return typeof threadId === "string" && threadId.trim().length > 0 ? threadId.trim() : null;
 }
 
+/** The thread a launch, send or wait call acted on, so the row can link to the worker. */
+export function childThreadTargetId(entry: Pick<WorkLogEntry, "structuredPayload">) {
+  const item = entry.structuredPayload;
+  if (item?.type !== "dynamic_tool") return null;
+  const action = resolveT3McpToolDefinition(item.toolName)?.summaryAction;
+  const source =
+    action === "thread-create"
+      ? item.output
+      : action === "thread-send" || action === "thread-wait"
+        ? item.input
+        : null;
+  const threadId =
+    source !== null && typeof source === "object" && "threadId" in source ? source.threadId : null;
+  return typeof threadId === "string" && threadId.trim().length > 0 ? threadId.trim() : null;
+}
+
 export function threadReadTargetTitle(
   shell: Pick<ThreadShell, "title" | "archivedAt" | "deletedAt"> | null,
 ) {

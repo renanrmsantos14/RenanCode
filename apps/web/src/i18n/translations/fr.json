@@ -3600,7 +3600,7 @@
   "c0c3aa756405c1df": "Réinitialisation {time}",
   "15d35431acfaff37": "Pas encore de relevé hebdomadaire",
   "6df4c22a9ae17336": "Gérer l’utilisation",
-  "83be831d782b2e47": "Utilisation de Claude : {summary}",
+  "a4a9ebf428fb8071": "Limites d’utilisation : {summary}",
   "9f5056c4dd092f87": "Cache expiré",
   "e2a7846f343b46ea": "Cache expiré · relecture estimée {cost}",
   "859ba9e9d1c00dfa": "Ce fil compte environ {tokens} tokens et son cache de prompt a expiré : l’envoi relit donc tout l’historique au prix fort. Le coût est une estimation.",

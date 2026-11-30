@@ -97,9 +97,19 @@ export function WorkModuleChip(props: {
         else close();
       }}
     >
-      <PopoverTrigger disabled={!canWrite} aria-label={label} render={<button type="button" />}>
-        <Badge variant={link?.suggested === true ? "warning" : "outline"} size="sm">
-          {label}
+      <PopoverTrigger
+        disabled={!canWrite}
+        aria-label={label}
+        title={label}
+        className="flex min-w-0 max-w-48 shrink"
+        render={<button type="button" />}
+      >
+        <Badge
+          variant={link?.suggested === true ? "warning" : "outline"}
+          size="sm"
+          className="min-w-0 max-w-full shrink"
+        >
+          <span className="truncate">{label}</span>
         </Badge>
       </PopoverTrigger>
       <PopoverPopup align="start" width="sm" padding="compact" aria-label={gt("Choose module")}>

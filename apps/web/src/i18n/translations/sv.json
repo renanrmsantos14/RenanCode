@@ -3600,7 +3600,7 @@
   "c0c3aa756405c1df": "Återställs {time}",
   "15d35431acfaff37": "Ingen veckoavläsning än",
   "6df4c22a9ae17336": "Hantera användning",
-  "83be831d782b2e47": "Claude-användning: {summary}",
+  "a4a9ebf428fb8071": "Användningsgränser: {summary}",
   "9f5056c4dd092f87": "Cachen har gått ut",
   "e2a7846f343b46ea": "Cachen har gått ut · uppskattad omläsning {cost}",
   "859ba9e9d1c00dfa": "Den här tråden har cirka {tokens} tokens och dess prompt-cache har gått ut, så när du skickar läses hela historiken om till fullt pris. Kostnaden är en uppskattning.",
