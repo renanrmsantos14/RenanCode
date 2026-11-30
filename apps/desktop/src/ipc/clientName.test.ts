@@ -8,6 +8,7 @@ describe("readClientNameArgument", () => {
     [["--other", `${CLIENT_NAME_ARGUMENT_PREFIX}DESKTOP-42`], "DESKTOP-42"],
     [[`${CLIENT_NAME_ARGUMENT_PREFIX}`], undefined],
     [["--other"], undefined],
+    [undefined, undefined],
   ])("reads %j", (argv, expected) => {
     expect(readClientNameArgument(argv)).toBe(expected);
   });
