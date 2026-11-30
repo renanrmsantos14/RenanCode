@@ -2199,6 +2199,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     ownerKey: composerDraftTargetKey,
     enabled:
       settings.voiceTranscription.apiKey !== "" &&
+      !speechInput.available &&
       !isLiteralPendingAnswer &&
       readEnvironmentScope(environmentId, AuthOrchestrationOperateScope),
     prompt,

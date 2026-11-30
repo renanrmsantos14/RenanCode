@@ -74,6 +74,7 @@ import {
   FolderGit2Icon,
   FolderIcon,
   FolderPlusIcon,
+  InboxIcon,
   ListTreeIcon,
   MessageSquareDashedIcon,
   LinkIcon,
@@ -1961,6 +1962,27 @@ function OpenCommandPaletteDialog(props: {
     shortcutCommand: "usage.open",
     run: async () => {
       await navigate({ to: "/usage" });
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:decisions",
+    searchTerms: [
+      "decisions",
+      "decisões",
+      "inbox",
+      "caixa",
+      "approvals",
+      "aprovações",
+      "questions",
+      "perguntas",
+      "pending",
+    ],
+    title: gt("Open Decisions", { $context: "opens the queue of pending questions and approvals" }),
+    icon: <InboxIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/decisoes" });
     },
   });
 
