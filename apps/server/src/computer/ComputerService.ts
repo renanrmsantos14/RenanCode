@@ -23,6 +23,7 @@ import {
   type ScreenshotFit,
 } from "./ComputerBackend.ts";
 import { makeLinuxComputerBackend } from "./LinuxComputerBackend.ts";
+import { makeWindowsComputerBackend } from "./WindowsComputerBackend.ts";
 
 /** Points agents send and receive are in screenshot pixels; the service maps them to the screen. */
 export class ComputerService extends Context.Service<
@@ -52,7 +53,7 @@ export class ComputerService extends Context.Service<
 const unsupportedBackend = (platform: string): ComputerBackend => {
   const fail = Effect.fail(
     new ComputerToolUnavailableError({
-      reason: `Computer use is not available on ${platform} hosts yet; it currently supports Linux.`,
+      reason: `Computer use is not available on ${platform} hosts yet; it currently supports Linux and Windows.`,
     }),
   );
   return {
@@ -145,7 +146,9 @@ export const layer = Layer.effect(
     const backend =
       platform === "linux"
         ? makeLinuxComputerBackend(runner, process.env)
-        : unsupportedBackend(platform === "darwin" ? "macOS" : platform);
+        : platform === "win32"
+          ? makeWindowsComputerBackend(runner, process.env)
+          : unsupportedBackend(platform === "darwin" ? "macOS" : platform);
     return yield* make(backend);
   }),
 );
