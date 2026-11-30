@@ -1509,58 +1509,6 @@ describe("HTML renders in the timeline", () => {
     expect(running.find((entry) => entry.id === "render")?.kind).toBe("work");
   });
 
-  it("shows design_sketch sketches as cards, and html_variants as variants carrying their sketches", () => {
-    const sketch = (id: string, label?: string) => ({
-      sketchId: id,
-      attachmentId: `${id}.html`,
-      thumbnailAttachmentId: `${id}.png`,
-      title: "Home",
-      width: 390,
-      height: 844,
-      ...(label === undefined ? {} : { label }),
-    });
-    const call = (toolName: string, status: "completed" | "running", output?: unknown) => {
-      const item = renderCall(status, output);
-      return item.type === "dynamic_tool" ? { ...item, toolName } : item;
-    };
-
-    const single = turn(
-      call("mcp__t3-code__design_sketch", "completed", {
-        structuredContent: { designSketch: sketch("a") },
-        content: [],
-      }),
-    );
-    expect(single.find((entry) => entry.kind === "design-sketches")).toMatchObject({
-      id: "render",
-      runId,
-      designSketches: [sketch("a")],
-    });
-    expect(rowsFor(single, false)).toEqual(["message", "turn-fold", "design-sketches", "message"]);
-
-    const variants = [sketch("a", "Dense"), sketch("b", "Airy")];
-    const grouped = turn(
-      call("mcp__t3-code__html_variants", "completed", {
-        structuredContent: {
-          htmlRenders: [
-            { attachmentId: "render-a.html", title: "Home", height: 420, label: "Dense" },
-            { attachmentId: "render-b.html", title: "Home", height: 420, label: "Airy" },
-          ],
-          designSketches: variants,
-        },
-        content: [],
-      }),
-    );
-    expect(grouped.find((entry) => entry.kind === "html-variants")).toMatchObject({
-      htmlVariants: [{ label: "Dense" }, { label: "Airy" }],
-      designSketches: variants,
-    });
-    expect(grouped.some((entry) => entry.kind === "design-sketches")).toBe(false);
-
-    const running = turn(call("mcp__t3-code__design_sketch", "running"));
-    expect(running.some((entry) => entry.kind === "design-sketches")).toBe(false);
-    expect(running.find((entry) => entry.id === "render")?.kind).toBe("work");
-  });
-
   it("shows a sent message in place through the turn fold, and only once sent", () => {
     const sentMessage = "Draft reply:\n\n> Thanks, Thursday works.";
     const send = (

@@ -122,6 +122,7 @@ export const OrchestrationEffectRequestV2 = Schema.Union([
   Schema.Struct({
     type: Schema.Literal("work-modules.cleanup"),
   }),
+  // Legacy effect from the removed Design module; rows may still sit in users' outboxes.
   Schema.Struct({
     type: Schema.Literal("design.cleanup"),
   }),

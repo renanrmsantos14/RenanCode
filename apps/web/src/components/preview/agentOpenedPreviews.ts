@@ -19,7 +19,6 @@ import {
   usePreviewMiniPlayerStore,
 } from "../../previewMiniPlayerStore";
 import {
-  isDesignFrameTab,
   previewNavStatus,
   previewStateAtom,
   previewThreadRefsAtom,
@@ -65,10 +64,7 @@ export function revealServerTabs(
  */
 export function followPreviewSessions(threadRef: ScopedThreadRef, state: ThreadPreviewState): void {
   if (readEnvironmentSupportsServerBrowser(threadRef.environmentId) && !state.listLoaded) return;
-  // A Design Frame's page is no browser tab, even when its session event lands before the Frame is marked.
-  const sessions = Object.values(state.sessions).filter(
-    (session) => !isDesignFrameTab(session.tabId),
-  );
+  const sessions = Object.values(state.sessions);
   useRightPanelStore.getState().reconcileBrowserSurfaces(
     threadRef,
     sessions.map((session) => session.tabId),

@@ -55,7 +55,6 @@ import {
   MessageCircleQuestionIcon,
   PinIcon,
   PinOffIcon,
-  SquareDashedIcon,
   ShieldQuestionIcon,
   SquarePenIcon,
   TerminalIcon,
@@ -190,25 +189,6 @@ function compactSidebarTimeLabel(timestamp: string, nowMs: number, resolve: Mess
   const parts = formatRelativeTime(timestamp, nowMs, resolve);
   if (parts === null) return "";
   return parts.suffix === null ? resolve(msg("now", { $context: "relative time" })) : parts.value;
-}
-
-function SidebarDesignModeIcon() {
-  const gt = useGT();
-  return (
-    <SharedTooltipTrigger
-      render={
-        <span
-          role="img"
-          aria-label={gt("Design mode")}
-          className="inline-flex shrink-0 items-center text-sidebar-muted-foreground/70"
-        />
-      }
-      label={gt("Design mode")}
-      side="top"
-    >
-      <SquareDashedIcon aria-hidden className="size-3.5" />
-    </SharedTooltipTrigger>
-  );
 }
 
 function PendingSyncLabel() {
@@ -1493,7 +1473,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         />
       </span>
     ) : null;
-  const designModeIcon = thread.interactionMode === "design" ? <SidebarDesignModeIcon /> : null;
   const environmentIcon = (
     <EnvironmentMachineIcon
       aria-hidden
@@ -1699,7 +1678,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         return (
           <>
             {title}
-            {designModeIcon}
             {isRegeneratingTitle ? (
               <span role="status" className="sr-only">
                 <T>Regenerating title</T>
@@ -1869,7 +1847,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             {title}
             {multiline ? titleLineItems : machineIcon}
             {pinIndicator}
-            {designModeIcon}
             {hostPressureIcon}
             {multiline || !shows("terminals") ? null : terminalStatusIcon}
             {multiline || !shows("issues") ? null : issueBadge}

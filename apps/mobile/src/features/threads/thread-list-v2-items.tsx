@@ -1664,16 +1664,6 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
               type="monochrome"
             />
           ) : null}
-          {thread.interactionMode === "design" ? (
-            <View accessibilityLabel={gt("Design mode")}>
-              <SymbolView
-                name="paintbrush"
-                size={12}
-                tintColorClassName={rowAppearance.mutedIconTintClassName}
-                type="monochrome"
-              />
-            </View>
-          ) : null}
           {hostPressure ? (
             <ThreadHostPressureIcon
               note={hostPressure}

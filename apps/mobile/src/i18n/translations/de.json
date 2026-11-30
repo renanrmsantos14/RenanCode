@@ -4368,15 +4368,6 @@
   "6c1de230705e0528": "Dauer",
   "eb4ae844f33fffd0": "Einheit der Dauer",
   "5f8693d00859a838": "Benutzerdefiniertes Zurückstellen abbrechen",
-  "3e19afa2072da269": "Skizze {title} öffnen",
-  "f483c3f170663a6e": [
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " verwenden"
-  ],
   "75cec2ebcb7284a7": "Umgebung wählen, {label}, Offline",
   "cfc423d0d58aca94": "Umgebung wählen, {label}, Verbunden",
   "0bc72950072ee1aa": [
@@ -4773,17 +4764,12 @@
   "a2698956314aba13": "Unterbrechen, was der Agent gerade tut",
   "edaec78745ee0de4": "Die Runde mit dieser Nachricht neu beginnen",
   "069e8b1c3ad7b75e": "Wähle, wie diese Nachricht gesendet wird",
-  "645cc12677b584a4": "Design-Modus konnte nicht geändert werden",
   "da39f97188187260": "Eingefügter Text wird angehängt",
   "711c51fcffcf4cfe": "Vorgeschlagene Nachricht verwenden: {text}",
   "1396625c6ddc4f75": "Nachricht wird vorgeschlagen",
   "5c5b85a033804aa9": "Setzt den Vorschlag ins Eingabefeld, ohne ihn zu senden",
   "541945b6e288ed2b": "Wird vorgeschlagen…",
   "3b32dbe6cd03e747": "Vorgeschlagene Nachricht verwerfen",
-  "7810d54298dc35ed": "Design",
-  "366a0b63c228e964": "Design-Modus",
-  "c2f1bc4265edcca0": "Schaltet den Design-Modus aus",
-  "bf40cc00e4b0ca07": "Der Agent skizziert Ideen als Design-Karten",
   "ec69e0a9202da9d3": "Beim nächsten Senden bleiben alle {tokens} Tokens des Verlaufs erhalten",
   "e5911cda35b05b57": "Beim nächsten Senden werden zuerst {tokens} Tokens des Verlaufs komprimiert",
   "ad83e67ab7244b26": "Komprimiert zuerst",

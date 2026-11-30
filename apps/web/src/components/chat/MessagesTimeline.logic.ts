@@ -72,7 +72,6 @@ import type { ThreadRunSummary } from "@t3tools/client-runtime/state/shell";
 import type { ToolCallVisibility } from "@t3tools/contracts/settings";
 import { resolveT3McpToolDefinition } from "@t3tools/shared/t3McpToolPresentation";
 import { compactDynamicToolOutput } from "@t3tools/shared/toolOutput";
-import type { DesignSketchReference } from "@t3tools/shared/design";
 import {
   findHtmlVariantChoice,
   htmlRenderReferencesEqual,
@@ -126,7 +125,6 @@ export function timelineEntryRunId(entry: TimelineEntry): RunId | null {
   if (
     entry.kind === "html-render" ||
     entry.kind === "html-variants" ||
-    entry.kind === "design-sketches" ||
     entry.kind === "mcp-app" ||
     entry.kind === "sent-message"
   ) {
@@ -750,14 +748,6 @@ type MessagesTimelineRowContent =
       htmlVariants: ReadonlyArray<HtmlVariantReference>;
       /** The variant a later user message picked, which collapses the block. */
       choice: { readonly index: number; readonly note: string } | null;
-      /** The Design copy of the same pages, when the canvas took them. */
-      designSketches: ReadonlyArray<DesignSketchReference> | null;
-    }
-  | {
-      kind: "design-sketches";
-      id: string;
-      createdAt: string;
-      designSketches: ReadonlyArray<DesignSketchReference>;
     }
   | {
       kind: "sent-message";
@@ -948,7 +938,6 @@ function deriveSupersededAttemptFolds(
       (entry.kind === "event" && entry.projectedItem.item.type === "handoff") ||
       entry.kind === "html-render" ||
       entry.kind === "html-variants" ||
-      entry.kind === "design-sketches" ||
       entry.kind === "mcp-app" ||
       entry.kind === "sent-message" ||
       timelineEntryIsPersistentResourceCard(entry) ||
@@ -2320,16 +2309,6 @@ export function deriveMessagesTimelineRows(
       continue;
     }
 
-    if (timelineEntry.kind === "design-sketches") {
-      nextRows.push({
-        kind: "design-sketches",
-        id: timelineEntry.id,
-        createdAt: timelineEntry.createdAt,
-        designSketches: timelineEntry.designSketches,
-      });
-      continue;
-    }
-
     if (timelineEntry.kind === "html-variants") {
       const laterUserTexts = timelineEntries
         .slice(index + 1)
@@ -2342,7 +2321,6 @@ export function deriveMessagesTimelineRows(
         createdAt: timelineEntry.createdAt,
         htmlVariants: timelineEntry.htmlVariants,
         choice: findHtmlVariantChoice(timelineEntry.htmlVariants, laterUserTexts),
-        designSketches: timelineEntry.designSketches ?? null,
       });
       continue;
     }
@@ -2971,30 +2949,12 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
       return a.createdAt === bh.createdAt && htmlRenderReferencesEqual(a.htmlRender, bh.htmlRender);
     }
 
-    case "design-sketches": {
-      const bd = b as typeof a;
-      return (
-        a.createdAt === bd.createdAt &&
-        a.designSketches.length === bd.designSketches.length &&
-        a.designSketches.every((sketch, index) => {
-          const other = bd.designSketches[index];
-          return (
-            other !== undefined &&
-            sketch.sketchId === other.sketchId &&
-            sketch.thumbnailAttachmentId === other.thumbnailAttachmentId &&
-            htmlRenderReferencesEqual(sketch, other)
-          );
-        })
-      );
-    }
-
     case "html-variants": {
       const bv = b as typeof a;
       return (
         a.createdAt === bv.createdAt &&
         a.choice?.index === bv.choice?.index &&
         a.choice?.note === bv.choice?.note &&
-        a.designSketches?.[0]?.sketchId === bv.designSketches?.[0]?.sketchId &&
         a.htmlVariants.length === bv.htmlVariants.length &&
         a.htmlVariants.every((variant, index) => {
           const other = bv.htmlVariants[index];

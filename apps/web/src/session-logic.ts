@@ -24,13 +24,11 @@ import {
 import { extractToolActivityPresentation } from "@t3tools/client-runtime/work-log/tool-presentation";
 import { classifyToolActivity, collectToolFilePaths } from "@t3tools/shared/toolActivity";
 import { formatReadToolLabel, formatSearchToolLabel } from "@t3tools/shared/toolActivityCopy";
-import type { DesignSketchReference } from "@t3tools/shared/design";
 import type { HtmlRenderReference, HtmlVariantReference } from "@t3tools/shared/htmlRender";
 import { turnItemDetailRevision } from "@t3tools/client-runtime/work-log/item-detail";
 import type { McpAppReference } from "@t3tools/shared/mcpApp";
 import {
   htmlRenderFromToolItem,
-  designSketchesFromToolItem,
   htmlVariantsFromToolItem,
   mcpAppFromToolItem,
   isUpdatePlanToolItem,
@@ -136,19 +134,10 @@ export type TimelineEntry = (
     }
   | {
       readonly id: string;
-      readonly kind: "design-sketches";
-      readonly createdAt: string;
-      readonly runId: RunId | null;
-      readonly designSketches: ReadonlyArray<DesignSketchReference>;
-    }
-  | {
-      readonly id: string;
       readonly kind: "html-variants";
       readonly createdAt: string;
       readonly runId: RunId | null;
       readonly htmlVariants: ReadonlyArray<HtmlVariantReference>;
-      /** The Design copy of the same pages, when the canvas took them. */
-      readonly designSketches?: ReadonlyArray<DesignSketchReference>;
     }
   | {
       readonly id: string;
@@ -757,11 +746,6 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
       continue;
     }
 
-    const designSketches =
-      item.type === "dynamic_tool" && item.status === "completed"
-        ? designSketchesFromToolItem(item)
-        : undefined;
-    // html_variants also saves its pages as Design sketches; the variants block, which picks one, wins.
     const htmlVariants =
       item.type === "dynamic_tool" && item.status === "completed"
         ? htmlVariantsFromToolItem(item)
@@ -773,19 +757,6 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
         createdAt,
         runId: item.runId,
         htmlVariants,
-        ...(designSketches === undefined ? {} : { designSketches }),
-        ...attemptMetadata,
-      });
-      continue;
-    }
-
-    if (designSketches !== undefined) {
-      entries.push({
-        id: item.id,
-        kind: "design-sketches",
-        createdAt,
-        runId: item.runId,
-        designSketches,
         ...attemptMetadata,
       });
       continue;

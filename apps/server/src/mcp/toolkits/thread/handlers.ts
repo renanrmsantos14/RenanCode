@@ -221,7 +221,7 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
     ),
   ),
   t3_thread_configure: McpToolAccess.either(
-    (input) => input.modelSelection === undefined && input.design === undefined,
+    (input) => input.modelSelection === undefined,
     McpToolAccess.reads((input) =>
       Effect.gen(function* () {
         const {
@@ -241,44 +241,28 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
           threads,
           projection: { thread },
         } = yield* readThread(input.threadId);
-        const dispatch = (command: Parameters<typeof threads.dispatch>[0]) =>
-          threads.dispatch(command).pipe(Effect.mapError(dispatchFailure));
-        let last: { readonly sequence: number } | undefined;
-        if (input.design !== undefined) {
-          last = yield* dispatch({
-            type: "thread.interaction-mode.set",
-            threadId: thread.id,
-            commandId: yield* newCommandId(),
-            // Turning Design off leaves a Plan thread in Plan.
-            interactionMode: input.design
-              ? "design"
-              : thread.interactionMode === "design"
-                ? "default"
-                : thread.interactionMode,
-          });
-        }
-        if (input.modelSelection !== undefined) {
-          const modelSelection = input.modelSelection;
-          const providers = yield* (yield* ProviderRegistry.ProviderRegistry).getProviders;
-          yield* refuseAgentModePick({
-            callerRuntimeMode: (yield* readCaller()).limits.runtimeMode,
-            picked: modelSelection.options,
-            descriptors: providerOptionDescriptors(
-              providers.find((provider) => provider.instanceId === modelSelection.instanceId),
-            ),
-            held:
-              thread.modelSelection.instanceId === modelSelection.instanceId
-                ? thread.modelSelection.options
-                : undefined,
-          });
-          last = yield* dispatch({
+        const modelSelection = yield* required(input.modelSelection, "modelSelection");
+        const providers = yield* (yield* ProviderRegistry.ProviderRegistry).getProviders;
+        yield* refuseAgentModePick({
+          callerRuntimeMode: (yield* readCaller()).limits.runtimeMode,
+          picked: modelSelection.options,
+          descriptors: providerOptionDescriptors(
+            providers.find((provider) => provider.instanceId === modelSelection.instanceId),
+          ),
+          held:
+            thread.modelSelection.instanceId === modelSelection.instanceId
+              ? thread.modelSelection.options
+              : undefined,
+        });
+        const result = yield* threads
+          .dispatch({
             type: modelSelectionCommandType(thread.providerInstanceId, modelSelection),
             threadId: thread.id,
             commandId: yield* newCommandId(),
             modelSelection,
-          });
-        }
-        return { sequence: (yield* required(last, "modelSelection")).sequence };
+          })
+          .pipe(Effect.mapError(dispatchFailure));
+        return { sequence: result.sequence };
       }),
     ),
   ),

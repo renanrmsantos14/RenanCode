@@ -55,7 +55,6 @@ import {
   FileDiff,
   Files,
   Globe2,
-  Frame,
   ListChecks,
   MessageCircleQuestion,
   MessagesSquare,
@@ -182,8 +181,6 @@ export interface RightPanelTabsProps {
   onAddDevice: () => void;
   /** Absent where the thread has no project checklist to show. */
   onAddChecklist?: (() => void) | undefined;
-  /** Absent outside the desktop app, where Design is not offered. */
-  onAddDesign?: (() => void) | undefined;
   /** Absent where side chats are not offered. */
   onAddSideChat?: (() => void) | undefined;
   browserAvailable: boolean;
@@ -369,8 +366,6 @@ function RightPanelEmptyState(props: {
   onAddPullRequests: () => void;
   onAddDevice: () => void;
   onAddChecklist?: (() => void) | undefined;
-  /** Absent outside the desktop app, where Design is not offered. */
-  onAddDesign?: (() => void) | undefined;
   /** Absent where side chats are not offered. */
   onAddSideChat?: (() => void) | undefined;
   browserAvailable: boolean;
@@ -455,19 +450,6 @@ function RightPanelEmptyState(props: {
             available: true,
             disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.checklist),
             onClick: props.onAddChecklist,
-          },
-        ]
-      : []),
-    ...(props.onAddDesign
-      ? [
-          {
-            label: msg("Design"),
-            description: msg("Lay out the screens the agent sketches on a canvas."),
-            icon: Frame,
-            shortcut: "E",
-            available: true,
-            disabledReason: "",
-            onClick: props.onAddDesign,
           },
         ]
       : []),
@@ -673,8 +655,6 @@ function surfaceTitle(
       return resolve(msg("Linked items"));
     case "checklist":
       return resolve(msg("Checklist"));
-    case "design":
-      return resolve(msg("Design"));
     case "questions":
       return resolve(msg("Questions"));
     case "issue":
@@ -780,8 +760,6 @@ function SurfaceIcon({
       return <PullRequestGlyph.link className="size-3 shrink-0" />;
     case "checklist":
       return <ListChecks className="size-3 shrink-0" />;
-    case "design":
-      return <Frame className="size-3 shrink-0" />;
     case "questions":
       return <MessageCircleQuestion className="size-3 shrink-0" />;
     case "issue":
@@ -1393,18 +1371,6 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
           },
         ]
       : []),
-    ...(props.onAddDesign
-      ? [
-          {
-            label: msg("Design"),
-            icon: Frame,
-            shortcut: "E",
-            available: true,
-            disabledReason: "",
-            onClick: props.onAddDesign,
-          },
-        ]
-      : []),
     ...(props.onAddSideChat
       ? [
           {
@@ -1914,7 +1880,6 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             onAddPullRequests={props.onAddPullRequests}
             onAddDevice={props.onAddDevice}
             onAddChecklist={props.onAddChecklist}
-            onAddDesign={props.onAddDesign}
             onAddSideChat={props.onAddSideChat}
             browserAvailable={props.browserAvailable}
             terminalAvailable={props.terminalAvailable}

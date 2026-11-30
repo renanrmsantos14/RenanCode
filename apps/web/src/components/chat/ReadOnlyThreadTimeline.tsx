@@ -78,9 +78,6 @@ export function ReadOnlyThreadTimeline(props: {
     variant: HtmlVariantReference,
     index: number,
   ) => ReactNode;
-  readonly renderDesignSketches?: (
-    row: Extract<TimelineRow, { kind: "design-sketches" }>,
-  ) => ReactNode;
   readonly renderFooter?: (items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>) => ReactNode;
   /** What stands below the timeline, where the composer would. */
   readonly children: (controls: { readonly scrollToEnd: () => void }) => ReactNode;
@@ -186,7 +183,6 @@ export function ReadOnlyThreadTimeline(props: {
               onOpenHtmlVariants={
                 props.renderHtmlVariantStage && !review.active ? openHtmlVariants : undefined
               }
-              renderDesignSketches={props.renderDesignSketches}
               turnItemSource={props.turnItemSource}
               historyControls={props.historyControls}
               activeThreadEnvironmentId={NO_ENVIRONMENT_ID}
