@@ -1,9 +1,9 @@
 import {
   CommandId,
   MessageId,
-  ThreadHandoffError,
-  type ThreadHandoffInput,
-  type ThreadHandoffResult,
+  ThreadSummaryHandoffError,
+  type ThreadSummaryHandoffInput,
+  type ThreadSummaryHandoffResult,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -24,15 +24,15 @@ export const HANDOFF_SUMMARY_REQUEST = [
   "Reply with the summary only.",
 ].join("\n");
 
-const fail = (detail: string) => new ThreadHandoffError({ detail });
+const fail = (detail: string) => new ThreadSummaryHandoffError({ detail });
 
 export class ThreadHandoffService extends Context.Service<
   ThreadHandoffService,
   {
     /** Asks the thread's own model for a summary, then opens a new thread in the same project with it. */
     readonly handoff: (
-      input: ThreadHandoffInput,
-    ) => Effect.Effect<ThreadHandoffResult, ThreadHandoffError>;
+      input: ThreadSummaryHandoffInput,
+    ) => Effect.Effect<ThreadSummaryHandoffResult, ThreadSummaryHandoffError>;
   }
 >()("t3/orchestration-v2/ThreadHandoffService") {}
 
@@ -42,7 +42,7 @@ export const make = Effect.gen(function* () {
   const launches = yield* ThreadLaunchService.ThreadLaunchService;
 
   const awaitSummary = Effect.fn("ThreadHandoffService.awaitSummary")(function* (
-    input: ThreadHandoffInput,
+    input: ThreadSummaryHandoffInput,
     messageId: MessageId,
   ) {
     while (true) {
@@ -116,7 +116,9 @@ export const make = Effect.gen(function* () {
       return { threadId: launched.threadId };
     },
     Effect.mapError((cause) =>
-      cause._tag === "ThreadHandoffError" ? cause : fail("The handoff could not be completed."),
+      cause._tag === "ThreadSummaryHandoffError"
+        ? cause
+        : fail("The handoff could not be completed."),
     ),
   );
 

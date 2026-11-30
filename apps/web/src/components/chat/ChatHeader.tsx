@@ -214,7 +214,7 @@ export const ChatHeader = memo(function ChatHeader({
     onStartRename: startRename,
     onFind: onFindInThread,
     canShareWithGuest,
-    canContinueElsewhere,
+    canContinueOffline: canContinueElsewhere,
     hasContinuation,
   });
   const openMenuFromTitle = (event: ReactMouseEvent<HTMLButtonElement>) => {
