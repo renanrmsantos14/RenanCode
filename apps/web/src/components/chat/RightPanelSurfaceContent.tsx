@@ -34,7 +34,6 @@ const PreviewPanel = lazy(() =>
   import("../preview/PreviewPanel").then((module) => ({ default: module.PreviewPanel })),
 );
 const DiffPanel = lazy(() => import("../DiffPanel"));
-const DesignSurface = lazy(() => import("../design/DesignSurface"));
 const DevicePanel = lazy(() =>
   import("../device/DevicePanel").then((module) => ({ default: module.DevicePanel })),
 );
@@ -244,12 +243,6 @@ export function RightPanelSurfaceContent(props: {
       );
     case "questions":
       return props.questions;
-    case "design":
-      return (
-        <Suspense fallback={null}>
-          <DesignSurface environmentId={props.environmentId} threadRef={threadRef} />
-        </Suspense>
-      );
     case "thread":
       // Not lazy: revealing a suspended tiptap editor tears down its view and crashes the composer.
       return (

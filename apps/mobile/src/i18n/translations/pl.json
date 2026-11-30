@@ -4370,15 +4370,6 @@
   "6c1de230705e0528": "Wartość czasu trwania",
   "eb4ae844f33fffd0": "Jednostka czasu trwania",
   "5f8693d00859a838": "Anuluj niestandardowe uśpienie",
-  "3e19afa2072da269": "Otwórz szkic {title}",
-  "f483c3f170663a6e": [
-    "Użyj ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
-  ],
   "75cec2ebcb7284a7": "Wybierz środowisko, {label}, Offline",
   "cfc423d0d58aca94": "Wybierz środowisko, {label}, Połączono",
   "0bc72950072ee1aa": [
@@ -4776,17 +4767,12 @@
   "a2698956314aba13": "Przerwij to, co robi agent",
   "edaec78745ee0de4": "Rozpocznij wymianę od nowa tą wiadomością",
   "069e8b1c3ad7b75e": "Wybierz, jak wysłać tę wiadomość",
-  "645cc12677b584a4": "Nie udało się zmienić trybu Design",
   "da39f97188187260": "Załączanie wklejonego tekstu",
   "711c51fcffcf4cfe": "Użyj sugerowanej wiadomości: {text}",
   "1396625c6ddc4f75": "Sugerowanie wiadomości",
   "5c5b85a033804aa9": "Wstawia sugestię do kompozytora bez wysyłania",
   "541945b6e288ed2b": "Sugerowanie…",
   "3b32dbe6cd03e747": "Odrzuć sugerowaną wiadomość",
-  "7810d54298dc35ed": "Design",
-  "366a0b63c228e964": "Tryb Design",
-  "c2f1bc4265edcca0": "Wyłącza tryb Design",
-  "bf40cc00e4b0ca07": "Agent szkicuje pomysły jako karty Design",
   "ec69e0a9202da9d3": "Następne wysłanie zachowuje wszystkie {tokens} tokenów historii",
   "e5911cda35b05b57": "Następne wysłanie zaczyna od skompaktowania {tokens} tokenów historii",
   "ad83e67ab7244b26": "Najpierw kompaktuje",

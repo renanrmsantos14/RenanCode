@@ -4363,15 +4363,6 @@
   "6c1de230705e0528": "Durée",
   "eb4ae844f33fffd0": "Unité de durée",
   "5f8693d00859a838": "Annuler le report personnalisé",
-  "3e19afa2072da269": "Ouvrir l'esquisse {title}",
-  "f483c3f170663a6e": [
-    "Utiliser ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
-  ],
   "75cec2ebcb7284a7": "Choisir l’environnement, {label}, hors ligne",
   "cfc423d0d58aca94": "Choisir l’environnement, {label}, connecté",
   "0bc72950072ee1aa": [
@@ -4768,17 +4759,12 @@
   "a2698956314aba13": "Interrompre ce que fait l’agent",
   "edaec78745ee0de4": "Recommencer le tour avec ce message",
   "069e8b1c3ad7b75e": "Choisissez comment envoyer ce message",
-  "645cc12677b584a4": "Impossible de changer le mode Design",
   "da39f97188187260": "Ajout du texte collé",
   "711c51fcffcf4cfe": "Utiliser le message suggéré : {text}",
   "1396625c6ddc4f75": "Suggestion d’un message",
   "5c5b85a033804aa9": "Place la suggestion dans le compositeur sans l’envoyer",
   "541945b6e288ed2b": "Suggestion…",
   "3b32dbe6cd03e747": "Ignorer le message suggéré",
-  "7810d54298dc35ed": "Design",
-  "366a0b63c228e964": "Mode Design",
-  "c2f1bc4265edcca0": "Désactive le mode Design",
-  "bf40cc00e4b0ca07": "L'agent esquisse ses idées sous forme de cartes de design",
   "ec69e0a9202da9d3": "Le prochain envoi conserve les {tokens} tokens d’historique",
   "e5911cda35b05b57": "Le prochain envoi compacte d’abord {tokens} tokens d’historique",
   "ad83e67ab7244b26": "Compacte d’abord",

@@ -30,7 +30,6 @@ const RIGHT_PANEL_KINDS = [
   "pull-request",
   "pull-requests",
   "checklist",
-  "design",
   "questions",
   "issue",
   "thread",
@@ -92,7 +91,6 @@ export type RightPanelSurface =
     }
   | { id: "pull-requests"; kind: "pull-requests" }
   | { id: "checklist"; kind: "checklist" }
-  | { id: "design"; kind: "design" }
   | { id: "questions"; kind: "questions" }
   /**
    * An issue opened in the issues list's shared panel, or beside a thread. Like `pull-request`,
@@ -313,8 +311,6 @@ const singletonSurface = (
       return { id: "pull-requests", kind };
     case "checklist":
       return { id: "checklist", kind };
-    case "design":
-      return { id: "design", kind };
     case "questions":
       return { id: "questions", kind };
     case "device":

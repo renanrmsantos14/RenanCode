@@ -4370,15 +4370,6 @@
   "6c1de230705e0528": "Duration amount",
   "eb4ae844f33fffd0": "Duration unit",
   "5f8693d00859a838": "Cancel custom snooze",
-  "3e19afa2072da269": "Open sketch {title}",
-  "f483c3f170663a6e": [
-    "Use ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
-  ],
   "75cec2ebcb7284a7": "Choose environment, {label}, Offline",
   "cfc423d0d58aca94": "Choose environment, {label}, Connected",
   "0bc72950072ee1aa": [
@@ -4776,17 +4767,12 @@
   "a2698956314aba13": "Interrupt what the agent is doing",
   "edaec78745ee0de4": "Start the turn over with this message",
   "069e8b1c3ad7b75e": "Choose how to send this message",
-  "645cc12677b584a4": "Could not change design mode",
   "da39f97188187260": "Attaching pasted text",
   "711c51fcffcf4cfe": "Use suggested message: {text}",
   "1396625c6ddc4f75": "Suggesting a message",
   "5c5b85a033804aa9": "Puts the suggestion in the composer without sending",
   "541945b6e288ed2b": "Suggesting…",
   "3b32dbe6cd03e747": "Dismiss suggested message",
-  "7810d54298dc35ed": "Design",
-  "366a0b63c228e964": "Design mode",
-  "c2f1bc4265edcca0": "Turns design mode off",
-  "bf40cc00e4b0ca07": "The agent sketches ideas as design cards",
   "ec69e0a9202da9d3": "Next send keeps all {tokens} tokens of history",
   "e5911cda35b05b57": "Next send compacts {tokens} tokens of history first",
   "ad83e67ab7244b26": "Compacts first",

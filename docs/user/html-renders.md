@@ -13,7 +13,7 @@ Ask an agent for a visual (e.g. "show this as a chart" or "make a collage of the
 
 ## Comparing options
 
-When you ask for options ("show me three versions of this screen"), the agent can send them as lettered variants. On wide windows they sit side by side; otherwise swipe or use the A, B, C buttons. Pick one: T3 Code writes "I chose B (its label):" in your composer so you can add a note before sending. Once sent, the options fold into one line showing your pick. If the agent also saved them to the thread's Design section, "Open in Design" opens them there.
+When you ask for options ("show me three versions of this screen"), the agent can send them as lettered variants. On wide windows they sit side by side; otherwise swipe or use the A, B, C buttons. Pick one: T3 Code writes "I chose B (its label):" in your composer so you can add a note before sending. Once sent, the options fold into one line showing your pick.
 
 ## MCP apps
 

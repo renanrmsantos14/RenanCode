@@ -4363,15 +4363,6 @@
   "6c1de230705e0528": "Quantidade da duração",
   "eb4ae844f33fffd0": "Unidade da duração",
   "5f8693d00859a838": "Cancelar adiamento personalizado",
-  "3e19afa2072da269": "Abrir esboço {title}",
-  "f483c3f170663a6e": [
-    "Usar ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
-  ],
   "75cec2ebcb7284a7": "Escolher ambiente, {label}, offline",
   "cfc423d0d58aca94": "Escolher ambiente, {label}, conectado",
   "0bc72950072ee1aa": [
@@ -4768,17 +4759,12 @@
   "a2698956314aba13": "Interromper o que o agente está fazendo",
   "edaec78745ee0de4": "Recomeçar o turno com esta mensagem",
   "069e8b1c3ad7b75e": "Escolha como enviar esta mensagem",
-  "645cc12677b584a4": "Não foi possível alterar o modo Design",
   "da39f97188187260": "Anexando texto colado",
   "711c51fcffcf4cfe": "Usar mensagem sugerida: {text}",
   "1396625c6ddc4f75": "Sugerindo uma mensagem",
   "5c5b85a033804aa9": "Coloca a sugestão no composer sem enviar",
   "541945b6e288ed2b": "Sugerindo…",
   "3b32dbe6cd03e747": "Descartar mensagem sugerida",
-  "7810d54298dc35ed": "Design",
-  "366a0b63c228e964": "Modo Design",
-  "c2f1bc4265edcca0": "Desativa o modo Design",
-  "bf40cc00e4b0ca07": "O agente esboça ideias como cartões de design",
   "ec69e0a9202da9d3": "O próximo envio mantém todos os {tokens} tokens do histórico",
   "e5911cda35b05b57": "O próximo envio compacta {tokens} tokens do histórico primeiro",
   "ad83e67ab7244b26": "Compacta primeiro",
