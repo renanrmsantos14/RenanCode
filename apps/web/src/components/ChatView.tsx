@@ -752,25 +752,6 @@ export default function ChatView(props: ChatViewProps) {
     return inserted;
   };
   const citeAssistantTextStable = useStableCallback(citeAssistantText);
-  const followHtmlVariant = (choice: HtmlVariantChoice) => {
-    if (onChooseHtmlVariant(choice.index, choice.label)) return true;
-    const composer = composerRef.current;
-    // The viewer and the timeline both have a Choose button; picking twice keeps one sentence.
-    const already = promptRef.current.trimEnd().endsWith(choice.text.trimEnd());
-    const inserted =
-      already || (composer?.insertTextAtEnd(choice.text, { ensureLeadingBoundary: true }) ?? false);
-    if (inserted) {
-      composer?.focusAtEnd();
-    } else {
-      toastManager.add({
-        type: "warning",
-        title: gt("The composer is not ready"),
-        description: gt("Try again after the connection or pending input is resolved."),
-      });
-    }
-    return inserted;
-  };
-  const followHtmlVariantStable = useStableCallback(followHtmlVariant);
   const replyToResponseStable = useStableCallback((response: ResponseContextRecord) => {
     const accepted = composerRef.current?.replyToResponse(response) ?? false;
     if (!accepted) {
@@ -1651,6 +1632,25 @@ export default function ChatView(props: ChatViewProps) {
     // their questions stay in the composer.
     questionPlacement: embedded || review.active ? "composer" : settings.questionPlacement,
   });
+  const followHtmlVariant = (choice: HtmlVariantChoice) => {
+    if (onChooseHtmlVariant(choice.index, choice.label)) return true;
+    const composer = composerRef.current;
+    // The viewer and the timeline both have a Choose button; picking twice keeps one sentence.
+    const already = promptRef.current.trimEnd().endsWith(choice.text.trimEnd());
+    const inserted =
+      already || (composer?.insertTextAtEnd(choice.text, { ensureLeadingBoundary: true }) ?? false);
+    if (inserted) {
+      composer?.focusAtEnd();
+    } else {
+      toastManager.add({
+        type: "warning",
+        title: gt("The composer is not ready"),
+        description: gt("Try again after the connection or pending input is resolved."),
+      });
+    }
+    return inserted;
+  };
+  const followHtmlVariantStable = useStableCallback(followHtmlVariant);
   const openQuestionsPanel = useStableCallback(() => {
     if (activeThreadRef) useRightPanelStore.getState().open(activeThreadRef, "questions");
   });
