@@ -1,16 +1,18 @@
-import type {
-  EnvironmentId,
-  ScopedThreadRef,
-  ThreadId,
-  OrchestrationV2ThreadProjection,
-  OrchestrationV2RuntimeRequest,
-  OrchestrationV2UserInputQuestion,
-  ProviderApprovalFullAccessOverride,
-  ProviderApprovalOption,
-  ProviderApprovalPushHooks,
-  ProviderApprovalDecision,
-  ProviderRequestKind,
-  RuntimeRequestId,
+import {
+  isProviderNativeSubagentThread,
+  type EnvironmentId,
+  type ProjectId,
+  type ScopedThreadRef,
+  type ThreadId,
+  type OrchestrationV2ThreadProjection,
+  type OrchestrationV2RuntimeRequest,
+  type OrchestrationV2UserInputQuestion,
+  type ProviderApprovalFullAccessOverride,
+  type ProviderApprovalOption,
+  type ProviderApprovalPushHooks,
+  type ProviderApprovalDecision,
+  type ProviderRequestKind,
+  type RuntimeRequestId,
 } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 import { parseThreadKey, threadKey } from "./entities.ts";
@@ -687,4 +689,68 @@ export function createChildThreadApprovalsAtom(input: {
   });
   const empty = Atom.make<ReadonlyArray<ChildThreadApproval>>([]);
   return (ref: ScopedThreadRef | null) => (ref === null ? empty : family(threadKey(ref)));
+}
+
+export interface DecisionQueueEntry {
+  readonly thread: ScopedThreadRef;
+  readonly projectId: ProjectId;
+  readonly title: string;
+  readonly kind: "approval" | "user_input";
+  readonly requestId: RuntimeRequestId;
+  readonly createdAt: string;
+}
+
+/**
+ * Every open approval and question the user can answer, oldest first. Native subagents ask
+ * on their parent, whose own request already lists it; re-auth cards are not decisions.
+ */
+export function deriveDecisionQueue(
+  threads: ReadonlyArray<EnvironmentThreadShell>,
+): ReadonlyArray<DecisionQueueEntry> {
+  const entries: DecisionQueueEntry[] = [];
+  for (const thread of threads) {
+    const request = thread.source.pendingRuntimeRequest;
+    if (
+      request === null ||
+      request.kind === "auth_refresh" ||
+      thread.archivedAt !== null ||
+      isProviderNativeSubagentThread(thread.source)
+    ) {
+      continue;
+    }
+    entries.push({
+      thread: { environmentId: thread.environmentId, threadId: thread.id },
+      projectId: thread.projectId,
+      title: thread.title,
+      kind: request.kind === "user_input" ? "user_input" : "approval",
+      requestId: request.id,
+      createdAt: DateTime.formatIso(request.createdAt),
+    });
+  }
+  return [...entries].sort((left, right) => left.createdAt.localeCompare(right.createdAt));
+}
+
+export function createDecisionQueueAtom(
+  threadShellsAtom: Atom.Atom<ReadonlyArray<EnvironmentThreadShell>>,
+) {
+  let previous: ReadonlyArray<DecisionQueueEntry> = [];
+  return Atom.make((get) => {
+    const next = deriveDecisionQueue(get(threadShellsAtom));
+    if (
+      next.length === previous.length &&
+      next.every((entry, index) => {
+        const old = previous[index]!;
+        return (
+          old.requestId === entry.requestId &&
+          old.kind === entry.kind &&
+          old.title === entry.title &&
+          threadKey(old.thread) === threadKey(entry.thread)
+        );
+      })
+    ) {
+      return previous;
+    }
+    previous = next;
+    return next;
+  }).pipe(Atom.withLabel("decision-queue"));
 }
