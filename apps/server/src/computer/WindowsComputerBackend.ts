@@ -16,10 +16,9 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import type { CapturedScreen, ComputerBackend, KeyCombo, ScreenPoint } from "./ComputerBackend.ts";
 
-// One PowerShell stays open and answers one request per line, so an action costs milliseconds
-// instead of a new process and a C# compile (~0.45 s each, two per action). Requests are base64
-// UTF-8 JSON: agent text is only ever data, never parsed as PowerShell, and accents survive the
-// pipe. SetProcessDPIAware makes every size and point physical pixels.
+// One long-lived PowerShell answers one base64 UTF-8 JSON request per line, so agent text is only
+// data and an action costs milliseconds instead of a process and a C# compile. Points are physical
+// pixels on the whole virtual screen, shifted so its top-left is 0,0 (monitors can sit above or left).
 const SCRIPT = String.raw`$ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
@@ -35,6 +34,7 @@ public static class T3Computer {
   [StructLayout(LayoutKind.Sequential)] struct INPUT { public uint type; public UNION u; }
   [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X; public int Y; }
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr context);
   [DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT point);
@@ -46,13 +46,15 @@ public static class T3Computer {
   }
   static void Mouse(uint flags, int data) { var i = new INPUT { type = 0 }; i.u.mi.flags = flags; i.u.mi.data = unchecked((uint)data); Send(i); }
   static void Key(ushort vk, ushort scan, uint flags) { var i = new INPUT { type = 1 }; i.u.ki.vk = vk; i.u.ki.scan = scan; i.u.ki.flags = flags; Send(i); }
+  public static int Left { get { return GetSystemMetrics(76); } }
+  public static int Top { get { return GetSystemMetrics(77); } }
   public static void Click(int x, int y, int button, bool twice) {
-    SetCursorPos(x, y);
+    SetCursorPos(x + Left, y + Top);
     uint down = button == 3 ? 0x8u : button == 2 ? 0x20u : 0x2u;
     for (int n = 0; n < (twice ? 2 : 1); n++) { Mouse(down, 0); Mouse(down << 1, 0); Thread.Sleep(60); }
   }
   public static void Scroll(int x, int y, int dx, int dy) {
-    SetCursorPos(x, y);
+    SetCursorPos(x + Left, y + Top);
     for (int n = 0; n < Math.Abs(dy); n++) { Mouse(0x800, dy > 0 ? -120 : 120); Thread.Sleep(20); }
     for (int n = 0; n < Math.Abs(dx); n++) { Mouse(0x1000, dx > 0 ? 120 : -120); Thread.Sleep(20); }
   }
@@ -79,7 +81,8 @@ public static class T3Computer {
   }
 }
 '@
-[void][T3Computer]::SetProcessDPIAware()
+try { $aware = [T3Computer]::SetProcessDpiAwarenessContext([IntPtr]-4) } catch { $aware = $false }
+if (-not $aware) { [void][T3Computer]::SetProcessDPIAware() }
 Add-Type -AssemblyName System.Drawing
 } catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }
 while ($null -ne ($line = [Console]::In.ReadLine())) {
@@ -87,8 +90,8 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
     $r = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($line)) | ConvertFrom-Json
     $out = ''
     switch ($r.op) {
-      'geometry' { $out = "$([T3Computer]::GetSystemMetrics(0)) $([T3Computer]::GetSystemMetrics(1))" }
-      'cursor' { $p = New-Object T3Computer+POINT; [void][T3Computer]::GetCursorPos([ref]$p); $out = "$($p.X) $($p.Y)" }
+      'geometry' { $out = "$([T3Computer]::GetSystemMetrics(78)) $([T3Computer]::GetSystemMetrics(79))" }
+      'cursor' { $p = New-Object T3Computer+POINT; [void][T3Computer]::GetCursorPos([ref]$p); $out = "$($p.X - [T3Computer]::Left) $($p.Y - [T3Computer]::Top)" }
       'click' { [T3Computer]::Click([int]$r.x, [int]$r.y, [int]$r.button, [bool]$r.double) }
       'scroll' { [T3Computer]::Scroll([int]$r.x, [int]$r.y, [int]$r.dx, [int]$r.dy) }
       'type' { [T3Computer]::Type([string]$r.text) }
@@ -96,7 +99,7 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
       'screenshot' {
         $shot = [System.Drawing.Bitmap]::new([int]$r.sw, [int]$r.sh)
         $g = [System.Drawing.Graphics]::FromImage($shot)
-        $g.CopyFromScreen(0, 0, 0, 0, $shot.Size)
+        $g.CopyFromScreen([T3Computer]::Left, [T3Computer]::Top, 0, 0, $shot.Size)
         $g.Dispose()
         if ($r.tw -ne $r.sw -or $r.th -ne $r.sh) {
           $small = [System.Drawing.Bitmap]::new([int]$r.tw, [int]$r.th)
