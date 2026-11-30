@@ -318,6 +318,8 @@
   "0a55eb6413bba1c0": "{count, plural, one {Försökte lista väntande frågor {count} gång} other {Försökte lista väntande frågor {count} gånger}}",
   "f48c226689763b05": "{count, plural, one {Sparade {count} fil i Hämtade filer} other {Sparade {count} filer i Hämtade filer}}",
   "ec42636a32eaa869": "{count, plural, one {Försökte spara {count} fil i Hämtade filer} other {Försökte spara {count} filer i Hämtade filer}}",
+  "857e92a89b6b6257": "{count, plural, one {Läste {count} fil} other {Läste {count} filer}}",
+  "1c43f1365148d85b": "{count, plural, one {Försökte läsa {count} fil} other {Försökte läsa {count} filer}}",
   "0fe29df8ebf2a4c8": "{count, plural, one {Skickade {count} fil till en länkad miljö} other {Skickade {count} filer till en länkad miljö}}",
   "ec205e45170de250": "{count, plural, one {Försökte skicka {count} fil till en länkad miljö} other {Försökte skicka {count} filer till en länkad miljö}}",
   "831a83d6d4172025": "{count, plural, one {Listade arbetsytans grenar {count} gång} other {Listade arbetsytans grenar {count} gånger}}",
@@ -1015,8 +1017,6 @@
   "0112efa1861c7a30": "Stoppat kommando",
   "930808342aac8010": "Körde kommando",
   "3ab6b281a0991766": "{count, plural, =1 {Kontrollerade länkade pull requests} other {Kontrollerade länkade pull requests {count} gånger}}",
-  "857e92a89b6b6257": "{count, plural, one {Läste {count} fil} other {Läste {count} filer}}",
-  "1c43f1365148d85b": "{count, plural, one {Försökte läsa {count} fil} other {Försökte läsa {count} filer}}",
   "466ac7fcdb97bb76": "{count, plural, one {Ändrade {count} fil} other {Ändrade {count} filer}}",
   "85e7e6dd7b82b428": "{count, plural, one {Körde {count} kommando} other {Körde {count} kommandon}}",
   "2f32bc94342dfe05": "{count, plural, one {Sökte på webben {count} gång} other {Sökte på webben {count} gånger}}",
@@ -5023,6 +5023,81 @@
   "877cb42d60a049ac": "Avbryt nedladdning",
   "664e063ad59d3538": "Röstinställningar",
   "822ad2526e8f464c": "Börja diktera",
+  "1ffd6e764bf3ef66": "{count, plural, =1 {Waste receipt: 1 finding} other {Waste receipt: {count} findings}}",
+  "48ad221c71512f89": [
+    "Thresholds live under ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "wasteReceipt"
+    },
+    " in the server settings.json and apply without a rebuild."
+  ],
+  "220099b5df570b82": [
+    "Read",
+    " ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    " times"
+  ],
+  "db2e89ee13c52742": "Same file and range each time; the first read was already in context.",
+  "9be0d30681e51af7": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " of output from",
+    " ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    }
+  ],
+  "2de4b502813004ac": "Large even after filtering; narrow the filter or the range.",
+  "dc088828dde05931": "Read whole; pipe it through head, tail or rg, or read a range.",
+  "645aafcd530f3ee5": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ",
+    "ran the ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    " search subagent"
+  ],
+  "03a580347dce166d": "Searching does not need the heaviest model; a small one such as Haiku does it.",
+  "3845c4393ea5c1da": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ",
+    "only read and searched (",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    " calls)"
+  ],
+  "9287c03b9efbe789": "A lookup-only turn fits a smaller model or a search subagent.",
   "e1b975f7dae41d69": "Arbetsflödet startades: {title}",
   "220a38fc2b0771c5": "Fasen {title}",
   "ad6717b82320da35": "Visa hela skriptet",
@@ -5186,8 +5261,8 @@
   "c9852e2500018a3c": "Skicka ett meddelande innan du skickar feedback.",
   "837c3082352db701": "Välj ett projekt först",
   "afd7fcc36ec8ad4c": "Det här utkastet pekar inte längre på ett tillgängligt projekt.",
-  "6089053212c74376": "Välj en basgren innan du skickar i läget Ny worktree.",
   "371daaa4878aa8c9": "Utkastet ändrades medan meddelandet förbereddes. Granska det och skicka igen.",
+  "6089053212c74376": "Välj en basgren innan du skickar i läget Ny worktree.",
   "e328eb3ee46ef008": "Försök igen eller ta bort misslyckade uppladdningar innan du skickar.",
   "0830bd81f19bb753": "Skicka feedback om godkännandet utan bilagor eller tillagd kontext.",
   "02934daf8913625f": "Skicka igen när det är redo.",
@@ -12736,6 +12811,7 @@
   "9ca8e667746136de": "{name} har nästan slut på diskutrymme",
   "84930cd1713e96e5": "Datorn är överbelastad",
   "10970ce8145804c6": "{name} är överbelastad",
+  "cf52a36d7e3addbc": "Avfärda meddelandet",
   "4eea40e490415662": "Agenterna väntar hela tiden medan systemet frigör minne och kan sluta svara. Att stoppa den största agenten hjälper resten.",
   "a349392bbf6b17e8": "Agenterna misslyckas när disken är full. Ta bort worktrees du inte längre behöver.",
   "b78c605daf75aedf": "{free} kvar där RenanCode sparar sina data och worktrees. Agenterna misslyckas när det är fullt. Ta bort worktrees du inte längre behöver.",
@@ -13728,6 +13804,5 @@
   "27d76249d09eb69f": "Granskningsguiden är klar",
   "faa3bb26abb39c93": "Granskningsguiden misslyckades",
   "b7df38b7d8792d78": "Öppna guiden",
-  "9e91e9a77b664e4e": "Kunde inte starta en granskningsguide",
-  "cf52a36d7e3addbc": "Avfärda meddelandet"
+  "9e91e9a77b664e4e": "Kunde inte starta en granskningsguide"
 }

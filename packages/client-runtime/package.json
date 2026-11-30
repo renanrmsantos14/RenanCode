@@ -571,6 +571,10 @@
       "types": "./src/work-log/embeddedScripts.ts",
       "default": "./src/work-log/embeddedScripts.ts"
     },
+    "./work-log/waste-receipt": {
+      "types": "./src/work-log/wasteReceipt.ts",
+      "default": "./src/work-log/wasteReceipt.ts"
+    },
     "./work-log/scroll-anchor": {
       "types": "./src/work-log/scrollAnchor.ts",
       "default": "./src/work-log/scrollAnchor.ts"

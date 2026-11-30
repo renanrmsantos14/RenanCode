@@ -318,6 +318,8 @@
   "0a55eb6413bba1c0": "{count, plural, one {Próbowano wylistować oczekujące pytania {count} raz} few {Próbowano wylistować oczekujące pytania {count} razy} many {Próbowano wylistować oczekujące pytania {count} razy} other {Próbowano wylistować oczekujące pytania {count} razy}}",
   "f48c226689763b05": "{count, plural, one {Zapisano {count} plik w Pobranych} few {Zapisano {count} pliki w Pobranych} many {Zapisano {count} plików w Pobranych} other {Zapisano {count} plików w Pobranych}}",
   "ec42636a32eaa869": "{count, plural, one {Próbowano zapisać {count} plik w Pobranych} few {Próbowano zapisać {count} pliki w Pobranych} many {Próbowano zapisać {count} plików w Pobranych} other {Próbowano zapisać {count} plików w Pobranych}}",
+  "857e92a89b6b6257": "{count, plural, one {Odczytano {count} plik} few {Odczytano {count} pliki} many {Odczytano {count} plików} other {Odczytano {count} plików}}",
+  "1c43f1365148d85b": "{count, plural, one {Próbowano odczytać {count} plik} few {Próbowano odczytać {count} pliki} many {Próbowano odczytać {count} plików} other {Próbowano odczytać {count} pliku}}",
   "0fe29df8ebf2a4c8": "{count, plural, one {Wysłano {count} plik do powiązanego środowiska} few {Wysłano {count} pliki do powiązanego środowiska} many {Wysłano {count} plików do powiązanego środowiska} other {Wysłano {count} plików do powiązanego środowiska}}",
   "ec205e45170de250": "{count, plural, one {Próbowano wysłać {count} plik do powiązanego środowiska} few {Próbowano wysłać {count} pliki do powiązanego środowiska} many {Próbowano wysłać {count} plików do powiązanego środowiska} other {Próbowano wysłać {count} plików do powiązanego środowiska}}",
   "831a83d6d4172025": "{count, plural, one {Wylistowano gałęzie workspace {count} raz} few {Wylistowano gałęzie workspace {count} razy} many {Wylistowano gałęzie workspace {count} razy} other {Wylistowano gałęzie workspace {count} razy}}",
@@ -1015,8 +1017,6 @@
   "0112efa1861c7a30": "Zatrzymane polecenie",
   "930808342aac8010": "Wykonano polecenie",
   "3ab6b281a0991766": "{count, plural, =1 {Sprawdzono powiązane pull requesty} other {Sprawdzono powiązane pull requesty {count} razy}}",
-  "857e92a89b6b6257": "{count, plural, one {Odczytano {count} plik} few {Odczytano {count} pliki} many {Odczytano {count} plików} other {Odczytano {count} plików}}",
-  "1c43f1365148d85b": "{count, plural, one {Próbowano odczytać {count} plik} few {Próbowano odczytać {count} pliki} many {Próbowano odczytać {count} plików} other {Próbowano odczytać {count} pliku}}",
   "466ac7fcdb97bb76": "{count, plural, one {Zmieniono {count} plik} few {Zmieniono {count} pliki} many {Zmieniono {count} plików} other {Zmieniono {count} plików}}",
   "85e7e6dd7b82b428": "{count, plural, one {Wykonano {count} polecenie} few {Wykonano {count} polecenia} many {Wykonano {count} poleceń} other {Wykonano {count} poleceń}}",
   "2f32bc94342dfe05": "{count, plural, one {Przeszukano internet {count} raz} few {Przeszukano internet {count} razy} many {Przeszukano internet {count} razy} other {Przeszukano internet {count} razy}}",
@@ -5024,6 +5024,81 @@
   "877cb42d60a049ac": "Anuluj pobieranie",
   "664e063ad59d3538": "Ustawienia głosu",
   "822ad2526e8f464c": "Rozpocznij dyktowanie",
+  "1ffd6e764bf3ef66": "{count, plural, =1 {Waste receipt: 1 finding} other {Waste receipt: {count} findings}}",
+  "48ad221c71512f89": [
+    "Thresholds live under ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "wasteReceipt"
+    },
+    " in the server settings.json and apply without a rebuild."
+  ],
+  "220099b5df570b82": [
+    "Read",
+    " ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    " times"
+  ],
+  "db2e89ee13c52742": "Same file and range each time; the first read was already in context.",
+  "9be0d30681e51af7": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " of output from",
+    " ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    }
+  ],
+  "2de4b502813004ac": "Large even after filtering; narrow the filter or the range.",
+  "dc088828dde05931": "Read whole; pipe it through head, tail or rg, or read a range.",
+  "645aafcd530f3ee5": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ",
+    "ran the ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    " search subagent"
+  ],
+  "03a580347dce166d": "Searching does not need the heaviest model; a small one such as Haiku does it.",
+  "3845c4393ea5c1da": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ",
+    "only read and searched (",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    " calls)"
+  ],
+  "9287c03b9efbe789": "A lookup-only turn fits a smaller model or a search subagent.",
   "e1b975f7dae41d69": "Uruchomiono przepływ pracy: {title}",
   "220a38fc2b0771c5": "Faza {title}",
   "ad6717b82320da35": "Pokaż pełny skrypt",
@@ -5187,8 +5262,8 @@
   "c9852e2500018a3c": "Wyślij wiadomość przed przesłaniem opinii.",
   "837c3082352db701": "Najpierw wybierz projekt",
   "afd7fcc36ec8ad4c": "Ta wersja robocza nie wskazuje już dostępnego projektu.",
-  "6089053212c74376": "Wybierz gałąź bazową przed wysłaniem w trybie nowego worktree.",
   "371daaa4878aa8c9": "Wersja robocza zmieniła się podczas przygotowywania tej wiadomości. Przejrzyj ją i wyślij ponownie.",
+  "6089053212c74376": "Wybierz gałąź bazową przed wysłaniem w trybie nowego worktree.",
   "e328eb3ee46ef008": "Ponów albo usuń nieudane przesyłania przed wysłaniem.",
   "0830bd81f19bb753": "Wyślij odpowiedź na zatwierdzenie bez załączników ani dodanego kontekstu.",
   "02934daf8913625f": "Wyślij ponownie, gdy będzie gotowe.",
@@ -12737,6 +12812,7 @@
   "9ca8e667746136de": "Na {name} prawie brak miejsca na dysku",
   "84930cd1713e96e5": "Maszyna przeciążona",
   "10970ce8145804c6": "{name} jest przeciążona",
+  "cf52a36d7e3addbc": "Odrzuć powiadomienie",
   "4eea40e490415662": "Agenci ciągle czekają, aż system zwolni pamięć, więc mogą przestać odpowiadać. Zatrzymanie największego agenta pomoże pozostałym.",
   "a349392bbf6b17e8": "Gdy dysk się zapełni, agenci przestaną działać. Usuń niepotrzebne worktree.",
   "b78c605daf75aedf": "Zostało {free} tam, gdzie RenanCode trzyma dane i worktree. Gdy miejsce się skończy, agenci przestaną działać. Usuń niepotrzebne worktree.",
@@ -13729,6 +13805,5 @@
   "27d76249d09eb69f": "Przewodnik przeglądu gotowy",
   "faa3bb26abb39c93": "Przewodnik przeglądu nie powiódł się",
   "b7df38b7d8792d78": "Otwórz przewodnik",
-  "9e91e9a77b664e4e": "Nie udało się rozpocząć przewodnika przeglądu",
-  "cf52a36d7e3addbc": "Odrzuć powiadomienie"
+  "9e91e9a77b664e4e": "Nie udało się rozpocząć przewodnika przeglądu"
 }

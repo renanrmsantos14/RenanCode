@@ -318,6 +318,8 @@
   "0a55eb6413bba1c0": "{count, plural, other {保留中の質問を {count} 回一覧表示しようとしました}}",
   "f48c226689763b05": "{count, plural, other {{count} 個のファイルをダウンロードに保存しました}}",
   "ec42636a32eaa869": "{count, plural, other {{count} 個のファイルをダウンロードに保存しようとしました}}",
+  "857e92a89b6b6257": "{count, plural, other {{count} 個のファイルを読み取りました}}",
+  "1c43f1365148d85b": "{count, plural, other {{count} 件のファイルの読み取りを試みました}}",
   "0fe29df8ebf2a4c8": "{count, plural, other {{count} 個のファイルをリンク済みの環境に送信しました}}",
   "ec205e45170de250": "{count, plural, other {{count} 個のファイルをリンク済みの環境に送信しようとしました}}",
   "831a83d6d4172025": "{count, plural, other {ワークスペースのブランチを {count} 回一覧表示しました}}",
@@ -1015,8 +1017,6 @@
   "0112efa1861c7a30": "停止したコマンド",
   "930808342aac8010": "コマンドを実行しました",
   "3ab6b281a0991766": "{count, plural, =1 {リンクされたプルリクエストを確認しました} other {リンクされたプルリクエストを {count} 回確認しました}}",
-  "857e92a89b6b6257": "{count, plural, other {{count} 個のファイルを読み取りました}}",
-  "1c43f1365148d85b": "{count, plural, other {{count} 件のファイルの読み取りを試みました}}",
   "466ac7fcdb97bb76": "{count, plural, other {{count} 個のファイルを変更しました}}",
   "85e7e6dd7b82b428": "{count, plural, other {{count} 個のコマンドを実行しました}}",
   "2f32bc94342dfe05": "{count, plural, other {Web を {count} 回検索しました}}",
@@ -5010,6 +5010,81 @@
   "877cb42d60a049ac": "ダウンロードをキャンセル",
   "664e063ad59d3538": "音声の設定",
   "822ad2526e8f464c": "音声入力を開始",
+  "1ffd6e764bf3ef66": "{count, plural, =1 {Waste receipt: 1 finding} other {Waste receipt: {count} findings}}",
+  "48ad221c71512f89": [
+    "Thresholds live under ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "wasteReceipt"
+    },
+    " in the server settings.json and apply without a rebuild."
+  ],
+  "220099b5df570b82": [
+    "Read",
+    " ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    " times"
+  ],
+  "db2e89ee13c52742": "Same file and range each time; the first read was already in context.",
+  "9be0d30681e51af7": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " of output from",
+    " ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    }
+  ],
+  "2de4b502813004ac": "Large even after filtering; narrow the filter or the range.",
+  "dc088828dde05931": "Read whole; pipe it through head, tail or rg, or read a range.",
+  "645aafcd530f3ee5": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ",
+    "ran the ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    " search subagent"
+  ],
+  "03a580347dce166d": "Searching does not need the heaviest model; a small one such as Haiku does it.",
+  "3845c4393ea5c1da": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ",
+    "only read and searched (",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    " calls)"
+  ],
+  "9287c03b9efbe789": "A lookup-only turn fits a smaller model or a search subagent.",
   "e1b975f7dae41d69": "ワークフローを開始しました: {title}",
   "220a38fc2b0771c5": "{title} フェーズ",
   "ad6717b82320da35": "スクリプト全体を表示",
@@ -5173,8 +5248,8 @@
   "c9852e2500018a3c": "フィードバックを送信する前にメッセージを送信してください。",
   "837c3082352db701": "まずプロジェクトを選択してください",
   "afd7fcc36ec8ad4c": "この下書きは利用可能なプロジェクトを指していません。",
-  "6089053212c74376": "新しいワークツリーのモードで送信する前に、ベースブランチを選択してください。",
   "371daaa4878aa8c9": "このメッセージの準備中に下書きが変更されました。内容を確認して、もう一度送信してください。",
+  "6089053212c74376": "新しいワークツリーのモードで送信する前に、ベースブランチを選択してください。",
   "e328eb3ee46ef008": "送信する前に、失敗したアップロードを再試行または削除してください。",
   "0830bd81f19bb753": "承認のフィードバックは、添付ファイルや追加のコンテキストなしで送信してください。",
   "02934daf8913625f": "準備ができたら、もう一度送信してください。",
@@ -12677,6 +12752,7 @@
   "9ca8e667746136de": "{name} のディスク容量がほぼありません",
   "84930cd1713e96e5": "マシンが過負荷です",
   "10970ce8145804c6": "{name} が過負荷です",
+  "cf52a36d7e3addbc": "通知を閉じる",
   "4eea40e490415662": "システムがメモリを解放する間、エージェントが待たされ続けるため、応答しなくなる可能性があります。最も大きいエージェントを停止すると、他のエージェントが楽になります。",
   "a349392bbf6b17e8": "ディスクがいっぱいになるとエージェントは失敗します。不要になったワークツリーを削除してください。",
   "b78c605daf75aedf": "RenanCode がデータとワークツリーを保存している場所の残りは {free} です。いっぱいになるとエージェントは失敗します。不要になったワークツリーを削除してください。",
@@ -13655,6 +13731,5 @@
   "27d76249d09eb69f": "レビューガイドの準備ができました",
   "faa3bb26abb39c93": "レビューガイドの作成に失敗しました",
   "b7df38b7d8792d78": "ガイドを開く",
-  "9e91e9a77b664e4e": "レビューガイドを開始できませんでした",
-  "cf52a36d7e3addbc": "通知を閉じる"
+  "9e91e9a77b664e4e": "レビューガイドを開始できませんでした"
 }

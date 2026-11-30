@@ -318,6 +318,8 @@
   "0a55eb6413bba1c0": "{count, plural, one {Intentó listar preguntas pendientes {count} vez} other {Intentó listar preguntas pendientes {count} veces}}",
   "f48c226689763b05": "{count, plural, one {Guardó {count} archivo en Descargas} other {Guardó {count} archivos en Descargas}}",
   "ec42636a32eaa869": "{count, plural, one {Intentó guardar {count} archivo en Descargas} other {Intentó guardar {count} archivos en Descargas}}",
+  "857e92a89b6b6257": "{count, plural, one {Se leyó {count} archivo} other {Se leyeron {count} archivos}}",
+  "1c43f1365148d85b": "{count, plural, one {Intentó leer {count} archivo} other {Intentó leer {count} archivos}}",
   "0fe29df8ebf2a4c8": "{count, plural, one {Envió {count} archivo a un entorno vinculado} other {Envió {count} archivos a un entorno vinculado}}",
   "ec205e45170de250": "{count, plural, one {Intentó enviar {count} archivo a un entorno vinculado} other {Intentó enviar {count} archivos a un entorno vinculado}}",
   "831a83d6d4172025": "{count, plural, one {Listó ramas del espacio de trabajo {count} vez} other {Listó ramas del espacio de trabajo {count} veces}}",
@@ -1015,8 +1017,6 @@
   "0112efa1861c7a30": "Comando detenido",
   "930808342aac8010": "Comando ejecutado",
   "3ab6b281a0991766": "{count, plural, =1 {Se comprobaron las pull requests vinculadas} other {Se comprobaron las pull requests vinculadas {count} veces}}",
-  "857e92a89b6b6257": "{count, plural, one {Se leyó {count} archivo} other {Se leyeron {count} archivos}}",
-  "1c43f1365148d85b": "{count, plural, one {Intentó leer {count} archivo} other {Intentó leer {count} archivos}}",
   "466ac7fcdb97bb76": "{count, plural, one {Se cambió {count} archivo} other {Se cambiaron {count} archivos}}",
   "85e7e6dd7b82b428": "{count, plural, one {Se ejecutó {count} comando} other {Se ejecutaron {count} comandos}}",
   "2f32bc94342dfe05": "{count, plural, one {Se buscó en la web {count} vez} other {Se buscó en la web {count} veces}}",
@@ -5022,6 +5022,81 @@
   "877cb42d60a049ac": "Cancelar descarga",
   "664e063ad59d3538": "Ajustes de voz",
   "822ad2526e8f464c": "Empezar a dictar",
+  "1ffd6e764bf3ef66": "{count, plural, =1 {Waste receipt: 1 finding} other {Waste receipt: {count} findings}}",
+  "48ad221c71512f89": [
+    "Thresholds live under ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "wasteReceipt"
+    },
+    " in the server settings.json and apply without a rebuild."
+  ],
+  "220099b5df570b82": [
+    "Read",
+    " ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    " times"
+  ],
+  "db2e89ee13c52742": "Same file and range each time; the first read was already in context.",
+  "9be0d30681e51af7": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " of output from",
+    " ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    }
+  ],
+  "2de4b502813004ac": "Large even after filtering; narrow the filter or the range.",
+  "dc088828dde05931": "Read whole; pipe it through head, tail or rg, or read a range.",
+  "645aafcd530f3ee5": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ",
+    "ran the ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    " search subagent"
+  ],
+  "03a580347dce166d": "Searching does not need the heaviest model; a small one such as Haiku does it.",
+  "3845c4393ea5c1da": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ",
+    "only read and searched (",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    " calls)"
+  ],
+  "9287c03b9efbe789": "A lookup-only turn fits a smaller model or a search subagent.",
   "e1b975f7dae41d69": "Flujo de trabajo iniciado: {title}",
   "220a38fc2b0771c5": "Fase {title}",
   "ad6717b82320da35": "Mostrar el script completo",
@@ -5185,8 +5260,8 @@
   "c9852e2500018a3c": "Envía un mensaje antes de enviar comentarios.",
   "837c3082352db701": "Elige primero un proyecto",
   "afd7fcc36ec8ad4c": "Este borrador ya no apunta a un proyecto disponible.",
-  "6089053212c74376": "Selecciona una rama base antes de enviar en el modo Nuevo worktree.",
   "371daaa4878aa8c9": "El borrador cambió mientras se preparaba este mensaje. Revísalo y vuelve a enviarlo.",
+  "6089053212c74376": "Selecciona una rama base antes de enviar en el modo Nuevo worktree.",
   "e328eb3ee46ef008": "Reintenta o quita las subidas fallidas antes de enviar.",
   "0830bd81f19bb753": "Envía los comentarios de aprobación sin adjuntos ni contexto añadido.",
   "02934daf8913625f": "Vuelve a enviar cuando esté listo.",
@@ -12723,6 +12798,7 @@
   "9ca8e667746136de": "{name} casi no tiene espacio en disco",
   "84930cd1713e96e5": "Equipo sobrecargado",
   "10970ce8145804c6": "{name} está sobrecargado",
+  "cf52a36d7e3addbc": "Descartar aviso",
   "4eea40e490415662": "Los agentes esperan una y otra vez mientras el sistema libera memoria, así que pueden dejar de responder. Detener el agente más grande ayuda al resto.",
   "a349392bbf6b17e8": "Los agentes fallan cuando el disco se llena. Elimina los worktrees que ya no necesites.",
   "b78c605daf75aedf": "Quedan {free} donde RenanCode guarda sus datos y worktrees. Los agentes fallan cuando se llena. Elimina los worktrees que ya no necesites.",
@@ -13716,6 +13792,5 @@
   "27d76249d09eb69f": "Guía de revisión lista",
   "faa3bb26abb39c93": "Falló la guía de revisión",
   "b7df38b7d8792d78": "Abrir guía",
-  "9e91e9a77b664e4e": "No se pudo iniciar una guía de revisión",
-  "cf52a36d7e3addbc": "Descartar aviso"
+  "9e91e9a77b664e4e": "No se pudo iniciar una guía de revisión"
 }

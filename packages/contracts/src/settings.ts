@@ -17,6 +17,7 @@ import {
   ForwardCompatibleNullable,
   ForwardCompatibleOptional,
   OmittedWhenNull,
+  PositiveInt,
   ProjectId,
   ThreadId,
   TrimmedNonEmptyString,
@@ -1544,6 +1545,24 @@ export const StorageCleanupSettings = Schema.Struct({
 });
 export type StorageCleanupSettings = typeof StorageCleanupSettings.Type;
 
+/** Thresholds for the waste receipt under each response; edit settings.json, no rebuild needed. */
+export const WasteReceiptRules = Schema.Struct({
+  enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  /** Same file and range read this many times in one turn. */
+  repeatedReads: PositiveInt.pipe(Schema.withDecodingDefault(Effect.succeed(3))),
+  largeOutputKb: PositiveInt.pipe(Schema.withDecodingDefault(Effect.succeed(32))),
+  /** Case-insensitive model id fragments that are too costly for search-only work. */
+  heavyModels: Schema.Array(TrimmedNonEmptyString).pipe(
+    Schema.withDecodingDefault(Effect.succeed(["opus"])),
+  ),
+  searchSubagents: Schema.Array(TrimmedNonEmptyString).pipe(
+    Schema.withDecodingDefault(Effect.succeed(["Explore"])),
+  ),
+  /** A heavy-model turn with at least this many tool calls, all reads or searches. */
+  searchOnlyTools: PositiveInt.pipe(Schema.withDecodingDefault(Effect.succeed(5))),
+});
+export type WasteReceiptRules = typeof WasteReceiptRules.Type;
+
 export const DEFAULT_WORKFLOW_SKIPPED_RUNS_KEPT = 500;
 export const MAX_WORKFLOW_SKIPPED_RUNS_KEPT = 10_000;
 const WorkflowSkippedRunsKept = Schema.Int.check(
@@ -1580,6 +1599,9 @@ export const ServerSettings = Schema.Struct({
   worktreeCleanup: WorktreeCleanup.pipe(Schema.withDecodingDefault(Effect.succeed(null))),
   storageCleanup: StorageCleanupSettings.pipe(
     Schema.withDecodingDefault(Effect.succeed(Schema.decodeSync(StorageCleanupSettings)({}))),
+  ),
+  wasteReceipt: WasteReceiptRules.pipe(
+    Schema.withDecodingDefault(Effect.succeed(Schema.decodeSync(WasteReceiptRules)({}))),
   ),
 
   worktreesDirectory: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),

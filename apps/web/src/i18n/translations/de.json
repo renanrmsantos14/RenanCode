@@ -318,6 +318,8 @@
   "0a55eb6413bba1c0": "{count, plural, one {Versucht, offene Fragen {count}-mal aufzulisten} other {Versucht, offene Fragen {count}-mal aufzulisten}}",
   "f48c226689763b05": "{count, plural, one {{count} Datei in Downloads gespeichert} other {{count} Dateien in Downloads gespeichert}}",
   "ec42636a32eaa869": "{count, plural, one {Versucht, {count} Datei in Downloads zu speichern} other {Versucht, {count} Dateien in Downloads zu speichern}}",
+  "857e92a89b6b6257": "{count, plural, one {{count} Datei gelesen} other {{count} Dateien gelesen}}",
+  "1c43f1365148d85b": "{count, plural, one {Versucht, {count} Datei zu lesen} other {Versucht, {count} Dateien zu lesen}}",
   "0fe29df8ebf2a4c8": "{count, plural, one {{count} Datei an eine verknüpfte Umgebung gesendet} other {{count} Dateien an eine verknüpfte Umgebung gesendet}}",
   "ec205e45170de250": "{count, plural, one {Versucht, {count} Datei an eine verknüpfte Umgebung zu senden} other {Versucht, {count} Dateien an eine verknüpfte Umgebung zu senden}}",
   "831a83d6d4172025": "{count, plural, one {Branches des Arbeitsbereichs {count}-mal aufgelistet} other {Branches des Arbeitsbereichs {count}-mal aufgelistet}}",
@@ -1015,8 +1017,6 @@
   "0112efa1861c7a30": "Befehl gestoppt",
   "930808342aac8010": "Befehl ausgeführt",
   "3ab6b281a0991766": "{count, plural, =1 {Verknüpfte Pull Requests geprüft} other {Verknüpfte Pull Requests {count}-mal geprüft}}",
-  "857e92a89b6b6257": "{count, plural, one {{count} Datei gelesen} other {{count} Dateien gelesen}}",
-  "1c43f1365148d85b": "{count, plural, one {Versucht, {count} Datei zu lesen} other {Versucht, {count} Dateien zu lesen}}",
   "466ac7fcdb97bb76": "{count, plural, one {{count} Datei geändert} other {{count} Dateien geändert}}",
   "85e7e6dd7b82b428": "{count, plural, one {{count} Befehl ausgeführt} other {{count} Befehle ausgeführt}}",
   "2f32bc94342dfe05": "{count, plural, one {{count}-mal im Web gesucht} other {{count}-mal im Web gesucht}}",
@@ -5024,6 +5024,81 @@
   "877cb42d60a049ac": "Download abbrechen",
   "664e063ad59d3538": "Spracheinstellungen",
   "822ad2526e8f464c": "Diktat starten",
+  "1ffd6e764bf3ef66": "{count, plural, =1 {Waste receipt: 1 finding} other {Waste receipt: {count} findings}}",
+  "48ad221c71512f89": [
+    "Thresholds live under ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "wasteReceipt"
+    },
+    " in the server settings.json and apply without a rebuild."
+  ],
+  "220099b5df570b82": [
+    "Read",
+    " ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    " times"
+  ],
+  "db2e89ee13c52742": "Same file and range each time; the first read was already in context.",
+  "9be0d30681e51af7": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " of output from",
+    " ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    }
+  ],
+  "2de4b502813004ac": "Large even after filtering; narrow the filter or the range.",
+  "dc088828dde05931": "Read whole; pipe it through head, tail or rg, or read a range.",
+  "645aafcd530f3ee5": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ",
+    "ran the ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    " search subagent"
+  ],
+  "03a580347dce166d": "Searching does not need the heaviest model; a small one such as Haiku does it.",
+  "3845c4393ea5c1da": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ",
+    "only read and searched (",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    " calls)"
+  ],
+  "9287c03b9efbe789": "A lookup-only turn fits a smaller model or a search subagent.",
   "e1b975f7dae41d69": "Workflow gestartet: {title}",
   "220a38fc2b0771c5": "Phase {title}",
   "ad6717b82320da35": "Vollständiges Skript anzeigen",
@@ -5187,8 +5262,8 @@
   "c9852e2500018a3c": "Sende eine Nachricht, bevor du Feedback gibst.",
   "837c3082352db701": "Wähle zuerst ein Projekt",
   "afd7fcc36ec8ad4c": "Dieser Entwurf verweist nicht mehr auf ein verfügbares Projekt.",
-  "6089053212c74376": "Wähle einen Basis-Branch, bevor du im Modus „Neuer Worktree“ sendest.",
   "371daaa4878aa8c9": "Der Entwurf hat sich während der Vorbereitung dieser Nachricht geändert. Prüfe ihn und sende erneut.",
+  "6089053212c74376": "Wähle einen Basis-Branch, bevor du im Modus „Neuer Worktree“ sendest.",
   "e328eb3ee46ef008": "Wiederhole oder entferne fehlgeschlagene Uploads vor dem Senden.",
   "0830bd81f19bb753": "Sende Feedback zur Genehmigung ohne Anhänge oder zusätzlichen Kontext.",
   "02934daf8913625f": "Sende erneut, wenn es bereit ist.",
@@ -12729,6 +12804,7 @@
   "9ca8e667746136de": "{name}: Speicherplatz fast voll",
   "84930cd1713e96e5": "Rechner überlastet",
   "10970ce8145804c6": "{name} ist überlastet",
+  "cf52a36d7e3addbc": "Hinweis ausblenden",
   "4eea40e490415662": "Agents warten immer wieder, während das System Arbeitsspeicher freigibt, und reagieren eventuell nicht mehr. Den größten Agent zu stoppen hilft den übrigen.",
   "a349392bbf6b17e8": "Agents schlagen fehl, sobald die Festplatte voll ist. Entferne Worktrees, die du nicht mehr brauchst.",
   "b78c605daf75aedf": "Noch {free} frei, wo RenanCode seine Daten und Worktrees speichert. Agents schlagen fehl, sobald der Speicher voll ist. Entferne Worktrees, die du nicht mehr brauchst.",
@@ -13720,6 +13796,5 @@
   "27d76249d09eb69f": "Review-Leitfaden bereit",
   "faa3bb26abb39c93": "Review-Leitfaden fehlgeschlagen",
   "b7df38b7d8792d78": "Leitfaden öffnen",
-  "9e91e9a77b664e4e": "Review-Leitfaden konnte nicht gestartet werden",
-  "cf52a36d7e3addbc": "Hinweis ausblenden"
+  "9e91e9a77b664e4e": "Review-Leitfaden konnte nicht gestartet werden"
 }
