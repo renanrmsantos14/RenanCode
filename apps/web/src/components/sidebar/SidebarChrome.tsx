@@ -1,10 +1,4 @@
-import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  ChartNoAxesColumnIcon,
-  InboxIcon,
-  SettingsIcon,
-} from "lucide-react";
+import { ArrowLeftIcon, ArrowRightIcon, ChartNoAxesColumnIcon, SettingsIcon } from "lucide-react";
 import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
 import { T, useGT } from "gt-react";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
@@ -25,7 +19,6 @@ import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
 import { sortScopedProjectsForSidebar } from "../Sidebar.logic";
 import { cn } from "../../lib/utils";
 import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
-import { decisionQueueAtom } from "../../state/threads";
 import {
   resolveEnvironmentIdentificationPillLabel,
   resolveSidebarStageBackdropVariant,
@@ -265,28 +258,6 @@ function SidebarUtilityItem({
   );
 }
 
-/** Shown only while something waits on the user; the page stays reachable from the command palette. */
-function SidebarDecisionsItem({ onClick }: { onClick: () => void }) {
-  const gt = useGT();
-  const count = useAtomValue(decisionQueueAtom).length;
-  if (count === 0) return null;
-  return (
-    <SidebarUtilityItem
-      // The badge sits on the menu item, outside the button's overflow clip.
-      icon={
-        <>
-          <InboxIcon />
-          <span className="pointer-events-none absolute end-0 top-0 min-w-3.5 rounded-full bg-primary px-0.5 text-center text-3xs leading-3.5 font-medium text-primary-foreground tabular-nums">
-            {count > 99 ? "99+" : count}
-          </span>
-        </>
-      }
-      label={gt("Decisions ({count})", { count })}
-      onClick={onClick}
-    />
-  );
-}
-
 const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const navigate = useNavigate();
   const navigateToMainApp = useNavigateToMainApp();
@@ -325,11 +296,6 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
     void navigate({ to: "/usage" });
   };
 
-  const handleDecisionsClick = () => {
-    closeMobileSidebar();
-    void navigate({ to: "/decisoes" });
-  };
-
   const handleBackClick = () => {
     closeMobileSidebar();
     void navigateToMainApp();
@@ -348,7 +314,6 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
         </SidebarMenuItem>
       ) : (
         <>
-          <SidebarDecisionsItem onClick={handleDecisionsClick} />
           <SidebarUtilityItem
             icon={<SettingsIcon />}
             label={gt("Settings")}

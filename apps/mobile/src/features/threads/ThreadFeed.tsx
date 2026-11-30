@@ -292,7 +292,11 @@ import {
 } from "./pending-thread-feed";
 import type { QueuedThreadMessage } from "../../state/thread-outbox-model";
 import { resolveThreadFeedFixedItemSize } from "./thread-feed-item-size";
-import { htmlRenderFrameHeight, htmlVariantsFrameHeight } from "@t3tools/shared/htmlRender";
+import {
+  htmlRenderFrameHeight,
+  htmlVariantsFrameHeight,
+  type HtmlVariantChoice,
+} from "@t3tools/shared/htmlRender";
 import {
   htmlRenderRowHeight,
   htmlVariantsCollapsedRowHeight,
@@ -443,7 +447,7 @@ export interface ThreadFeedProps {
   readonly onIsAtEndChange?: (isAtEnd: boolean) => void;
   readonly skills?: ReadonlyArray<SelectableMarkdownSkill>;
   readonly onUseArtifactTemplate?: (template: CodexArtifactTemplate) => void;
-  readonly onFollowHtmlVariant?: (text: string) => void;
+  readonly onFollowHtmlVariant?: (choice: HtmlVariantChoice) => void;
   readonly onCiteAssistantText?: (citation: AssistantCitation) => void;
 }
 

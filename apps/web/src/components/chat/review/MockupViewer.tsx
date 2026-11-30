@@ -1,4 +1,5 @@
 import {
+  type HtmlVariantChoice,
   type HtmlVariantReference,
   htmlVariantChoiceTag,
   htmlVariantLetter,
@@ -46,7 +47,7 @@ export function MockupViewer({
   /** Draws the open option as a live page that fills its box. */
   readonly renderPage: (variant: HtmlVariantReference, index: number) => ReactNode;
   /** Puts the choice in the composer without sending it; unset, the viewer has no choose button. */
-  readonly onChoose?: ((text: string) => boolean) | undefined;
+  readonly onChoose?: ((choice: HtmlVariantChoice) => boolean) | undefined;
 }) {
   const gt = useGT();
   const { variants, index } = viewer;
@@ -152,7 +153,11 @@ export function MockupViewer({
             size="sm"
             onClick={() => {
               const tag = htmlVariantChoiceTag(index, variant.label).trimEnd();
-              const inserted = onChoose(`${gt("I chose {choice}", { choice: tag })} `);
+              const inserted = onChoose({
+                index,
+                label: variant.label,
+                text: `${gt("I chose {choice}", { choice: tag })} `,
+              });
               // A hidden chat column keeps the composer unfocusable, so the choice would land unseen.
               if (inserted && viewer.chatHidden) viewer.toggleChat();
               if (inserted && viewer.narrow) viewer.setSheet("half");

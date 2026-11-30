@@ -12,6 +12,7 @@ import {
   readHtmlRenderImageRequest,
   type HtmlRenderReference,
   type HtmlRenderTheme,
+  type HtmlVariantChoice,
   type HtmlVariantReference,
 } from "@t3tools/shared/htmlRender";
 import { T, useGT, useMessages, Var } from "gt-react-native";
@@ -338,7 +339,7 @@ export function ThreadHtmlVariants(props: {
   readonly choice: { readonly index: number; readonly note: string } | null;
   readonly expanded: boolean;
   readonly onToggleExpanded: () => void;
-  readonly onFollow?: (text: string) => void;
+  readonly onFollow?: (choice: HtmlVariantChoice) => void;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -443,7 +444,11 @@ export function ThreadHtmlVariants(props: {
             className={`rounded-full bg-foreground px-3 py-1 ${chosenVariant === undefined ? "opacity-40" : ""}`}
             onPress={() => {
               if (chosen === null || chosenVariant === undefined) return;
-              props.onFollow?.(htmlVariantChoiceText(chosen, chosenVariant.label, m));
+              props.onFollow?.({
+                index: chosen,
+                label: chosenVariant.label,
+                text: htmlVariantChoiceText(chosen, chosenVariant.label, m),
+              });
             }}
           >
             <Text className="text-xs font-medium text-background">

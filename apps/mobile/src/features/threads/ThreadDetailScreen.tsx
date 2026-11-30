@@ -31,6 +31,7 @@ import {
   isThreadWokeUnseen,
   snoozeWakeLabel,
 } from "@t3tools/client-runtime/state/thread-settled";
+import type { HtmlVariantChoice } from "@t3tools/shared/htmlRender";
 import type { WorktreeSetupCardProps } from "./worktree-setup-card";
 import type { ComposerTextPaste } from "../../native/T3ComposerEditor.types";
 import { type EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
@@ -338,6 +339,8 @@ export interface ThreadDetailScreenProps {
     customAnswer: string,
   ) => void;
   readonly onSubmitUserInput: () => Promise<unknown>;
+  /** Answers the open question with a picked mockup variant; false when no option names it. */
+  readonly onChooseHtmlVariant?: (index: number, label: string) => boolean;
   readonly onDismissUserInput: () => Promise<unknown>;
   readonly showContent?: boolean;
 }
@@ -1417,7 +1420,8 @@ function ThreadDetailBody(
     });
   };
 
-  const handleFollowHtmlVariant = (text: string) => {
+  const handleFollowHtmlVariant = ({ index, label, text }: HtmlVariantChoice) => {
+    if (props.onChooseHtmlVariant?.(index, label)) return;
     const draftMessage =
       props.composerDraftKey === null ? "" : getComposerDraftSnapshot(props.composerDraftKey).text;
     const nextDraft = draftMessage ? `${draftMessage.trimEnd()} ${text}` : text;

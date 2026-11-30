@@ -18,6 +18,7 @@ import {
   userInputDraftKey,
 } from "@t3tools/client-runtime/state/thread-requests";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
+import { matchHtmlVariantOption } from "@t3tools/shared/htmlRender";
 import { useRef, useState, type RefObject, type SetStateAction } from "react";
 import { useShallow } from "zustand/react/shallow";
 import {
@@ -297,8 +298,6 @@ export function usePendingThreadRequests(input: {
   readonly setThreadError: (threadId: ThreadId, error: string | null) => void;
   /** The placement setting; a question moved from its header overrides it. */
   readonly questionPlacement: QuestionPlacement;
-  /** The decisions page has no composer, so a question moved to one still answers in the panel. */
-  readonly ignorePlacementOverride?: boolean;
 }) {
   const {
     environmentId,
@@ -311,7 +310,6 @@ export function usePendingThreadRequests(input: {
     composerRef,
     setThreadError,
     questionPlacement,
-    ignorePlacementOverride = false,
   } = input;
   const respondToThreadApproval = useOrchestrationCommand(threadEnvironment.respondToApproval, {
     reportFailure: false,
@@ -354,9 +352,7 @@ export function usePendingThreadRequests(input: {
       : derivePendingUserInputs(pendingRequests.userInputs);
   const activePendingUserInput = pendingUserInputs[0] ?? null;
   const activeQuestionPlacementOverride = useQuestionPlacementOverrides((state) =>
-    activePendingUserInput && !ignorePlacementOverride
-      ? state[activePendingUserInput.requestId]
-      : undefined,
+    activePendingUserInput ? state[activePendingUserInput.requestId] : undefined,
   );
   // Answered beside the composer, the question must leave the thread draft and its cursor alone.
   const activeQuestionInSidePanel =
@@ -686,6 +682,25 @@ export function usePendingThreadRequests(input: {
   };
   const onAdvanceActivePendingUserInputStable = useStableCallback(onAdvanceActivePendingUserInput);
 
+  /** Answers the open question with a mockup variant when one option names it; false leaves it to the composer. */
+  const onChooseHtmlVariant = (index: number, label: string) => {
+    if (!activePendingUserInput || activePendingUserInput.responseCapability === "not_resumable") {
+      return false;
+    }
+    const { activePendingProgress } = readPendingUserInputDraft(draftScope);
+    const question = activePendingProgress?.activeQuestion;
+    if (!activePendingProgress || !question) return false;
+    const option = question.options[matchHtmlVariantOption(question.options, index, label)];
+    if (!option) return false;
+    const optionValue = option.value ?? option.label;
+    if (!activePendingProgress.selectedOptionValues.includes(optionValue)) {
+      onSelectActivePendingUserInputOption(question.id, optionValue);
+    }
+    if (!question.multiSelect) onAdvanceActivePendingUserInput();
+    return true;
+  };
+  const onChooseHtmlVariantStable = useStableCallback(onChooseHtmlVariant);
+
   const onPreviousActivePendingUserInputQuestion = () => {
     const { activePendingProgress } = readPendingUserInputDraft(draftScope);
     if (!activePendingProgress) {
@@ -712,5 +727,6 @@ export function usePendingThreadRequests(input: {
     onAdvanceActivePendingUserInput,
     onAdvanceActivePendingUserInputStable,
     onPreviousActivePendingUserInputQuestion: onPreviousActivePendingUserInputQuestionStable,
+    onChooseHtmlVariant: onChooseHtmlVariantStable,
   };
 }

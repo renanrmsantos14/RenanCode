@@ -1172,6 +1172,7 @@ function ThreadRouteContent(
         onSelectUserInputOption={requests.onSelectUserInputOption}
         onChangeUserInputCustomAnswer={requests.onChangeUserInputCustomAnswer}
         onSubmitUserInput={requests.onSubmitUserInput}
+        onChooseHtmlVariant={requests.onChooseHtmlVariant}
         onDismissUserInput={requests.onDismissUserInput}
       />
     </>
