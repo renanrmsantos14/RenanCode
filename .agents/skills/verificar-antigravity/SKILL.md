@@ -22,7 +22,7 @@ description: "Verifica o adapter do Antigravity (agy): turno de continuação pa
    - `vp test run src/orchestration-v2/Adapters/AntigravityAdapterV2.test.ts`
    - `vp test run src/orchestration-v2/Adapters/AcpAdapterV2.test.ts`, com os casos "explains a prompt interrupted by T3 stopping the agent process" e a fidelidade, que inclui `shots/home.png`.
    - De `packages/provider-acp`: `vp test run src/server/runtimeModel.test.ts`
-2. `vp run check:changed`.
+2. CI do PR verde (`ci_logs`); não rode `vp run check:changed` local.
 3. Eval de progresso. Custa cota da conta Google; rode só se mudar o texto do prompt.
    - Fale `agy acp` direto: `initialize`, depois `session/new` com `_meta.antigravity.systemPrompt.append` montado a partir do texto da fonte, `session/set_model gemini-4-argon-medium`, e `session/prompt`. Aprove os `session/request_permission`.
    - Use um projeto de teste com bug de várias etapas. Conte os segmentos de `agent_message_chunk` antes da última `tool_call`.

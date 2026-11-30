@@ -1801,6 +1801,8 @@ function toolGroupSummarySymbolName(kind: ToolGroupSummaryKind): AppSymbolName {
       return { ios: "terminal", android: "terminal" };
     case "device":
       return { ios: "iphone", android: "smartphone" };
+    case "computer":
+      return { ios: "desktopcomputer", android: "desktop_windows" };
     case "browser":
     case "search":
       return { ios: "globe", android: "public" };

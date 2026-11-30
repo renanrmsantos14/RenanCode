@@ -402,6 +402,11 @@ import { useProactivePanels } from "../hooks/useProactivePanels";
 import { useIncrementalTimelineEntries } from "../hooks/useIncrementalTimelineEntries";
 import { useRightPanelSurfaceClose } from "../hooks/useRightPanelSurfaceClose";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "./chat/ComposerBannerStack";
+import {
+  computerControlBannerItem,
+  lastComputerUseMs,
+  useComputerControlActive,
+} from "./chat/ComputerControlBanner";
 import { modelFallbackBannerItem } from "./chat/ComposerModelFallbackBanner";
 import { ComposerSurface } from "./chat/ComposerSurface";
 import { resolveThreadSyncPhase } from "../threadSync";
@@ -2243,6 +2248,9 @@ export default function ChatView(props: ChatViewProps) {
     }
   };
   const onInterruptStable = useStableCallback(onInterrupt);
+  const computerControlActive = useComputerControlActive(
+    isServerThread ? lastComputerUseMs(serverVisibleTurnItems) : null,
+  );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- window listener for the desktop snapshot event that focuses the composer
   useEffect(
     () => (embedded ? undefined : subscribeSnapShotComposerFocus(focusComposerStable)),
@@ -3143,6 +3151,14 @@ export default function ChatView(props: ChatViewProps) {
       freshSessionPending && activePendingApproval === null
         ? [freshSessionBannerItem(() => disarmFreshSession(routeThreadKey), messages)]
         : [];
+    const computerControlItems = computerControlActive
+      ? [
+          computerControlBannerItem(
+            { onStop: canInterruptRunningThread ? () => void onInterruptStable() : null },
+            messages,
+          ),
+        ]
+      : [];
     const heldSendItems = composerSendHeld
       ? [
           heldComposerSendBannerItem(
@@ -3158,6 +3174,7 @@ export default function ChatView(props: ChatViewProps) {
         ...limitRecoveryItems,
         ...extensionStatusItems,
         ...projectCloneItems,
+        ...computerControlItems,
         ...freshSessionItems,
         ...heldSendItems,
         ...systemComposerBannerItems,
@@ -3170,6 +3187,7 @@ export default function ChatView(props: ChatViewProps) {
       ...limitRecoveryItems,
       ...extensionStatusItems,
       ...projectCloneItems,
+      ...computerControlItems,
       ...freshSessionItems,
       ...heldSendItems,
       ...systemComposerBannerItems,

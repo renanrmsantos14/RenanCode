@@ -530,6 +530,54 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     },
   ],
   [
+    "Take a screenshot of\nTaking a screenshot of\nTook a screenshot of\nthe screen",
+    {
+      detail: msg(
+        "{status, select, inProgress {Taking a screenshot of the screen} completed {Took a screenshot of the screen} failed {Failed to take a screenshot of the screen} declined {Declined to take a screenshot of the screen} stopped {Stopped taking a screenshot of the screen} other {Taking a screenshot of the screen}}",
+      ),
+    },
+  ],
+  [
+    "Click\nClicking\nClicked\non the screen",
+    {
+      detail: msg(
+        "{status, select, inProgress {Clicking on the screen} completed {Clicked on the screen} failed {Failed to click on the screen} declined {Declined to click on the screen} stopped {Stopped clicking on the screen} other {Clicking on the screen}}",
+      ),
+    },
+  ],
+  [
+    "Type\nTyping\nTyped\ntext on the screen",
+    {
+      detail: msg(
+        "{status, select, inProgress {Typing text on the screen} completed {Typed text on the screen} failed {Failed to type text on the screen} declined {Declined to type text on the screen} stopped {Stopped typing text on the screen} other {Typing text on the screen}}",
+      ),
+    },
+  ],
+  [
+    "Press\nPressing\nPressed\na key on the screen",
+    {
+      detail: msg(
+        "{status, select, inProgress {Pressing a key on the screen} completed {Pressed a key on the screen} failed {Failed to press a key on the screen} declined {Declined to press a key on the screen} stopped {Stopped pressing a key on the screen} other {Pressing a key on the screen}}",
+      ),
+    },
+  ],
+  [
+    "Scroll\nScrolling\nScrolled\nthe screen",
+    {
+      detail: msg(
+        "{status, select, inProgress {Scrolling the screen} completed {Scrolled the screen} failed {Failed to scroll the screen} declined {Declined to scroll the screen} stopped {Stopped scrolling the screen} other {Scrolling the screen}}",
+      ),
+    },
+  ],
+  [
+    "Read\nReading\nRead\nthe pointer position",
+    {
+      detail: msg(
+        "{status, select, inProgress {Reading the pointer position} completed {Read the pointer position} failed {Failed to read the pointer position} declined {Declined to read the pointer position} stopped {Stopped reading the pointer position} other {Reading the pointer position}}",
+      ),
+    },
+  ],
+  [
     "Run\nRunning\nRequested a run of\na scheduled task",
     {
       detail: msg(

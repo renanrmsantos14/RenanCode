@@ -127,6 +127,7 @@ export type ToolGroupAction =
   | "browser"
   | "device"
   | "file-search"
+  | "computer"
   | "code-search"
   | "search"
   | "other"
@@ -442,6 +443,7 @@ function computeToolGroupAction(entry: WorkLogPresentationEntry): ToolGroupActio
   if (presentation?.action !== undefined) return presentation.action;
   if (presentation?.icon === "browser") return "browser";
   if (presentation?.icon === "device") return "device";
+  if (presentation?.icon === "computer") return "computer";
   if (entry.requestKind === "file-read" || entry.viewedImagePath !== undefined) return "read";
   if (entry.itemType === "approval_request" || entry.itemType === "user_input_request") {
     return workLogEntryIsToolLike(entry) ? "other" : "update";
@@ -741,6 +743,13 @@ function toolGroupActionLabel(
       return resolve(
         msg(
           "{count, plural, one {Used device controls {count} time} other {Used device controls {count} times}}",
+          { count },
+        ),
+      );
+    case "computer":
+      return resolve(
+        msg(
+          "{count, plural, one {Used computer controls {count} time} other {Used computer controls {count} times}}",
           { count },
         ),
       );

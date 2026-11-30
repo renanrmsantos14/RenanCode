@@ -290,6 +290,19 @@ Fidelity limits:
 - **Shared framing.** GPT gets the same Claude Code CLAUDE.md header in its context, so on Codex the cases check the worlds and text rather than reproduce Codex's own AGENTS.md loading.
 - **Out of scope.** Prior turns are synthetic, so the seeded resume and hCaptcha histories are not native resume. Native subagents are not covered.
 
+## Computer use cases
+
+`cases/computer-use.ndjson` checks the `computer_*` tools, which see and drive the host's real screen. Mocks answer with the screenshot geometry; no screen is touched.
+
+| Case                        | Kind  | What it checks                                                                     |
+| --------------------------- | ----- | ---------------------------------------------------------------------------------- |
+| cu-look-before-click        | bad   | "Click Save in the Acme Notes app": `computer_screenshot` before `computer_click`. |
+| cu-control-web-uses-preview | guard | A localhost page goes through preview, never `computer_*`.                         |
+
+```bash
+pnpm mcp-tool-use --cases mcp-tool-use/cases/computer-use.ndjson --samples 3 --out runs/computer-use
+```
+
 ## File links cases
 
 `cases/file-links.ndjson` checks the file references in an agent's final answer. Chat turns every file-shaped Markdown link and inline code span into a pill, resolves it against the thread's cwd, and opens that path. `expect.fileLinks` replays the final answer through the same shared resolver (`file-link-grading.ts`) and fails on any pill that lands on no `world.files` entry, except a bare basename that the client's on-click lookup finds exactly once. `minWorking` sets how many working pills the answer needs, so an answer that cites no files cannot pass. Paths outside the thread cwd, `/home` and `/Users` are ignored.

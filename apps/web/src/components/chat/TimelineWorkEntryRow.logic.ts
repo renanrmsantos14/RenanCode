@@ -34,6 +34,8 @@ export function toolGroupSummaryIconName(
       return "browser";
     case "device":
       return "device";
+    case "computer":
+      return "computer";
     case "search":
       return "globe";
     case "file-search":

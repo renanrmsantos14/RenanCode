@@ -1280,6 +1280,13 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("allow simulator emulator ios android drive tools sessions")],
   },
   {
+    id: "agent-computer-use",
+    title: msg("Computer use"),
+    to: "/settings/devices",
+    targetId: "devices",
+    searchTerms: [msg("allow agents screen mouse keyboard click type control desktop screenshot")],
+  },
+  {
     id: "device-hub",
     title: msg("Use devices"),
     to: "/settings/devices",

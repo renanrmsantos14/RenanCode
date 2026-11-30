@@ -92,6 +92,7 @@ export type T3McpToolSummaryAction =
   | "ci-rerun"
   | "browser"
   | "device"
+  | "computer"
   | "html-preview"
   | "html-render"
   | "send-to-user"
@@ -100,7 +101,7 @@ export type T3McpToolSummaryAction =
 export interface T3McpToolDefinition {
   readonly displayName: string;
   readonly labels: readonly [action: string, running: string, completed: string, detail: string];
-  readonly icon: "t3-code" | "browser" | "device" | "pull-request";
+  readonly icon: "t3-code" | "browser" | "device" | "computer" | "pull-request";
   readonly summaryAction: T3McpToolSummaryAction;
 }
 
@@ -363,6 +364,24 @@ const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
     "device",
   ),
   device_close: tool(["Close", "Closing", "Closed", "a device"], "device", "device"),
+  computer_screenshot: tool(
+    ["Take a screenshot of", "Taking a screenshot of", "Took a screenshot of", "the screen"],
+    "computer",
+    "computer",
+  ),
+  computer_click: tool(["Click", "Clicking", "Clicked", "on the screen"], "computer", "computer"),
+  computer_type: tool(["Type", "Typing", "Typed", "text on the screen"], "computer", "computer"),
+  computer_key: tool(
+    ["Press", "Pressing", "Pressed", "a key on the screen"],
+    "computer",
+    "computer",
+  ),
+  computer_scroll: tool(["Scroll", "Scrolling", "Scrolled", "the screen"], "computer", "computer"),
+  computer_cursor: tool(
+    ["Read", "Reading", "Read", "the pointer position"],
+    "computer",
+    "computer",
+  ),
   run_scheduled_task_now: tool(
     ["Run", "Running", "Requested a run of", "a scheduled task"],
     "schedule-run",
