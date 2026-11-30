@@ -13,7 +13,7 @@ description: "Verifica o painel de arquivos do web/desktop, incluindo o fallback
 ## Roteiro
 
 1. Testes: `vp test run apps/web/src/components/files/FilePreviewPanel.test.ts`.
-2. `vp run check:changed` (testes de navegador precisam do Chromium do Playwright instalado).
+2. CI do PR verde (`ci_logs`); os testes de navegador rodam lá, não local.
 3. App real:
    - `vp run dev` em segundo plano, guardando o task id. Portas na linha `[dev-runner]`.
    - Worktree temporário ao lado deste, **com branch** (worktree destacado não aparece em `listRefs`): `git worktree add --detach ../<wt>-verif HEAD && git -C ../<wt>-verif switch -c t3/verif-tmp`.
