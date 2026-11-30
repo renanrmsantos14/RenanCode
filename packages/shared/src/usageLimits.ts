@@ -1490,7 +1490,6 @@ export function formatGoalZoneInstant(
   return `${weekdayFormat.format(ms)} ${time}`;
 }
 
-/** The account owner's name or email when it differs from the driver label (case-insensitive). */
 /** Driver plus display name, never the e-mail: it labels a meter visible over the shoulder. */
 export function limitMeterLabel(account: LimitAccount, driverLabel: string): string {
   const name = account.displayName?.trim();
@@ -1499,6 +1498,7 @@ export function limitMeterLabel(account: LimitAccount, driverLabel: string): str
     : driverLabel;
 }
 
+/** The account owner's name or email when it differs from the driver label (case-insensitive). */
 export function limitInstanceName(account: LimitAccount, driverLabel: string): string | null {
   const who = account.displayName?.trim() || account.email;
   return who && who.toLowerCase() !== driverLabel.toLowerCase() ? who : null;
