@@ -178,7 +178,8 @@ export const htmlVariantFollowUpText = (index: number, label: string) =>
 export const htmlVariantChoiceTag = (index: number, label: string) =>
   `${htmlVariantLetter(index)} (${label}): `;
 
-const OPTION_PREFIX = /^\s*(?:op[çc][ãa]o|opci[óo]n|option|variante?|vers[ãa]o|versi[óo]n|version)\s+(?=[A-Z])/iu;
+const OPTION_PREFIX =
+  /^\s*(?:op[çc][ãa]o|opci[óo]n|option|variante?|vers[ãa]o|versi[óo]n|version)\s+(?=[A-Z])/iu;
 const OPTION_LETTER = /^\s*([A-Z])(?=$|[\s).:·—–-])/u;
 const optionLetter = (label: string) => OPTION_LETTER.exec(label.replace(OPTION_PREFIX, ""))?.[1];
 const withoutOptionLetter = (label: string) =>

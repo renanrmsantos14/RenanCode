@@ -375,8 +375,8 @@ describe("matchHtmlVariantOption", () => {
   it("does not guess when nothing or several options match", () => {
     expect(matchHtmlVariantOption([{ label: "Sim" }, { label: "Não" }], 0, "Compacto")).toBe(-1);
     expect(matchHtmlVariantOption([{ label: "Ana" }, { label: "a nova" }], 0, "Outra")).toBe(-1);
-    expect(
-      matchHtmlVariantOption([{ label: "Card" }, { label: "Card compacto" }], 3, "Card"),
-    ).toBe(-1);
+    expect(matchHtmlVariantOption([{ label: "Card" }, { label: "Card compacto" }], 3, "Card")).toBe(
+      -1,
+    );
   });
 });
