@@ -1,85 +1,203 @@
 import { describe, expect, it } from "@effect/vitest";
+import * as Cause from "effect/Cause";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as Queue from "effect/Queue";
+import * as Sink from "effect/Sink";
+import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
+import { ChildProcessSpawner } from "effect/process";
 
-import type { ProcessRunInput, ProcessRunner, ProcessRunOutput } from "../processRunner.ts";
 import { parseKeyCombo, type KeyCombo } from "./ComputerBackend.ts";
 import {
   makeWindowsComputerBackend,
+  makeWindowsHost,
   windowsErrorDetail,
-  windowsKeyEnv,
+  windowsKeyRequest,
+  type WindowsHost,
 } from "./WindowsComputerBackend.ts";
 
 const combo = (text: string) => parseKeyCombo(text) as KeyCombo;
 
-function fakeRunner(stdout: string, code = 0, stderr = "") {
-  const calls: ProcessRunInput[] = [];
-  const runner: ProcessRunner["Service"] = {
-    run: (input) => {
-      calls.push(input);
-      return Effect.succeed({ stdout, stderr, code, timedOut: false } as ProcessRunOutput);
-    },
-  };
-  return { calls, runner };
-}
-
 const env = { SystemRoot: String.raw`C:\Windows`, PATH: "x" };
 
-describe("windowsKeyEnv", () => {
+/** A stand-in PowerShell: replies "ok <op>", answers "hang" only before the next reply, exits on "die", and "locked" fails. */
+function fakePowerShell() {
+  const spawns: Array<{ command: string; args: ReadonlyArray<string> }> = [];
+  const lines: string[] = [];
+  const spawner = ChildProcessSpawner.make((command) =>
+    Effect.gen(function* () {
+      const { command: path, args } = command as unknown as {
+        command: string;
+        args: ReadonlyArray<string>;
+      };
+      spawns.push({ command: path, args });
+      const out = yield* Queue.unbounded<Uint8Array, Cause.Done>();
+      let late = false;
+      const reply = (line: string) =>
+        Effect.gen(function* () {
+          lines.push(line);
+          const { op } = JSON.parse(Buffer.from(line, "base64").toString("utf8"));
+          if (op === "die") return yield* Queue.end(out);
+          if (op === "hang") return void (late = true);
+          if (late) yield* Queue.offer(out, new TextEncoder().encode("ok hang\r\n"));
+          late = false;
+          const answer = op === "locked" ? "err The handle is invalid." : `ok ${op}`;
+          yield* Queue.offer(out, new TextEncoder().encode(`${answer}\r\n`));
+        });
+      return ChildProcessSpawner.makeHandle({
+        pid: ChildProcessSpawner.ProcessId(spawns.length),
+        exitCode: Effect.never,
+        isRunning: Effect.succeed(true),
+        kill: () => Effect.void,
+        unref: Effect.succeed(Effect.void),
+        stdin: Sink.forEach((chunk: Uint8Array) =>
+          Effect.forEach(new TextDecoder().decode(chunk).split("\n").filter(Boolean), reply, {
+            discard: true,
+          }),
+        ),
+        stdout: Stream.fromQueue(out),
+        stderr: Stream.encodeText(Stream.make("Add-Type failed")),
+        all: Stream.empty,
+        getInputFd: () => Sink.drain,
+        getOutputFd: () => Stream.empty,
+      });
+    }),
+  );
+  const decoded = () => lines.map((line) => JSON.parse(Buffer.from(line, "base64").toString()));
+  return { spawns, decoded, spawner };
+}
+
+const withHost = <A, E>(
+  fake: ReturnType<typeof fakePowerShell>,
+  use: (host: WindowsHost) => Effect.Effect<A, E>,
+) =>
+  makeWindowsHost(env).pipe(
+    Effect.flatMap(use),
+    Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, fake.spawner),
+    Effect.scoped,
+  );
+
+describe("makeWindowsHost", () => {
+  it.effect("keeps one PowerShell for every request and sends agent text only as data", () => {
+    const fake = fakePowerShell();
+    return withHost(fake, (host) =>
+      Effect.gen(function* () {
+        expect(yield* host({ op: "type", text: "$(Remove-Item C:\\) é" }, "1 second")).toBe("type");
+        expect(yield* host({ op: "geometry" }, "1 second")).toBe("geometry");
+        expect(fake.spawns).toHaveLength(1);
+        expect(fake.spawns[0]!.command).toBe(
+          String.raw`C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe`,
+        );
+        const script = Buffer.from(fake.spawns[0]!.args.at(-1)!, "base64").toString("utf16le");
+        expect(script).toContain("SetProcessDPIAware");
+        expect(script).not.toContain("Remove-Item");
+        expect(fake.decoded()[0]).toEqual({ op: "type", text: "$(Remove-Item C:\\) é" });
+      }),
+    );
+  });
+
+  it.effect("starts a fresh PowerShell after a timeout or a crash", () => {
+    const fake = fakePowerShell();
+    return withHost(fake, (host) =>
+      Effect.gen(function* () {
+        const hung = yield* host({ op: "hang" }, "5 seconds").pipe(Effect.flip, Effect.forkChild);
+        yield* TestClock.adjust("5 seconds");
+        const timedOut = yield* Fiber.join(hung);
+        expect(timedOut.reason).toBe("Computer hang timed out on Windows after 5s.");
+        expect(yield* host({ op: "cursor" }, "1 second")).toBe("cursor");
+        expect(fake.spawns).toHaveLength(2);
+        const died = yield* Effect.flip(host({ op: "die" }, "1 second"));
+        expect(died.reason).toBe("Windows PowerShell stopped: Add-Type failed");
+        expect(yield* host({ op: "cursor" }, "1 second")).toBe("cursor");
+        expect(fake.spawns).toHaveLength(3);
+      }),
+    );
+  });
+
+  it.effect("does not hand an interrupted request's late reply to the next request", () => {
+    const fake = fakePowerShell();
+    return withHost(fake, (host) =>
+      Effect.gen(function* () {
+        const hung = yield* host({ op: "hang" }, "1 minute").pipe(Effect.forkChild);
+        yield* Effect.yieldNow;
+        yield* Fiber.interrupt(hung);
+        expect(yield* host({ op: "cursor" }, "1 second")).toBe("cursor");
+        expect(fake.spawns).toHaveLength(2);
+      }),
+    );
+  });
+
+  it.effect("ends an idle PowerShell and starts it again on the next request", () => {
+    const fake = fakePowerShell();
+    return withHost(fake, (host) =>
+      Effect.gen(function* () {
+        yield* host({ op: "geometry" }, "1 second");
+        yield* TestClock.adjust(Duration.minutes(1));
+        yield* host({ op: "geometry" }, "1 second");
+        yield* TestClock.adjust(Duration.minutes(1));
+        yield* host({ op: "geometry" }, "1 second");
+        expect(fake.spawns).toHaveLength(1);
+        yield* TestClock.adjust(Duration.minutes(2));
+        yield* host({ op: "geometry" }, "1 second");
+        expect(fake.spawns).toHaveLength(2);
+      }),
+    );
+  });
+});
+
+const fakeHost = (reply: string) => {
+  const requests: Array<{ readonly op: string }> = [];
+  const host: WindowsHost = (request) => {
+    requests.push(request);
+    return Effect.succeed(reply);
+  };
+  return { requests, host };
+};
+
+describe("windowsKeyRequest", () => {
   it("sends characters through the keyboard layout and modifiers as virtual keys", () => {
-    expect(windowsKeyEnv(combo("ctrl+s"))).toEqual({
-      T3_CU_MODS: "17",
-      T3_CU_VK: "0",
-      T3_CU_CHAR: "s",
-      T3_CU_EXT: "0",
+    expect(windowsKeyRequest(combo("ctrl+s"))).toEqual({
+      op: "key",
+      mods: [17],
+      vk: 0,
+      char: "s",
+      extended: false,
     });
-    expect(windowsKeyEnv(combo("ctrl++")).T3_CU_CHAR).toBe("+");
+    expect(windowsKeyRequest(combo("ctrl++")).char).toBe("+");
   });
 
   it("maps named and function keys, marking the extended ones", () => {
-    expect(windowsKeyEnv(combo("shift+cmd+left"))).toMatchObject({
-      T3_CU_MODS: "16,91",
-      T3_CU_VK: String(0x25),
-      T3_CU_CHAR: "",
-      T3_CU_EXT: "1",
+    expect(windowsKeyRequest(combo("shift+cmd+left"))).toMatchObject({
+      mods: [16, 91],
+      vk: 0x25,
+      char: "",
+      extended: true,
     });
-    expect(windowsKeyEnv(combo("alt+f4"))).toMatchObject({
-      T3_CU_VK: String(0x73),
-      T3_CU_EXT: "0",
-    });
-    expect(windowsKeyEnv(combo("enter"))).toMatchObject({ T3_CU_VK: "13", T3_CU_MODS: "" });
-    expect(windowsKeyEnv(combo("shift"))).toMatchObject({ T3_CU_VK: "16", T3_CU_CHAR: "" });
+    expect(windowsKeyRequest(combo("alt+f4"))).toMatchObject({ vk: 0x73, extended: false });
+    expect(windowsKeyRequest(combo("enter"))).toMatchObject({ vk: 13, mods: [] });
+    expect(windowsKeyRequest(combo("shift"))).toMatchObject({ vk: 16, char: "" });
   });
 });
 
 describe("makeWindowsComputerBackend", () => {
-  it.effect("runs the fixed script by absolute path and passes inputs only as environment", () =>
+  it.effect("sends typed requests to the host", () =>
     Effect.gen(function* () {
-      const { calls, runner } = fakeRunner("");
-      const backend = makeWindowsComputerBackend(runner, env);
-      yield* backend.type("$(Remove-Item C:\\) é");
+      const { requests, host } = fakeHost("");
+      const backend = makeWindowsComputerBackend(host);
       yield* backend.click({ x: 10, y: 20 }, "right", true);
-      const [typed, clicked] = calls;
-      expect(typed!.command).toBe(
-        String.raw`C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe`,
-      );
-      expect(typed!.args).toEqual(clicked!.args);
-      const script = Buffer.from(typed!.args.at(-1)!, "base64").toString("utf16le");
-      expect(script).toContain("SetProcessDPIAware");
-      expect(script).not.toContain("Remove-Item");
-      expect(typed!.env).toMatchObject({ T3_CU_OP: "type", T3_CU_TEXT: "$(Remove-Item C:\\) é" });
-      expect(clicked!.env).toMatchObject({
-        T3_CU_OP: "click",
-        T3_CU_X: "10",
-        T3_CU_Y: "20",
-        T3_CU_BUTTON: "3",
-        T3_CU_DOUBLE: "1",
-      });
+      yield* backend.scroll({ x: 1, y: 2 }, 0, -3);
+      expect(requests).toEqual([
+        { op: "click", x: 10, y: 20, button: 3, double: true },
+        { op: "scroll", x: 1, y: 2, dx: 0, dy: -3 },
+      ]);
     }),
   );
 
   it.effect("reads geometry and cursor pairs", () =>
     Effect.gen(function* () {
-      const backend = makeWindowsComputerBackend(fakeRunner("2560 1440").runner, env);
+      const backend = makeWindowsComputerBackend(fakeHost("2560 1440").host);
       expect(yield* backend.geometry).toEqual({ width: 2560, height: 1440 });
       expect(yield* backend.cursor).toEqual({ x: 2560, y: 1440 });
     }),
@@ -88,7 +206,7 @@ describe("makeWindowsComputerBackend", () => {
   it.effect("decodes the base64 JPEG the script prints", () =>
     Effect.gen(function* () {
       const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
-      const backend = makeWindowsComputerBackend(fakeRunner(jpeg.toString("base64")).runner, env);
+      const backend = makeWindowsComputerBackend(fakeHost(jpeg.toString("base64")).host);
       const shot = yield* backend.screenshot(
         { width: 3200, height: 1800 },
         { width: 1568, height: 882 },
@@ -97,18 +215,16 @@ describe("makeWindowsComputerBackend", () => {
       expect(shot).toMatchObject({ mimeType: "image/jpeg", width: 1568, height: 882 });
     }),
   );
+});
 
+describe("Windows host replies", () => {
   it.effect("explains a locked or missing desktop", () =>
-    Effect.gen(function* () {
-      const backend = makeWindowsComputerBackend(
-        fakeRunner("", 1, "The handle is invalid.").runner,
-        env,
-      );
-      const error = yield* Effect.flip(
-        backend.screenshot({ width: 10, height: 10 }, { width: 10, height: 10 }),
-      );
-      expect(error.reason).toContain("no unlocked desktop");
-    }),
+    withHost(fakePowerShell(), (host) =>
+      Effect.gen(function* () {
+        const error = yield* Effect.flip(host({ op: "locked" }, "1 second"));
+        expect(error.reason).toContain("no unlocked desktop");
+      }),
+    ),
   );
 });
 

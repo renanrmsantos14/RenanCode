@@ -23,7 +23,7 @@ import {
   type ScreenshotFit,
 } from "./ComputerBackend.ts";
 import { makeLinuxComputerBackend } from "./LinuxComputerBackend.ts";
-import { makeWindowsComputerBackend } from "./WindowsComputerBackend.ts";
+import { makeWindowsComputerBackend, makeWindowsHost } from "./WindowsComputerBackend.ts";
 
 /** Points agents send and receive are in screenshot pixels; the service maps them to the screen. */
 export class ComputerService extends Context.Service<
@@ -147,7 +147,7 @@ export const layer = Layer.effect(
       platform === "linux"
         ? makeLinuxComputerBackend(runner, process.env)
         : platform === "win32"
-          ? makeWindowsComputerBackend(runner, process.env)
+          ? makeWindowsComputerBackend(yield* makeWindowsHost(process.env))
           : unsupportedBackend(platform === "darwin" ? "macOS" : platform);
     return yield* make(backend);
   }),

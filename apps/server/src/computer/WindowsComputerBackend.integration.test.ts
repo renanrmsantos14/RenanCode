@@ -2,13 +2,11 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
 import * as NodeChildProcess from "node:child_process";
 import { windowsPowerShellPath } from "@t3tools/shared/windowsSystem";
 
-import * as ProcessRunner from "../processRunner.ts";
 import * as ComputerService from "./ComputerService.ts";
-import { makeWindowsComputerBackend } from "./WindowsComputerBackend.ts";
+import { makeWindowsComputerBackend, makeWindowsHost } from "./WindowsComputerBackend.ts";
 
 // Only Windows has this PowerShell; the probe also gates the platform.
 const supported =
@@ -18,14 +16,12 @@ const supported =
     "exit 0",
   ]).status === 0;
 
-const runnerLayer = ProcessRunner.layer.pipe(Layer.provide(NodeServices.layer));
-
 // Read-only on purpose: Windows has no private display, so these never click or type.
 describe("Windows computer backend", () => {
   it.live.skipIf(!supported)("measures, captures and reads the pointer on the real screen", () =>
     Effect.gen(function* () {
-      const runner = yield* ProcessRunner.ProcessRunner;
-      const computer = yield* ComputerService.make(makeWindowsComputerBackend(runner, process.env));
+      const host = yield* makeWindowsHost(process.env);
+      const computer = yield* ComputerService.make(makeWindowsComputerBackend(host));
       const shot = yield* computer.screenshot;
       expect(shot.screen.width).toBeGreaterThan(0);
       expect(Math.max(shot.screenshot.width, shot.screenshot.height)).toBeLessThanOrEqual(1568);
@@ -34,6 +30,6 @@ describe("Windows computer backend", () => {
       const cursor = yield* computer.cursor;
       expect(cursor.x).toBeLessThanOrEqual(shot.screenshot.width);
       expect(cursor.y).toBeLessThanOrEqual(shot.screenshot.height);
-    }).pipe(Effect.provide(runnerLayer)),
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });
