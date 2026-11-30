@@ -204,16 +204,19 @@ export function matchHtmlVariantOption(
 ): number {
   const letter = htmlVariantLetter(index);
   const unique = (matches: ReadonlyArray<number>) => (matches.length === 1 ? matches[0]! : -1);
-  const byLetter = unique(
-    options.flatMap((option, at) => (optionLetter(option.label) === letter ? [at] : [])),
-  );
-  if (byLetter !== -1) return byLetter;
+  // A label opening with the article "A" is not lettering; only distinct letters on every option are.
+  const letters = options.map((option) => optionLetter(option.label));
+  if (letters.every(Boolean) && new Set(letters).size === letters.length) {
+    return letters.indexOf(letter);
+  }
   const wanted = normalizeOptionText(label);
   if (wanted === "") return -1;
   return unique(
     options.flatMap((option, at) => {
       const text = normalizeOptionText(withoutOptionLetter(option.label));
-      return text !== "" && (text.includes(wanted) || wanted.includes(text)) ? [at] : [];
+      // Whole words only, so "Sim" never matches a "Simples" variant.
+      const [short, long] = text.length <= wanted.length ? [text, wanted] : [wanted, text];
+      return short !== "" && ` ${long} `.includes(` ${short} `) ? [at] : [];
     }),
   );
 }
