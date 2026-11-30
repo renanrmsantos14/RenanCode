@@ -298,7 +298,6 @@ it.effect("queues provider and resource cleanup and preserves an earlier deletio
         },
         { type: "scheduled-tasks.cleanup" },
         { type: "work-modules.cleanup" },
-        { type: "design.cleanup" },
         { type: "terminal.cleanup" },
         { type: "preview.cleanup" },
         { type: "attachment.cleanup", attachmentIds: ["shared_file"] },

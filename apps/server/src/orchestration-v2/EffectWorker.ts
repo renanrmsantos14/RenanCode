@@ -694,17 +694,9 @@ export const layerExecutor: Layer.Layer<
                   }),
               ),
             );
+          // Legacy effect from the removed Design module: complete it without doing anything.
           case "design.cleanup":
-            return resourceCleanup.cleanupDesign(effect.threadId).pipe(
-              Effect.mapError(
-                (cause) =>
-                  new OrchestrationEffectExecutionError({
-                    effectId: effect.id,
-                    effectType: effect.request.type,
-                    cause,
-                  }),
-              ),
-            );
+            return Effect.void;
           // Archive and delete queue this one per-thread teardown, so it also releases the
           // thread's device claims; the devices stay booted for other threads.
           case "terminal.cleanup":

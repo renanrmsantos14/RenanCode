@@ -25,7 +25,7 @@ import {
   useRightPanelStore,
 } from "../../rightPanelStore";
 import { requestWorkspaceContentFocus, requestWorkspaceFocus } from "../../lib/workspaceFocus";
-import { isDesignFrameTab, setActivePreviewTab } from "../../previewStateStore";
+import { setActivePreviewTab } from "../../previewStateStore";
 import { isBrowserSettingsReadError } from "../../browser/openFileInPreview";
 import { addBrowserSurface } from "../preview/addBrowserSurface";
 import { focusActivePanelTerminal, focusTerminal } from "../../lib/terminalFocus";
@@ -166,11 +166,6 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     useRightPanelStore.getState().open(activeThreadRef, "checklist");
   };
   const addChecklistSurfaceStable = useStableCallback(addChecklistSurface);
-  const addDesignSurface = () => {
-    if (!activeThreadRef) return;
-    useRightPanelStore.getState().open(activeThreadRef, "design");
-  };
-  const addDesignSurfaceStable = useStableCallback(addDesignSurface);
   const addDeviceSurface = () => {
     if (!activeThreadRef) return;
     if (!deviceState.onboardingCompleted || deviceState.hostStatus === "disabled") {
@@ -208,7 +203,7 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     }
     if (!canOperatePreview) return;
     const activeTabId = activePreviewState.activeTabId;
-    if (activeTabId && !isDesignFrameTab(activeTabId)) {
+    if (activeTabId) {
       useRightPanelStore.getState().openBrowser(activeThreadRef, activeTabId);
       dockFloatingPreviewInPanel(activeThreadRef);
     } else {
@@ -354,7 +349,6 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     shortcuts,
     activateRightPanelSurfaceStable,
     addChecklistSurfaceStable,
-    addDesignSurfaceStable,
     addDeviceSurfaceStable,
     addDiffSurfaceStable,
     addFilesSurfaceStable,

@@ -73,25 +73,6 @@ describe("RPC authorization scopes", () => {
     }
   });
 
-  it("lets readers watch a thread's design canvas but only operators change it", () => {
-    for (const method of [WS_METHODS.designSubscribeCanvas, WS_METHODS.designListProjectSketches]) {
-      expect(requiredScopeForRpcMethod(method)).toBe(AuthOrchestrationReadScope);
-    }
-    for (const method of [
-      WS_METHODS.designMoveNodes,
-      WS_METHODS.designSetViewport,
-      WS_METHODS.designRemoveNode,
-      WS_METHODS.designPlaceSketch,
-      WS_METHODS.designAddFrame,
-      WS_METHODS.designUpdateFrame,
-      WS_METHODS.designSetFrameSnapshot,
-      WS_METHODS.designReportLiveFrame,
-      WS_METHODS.designSetSelection,
-    ]) {
-      expect(requiredScopeForRpcMethod(method)).toBe(AuthOrchestrationOperateScope);
-    }
-  });
-
   it("keeps webhook delivery logs, which hold request bodies, behind operate scope", () => {
     for (const method of [
       WS_METHODS.scheduledTasksListWebhookDeliveries,

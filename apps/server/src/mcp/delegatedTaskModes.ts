@@ -79,9 +79,7 @@ export function resolveInteractionMode(
   parentMode: ProviderInteractionMode,
   requested: OrchestratorMcpInteractionMode | undefined,
 ): Effect.Effect<ProviderInteractionMode, OrchestratorMcpFailure> {
-  // A child does its task; only an explicit request puts it in Design.
-  const inherited = parentMode === "design" ? "default" : parentMode;
-  const resolved = requested === undefined || requested === "inherit" ? inherited : requested;
+  const resolved = requested === undefined || requested === "inherit" ? parentMode : requested;
   return interactionModeRank(resolved) > interactionModeRank(parentMode)
     ? Effect.fail(
         new OrchestratorMcpFailure({

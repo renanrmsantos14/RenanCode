@@ -497,25 +497,6 @@ import {
   ScheduledTaskMutationResult,
 } from "./scheduledTask.ts";
 import {
-  DesignAddFrameInput,
-  DesignCanvasSnapshot,
-  DesignError,
-  DesignFrameNode,
-  DesignListProjectSketchesInput,
-  DesignMoveNodesInput,
-  DesignProjectSketchesPage,
-  DesignReportLiveFrameInput,
-  DesignSetSelectionInput,
-  DesignPlaceSketchInput,
-  DesignCanvasNode,
-  DesignRemoveNodeInput,
-  DesignSetNodeZInput,
-  DesignSetFrameSnapshotInput,
-  DesignSetViewportInput,
-  DesignSubscribeCanvasInput,
-  DesignUpdateFrameInput,
-} from "./design.ts";
-import {
   WorkModule,
   WorkModuleDeleteInput,
   WorkModuleDeleteResult,
@@ -761,18 +742,6 @@ export const WS_METHODS = {
   projectChecklistMove: "projectChecklist.move",
   projectChecklistDelete: "projectChecklist.delete",
 
-  designSubscribeCanvas: "design.subscribeCanvas",
-  designMoveNodes: "design.moveNodes",
-  designSetViewport: "design.setViewport",
-  designRemoveNode: "design.removeNode",
-  designSetNodeZ: "design.setNodeZ",
-  designPlaceSketch: "design.placeSketch",
-  designAddFrame: "design.addFrame",
-  designUpdateFrame: "design.updateFrame",
-  designSetFrameSnapshot: "design.setFrameSnapshot",
-  designListProjectSketches: "design.listProjectSketches",
-  designReportLiveFrame: "design.reportLiveFrame",
-  designSetSelection: "design.setSelection",
   workModulesSubscribe: "workModules.subscribe",
   workModulesUpsert: "workModules.upsert",
   workModulesMove: "workModules.move",
@@ -2699,74 +2668,6 @@ const WsScheduledTasksGetWebhookDeliveryRpc = Rpc.make(
 
 const WorkModuleRpcError = Schema.Union([WorkModuleError, EnvironmentAuthorizationError]);
 
-const DesignRpcError = Schema.Union([DesignError, EnvironmentAuthorizationError]);
-
-const WsDesignSubscribeCanvasRpc = Rpc.make(WS_METHODS.designSubscribeCanvas, {
-  payload: DesignSubscribeCanvasInput,
-  success: DesignCanvasSnapshot,
-  error: DesignRpcError,
-  stream: true,
-});
-
-const WsDesignMoveNodesRpc = Rpc.make(WS_METHODS.designMoveNodes, {
-  payload: DesignMoveNodesInput,
-  error: DesignRpcError,
-});
-
-const WsDesignSetViewportRpc = Rpc.make(WS_METHODS.designSetViewport, {
-  payload: DesignSetViewportInput,
-  error: DesignRpcError,
-});
-
-const WsDesignRemoveNodeRpc = Rpc.make(WS_METHODS.designRemoveNode, {
-  payload: DesignRemoveNodeInput,
-  error: DesignRpcError,
-});
-
-const WsDesignSetNodeZRpc = Rpc.make(WS_METHODS.designSetNodeZ, {
-  payload: DesignSetNodeZInput,
-  error: DesignRpcError,
-});
-
-const WsDesignPlaceSketchRpc = Rpc.make(WS_METHODS.designPlaceSketch, {
-  payload: DesignPlaceSketchInput,
-  success: DesignCanvasNode,
-  error: DesignRpcError,
-});
-
-const WsDesignAddFrameRpc = Rpc.make(WS_METHODS.designAddFrame, {
-  payload: DesignAddFrameInput,
-  // null: an automatic Frame was already made for this thread.
-  success: Schema.NullOr(DesignFrameNode),
-  error: DesignRpcError,
-});
-
-const WsDesignUpdateFrameRpc = Rpc.make(WS_METHODS.designUpdateFrame, {
-  payload: DesignUpdateFrameInput,
-  error: DesignRpcError,
-});
-
-const WsDesignSetFrameSnapshotRpc = Rpc.make(WS_METHODS.designSetFrameSnapshot, {
-  payload: DesignSetFrameSnapshotInput,
-  error: DesignRpcError,
-});
-
-const WsDesignListProjectSketchesRpc = Rpc.make(WS_METHODS.designListProjectSketches, {
-  payload: DesignListProjectSketchesInput,
-  success: DesignProjectSketchesPage,
-  error: DesignRpcError,
-});
-
-const WsDesignReportLiveFrameRpc = Rpc.make(WS_METHODS.designReportLiveFrame, {
-  payload: DesignReportLiveFrameInput,
-  error: DesignRpcError,
-});
-
-const WsDesignSetSelectionRpc = Rpc.make(WS_METHODS.designSetSelection, {
-  payload: DesignSetSelectionInput,
-  error: DesignRpcError,
-});
-
 const ProjectChecklistRpcError = Schema.Union([
   ProjectChecklistError,
   EnvironmentAuthorizationError,
@@ -2970,18 +2871,6 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectChecklistUpsertRpc,
   WsProjectChecklistMoveRpc,
   WsProjectChecklistDeleteRpc,
-  WsDesignSubscribeCanvasRpc,
-  WsDesignMoveNodesRpc,
-  WsDesignSetViewportRpc,
-  WsDesignRemoveNodeRpc,
-  WsDesignSetNodeZRpc,
-  WsDesignPlaceSketchRpc,
-  WsDesignAddFrameRpc,
-  WsDesignUpdateFrameRpc,
-  WsDesignSetFrameSnapshotRpc,
-  WsDesignListProjectSketchesRpc,
-  WsDesignReportLiveFrameRpc,
-  WsDesignSetSelectionRpc,
   WsWorkModulesSubscribeRpc,
   WsWorkModulesUpsertRpc,
   WsWorkModulesMoveRpc,

@@ -82,7 +82,6 @@ import {
   PaletteIcon,
   RotateCcwIcon,
   SettingsIcon,
-  FrameIcon,
   ListChecksIcon,
   MonitorIcon,
   PinIcon,
@@ -96,7 +95,6 @@ import {
 import { openThreadFind } from "./chat/threadFindStore";
 import { dispatchPreviewAction } from "./preview/previewActionBus";
 import { previewBridge } from "./preview/previewBridge";
-import { useDesignFrameStore } from "./design/designFrameStore";
 import {
   useDeferredValue,
   useEffect,
@@ -188,7 +186,6 @@ import {
   useCommandPaletteMount,
   useCommandPaletteStore,
 } from "../commandPaletteStore";
-import { isElectron } from "../env";
 import {
   PULL_REQUESTS_PANEL_REF,
   selectActiveRightPanel,
@@ -1644,29 +1641,6 @@ function OpenCommandPaletteDialog(props: {
         useRightPanelStore.getState().open(threadRef, "checklist");
       },
     });
-    actionItems.push({
-      kind: "action",
-      value: "action:open-thread-design",
-      searchTerms: ["design", "sketch", "canvas", "screens", "mockup", "html"],
-      title: gt("Open Design"),
-      icon: <FrameIcon className={ITEM_ICON_CLASS} />,
-      run: async () => {
-        useRightPanelStore.getState().open(threadRef, "design");
-      },
-    });
-    if (isElectron) {
-      actionItems.push({
-        kind: "action",
-        value: "action:add-design-frame",
-        searchTerms: ["design", "frame", "device", "mobile", "tablet", "page", "app", "preview"],
-        title: gt("Add Frame to Design"),
-        icon: <FrameIcon className={ITEM_ICON_CLASS} />,
-        run: async () => {
-          useRightPanelStore.getState().open(threadRef, "design");
-          useDesignFrameStore.getState().setAddMenuOpen(threadRef, true);
-        },
-      });
-    }
     actionItems.push({
       kind: "action",
       value: "action:open-thread-pull-requests",

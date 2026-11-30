@@ -251,7 +251,7 @@ export const projectCommandsForAgent = (
   if (link !== "permitted") return link;
   return modes.runtimeMode === "full-access" &&
     !isRuntimeModeAbove(modes.runtimeMode, maxRuntimeMode) &&
-    modes.interactionMode !== "plan"
+    modes.interactionMode === "default"
     ? "permitted"
     : "agent-below-full-access";
 };

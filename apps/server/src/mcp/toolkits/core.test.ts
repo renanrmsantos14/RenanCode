@@ -7,7 +7,6 @@ import {
   DEFAULT_SERVER_SETTINGS,
   ChatImageAttachment,
   CommandId,
-  DesignError,
   EnvironmentId,
   NodeId,
   OrchestratorMcpThreadReadResult,
@@ -50,17 +49,13 @@ import {
 import * as Upload from "../../assets/AttachmentUpload.ts";
 import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../../config.ts";
-import * as DesignService from "../../design/DesignService.ts";
-import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import * as ProviderAdapterRegistry from "../../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ThreadLaunchService from "../../orchestration-v2/ThreadLaunchService.ts";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
 import type * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as ThreadSearch from "../../orchestration-v2/ThreadSearch.ts";
-import * as HtmlRender from "../../htmlRender/HtmlRender.ts";
 import * as PreviewBrowser from "../../preview/PreviewBrowser.ts";
-import * as PreviewAutomationBroker from "../PreviewAutomationBroker.ts";
 import * as ProjectService from "../../project/ProjectService.ts";
 import * as ProviderRegistry from "../../provider/ProviderRegistry.ts";
 import * as SecretRequests from "../../secrets/SecretRequests.ts";
@@ -88,11 +83,7 @@ const declaredFailure = (result: McpSchema.CallToolResult) => {
   const text = result.content[0];
   return result.isError === true && text?.type === "text" ? JSON.parse(text.text) : undefined;
 };
-import {
-  designSketchesFromToolItem,
-  htmlRenderFromToolItem,
-  htmlVariantsFromToolItem,
-} from "@t3tools/shared/toolOutput";
+import { htmlRenderFromToolItem, htmlVariantsFromToolItem } from "@t3tools/shared/toolOutput";
 
 const decodeMcpAttachmentInput = Schema.decodeUnknownEffect(McpAttachmentInput);
 const decodeThreadReadResult = Schema.decodeUnknownEffect(OrchestratorMcpThreadReadResult);
@@ -361,14 +352,11 @@ it("bounds public command rejections and redacts internal dispatch causes", () =
 
 const fullAccessThreadId = ThreadId.make("mcp-core-full-access-thread");
 
-const designProjectId = ProjectId.make("mcp-core-project");
-
-const htmlToolkitLayer = (design?: Layer.Layer<DesignService.DesignService>) => {
+const htmlToolkitLayer = () => {
   const threads = Layer.mock(ThreadManagement.ThreadManagementService)({
     getThreadShell: (id) =>
       Effect.succeed({
         id,
-        projectId: designProjectId,
         deletedAt: null,
         archivedAt: null,
         activeRunId: RunId.make("mcp-core-run"),
@@ -377,11 +365,11 @@ const htmlToolkitLayer = (design?: Layer.Layer<DesignService.DesignService>) => 
         interactionMode: "default",
       } as OrchestrationV2ThreadShell),
   });
-  const base = McpHttpServer.layerHtmlToolkit.pipe(
+  return McpHttpServer.layerHtmlToolkit.pipe(
     Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
     Layer.provide(McpProviderSessions.layer),
     Layer.provide(ThreadViewers.layer),
-    // The real browser downloads Chrome on first use; without it, thumbnails are skipped.
+    // The real browser downloads Chrome on first use.
     Layer.provide(
       Layer.mock(PreviewBrowser.PreviewBrowser)({
         executable: Effect.fail(
@@ -396,15 +384,8 @@ const htmlToolkitLayer = (design?: Layer.Layer<DesignService.DesignService>) => 
       ),
     ),
     Layer.provide(FetchHttpClient.layer),
-  );
-  return (
-    design === undefined
-      ? base.pipe(Layer.provideMerge(DesignService.layer))
-      : base.pipe(Layer.provideMerge(design))
-  ).pipe(
     Layer.provide(threads),
     Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-mcp-html-render-" })),
-    Layer.provide(SqlitePersistence.layerMemory),
     Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
   );
 };
@@ -480,126 +461,6 @@ it.effect("returns one labeled reference per html_variants page", () =>
       { label: "Airy", height: 260 },
     ]);
     expect(new Set(variants?.map((variant) => variant.attachmentId)).size).toBe(2);
-  }).pipe(Effect.provide(htmlToolkitLayer())),
-);
-
-const callHtmlTool = (
-  name: string,
-  args: Record<string, unknown>,
-  caller: McpInvocationContext.McpInvocationScope = scope,
-) =>
-  Effect.gen(function* () {
-    const server = yield* McpServer.McpServer;
-    return yield* server
-      .callTool({ name, arguments: args })
-      .pipe(
-        Effect.provideService(McpInvocationContext.McpInvocationContext, caller),
-        Effect.provideService(McpSchema.McpServerClient, client),
-      );
-  });
-
-it.effect(
-  "design_sketch saves a page to the thread's canvas and refuses a path unless full-access",
-  () =>
-    Effect.gen(function* () {
-      const result = yield* callHtmlTool("design_sketch", {
-        html: "<p>Login</p>",
-        title: "Login",
-        width: 390,
-        height: 700,
-      });
-      expect(result.isError).not.toBe(true);
-      const sketch = designSketchesFromToolItem({
-        toolName: "t3-code.design_sketch",
-        output: result.structuredContent,
-      });
-      expect(sketch).toMatchObject([{ title: "Login", width: 390, height: 700 }]);
-      const design = yield* DesignService.DesignService;
-      const snapshot = yield* design.snapshot(threadId);
-      expect(snapshot.sketches.map((entry) => entry.title)).toEqual(["Login"]);
-
-      const byPath = (caller: McpInvocationContext.McpInvocationScope) =>
-        callHtmlTool(
-          "design_sketch",
-          { path: "/t3-missing-dir/login.html", title: "Login" },
-          caller,
-        ).pipe(Effect.map((value) => JSON.stringify(value.content)));
-      const fullAccess = { ...scope, thread: { ...scope.thread!, threadId: fullAccessThreadId } };
-      expect(yield* byPath(scope)).toContain("only full-access threads");
-      expect(yield* byPath(fullAccess)).toContain("not a readable HTML document");
-    }).pipe(Effect.provide(htmlToolkitLayer())),
-);
-
-it.effect("html_variants also saves each page as a sketch in one group", () =>
-  Effect.gen(function* () {
-    const result = yield* callHtmlTool("html_variants", {
-      title: "Home",
-      variants: [
-        { html: "<p>Dense</p>", label: "Dense", height: 240 },
-        { html: "<p>Airy</p>", label: "Airy", height: 260 },
-      ],
-    });
-    expect(
-      htmlVariantsFromToolItem({
-        toolName: "t3-code.html_variants",
-        output: result.structuredContent,
-      }),
-    ).toHaveLength(2);
-    const sketches = designSketchesFromToolItem({
-      toolName: "t3-code.html_variants",
-      output: result.structuredContent,
-    });
-    expect(sketches?.map((entry) => entry.label)).toEqual(["Dense", "Airy"]);
-    const design = yield* DesignService.DesignService;
-    expect((yield* design.snapshot(threadId)).sketches).toHaveLength(2);
-  }).pipe(Effect.provide(htmlToolkitLayer())),
-);
-
-it.effect("html_variants still returns its renders when the canvas cannot save them", () =>
-  Effect.gen(function* () {
-    const result = yield* callHtmlTool("html_variants", {
-      title: "Home",
-      variants: [
-        { html: "<p>Dense</p>", label: "Dense", height: 240 },
-        { html: "<p>Airy</p>", label: "Airy", height: 260 },
-      ],
-    });
-    expect(result.isError).not.toBe(true);
-    expect(
-      htmlVariantsFromToolItem({
-        toolName: "t3-code.html_variants",
-        output: result.structuredContent,
-      }),
-    ).toHaveLength(2);
-    expect(
-      designSketchesFromToolItem({
-        toolName: "t3-code.html_variants",
-        output: result.structuredContent,
-      }),
-    ).toBeUndefined();
-  }).pipe(
-    Effect.provide(
-      htmlToolkitLayer(
-        Layer.mock(DesignService.DesignService)({
-          createSketches: () => Effect.fail(new DesignError({ message: "canvas unavailable" })),
-        }),
-      ),
-    ),
-  ),
-);
-
-it.effect("html_variants saves no sketch when one page is invalid", () =>
-  Effect.gen(function* () {
-    const result = yield* callHtmlTool("html_variants", {
-      title: "Home",
-      variants: [
-        { html: "<p>Dense</p>", label: "Dense", height: 240 },
-        { html: "<style>body{height:100vh}</style><p>Bad</p>", label: "Bad", height: 260 },
-      ],
-    });
-    expect(result.isError).toBe(true);
-    const design = yield* DesignService.DesignService;
-    expect((yield* design.snapshot(threadId)).sketches).toHaveLength(0);
   }).pipe(Effect.provide(htmlToolkitLayer())),
 );
 
@@ -1221,13 +1082,6 @@ it.effect("a read-only client reads threads and is refused every write before it
       modelSelection: { instanceId: "codex", model: "gpt-5" },
     });
     expect(declaredFailure(configure)).toMatchObject({ code: "capability_denied" });
-    expect(dispatched).toEqual([]);
-
-    const design = yield* call("t3_thread_configure", {
-      threadId: "other-project-thread",
-      design: true,
-    });
-    expect(declaredFailure(design)).toMatchObject({ code: "capability_denied" });
     expect(dispatched).toEqual([]);
   }).pipe(
     Effect.provide(
@@ -2121,248 +1975,4 @@ it.effect(
       ),
     );
   },
-);
-
-const otherThreadId = ThreadId.make("mcp-core-other-thread");
-const PNG_HEADER = (() => {
-  const header = Buffer.alloc(24);
-  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(header);
-  header.writeUInt32BE(320, 16);
-  header.writeUInt32BE(200, 20);
-  return header.toString("base64");
-})();
-
-const designToolkitLayer = (
-  broker: Partial<PreviewAutomationBroker.PreviewAutomationBroker["Service"]> = {},
-) =>
-  McpHttpServer.layerDesignToolkit.pipe(
-    Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
-    Layer.provide(McpProviderSessions.layer),
-    Layer.provideMerge(DesignService.layer),
-    Layer.provide(
-      Layer.mock(HtmlRender.HtmlRender)({
-        prepare: (html) => Effect.succeed(html),
-        preview: () => Effect.fail(new HtmlRender.HtmlRenderFileError({ path: "no-chrome" })),
-      }),
-    ),
-    Layer.provide(Layer.mock(PreviewAutomationBroker.PreviewAutomationBroker)(broker)),
-    Layer.provide(
-      Layer.mock(ThreadManagement.ThreadManagementService)({
-        getThreadShell: (id) =>
-          Effect.succeed({
-            id,
-            projectId: designProjectId,
-            deletedAt: null,
-            archivedAt: null,
-            activeRunId: RunId.make("mcp-core-run"),
-            providerInstanceId: ProviderInstanceId.make("codex"),
-            runtimeMode: "approval-required",
-            interactionMode: "default",
-          } as OrchestrationV2ThreadShell),
-      }),
-    ),
-    Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-mcp-design-" })),
-    Layer.provide(SqlitePersistence.layerMemory),
-    Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
-  );
-
-const callDesignTool = (
-  name: string,
-  args: Record<string, unknown> = {},
-  caller: McpInvocationContext.McpInvocationScope = scope,
-) => callHtmlTool(name, args, caller);
-
-const structured = (result: McpSchema.CallToolResult) =>
-  result.structuredContent as Record<string, any>;
-
-it.effect("design_frame_add and design_canvas_read list the thread's Frames without HTML", () =>
-  Effect.gen(function* () {
-    const added = yield* callDesignTool("design_frame_add", {
-      port: 5173,
-      path: "login",
-      device: "mobile",
-      title: "Login",
-    });
-    expect(added.isError).not.toBe(true);
-    expect(structured(added).frame).toMatchObject({
-      kind: "frame",
-      url: "http://localhost:5173/login",
-      device: "mobile",
-      title: "Login",
-      hasPrint: false,
-    });
-    const read = structured(yield* callDesignTool("design_canvas_read"));
-    expect(read.nodes).toHaveLength(1);
-    expect(JSON.stringify(read)).not.toContain("<html");
-
-    const both = yield* callDesignTool("design_frame_add", {
-      url: "http://localhost:3000/",
-      port: 3000,
-    });
-    expect(JSON.stringify(both.content)).toContain("exactly one of url or port");
-    const none = yield* callDesignTool("design_frame_add", {});
-    expect(JSON.stringify(none.content)).toContain("exactly one of url or port");
-    const badUrl = yield* callDesignTool("design_frame_add", { url: "file:///etc/passwd" });
-    expect(JSON.stringify(badUrl.content)).toContain("http(s)");
-  }).pipe(Effect.provide(designToolkitLayer())),
-);
-
-it.effect("design_canvas_arrange moves, groups and removes, and refuses an empty call", () =>
-  Effect.gen(function* () {
-    const design = yield* DesignService.DesignService;
-    const [one, two] = yield* Effect.all([
-      callDesignTool("design_frame_add", { url: "http://localhost:1/" }),
-      callDesignTool("design_frame_add", { url: "http://localhost:2/" }),
-    ]).pipe(Effect.map((results) => results.map((result) => structured(result).frame.nodeId)));
-
-    const empty = yield* callDesignTool("design_canvas_arrange", {});
-    expect(empty.isError).toBe(true);
-
-    const moved = structured(
-      yield* callDesignTool("design_canvas_arrange", { moves: [{ nodeId: one, x: 500, y: 700 }] }),
-    );
-    expect(moved.nodes.find((node: any) => node.nodeId === one)).toMatchObject({ x: 500, y: 700 });
-
-    const grouped = structured(
-      yield* callDesignTool("design_canvas_arrange", {
-        group: { nodeIds: [one, two], label: "Flow" },
-      }),
-    );
-    expect(grouped.nodes.map((node: any) => node.group)).toEqual(["Flow", "Flow"]);
-
-    const removed = structured(yield* callDesignTool("design_canvas_arrange", { remove: [two] }));
-    expect(removed.nodes.map((node: any) => node.nodeId)).toEqual([one]);
-    expect((yield* design.snapshot(threadId)).nodes).toHaveLength(1);
-
-    const unknown = yield* callDesignTool("design_canvas_arrange", {
-      remove: ["design-node:nope"],
-    });
-    expect(unknown.isError).toBe(true);
-  }).pipe(Effect.provide(designToolkitLayer())),
-);
-
-it.effect(
-  "design_frame_screenshot returns the saved print, refuses a missing or foreign Frame",
-  () =>
-    Effect.gen(function* () {
-      const design = yield* DesignService.DesignService;
-      const frame = structured(
-        yield* callDesignTool("design_frame_add", { url: "http://localhost:1/" }),
-      ).frame.nodeId;
-      const noPrint = yield* callDesignTool("design_frame_screenshot", { nodeId: frame });
-      expect(noPrint.isError).toBe(true);
-      expect(JSON.stringify(noPrint.content)).toContain("no print yet");
-
-      yield* design.setFrameSnapshot({ threadId, nodeId: frame, png: PNG_HEADER });
-      const saved = yield* callDesignTool("design_frame_screenshot", { nodeId: frame });
-      expect(saved.isError).not.toBe(true);
-      expect(saved.content.some((part) => part.type === "image")).toBe(true);
-      expect(structured(saved)).toMatchObject({ source: "saved" });
-      expect(JSON.stringify(structured(saved))).toContain("may be out of date");
-
-      const missing = yield* callDesignTool("design_frame_screenshot", {
-        nodeId: "design-node:missing",
-      });
-      expect(missing.isError).toBe(true);
-      expect(JSON.stringify(missing.content)).toContain("not on this thread's canvas");
-
-      // A Frame of another thread is as good as missing.
-      const foreign = (yield* design.addFrame({
-        threadId: otherThreadId,
-        url: "http://localhost:9/",
-        device: "desktop",
-      }))!;
-      const denied = yield* callDesignTool("design_frame_screenshot", { nodeId: foreign.id });
-      expect(denied.isError).toBe(true);
-      expect(JSON.stringify(denied.content)).toContain("not on this thread's canvas");
-    }).pipe(Effect.provide(designToolkitLayer())),
-);
-
-it.effect(
-  "design_frame_screenshot takes a fresh print when the Frame is live, else falls back",
-  () =>
-    Effect.gen(function* () {
-      const design = yield* DesignService.DesignService;
-      const frame = structured(
-        yield* callDesignTool("design_frame_add", { url: "http://localhost:1/" }),
-      ).frame.nodeId;
-      yield* design.setFrameSnapshot({ threadId, nodeId: frame, png: PNG_HEADER });
-      yield* design.reportLiveFrame({ threadId, nodeId: frame, tabId: "tab-live" });
-      const withPreview: McpInvocationContext.McpInvocationScope = {
-        ...scope,
-        capabilities: new Set(["orchestration", "preview"]),
-      };
-
-      const live = yield* callDesignTool("design_frame_screenshot", { nodeId: frame }, withPreview);
-      expect(structured(live)).toMatchObject({ source: "live" });
-
-      // Without a desktop answering, the saved print is still there, with a warning.
-      yield* design.reportLiveFrame({ threadId, nodeId: frame, tabId: "tab-gone" });
-      const fallback = yield* callDesignTool(
-        "design_frame_screenshot",
-        { nodeId: frame },
-        withPreview,
-      );
-      expect(structured(fallback)).toMatchObject({ source: "saved" });
-    }).pipe(
-      Effect.provide(
-        designToolkitLayer({
-          invoke: ((input: { readonly tabId?: string }) =>
-            input.tabId === "tab-live"
-              ? Effect.succeed({
-                  screenshot: { mimeType: "image/png", data: PNG_HEADER, width: 320, height: 200 },
-                })
-              : Effect.fail("no desktop" as never)) as never,
-        }),
-      ),
-    ),
-);
-
-it.effect("design_selection_read returns the last pick of this thread only", () =>
-  Effect.gen(function* () {
-    const design = yield* DesignService.DesignService;
-    const none = structured(yield* callDesignTool("design_selection_read"));
-    expect(none.selection).toBeNull();
-    expect(none.message).toContain("has not picked");
-
-    yield* design.addFrame({ threadId, url: "http://localhost:5173/", device: "desktop" });
-    yield* design.setSelection({
-      threadId,
-      selection: {
-        pageUrl: "http://localhost:5173/",
-        tagName: "button",
-        selector: "main > button",
-        htmlPreview: "<button>Buy</button>",
-        styles: "color: red",
-        comment: "make it bigger",
-        png: PNG_HEADER,
-        pickedAt: "2026-11-25T12:00:00.000Z",
-      },
-    });
-    const picked = yield* callDesignTool("design_selection_read");
-    expect(structured(picked).selection).toMatchObject({
-      selector: "main > button",
-      comment: "make it bigger",
-    });
-    expect(picked.content.some((part) => part.type === "image")).toBe(true);
-
-    const otherCaller = {
-      ...scope,
-      thread: { ...scope.thread!, threadId: otherThreadId },
-    };
-    expect(
-      structured(yield* callDesignTool("design_selection_read", {}, otherCaller)).selection,
-    ).toBeNull();
-  }).pipe(Effect.provide(designToolkitLayer())),
-);
-
-it.effect("the design tools are hidden from a caller that is not a T3 thread", () =>
-  Effect.gen(function* () {
-    const error = yield* callDesignTool(
-      "design_canvas_read",
-      {},
-      { ...scope, thread: undefined },
-    ).pipe(Effect.flip);
-    expect(String(error)).toContain("not found");
-  }).pipe(Effect.provide(designToolkitLayer())),
 );

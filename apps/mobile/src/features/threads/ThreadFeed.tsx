@@ -300,7 +300,6 @@ import {
   ThreadHtmlRender,
   ThreadHtmlVariants,
 } from "./HtmlRenderWebView";
-import { ThreadDesignSketches } from "./DesignSketchCards";
 import { ThreadMcpApp } from "./McpAppWebView";
 import { assetEnvironment, useAssetUrl, useRefreshAssetUrl } from "../../state/assets";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
@@ -2194,18 +2193,6 @@ function renderFeedEntry(
         choice={props.htmlVariantChoices.get(entry.id) ?? null}
         expanded={props.expandedWorkRows[entry.id] ?? false}
         onToggleExpanded={() => props.onToggleWorkRow(entry.id, entry.id)}
-        onFollow={props.onFollowHtmlVariant}
-      />
-    );
-  }
-
-  if (entry.type === "design-sketches") {
-    return (
-      <ThreadDesignSketches
-        environmentId={props.environmentId}
-        threadId={props.threadId}
-        sketches={entry.sketches}
-        iconColor={iconSubtleColor}
         onFollow={props.onFollowHtmlVariant}
       />
     );

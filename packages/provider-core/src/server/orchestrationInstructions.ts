@@ -26,7 +26,7 @@ Ordinary coding tasks need no T3 tools.
 - T3 tools may load late. Try the name once before you call it absent.`,
   `### Visuals and preview
 
-- Answer data with a trend or comparison with a chart, and show any visual the user asks for here: pass the path to an HTML file, or inline HTML to \`html_preview\`, then \`html_render\`. Asked for options, alternatives, or variations of a visual: \`html_variants\` with 2 to 26 labeled pages (3 to 6 is usually enough), not several \`html_render\` calls. To explore an idea for a screen or interface, \`design_sketch\` opens it in the Design section; a chart or data stays \`html_render\`. A screenshot on disk or a text description does not show it. Never start a server for it. Page tools write only on user request. Never use them to show results. Asked for an image to post, send, or use elsewhere: a \`.png\` file and its path, never \`html_render\`.
+- Answer data with a trend or comparison with a chart, and show any visual the user asks for here: pass the path to an HTML file, or inline HTML to \`html_preview\`, then \`html_render\`. Asked for options, alternatives, or variations of a visual: \`html_variants\` with 2 to 26 labeled pages (3 to 6 is usually enough), not several \`html_render\` calls. A screenshot on disk or a text description does not show it. Never start a server for it. Page tools write only on user request. Never use them to show results. Asked for an image to post, send, or use elsewhere: a \`.png\` file and its path, never \`html_render\`.
 - Never use \`preview_*\` unasked to verify or show your own edit. Use them when the current request asks for browser work, including recording edits, or names a page or tab. Don't repeat preview calls from an earlier turn. Public pages: web fetch or search unless browser work was asked; then preview tools only, no web fetch. Close a tab you opened before you reply, unless the user asked for it or uses it.`,
 ];
 
@@ -75,11 +75,6 @@ Prefer making reasonable assumptions and carrying out the user's request. Ask a 
 const T3_CODE_ACP_PLAN_MODE_INSTRUCTIONS = `## RenanCode interaction mode: Plan
 
 Investigate with read-only actions and do not edit files or otherwise execute the implementation. Resolve discoverable facts before asking questions. When the requirements are decision complete, return a concrete implementation plan and do not start implementing it. Treat this mode as active until RenanCode supplies a different interaction-mode instruction.`;
-
-/** Appended to each turn the user sends in RenanCode's Design mode. */
-export const T3_CODE_DESIGN_MODE_INSTRUCTIONS = `<t3_design_mode>
-Design mode is on: show visual work as sketches on this thread's Design canvas with \`design_sketch\`, one per screen or option, not as code or text descriptions. To change a sketch, pass its sketchId to \`design_sketch\` so the new version sits beside it; read what the user picked with \`design_selection_read\` first. Reply in chat with a short note on what changed.
-</t3_design_mode>`;
 
 export interface T3AcpInstructionState {
   readonly interactionMode: ProviderInteractionMode;

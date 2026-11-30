@@ -3,7 +3,11 @@ import * as Effect from "effect/Effect";
 
 import type { ProcessRunInput, ProcessRunner, ProcessRunOutput } from "../processRunner.ts";
 import { parseKeyCombo, type KeyCombo } from "./ComputerBackend.ts";
-import { makeWindowsComputerBackend, windowsKeyEnv } from "./WindowsComputerBackend.ts";
+import {
+  makeWindowsComputerBackend,
+  windowsErrorDetail,
+  windowsKeyEnv,
+} from "./WindowsComputerBackend.ts";
 
 const combo = (text: string) => parseKeyCombo(text) as KeyCombo;
 
@@ -106,4 +110,16 @@ describe("makeWindowsComputerBackend", () => {
       expect(error.reason).toContain("no unlocked desktop");
     }),
   );
+});
+
+describe("windowsErrorDetail", () => {
+  it("drops the CLIXML progress record PowerShell prepends to stderr", () => {
+    const progress =
+      '#< CLIXML\r\n<Objs Version="1.1.0.1" xmlns="http://schemas.microsoft.com/powershell/2004/04"><Obj S="progress" RefId="0"><TN RefId="0"><T>System.Management.Automation.PSCustomObject</T></TN><MS><I64 N="SourceId">1</I64><PR N="Record"><AV>Preparando módulos para primeiro uso.</AV></PR></MS></Obj></Objs>';
+    expect(windowsErrorDetail(`${progress}Não é possível converter "abc".\r\n`)).toBe(
+      'Não é possível converter "abc".',
+    );
+    expect(windowsErrorDetail(progress)).toBe("no output");
+    expect(windowsErrorDetail("plain error")).toBe("plain error");
+  });
 });
