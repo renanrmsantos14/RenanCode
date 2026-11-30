@@ -526,7 +526,9 @@ export function useSelectedThreadRequests() {
     if (!selected) onSelectUserInputOption(activePendingUserInput.requestId, question, value);
     const answers = buildPendingUserInputAnswers(questions, {
       ...activePendingUserInputDrafts,
-      [question.id]: selected ? (draft ?? {}) : togglePendingUserInputOptionSelection(question, draft, value),
+      [question.id]: selected
+        ? (draft ?? {})
+        : togglePendingUserInputOptionSelection(question, draft, value),
     });
     if (answers && !question.multiSelect) void onSubmitUserInput(answers);
     return true;
