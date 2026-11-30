@@ -121,6 +121,25 @@ describe("orchestration V2 wire projection", () => {
     });
   });
 
+  it("sends the size of withheld tool output without the output", () => {
+    const command = projectTurnItemForWire({
+      ...base,
+      type: "command_execution",
+      input: "cat big.log",
+      output: "ação\n".repeat(1000),
+    });
+    expect(command).toMatchObject({ outputOmitted: true, outputBytes: 7000 });
+    expect(command).not.toHaveProperty("output");
+
+    const tool = projectTurnItemForWire({ ...base, output: { text: "x".repeat(100) } });
+    expect(
+      decodeTurnItem(decodeTurnItemJson(encodeTurnItemJson(decodeTurnItem(tool)))),
+    ).toMatchObject({ outputOmitted: true, outputBytes: 111 });
+
+    const empty = projectTurnItemForWire({ ...base, type: "command_execution", input: "true" });
+    expect(empty).not.toHaveProperty("outputBytes");
+  });
+
   it("keeps transcript bodies out of shell rows", () => {
     const now = DateTime.makeUnsafe("2026-08-13T00:00:00.000Z");
     const threadId = ThreadId.make("thread-shell-budget");
@@ -178,7 +197,7 @@ describe("orchestration V2 wire projection", () => {
 
   it("omits even small dynamic tool results while retaining input", () => {
     const item = { ...base, output: { ok: true } } satisfies OrchestrationV2TurnItem;
-    expect(projectTurnItemForWire(item)).toEqual({ ...base, outputOmitted: true });
+    expect(projectTurnItemForWire(item)).toEqual({ ...base, outputOmitted: true, outputBytes: 11 });
     expect(item.output).toEqual({ ok: true });
   });
 
@@ -197,6 +216,7 @@ describe("orchestration V2 wire projection", () => {
       ...item,
       output: { thread },
       outputOmitted: true,
+      outputBytes: Buffer.byteLength(JSON.stringify(item.output), "utf8"),
     });
   });
 

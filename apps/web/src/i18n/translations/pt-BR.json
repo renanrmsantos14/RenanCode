@@ -4746,6 +4746,80 @@
   "877cb42d60a049ac": "Cancelar download",
   "664e063ad59d3538": "Configurações de voz",
   "822ad2526e8f464c": "Começar a ditar",
+  "1ffd6e764bf3ef66": "{count, plural, =1 {Recibo de desperdício: 1 achado} other {Recibo de desperdício: {count} achados}}",
+  "48ad221c71512f89": [
+    "Os limites ficam em ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "wasteReceipt"
+    },
+    " no settings.json do servidor e valem sem novo build."
+  ],
+  "220099b5df570b82": [
+    "Leu",
+    " ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    " vezes"
+  ],
+  "db2e89ee13c52742": "Mesmo arquivo e mesmo trecho; a primeira leitura já estava no contexto.",
+  "9be0d30681e51af7": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " de saída de",
+    " ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    }
+  ],
+  "2de4b502813004ac": "Grande mesmo filtrada; aperte o filtro ou o trecho.",
+  "dc088828dde05931": "Lida inteira; passe por head, tail ou rg, ou leia um trecho.",
+  "645aafcd530f3ee5": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ",
+    "rodou o subagente de busca ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    }
+  ],
+  "03a580347dce166d": "Busca não precisa do modelo mais pesado; um pequeno, como o Haiku, resolve.",
+  "3845c4393ea5c1da": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ",
+    "só leu e buscou (",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    " chamadas)"
+  ],
+  "9287c03b9efbe789": "Um turno só de consulta cabe num modelo menor ou num subagente de busca.",
   "e1b975f7dae41d69": "Workflow iniciado: {title}",
   "220a38fc2b0771c5": "Fase {title}",
   "da7d2d5def438189": "Mostrar menos",

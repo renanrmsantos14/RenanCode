@@ -4732,6 +4732,81 @@
   "877cb42d60a049ac": "다운로드 취소",
   "664e063ad59d3538": "음성 설정",
   "822ad2526e8f464c": "받아쓰기 시작",
+  "1ffd6e764bf3ef66": "{count, plural, =1 {Waste receipt: 1 finding} other {Waste receipt: {count} findings}}",
+  "48ad221c71512f89": [
+    "Thresholds live under ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "wasteReceipt"
+    },
+    " in the server settings.json and apply without a rebuild."
+  ],
+  "220099b5df570b82": [
+    "Read",
+    " ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    " times"
+  ],
+  "db2e89ee13c52742": "Same file and range each time; the first read was already in context.",
+  "9be0d30681e51af7": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " of output from",
+    " ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    }
+  ],
+  "2de4b502813004ac": "Large even after filtering; narrow the filter or the range.",
+  "dc088828dde05931": "Read whole; pipe it through head, tail or rg, or read a range.",
+  "645aafcd530f3ee5": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ",
+    "ran the ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    " search subagent"
+  ],
+  "03a580347dce166d": "Searching does not need the heaviest model; a small one such as Haiku does it.",
+  "3845c4393ea5c1da": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ",
+    "only read and searched (",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    " calls)"
+  ],
+  "9287c03b9efbe789": "A lookup-only turn fits a smaller model or a search subagent.",
   "e1b975f7dae41d69": "워크플로 시작됨: {title}",
   "220a38fc2b0771c5": "{title} 단계",
   "da7d2d5def438189": "간략히 보기",

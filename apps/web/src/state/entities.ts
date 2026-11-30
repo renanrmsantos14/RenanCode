@@ -19,7 +19,7 @@ import {
   parseThreadKey,
   threadKey,
 } from "@t3tools/client-runtime/state/entities";
-import type { ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts";
+import type { RunId, ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts";
 import type {
   EnvironmentId,
   OrchestrationV2ProjectedTurnItem,
@@ -351,6 +351,16 @@ export function readThreadTurnItems(ref: ScopedThreadRef) {
     appAtomRegistry.get(environmentThreadDetails.quietThreadAtom(ref))?.projection
       .visibleTurnItems ?? []
   );
+}
+
+/** One run's items and model, read once (no subscription) for the waste receipt. */
+export function readRunWasteInput(ref: ScopedThreadRef, runId: RunId) {
+  const projection = appAtomRegistry.get(environmentThreadDetails.quietThreadAtom(ref))?.projection;
+  if (!projection) return null;
+  return {
+    items: projection.visibleTurnItems.flatMap(({ item }) => (item.runId === runId ? [item] : [])),
+    model: projection.runs.find((run) => run.id === runId)?.modelSelection.model ?? null,
+  };
 }
 
 export function readThreadShell(ref: ScopedThreadRef): EnvironmentThreadShell | null {
