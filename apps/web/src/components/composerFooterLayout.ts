@@ -1,5 +1,7 @@
 const COMPOSER_FOOTER_COMPACT_BREAKPOINT_PX = 620;
 const COMPOSER_FOOTER_WIDE_ACTIONS_COMPACT_BREAKPOINT_PX = 780;
+// The usage meters need ~120px; above this the footer controls give way first (model label goes icon-only).
+const COMPOSER_USAGE_COMPACT_BREAKPOINT_PX = 480;
 const RESTING_COMPOSER_IMAGE_THUMBNAIL_LIMIT = 3;
 
 export function getRestingComposerImagePreviewCounts(imageCount: number): {
@@ -21,6 +23,18 @@ export function shouldUseCompactComposerFooter(
     ? COMPOSER_FOOTER_WIDE_ACTIONS_COMPACT_BREAKPOINT_PX
     : COMPOSER_FOOTER_COMPACT_BREAKPOINT_PX;
   return width !== null && width < breakpoint;
+}
+
+/** Width-only (not footer-measured) so showing the meters can never feed back into this decision. */
+export function shouldUseCompactComposerUsage(
+  width: number | null,
+  options?: { hasWideActions?: boolean },
+): boolean {
+  return (
+    width !== null &&
+    (width < COMPOSER_USAGE_COMPACT_BREAKPOINT_PX ||
+      shouldUseCompactComposerPrimaryActions(width, options))
+  );
 }
 
 export function shouldAnimateComposerRestingTransition(input: {
