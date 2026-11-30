@@ -72,7 +72,6 @@ import * as ThreadForkService from "./ThreadForkService.ts";
 import * as TurnItemPositionStore from "./TurnItemPositionStore.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import * as ProjectChecklistService from "../projectChecklist/ProjectChecklistService.ts";
-import * as WorkModuleService from "../workModules/WorkModuleService.ts";
 import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as FeedbackStore from "../feedback/FeedbackStore.ts";
 import * as WorkspaceFolders from "../workspace/WorkspaceFolders.ts";
@@ -361,16 +360,12 @@ const layerScheduledTaskProvided = ScheduledTaskService.layer.pipe(
     ),
   ),
 );
-const layerWorkModuleProvided = WorkModuleService.layer.pipe(
-  Layer.provide(layerThreadManagementProvided),
-);
 const layerScratchThreadPromotionProvided = ScratchThreadPromotion.layer.pipe(
   Layer.provide(
     Layer.mergeAll(
       layerManagedProjectFoldersProvided,
       layerThreadManagementProvided,
       layerScheduledTaskProvided,
-      layerWorkModuleProvided,
     ).pipe(Layer.provideMerge(layerProjectService)),
   ),
 );
@@ -496,7 +491,6 @@ export const layerProduction = Layer.mergeAll(
   layerThreadLaunchProvided,
   layerThreadImportProvided,
   layerScheduledTaskProvided,
-  layerWorkModuleProvided,
   ProjectChecklistService.layer,
   layerWorkflowsProvided,
   layerScratchThreadPromotionProvided,
@@ -529,11 +523,7 @@ export const layerProduction = Layer.mergeAll(
   layerClaudeCloudSessionsProvided,
   EffectOutbox.layerPruneWorker.pipe(Layer.provide(EffectOutbox.layer)),
 ).pipe(
-  Layer.provide(
-    ResourceCleanupService.layer.pipe(
-      Layer.provide(Layer.merge(layerScheduledTaskProvided, layerWorkModuleProvided)),
-    ),
-  ),
+  Layer.provide(ResourceCleanupService.layer.pipe(Layer.provide(layerScheduledTaskProvided))),
   Layer.provideMerge(layerProjectService),
   Layer.provide(Scheduler.layer),
   Layer.provideMerge(layerEventInfrastructure),

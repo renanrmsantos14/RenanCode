@@ -726,40 +726,6 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
-    case "work-module-read": {
-      const count = selected.length;
-      label = done
-        ? resolve(
-            msg(
-              "{count, plural, one {Read the work board {count} time} other {Read the work board {count} times}}",
-              { count },
-            ),
-          )
-        : resolve(
-            msg(
-              "{count, plural, one {Tried to read the work board {count} time} other {Tried to read the work board {count} times}}",
-              { count },
-            ),
-          );
-      break;
-    }
-    case "work-module-suggest": {
-      const count = selected.length;
-      label = done
-        ? resolve(
-            msg(
-              "{count, plural, one {Updated the work board {count} time} other {Updated the work board {count} times}}",
-              { count },
-            ),
-          )
-        : resolve(
-            msg(
-              "{count, plural, one {Tried to update the work board {count} time} other {Tried to update the work board {count} times}}",
-              { count },
-            ),
-          );
-      break;
-    }
     case "create-issue": {
       const count = selected.length;
       label = done

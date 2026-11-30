@@ -75,7 +75,6 @@ import {
   FolderIcon,
   FolderPlusIcon,
   InboxIcon,
-  ListTreeIcon,
   MessageSquareDashedIcon,
   LinkIcon,
   MessageSquareIcon,
@@ -1957,17 +1956,6 @@ function OpenCommandPaletteDialog(props: {
     icon: <InboxIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       await navigate({ to: "/decisoes" });
-    },
-  });
-
-  actionItems.push({
-    kind: "action",
-    value: "action:work",
-    searchTerms: ["work", "trabalho", "board", "modules", "módulos", "plano", "kanban", "mês"],
-    title: gt("Open Work", { $context: "opens the Work board" }),
-    icon: <ListTreeIcon className={ITEM_ICON_CLASS} />,
-    run: async () => {
-      await navigate({ to: "/work" });
     },
   });
 

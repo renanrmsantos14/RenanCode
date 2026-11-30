@@ -497,19 +497,6 @@ import {
   ScheduledTaskMutationResult,
 } from "./scheduledTask.ts";
 import {
-  WorkModule,
-  WorkModuleDeleteInput,
-  WorkModuleDeleteResult,
-  WorkModuleError,
-  WorkModuleLinkThreadInput,
-  WorkModuleMoveInput,
-  WorkModuleSnapshot,
-  WorkModuleSubscribeInput,
-  WorkModuleThreadInput,
-  WorkModuleThreadLink,
-  WorkModuleUpsertInput,
-} from "./workModule.ts";
-import {
   ProjectChecklistDeleteInput,
   ProjectChecklistDeleteResult,
   ProjectChecklistError,
@@ -741,14 +728,6 @@ export const WS_METHODS = {
   projectChecklistUpsert: "projectChecklist.upsert",
   projectChecklistMove: "projectChecklist.move",
   projectChecklistDelete: "projectChecklist.delete",
-
-  workModulesSubscribe: "workModules.subscribe",
-  workModulesUpsert: "workModules.upsert",
-  workModulesMove: "workModules.move",
-  workModulesDelete: "workModules.delete",
-  workModulesLinkThread: "workModules.linkThread",
-  workModulesUnlinkThread: "workModules.unlinkThread",
-  workModulesConfirmSuggestion: "workModules.confirmSuggestion",
 
   cloudGetRelayClientStatus: "cloud.getRelayClientStatus",
   cloudInstallRelayClient: "cloud.installRelayClient",
@@ -2666,8 +2645,6 @@ const WsScheduledTasksGetWebhookDeliveryRpc = Rpc.make(
   },
 );
 
-const WorkModuleRpcError = Schema.Union([WorkModuleError, EnvironmentAuthorizationError]);
-
 const ProjectChecklistRpcError = Schema.Union([
   ProjectChecklistError,
   EnvironmentAuthorizationError,
@@ -2696,48 +2673,6 @@ const WsProjectChecklistDeleteRpc = Rpc.make(WS_METHODS.projectChecklistDelete, 
   payload: ProjectChecklistDeleteInput,
   success: ProjectChecklistDeleteResult,
   error: ProjectChecklistRpcError,
-});
-
-const WsWorkModulesSubscribeRpc = Rpc.make(WS_METHODS.workModulesSubscribe, {
-  payload: WorkModuleSubscribeInput,
-  success: WorkModuleSnapshot,
-  error: WorkModuleRpcError,
-  stream: true,
-});
-
-const WsWorkModulesUpsertRpc = Rpc.make(WS_METHODS.workModulesUpsert, {
-  payload: WorkModuleUpsertInput,
-  success: WorkModule,
-  error: WorkModuleRpcError,
-});
-
-const WsWorkModulesMoveRpc = Rpc.make(WS_METHODS.workModulesMove, {
-  payload: WorkModuleMoveInput,
-  success: WorkModule,
-  error: WorkModuleRpcError,
-});
-
-const WsWorkModulesDeleteRpc = Rpc.make(WS_METHODS.workModulesDelete, {
-  payload: WorkModuleDeleteInput,
-  success: WorkModuleDeleteResult,
-  error: WorkModuleRpcError,
-});
-
-const WsWorkModulesLinkThreadRpc = Rpc.make(WS_METHODS.workModulesLinkThread, {
-  payload: WorkModuleLinkThreadInput,
-  success: WorkModuleThreadLink,
-  error: WorkModuleRpcError,
-});
-
-const WsWorkModulesUnlinkThreadRpc = Rpc.make(WS_METHODS.workModulesUnlinkThread, {
-  payload: WorkModuleThreadInput,
-  error: WorkModuleRpcError,
-});
-
-const WsWorkModulesConfirmSuggestionRpc = Rpc.make(WS_METHODS.workModulesConfirmSuggestion, {
-  payload: WorkModuleThreadInput,
-  success: WorkModuleThreadLink,
-  error: WorkModuleRpcError,
 });
 
 const WsSubscribeAuthAccessRpc = Rpc.make(WS_METHODS.subscribeAuthAccess, {
@@ -2871,13 +2806,6 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectChecklistUpsertRpc,
   WsProjectChecklistMoveRpc,
   WsProjectChecklistDeleteRpc,
-  WsWorkModulesSubscribeRpc,
-  WsWorkModulesUpsertRpc,
-  WsWorkModulesMoveRpc,
-  WsWorkModulesDeleteRpc,
-  WsWorkModulesLinkThreadRpc,
-  WsWorkModulesUnlinkThreadRpc,
-  WsWorkModulesConfirmSuggestionRpc,
   WsServerReportClientActivityRpc,
   WsCloudGetRelayClientStatusRpc,
   WsCloudInstallRelayClientRpc,

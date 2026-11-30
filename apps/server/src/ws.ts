@@ -143,7 +143,6 @@ import * as ThreadMessageIntake from "./orchestration-v2/ThreadMessageIntake.ts"
 import * as DocumentText from "./provider/DocumentText.ts";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
 import * as ProjectChecklist from "./projectChecklist/ProjectChecklistService.ts";
-import * as WorkModules from "./workModules/WorkModuleService.ts";
 import * as Workflows from "./workflows/Workflows.ts";
 import * as WorkflowRuntime from "./workflows/WorkflowRuntime.ts";
 import * as SecretRequests from "./secrets/SecretRequests.ts";
@@ -1531,7 +1530,6 @@ export const layerWsRpc = (
       const threadViewers = yield* ThreadViewers.ThreadViewers;
       const providerSessionManager = yield* ProviderSessionManager.ProviderSessionManagerV2;
       const scheduledTasks = yield* ScheduledTasks.ScheduledTaskService;
-      const workModules = yield* WorkModules.WorkModuleService;
       const projectChecklist = yield* ProjectChecklist.ProjectChecklistService;
       const workflows = yield* Workflows.Workflows;
       const workflowDefinitions = yield* WorkflowRuntime.WorkflowDefinitions;
@@ -2511,17 +2509,6 @@ export const layerWsRpc = (
         [WS_METHODS.projectChecklistMove]: (input) => projectChecklist.move(input),
         [WS_METHODS.projectChecklistDelete]: (input) =>
           projectChecklist.delete(input.id).pipe(Effect.map((deletedIds) => ({ deletedIds }))),
-        [WS_METHODS.workModulesSubscribe]: (_input) => workModules.subscribe(),
-        [WS_METHODS.workModulesUpsert]: (input) => workModules.upsert(input),
-        [WS_METHODS.workModulesMove]: (input) => workModules.move(input),
-        [WS_METHODS.workModulesDelete]: (input) =>
-          workModules.delete(input.id).pipe(Effect.map((deletedIds) => ({ deletedIds }))),
-        [WS_METHODS.workModulesLinkThread]: (input) =>
-          workModules.linkThread({ ...input, suggested: false }),
-        [WS_METHODS.workModulesUnlinkThread]: (input) =>
-          workModules.unlinkThreads([input.threadId]),
-        [WS_METHODS.workModulesConfirmSuggestion]: (input) =>
-          workModules.confirmSuggestion(input.threadId),
         [WS_METHODS.serverProbe]: (_input) =>
           Effect.map(DateTime.now, (now) => ({ serverTime: DateTime.formatIso(now) })),
         [WS_METHODS.serverGetConfig]: (_input) =>
