@@ -105,7 +105,6 @@ import * as DeviceHost from "../device/DeviceHost.ts";
 import * as DeviceService from "../device/DeviceService.ts";
 import * as PreviewManager from "../preview/Manager.ts";
 import * as TerminalManager from "../terminal/Manager.ts";
-import * as WorkModuleService from "../workModules/WorkModuleService.ts";
 import * as ResourceCleanupService from "./ResourceCleanupService.ts";
 import * as ThreadLaunchService from "./ThreadLaunchService.ts";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
@@ -464,7 +463,6 @@ const layerResourceCleanupTest = ResourceCleanupService.layer.pipe(
   Layer.provideMerge(layerScheduledTasksTest),
   Layer.provideMerge(
     Layer.mergeAll(
-      Layer.mock(WorkModuleService.WorkModuleService)({ unlinkThreads: () => Effect.void }),
       Layer.effect(
         DeviceService.DeviceService,
         DeviceService.makeWithHosts(new Map([[bootedSimulatorHost.id, bootedSimulatorHost]])),

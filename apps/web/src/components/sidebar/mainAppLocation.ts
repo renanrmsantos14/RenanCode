@@ -14,7 +14,6 @@ export function isSidebarUtilityPage(pathname: string) {
     pathname.startsWith("/projects/") ||
     pathname === "/pull-requests" ||
     pathname === "/issues" ||
-    pathname === "/work" ||
     pathname === "/decisoes" ||
     pathname === "/workflows"
   );

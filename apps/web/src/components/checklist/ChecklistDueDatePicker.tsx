@@ -12,10 +12,10 @@ const fromIsoDate = (value: string) => {
   const [y, m, d] = value.split("-").map(Number);
   return new Date(y!, m! - 1, d!);
 };
-export const formatShortDate = (value: string) =>
+const formatShortDate = (value: string) =>
   fromIsoDate(value).toLocaleDateString("pt-BR", { day: "numeric", month: "short" });
 
-export function WorkDueDatePicker(props: {
+export function ChecklistDueDatePicker(props: {
   value: string | null;
   overdue: boolean;
   onChange: (value: string | null) => void;

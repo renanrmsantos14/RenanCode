@@ -356,7 +356,6 @@ import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
 import { resolveScrollToEndClearance } from "./composerFooterLayout";
 import { ChatHeader } from "./chat/ChatHeader";
 import { continuationKey, continuationOfAtom } from "./chat/continuationLinks";
-import { WorkModuleChip } from "./work/WorkModuleChip";
 import { useSideChat } from "./chat/useSideChat";
 import { sideThreadComposer, sideThreadKindOf } from "@t3tools/client-runtime/side-thread";
 import { useOpenSurfaceInMainView } from "../hooks/useOpenSurfaceInMainView";
@@ -4004,17 +4003,6 @@ export default function ChatView(props: ChatViewProps) {
                 ? { onOpenProjectSettings: handleOpenDraftProjectSettingsStable }
                 : {})}
               {...(threadFindEnabled ? { onFindInThread: openThreadFindStable } : {})}
-              workModuleChip={
-                activeProject && activeProject.isScratch !== true ? (
-                  <WorkModuleChip
-                    environmentId={activeThread.environmentId}
-                    threadId={activeThread.id}
-                    projectId={activeProject.id}
-                    draftModuleId={draftThread?.workModuleId}
-                    isServerThread={isServerThread}
-                  />
-                ) : undefined
-              }
             />
           </header>
         )}
