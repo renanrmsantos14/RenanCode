@@ -762,6 +762,12 @@ describe("withMessageSenderNote", () => {
       "[T3 Code: this message came through T3 Code's tools, not from the user typing in this chat.]\n\nHi",
     ],
     [{ createdBy: "user", creationSource: "web" }, "Hi", "Hi"],
+    [
+      { createdBy: "user", creationSource: "mobile" },
+      "Hi",
+      "[T3 Code: the user sent this message from the T3 Code mobile app.]\n\nHi",
+    ],
+    [{ createdBy: "user", creationSource: "mobile" }, "/compact", "/compact"],
     [{ createdBy: "agent", creationSource: "server" }, "Hi", "Hi"],
   ] as const)("labels %j's message %j for the provider", (message, text, expected) => {
     expect(withMessageSenderNote(message, text)).toBe(expected);
