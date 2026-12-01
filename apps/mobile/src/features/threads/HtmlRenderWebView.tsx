@@ -57,7 +57,7 @@ export function htmlVariantsCollapsedRowHeight() {
   return VARIANTS_COLLAPSED_HEIGHT + ROW_BOTTOM_MARGIN;
 }
 
-function useHtmlRenderTheme() {
+export function useHtmlRenderTheme() {
   const { themeId, themeAppearance, themeVariables, systemColorsActive } =
     useAppearancePreferences();
   return mobileHtmlRenderTheme({

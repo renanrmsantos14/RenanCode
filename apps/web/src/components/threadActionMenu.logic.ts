@@ -27,6 +27,7 @@ export type ThreadActionMenuId =
   | "mark-unread"
   | "share-guest"
   | "continue-elsewhere"
+  | "continue-offline"
   | "copy"
   | "copy-path"
   | "copy-branch"
@@ -129,8 +130,10 @@ export interface ThreadActionMenuState {
   readonly snoozePresets: ReadonlyArray<SnoozePreset>;
   /** Guest links need their own grant, so the caller checks it instead of `canOperate`. */
   readonly canShareWithGuest?: boolean;
-  /** The thread's machine is offline; the dialog checks the destination's grant. */
+  /** The thread's machine offers links, this client may move threads, and no move is under way. */
   readonly canContinueElsewhere?: boolean;
+  /** The thread's machine is offline; the dialog checks the destination's grant. */
+  readonly canContinueOffline?: boolean;
   /** The thread already has a continuation, so the action opens it instead. */
   readonly hasContinuation?: boolean;
   /** A No project thread with its own folder, on a server that can promote it. */
@@ -145,7 +148,7 @@ export function threadActionRequiresOperate(action: ThreadActionMenuId): boolean
     "project-settings",
     "mark-unread",
     "share-guest",
-    "continue-elsewhere",
+    "continue-offline",
     "copy",
     "copy-path",
     "copy-branch",
@@ -273,6 +276,17 @@ export function buildThreadActionMenuItems(
       ? [
           {
             id: "continue-elsewhere" as const,
+            label: resolve(msg("Continue on another machine…")),
+            icon: "monitor-up",
+            // A move waits for nothing: the server refuses one while a turn runs.
+            disabled: state.isRunning,
+          },
+        ]
+      : []),
+    ...(state.canContinueOffline
+      ? [
+          {
+            id: "continue-offline" as const,
             label: state.hasContinuation
               ? resolve(msg("Open continued thread"))
               : resolve(msg("Continue on another machine")),
