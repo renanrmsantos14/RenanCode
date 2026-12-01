@@ -13,14 +13,18 @@ import { scopedProjectKey } from "../../lib/scopedEntities";
 import { connectionTone } from "../connection/connectionTone";
 import { runtimeConnectionErrorText } from "../connection/environmentStatusText";
 import { AppBar } from "../../components/ui/AppBar";
-import { ThreadId } from "@t3tools/contracts";
+import { MessageId, ThreadId } from "@t3tools/contracts";
 
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtomValue } from "@effect/atom-react";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
-import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import {
+  isAtomCommandInterrupted,
+  settlePromise,
+  squashAtomCommandFailure,
+} from "@t3tools/client-runtime/state/runtime";
 import {
   CommonActions,
   StackActions,
@@ -82,6 +86,8 @@ import {
   useRemoteEnvironmentRuntime,
 } from "../../state/use-remote-environment-registry";
 import { useNewTaskFlow } from "./new-task-flow-provider";
+import { resolveNewTaskDestination } from "./new-task-environment-routing";
+import { claudeCloudEnvironment } from "../../state/claudeCloud";
 import {
   nextEnvironmentId,
   useHardwareKeyboardCommand,
@@ -111,6 +117,7 @@ import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 // so the project and environment pickers move into the composer controls instead.
 const SHORT_DRAFT_VIEWPORT_HEIGHT = 380;
 const HEADING_PROJECT_SLOT = "\uE000";
+const PLACEMENT_TIMEOUT_MS = 15_000;
 
 function NewTaskWorkspaceIcon(props: {
   readonly workspaceMode: "local" | "worktree";
@@ -240,6 +247,12 @@ export function NewTaskDraftScreen(props: {
     }
   };
   const deleteProject = useAtomCommand(projectEnvironment.delete, { reportFailure: false });
+  const startClaudeCloudSession = useAtomCommand(claudeCloudEnvironment.startSession, {
+    reportFailure: false,
+  });
+  const suggestPlacement = useAtomCommand(claudeCloudEnvironment.suggestPlacement, {
+    reportFailure: false,
+  });
   const removeClonedProject = async () => {
     if (!selectedProject) return;
     const removed = selectedProject;
@@ -567,6 +580,20 @@ export function NewTaskDraftScreen(props: {
     flow.environments.find(
       (environment) => environment.environmentId === flow.selectedEnvironmentId,
     )?.environmentLabel ?? gt("Environment");
+  const environmentChoiceLabel =
+    flow.environmentSelection === "claude-cloud"
+      ? gt("Claude cloud")
+      : flow.environmentSelection === "machine" || flow.loadBalancing?.resolved !== false
+        ? flow.environmentSelection === "automatic"
+          ? gt("Auto · {machine}", { machine: selectedEnvironmentLabel })
+          : selectedEnvironmentLabel
+        : flow.loadBalancing.pending
+          ? gt("Checking machines…")
+          : gt("Auto balance unavailable");
+  const environmentChoiceMachineKind =
+    flow.environmentSelection === "claude-cloud"
+      ? "cloud"
+      : resolveEnvironmentMachineKind(selectedEnvironmentServerConfig);
   const availableCurrentBranchName =
     flow.availableBranches.find((branch) => branch.current)?.name ??
     flow.availableBranches.find((branch) => branch.isDefault)?.name ??
@@ -706,6 +733,107 @@ export function NewTaskDraftScreen(props: {
       return null;
     }
 
+    if (flow.loadBalancing !== null && !flow.loadBalancing.resolved) {
+      if (flow.loadBalancing.pending) {
+        Dialog.alert(
+          gt("Checking machine resources"),
+          gt("Resource checks are still running. You can choose a machine in the environment picker."),
+        );
+      } else {
+        Dialog.alert(
+          gt("Choose a machine to continue"),
+          gt("No eligible machine has available resources. Choose a machine to override."),
+        );
+      }
+      return null;
+    }
+    const claudeProviderSelected =
+      selectedEnvironmentServerConfig?.providers.find(
+        (provider) => provider.instanceId === modelSelection.instanceId,
+      )?.driver === "claudeAgent";
+    const destination = resolveNewTaskDestination({
+      selection: flow.environmentSelection,
+      taskRoutingOffered: flow.taskRoutingOffered,
+      claudeProviderSelected,
+      hasAttachments: draft.attachments.length > 0,
+      hasThreadContexts: (draft.context?.records.length ?? 0) > 0,
+    });
+    if (destination.kind === "blocked") {
+      Dialog.alert(
+        gt("Cloud sessions take text only"),
+        gt("Remove attachments before sending this to a Claude cloud session."),
+      );
+      return null;
+    }
+    let autoCloud: { readonly pushBranch: boolean } | null = null;
+    if (destination.kind === "suggest-placement" && initialMessageText.length > 0) {
+      const worktreeBaseBranch =
+        workspaceMode === "worktree" && !workspaceSelection.worktreePath
+          ? selectedBranchName
+          : null;
+      flow.setSubmitting(true);
+      // Anything but a timely "cloud" answer runs the task on the machine as usual.
+      const placement = await suggestPlacement(
+        {
+          environmentId: selectedProject.environmentId,
+          input: {
+            projectId: selectedProject.id,
+            text: initialMessageText,
+            ...(worktreeBaseBranch ? { worktreeBaseBranch } : {}),
+          },
+        },
+        { signal: AbortSignal.timeout(PLACEMENT_TIMEOUT_MS) },
+      );
+      flow.setSubmitting(false);
+      if (AsyncResult.isSuccess(placement) && placement.value.placement === "cloud") {
+        autoCloud = { pushBranch: placement.value.pushRequired };
+      }
+    }
+    if ((destination.kind === "cloud" || autoCloud !== null) && initialMessageText.length > 0) {
+      const messageId = MessageId.make(creationMetadata.messageId);
+      flow.setSubmitting(true);
+      const started = await startClaudeCloudSession({
+        environmentId: selectedProject.environmentId,
+        input: {
+          projectId: selectedProject.id,
+          messageId,
+          text: initialMessageText,
+          // Each Claude instance is its own claude.ai login; other providers keep the cloud's defaults.
+          ...(claudeProviderSelected
+            ? { model: modelSelection.model, providerInstanceId: modelSelection.instanceId }
+            : {}),
+          ...(autoCloud?.pushBranch ? { pushBranch: true } : {}),
+        },
+      });
+      flow.setSubmitting(false);
+      if (AsyncResult.isSuccess(started)) {
+        promptInputRef.current?.blur();
+        navigation.dispatch(
+          CommonActions.setParams(
+            submittedThreadParams(
+              String(selectedProject.environmentId),
+              String(started.value.threadId),
+            ),
+          ),
+        );
+        abortComposerDraftOperations(draftKey);
+        clearComposerDraftContent(draftKey, {
+          clearModelSelection: true,
+          clearWorkspaceSelection: true,
+        });
+        return messageId;
+      }
+      if (isAtomCommandInterrupted(started)) return null;
+      const description =
+        errorDisplayMessage(squashAtomCommandFailure(started), m) ??
+        gt("The Claude cloud session did not start.");
+      if (autoCloud === null) {
+        Dialog.alert(gt("Could not start the cloud session"), description);
+        return null;
+      }
+      Dialog.alert(gt("Running on this machine instead"), description);
+    }
+
     const message = flow.buildPendingTaskMessage(creationMetadata, {
       currentCheckoutBranch: queuesInsteadOfStarting ? null : flow.currentCheckoutBranchName,
     });
@@ -782,8 +910,8 @@ export function NewTaskDraftScreen(props: {
   const environmentControl = (
     <DraftEnvironmentControl
       connectionState={connectionState}
-      label={selectedEnvironmentLabel}
-      machineKind={resolveEnvironmentMachineKind(selectedEnvironmentServerConfig)}
+      label={environmentChoiceLabel}
+      machineKind={environmentChoiceMachineKind}
       disabled={isComposerInteractionLocked}
       onChooseEnvironment={() => openContextPicker("NewTaskEnvironment")}
     />
@@ -913,19 +1041,19 @@ export function NewTaskDraftScreen(props: {
         <ComposerInlineControl
           accessibilityLabel={
             connectionState === "connected"
-              ? gt("Choose environment, {label}, Connected", { label: selectedEnvironmentLabel })
-              : gt("Choose environment, {label}, Offline", { label: selectedEnvironmentLabel })
+              ? gt("Choose environment, {label}, Connected", { label: environmentChoiceLabel })
+              : gt("Choose environment, {label}, Offline", { label: environmentChoiceLabel })
           }
           chevronDirection="right"
           disabled={isComposerInteractionLocked}
           renderIcon={(size) => (
             <EnvironmentMachineSymbol
-              kind={resolveEnvironmentMachineKind(selectedEnvironmentServerConfig)}
+              kind={environmentChoiceMachineKind}
               size={size}
               tintColorClassName="accent-icon-muted"
             />
           )}
-          label={selectedEnvironmentLabel}
+          label={environmentChoiceLabel}
           maxWidth="100%"
           onPress={() => openContextPicker("NewTaskEnvironment")}
           suffix={
