@@ -270,6 +270,8 @@ interface ComposerSendInput {
   readonly respondingRequestIds: PendingThreadRequests["respondingRequestIds"];
   readonly activePendingUserInput: PendingThreadRequests["activePendingUserInput"];
   readonly onAdvanceActivePendingUserInput: PendingThreadRequests["onAdvanceActivePendingUserInput"];
+  readonly activeQuestionInSidePanel: PendingThreadRequests["activeQuestionInSidePanel"];
+  readonly onAnswerSidePanelQuestionFromComposer: PendingThreadRequests["onAnswerSidePanelQuestionFromComposer"];
   readonly onRespondToApproval: PendingThreadRequests["onRespondToApproval"];
   readonly beginLocalDispatch: LocalDispatchState["beginLocalDispatch"];
   readonly resetLocalDispatch: LocalDispatchState["resetLocalDispatch"];
@@ -369,6 +371,8 @@ export function useComposerSend(input: ComposerSendInput) {
     respondingRequestIds,
     activePendingUserInput,
     onAdvanceActivePendingUserInput,
+    activeQuestionInSidePanel,
+    onAnswerSidePanelQuestionFromComposer,
     onRespondToApproval: onRespondToApprovalStable,
     beginLocalDispatch,
     resetLocalDispatch,
@@ -410,6 +414,9 @@ export function useComposerSend(input: ComposerSendInput) {
   });
   const setComposerDraftPrompt = useComposerDraftStore((store) => store.setPrompt);
   const clearComposerDraftContent = useComposerDraftStore((store) => store.clearComposerContent);
+  const clearComposerPromptAndImages = useComposerDraftStore(
+    (store) => store.clearComposerPromptAndImages,
+  );
   const sendToMultipleModels = useMultipleModelSend({
     environmentId,
     routeThreadKey,
@@ -490,6 +497,64 @@ export function useComposerSend(input: ComposerSendInput) {
         onAdvanceActivePendingUserInput();
       }
       return;
+    }
+    // With the question beside the composer, what is sent here answers it instead of queueing.
+    if (
+      activeQuestionInSidePanel &&
+      sendCtx &&
+      activeThread &&
+      readEnvironmentScope(environmentId, AuthOrchestrationOperateScope) &&
+      !startsSideChat &&
+      !directAnnotation &&
+      !queuedRunEdit.isEditing &&
+      (promptAtSend.trim() || sendCtx.images.length > 0 || sendCtx.files.length > 0)
+    ) {
+      const draft = useComposerDraftStore.getState().getComposerDraft(composerDraftTarget);
+      if (
+        draft?.replyTo ||
+        sendCtx.terminalContexts.length > 0 ||
+        sendCtx.previewAnnotations.length > 0 ||
+        sendCtx.reviewComments.length > 0 ||
+        sendCtx.threadContexts.length > 0 ||
+        sendCtx.environmentContexts.length > 0
+      ) {
+        toastManager.add(
+          stackedThreadToast({
+            type: "warning",
+            title: m(msg("Answer not sent")),
+            description: m(
+              msg("An answer takes text, images and files. Remove the other context first."),
+            ),
+          }),
+        );
+        return;
+      }
+      const outcome = onAnswerSidePanelQuestionFromComposer({
+        text: promptAtSend,
+        images: sendCtx.images,
+        files: sendCtx.files,
+      });
+      if (outcome === "choice-only" || outcome === "attachments-unsupported") {
+        toastManager.add(
+          stackedThreadToast({
+            type: "warning",
+            title: m(msg("Answer not sent")),
+            description:
+              outcome === "choice-only"
+                ? m(msg("This question takes one of its options. Choose it in the side panel."))
+                : m(msg("This environment does not take attachments in answers.")),
+          }),
+        );
+        return;
+      }
+      if (outcome === "answered") {
+        clearComposerPromptAndImages(composerDraftTarget);
+        if (currentRouteThreadKeyRef.current === routeThreadKey) {
+          promptRef.current = "";
+          composerRef.current?.resetCursorState();
+        }
+        return;
+      }
     }
 
     const notifyDirectAnnotationAttached = () => {

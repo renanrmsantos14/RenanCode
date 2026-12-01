@@ -1618,6 +1618,7 @@ export default function ChatView(props: ChatViewProps) {
     onAdvanceActivePendingUserInputStable,
     onPreviousActivePendingUserInputQuestion: onPreviousActivePendingUserInputQuestionStable,
     onChooseHtmlVariant,
+    onAnswerSidePanelQuestionFromComposer,
   } = usePendingThreadRequests({
     environmentId,
     activeThreadId,
@@ -3494,6 +3495,8 @@ export default function ChatView(props: ChatViewProps) {
     respondingRequestIds,
     activePendingUserInput,
     onAdvanceActivePendingUserInput,
+    activeQuestionInSidePanel,
+    onAnswerSidePanelQuestionFromComposer,
     onRespondToApproval: onRespondToApprovalStable,
     beginLocalDispatch,
     resetLocalDispatch,
