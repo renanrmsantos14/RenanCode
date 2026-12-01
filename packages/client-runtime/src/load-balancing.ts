@@ -68,8 +68,11 @@ export function loadBalancingCandidateEnvironments<Id extends string>(input: {
     .map((candidate) => candidate.environmentId);
 }
 
-/** Callers supply only connected machines hosting the project and selected provider. */
-export function chooseLoadBalancedEnvironment(
+/**
+ * Callers supply only connected machines hosting the project and selected provider.
+ * `eligibleCount` is how many of them had fresh, usable resources to compete.
+ */
+export function chooseLoadBalancedEnvironmentWithReason(
   candidates: ReadonlyArray<{
     environmentId: string;
     resources: HostResourcesSnapshot | null;
@@ -78,9 +81,10 @@ export function chooseLoadBalancedEnvironment(
     weight: number;
   }>,
   now: number,
-): string | null {
+): { readonly environmentId: string; readonly eligibleCount: number } | null {
   let selected: string | null = null;
   let bestScore = 0;
+  let eligibleCount = 0;
   for (const { environmentId, resources, receivedAt, weight } of candidates) {
     const sampledAt = receivedAt ?? resources?.sampledAt ?? 0;
     if (
@@ -99,10 +103,18 @@ export function chooseLoadBalancedEnvironment(
     const memoryAvailable = resources.availableMemoryBytes / resources.totalMemoryBytes;
     if (memoryAvailable <= 0.05) continue;
     const score = weight * resources.cpuCount * (1 - resources.cpuUtilization) * memoryAvailable;
+    eligibleCount += 1;
     if (score > bestScore) {
       selected = environmentId;
       bestScore = score;
     }
   }
-  return selected;
+  return selected === null ? null : { environmentId: selected, eligibleCount };
+}
+
+export function chooseLoadBalancedEnvironment(
+  candidates: Parameters<typeof chooseLoadBalancedEnvironmentWithReason>[0],
+  now: number,
+): string | null {
+  return chooseLoadBalancedEnvironmentWithReason(candidates, now)?.environmentId ?? null;
 }

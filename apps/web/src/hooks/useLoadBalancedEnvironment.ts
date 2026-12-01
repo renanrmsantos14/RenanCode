@@ -1,6 +1,7 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
   chooseLoadBalancedEnvironment,
+  chooseLoadBalancedEnvironmentWithReason,
   DEFAULT_LOAD_BALANCING_WEIGHT,
 } from "@t3tools/client-runtime/load-balancing";
 import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
@@ -70,7 +71,11 @@ export function useLoadBalancedEnvironment(
         };
       }),
     );
-    return chooseLoadBalancedEnvironment(candidates, Date.now()) as EnvironmentId | null;
+    const choice = chooseLoadBalancedEnvironmentWithReason(candidates, Date.now());
+    return choice && {
+      environmentId: choice.environmentId as EnvironmentId,
+      eligibleCount: choice.eligibleCount,
+    };
   };
   const { evaluatedAt, resources } = useAtomValue(hostResourcesAtom(environmentIds.join("\n")));
   const pending = resources.some((resource) => resource.pending);

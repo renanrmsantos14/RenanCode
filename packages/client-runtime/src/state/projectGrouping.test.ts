@@ -2,7 +2,10 @@ import { EnvironmentId, ProjectId, SourceControlProviderKind } from "@t3tools/co
 import { describe, expect, it } from "vite-plus/test";
 
 import type { EnvironmentProject } from "./models.ts";
-import { chooseLoadBalancedEnvironment } from "../load-balancing.ts";
+import {
+  chooseLoadBalancedEnvironment,
+  chooseLoadBalancedEnvironmentWithReason,
+} from "../load-balancing.ts";
 import {
   buildProjectGroups,
   deriveLogicalProjectKeyFromSettings,
@@ -35,6 +38,23 @@ describe("load balancing shared project machines", () => {
     ];
     expect(chooseLoadBalancedEnvironment(candidates, now)).toBe("preferred");
     expect(chooseLoadBalancedEnvironment(candidates.slice(0, 2), now)).toBe("idle");
+  });
+
+  it("reports how many machines competed without changing the choice", () => {
+    const candidates = [
+      { environmentId: "busy", resources: { ...resources, cpuUtilization: 0.9 }, weight: 1 },
+      { environmentId: "idle", resources, weight: 1 },
+      { environmentId: "unknown", resources: null, weight: 1 },
+    ];
+    expect(chooseLoadBalancedEnvironmentWithReason(candidates, now)).toEqual({
+      environmentId: "idle",
+      eligibleCount: 2,
+    });
+    expect(chooseLoadBalancedEnvironmentWithReason(candidates.slice(1, 2), now)).toEqual({
+      environmentId: "idle",
+      eligibleCount: 1,
+    });
+    expect(chooseLoadBalancedEnvironmentWithReason(candidates.slice(2), now)).toBeNull();
   });
 
   it("rejects stale, unknown, excluded and saturated machines", () => {

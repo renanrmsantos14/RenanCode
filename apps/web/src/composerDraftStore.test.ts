@@ -88,6 +88,12 @@ import {
   markPromotedDraftThreadByRef,
   resolveDraftPromotionNavigationTarget,
   restoreFailedDraftThread,
+  beginPreparingDraft,
+  cancelPreparingDraft,
+  clearPreparingDraft,
+  forcePreparingDraftToCloud,
+  recordPlacement,
+  updatePreparingDraft,
   subscribeDraftThreadPromotion,
   type ComposerFileAttachment,
   type ComposerImageAttachment,
@@ -180,6 +186,8 @@ function resetComposerDraftStore() {
     logicalProjectDraftThreadKeyByLogicalProjectKey: {},
     backgroundSubmissionThreadKeys: {},
     promotedDraftRedirects: {},
+    preparingDrafts: {},
+    placementRecordsByThreadKey: {},
     stickyModelSelectionByProvider: {},
     stickyOptionsByModelByProvider: {},
     stickyActiveProvider: null,
@@ -1165,6 +1173,89 @@ describe("composerDraftStore project draft thread mapping", () => {
     finalizePromotedDraftThreadByRef(ref);
     expect(useComposerDraftStore.getState().backgroundSubmissionThreadKeys[key]).toBeUndefined();
     expect(useComposerDraftStore.getState().getDraftSession(draftId)).toBeNull();
+  });
+
+  describe("preparing drafts", () => {
+    const preparing = {
+      stage: "machine",
+      target: null,
+      machineEnvironmentId: TEST_ENVIRONMENT_ID,
+      machineReason: null,
+    } as const;
+
+    it("is skipped by new-thread lookups until the flag clears", () => {
+      const store = useComposerDraftStore.getState();
+      store.setProjectDraftThreadId(projectRef, draftId, { threadId });
+      beginPreparingDraft(draftId, preparing);
+      expect(useComposerDraftStore.getState().getDraftSessionByProjectRef(projectRef)).toBeNull();
+      expect(useComposerDraftStore.getState().getDraftThreadByProjectRef(projectRef)).toBeNull();
+      clearPreparingDraft(draftId);
+      expect(
+        useComposerDraftStore.getState().getDraftSessionByProjectRef(projectRef)?.draftId,
+      ).toBe(draftId);
+    });
+
+    it("cancels before the start and leaves the prompt in the composer", () => {
+      const store = useComposerDraftStore.getState();
+      store.setProjectDraftThreadId(projectRef, draftId, { threadId });
+      store.setPrompt(draftId, "keep this text");
+      const { signal } = beginPreparingDraft(draftId, preparing);
+      cancelPreparingDraft(draftId);
+      expect(signal.aborted).toBe(true);
+      expect(useComposerDraftStore.getState().preparingDrafts[draftId]).toBeUndefined();
+      expect(draftByKey(draftId)?.prompt).toBe("keep this text");
+    });
+
+    it("ignores cancel and force-cloud once the session is starting", () => {
+      const store = useComposerDraftStore.getState();
+      store.setProjectDraftThreadId(projectRef, draftId, { threadId });
+      const { signal, forceCloudSignal } = beginPreparingDraft(draftId, preparing);
+      updatePreparingDraft(draftId, { stage: "starting", target: "machine" });
+      cancelPreparingDraft(draftId);
+      forcePreparingDraftToCloud(draftId);
+      expect(signal.aborted).toBe(false);
+      expect(forceCloudSignal.aborted).toBe(false);
+      expect(useComposerDraftStore.getState().preparingDrafts[draftId]?.stage).toBe("starting");
+    });
+
+    it("signals force-cloud while choosing without clearing the flag", () => {
+      const { signal, forceCloudSignal } = beginPreparingDraft(draftId, preparing);
+      forcePreparingDraftToCloud(draftId);
+      expect(forceCloudSignal.aborted).toBe(true);
+      expect(signal.aborted).toBe(false);
+      expect(useComposerDraftStore.getState().preparingDrafts[draftId]).toBeDefined();
+    });
+
+    it("is cleared when a failed send restores the draft", () => {
+      const store = useComposerDraftStore.getState();
+      store.setProjectDraftThreadId(projectRef, draftId, { threadId });
+      const sentDraft = useComposerDraftStore.getState().getDraftSession(draftId)!;
+      beginPreparingDraft(draftId, { ...preparing, stage: "starting", target: "machine" });
+      restoreFailedDraftThread(draftId, sentDraft, threadId);
+      expect(useComposerDraftStore.getState().preparingDrafts[draftId]).toBeUndefined();
+    });
+
+    it("promotes to a cloud thread and leaves a redirect for the draft route", () => {
+      const store = useComposerDraftStore.getState();
+      store.setProjectDraftThreadId(projectRef, draftId, { threadId });
+      beginPreparingDraft(draftId, { ...preparing, stage: "starting", target: "cloud" });
+      const cloudRef = scopeThreadRef(TEST_ENVIRONMENT_ID, ThreadId.make("cloud-thread"));
+      recordPlacement(cloudRef, {
+        placement: "cloud",
+        environmentId: TEST_ENVIRONMENT_ID,
+        reason: "long task",
+        cloudFailed: false,
+      });
+      store.markDraftThreadPromoting(draftId, cloudRef);
+      store.finalizePromotedDraftThread(draftId);
+      const state = useComposerDraftStore.getState();
+      expect(state.getDraftSession(draftId)).toBeNull();
+      expect(state.getPromotedDraftRedirect(draftId)).toEqual(cloudRef);
+      expect(state.preparingDrafts[draftId]).toBeUndefined();
+      expect(state.placementRecordsByThreadKey[scopedThreadKey(cloudRef)]?.placement).toBe(
+        "cloud",
+      );
+    });
   });
 
   it("restores a failed draft without changing the fresh draft", () => {

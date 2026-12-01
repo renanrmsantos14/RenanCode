@@ -40,7 +40,11 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import type { DraftSessionState } from "../../composerDraftStore";
 import { draftWorktreeBaseBranch, isAutoRoutedDraft } from "./taskRouting";
 import { useTaskCloudPlacement } from "./useTaskCloudPlacement";
-import { loadBalancingSendWarning } from "./composerSend.logic";
+import {
+  keptMachineReason,
+  loadBalancingSendWarning,
+  machineChoiceReason,
+} from "./composerSend.logic";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { retargetDraftWorkspace } from "../../lib/retargetDraftWorkspace";
 import { trackPendingWorkspaceDefault } from "../../lib/draftWorkspaceDefaults";
@@ -193,7 +197,15 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
     const result = await readRefs({ environmentId, input: { cwd, limit: 2 } }, call);
     return result._tag === "Success" ? resolveDefaultWorktreeBaseBranch(result.value.refs) : null;
   };
-  const refreshBeforeSend = () => {
+  /**
+   * Re-picks the machine for a send. A `detached` send carries its own prompt, so it keeps the
+   * draft's current machine instead of dropping when the user has left the draft meanwhile.
+   * Resolves false when the send must stop, else the machine it runs on and why.
+   */
+  const refreshBeforeSend = (options?: {
+    readonly detached?: boolean;
+    readonly signal?: AbortSignal;
+  }) => {
     if (
       !automaticEnvironment ||
       !draftId ||
@@ -232,13 +244,20 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
           loadBalancingSettings.loadBalancingWeights &&
         current.loadBalancingCandidates.join("\n") === loadBalancingCandidates.join("\n") &&
         draftMatches &&
-        useComposerDraftStore.getState().getComposerDraft(draftId) === composerDraft
+        (options?.detached ||
+          useComposerDraftStore.getState().getComposerDraft(draftId) === composerDraft)
         ? current
         : null;
     };
-    return loadBalancing.refreshSelection(loadBalancingCandidates).then(async (environmentId) => {
+    const keepWhenLeft = () =>
+      options?.detached && mountedRoutingScope.current !== scope
+        ? { environmentId: originalDraft.environmentId, reason: keptMachineReason() }
+        : false;
+    return loadBalancing.refreshSelection(loadBalancingCandidates).then(async (choice) => {
+      if (options?.signal?.aborted) return false;
       const current = readCurrentRouting();
-      if (!current) return false;
+      if (!current) return keepWhenLeft();
+      const environmentId = choice?.environmentId ?? null;
       const target = current.input.logicalProjectEnvironments.find(
         (candidate) => candidate.environmentId === environmentId,
       );
@@ -263,13 +282,14 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
           : moved
             ? null
             : originalDraft.branch;
+      if (options?.signal?.aborted) return false;
       if (
         !readCurrentRouting()?.input.logicalProjectEnvironments.some(
           (candidate) =>
             candidate.environmentId === environmentId && candidate.projectId === target.projectId,
         )
       )
-        return false;
+        return keepWhenLeft();
 
       carryFanoutSelections(originalDraft, target.environmentId);
       // The send must read the target project's composer and provider context after retargeting.
@@ -282,7 +302,10 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
           branch,
         }),
       );
-      return true;
+      return {
+        environmentId: target.environmentId,
+        reason: machineChoiceReason({ eligibleCount: choice?.eligibleCount ?? 1 }),
+      };
     });
   };
   const environmentChangeScope = `${draftId ?? ""}:${activeProjectKey ?? ""}`;
@@ -627,6 +650,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
     taskRoutedToCloud,
     taskPlacement: taskPlacement.placement,
     classifyTaskPlacement: taskPlacement.classify,
+    readTaskPlacementTarget: taskPlacement.readTarget,
     onClaudeCloudStable: claudeCloudAvailable ? onClaudeCloudStable : undefined,
     needsLoadBalancing,
     loadBalancing,
