@@ -134,8 +134,8 @@ function ExtraRepositoriesField(props: {
         editable={!props.disabled}
         value={draft}
         onChangeText={setDraft}
+        // Done blurs a single-line field, so committing on blur alone saves once.
         onBlur={() => props.onCommit(draft)}
-        onSubmitEditing={() => props.onCommit(draft)}
         className="rounded-lg bg-background px-3 py-2 text-foreground"
       />
       <Text className="text-sm text-foreground-muted">
@@ -170,8 +170,9 @@ export function LoadBalancingSection() {
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const ready = AsyncResult.isSuccess(preferencesResult) && !preferencesResult.waiting;
   const preferences = AsyncResult.isSuccess(preferencesResult) ? preferencesResult.value : null;
-  if (machines.length < 2) return null;
   const enabled = preferences?.loadBalancingEnabled === true;
+  // Kept while enabled, so a machine going offline never hides how to turn it off.
+  if (machines.length < 2 && !enabled) return null;
   const weights = preferences?.loadBalancingWeights ?? {};
   return (
     <View className="gap-3">
@@ -203,11 +204,14 @@ export function LoadBalancingSection() {
                     separated={index > 0}
                     disabled={!ready}
                     onPress={() =>
+                      // Read the stored weights at write time so quick taps on two machines both land.
                       void savePreferences({
-                        loadBalancingWeights: {
-                          ...weights,
-                          [environment.environmentId]: choice.value,
-                        },
+                        transform: (current) => ({
+                          loadBalancingWeights: {
+                            ...current.loadBalancingWeights,
+                            [environment.environmentId]: choice.value,
+                          },
+                        }),
                       })
                     }
                   />
