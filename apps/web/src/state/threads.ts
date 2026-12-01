@@ -38,7 +38,8 @@ export const threadEnvironment = createThreadEnvironmentAtoms(
   environmentShell.statusAtom,
   environmentShell.commandHistoryAtom,
   environmentThreads.stateAtom,
-  environmentSummaries.environmentIdsAtom,
+  // Derived so the summaries atom is read on use, not while this module loads.
+  Atom.make((get) => get(environmentSummaries.environmentIdsAtom)),
 );
 export const environmentThreadStateAtom = environmentThreads.stateAtom;
 export const environmentThreadDetails = createEnvironmentThreadDetailAtoms(
