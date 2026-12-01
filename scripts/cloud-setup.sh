@@ -23,5 +23,6 @@ pnpm install --frozen-lockfile --prefer-offline
 if [ -n "${CLAUDE_ENV_FILE:-}" ] && ! grep -qs "$PWD/node_modules/.bin" "$CLAUDE_ENV_FILE"; then
   echo "export PATH=\"$(dirname "$(command -v node)"):$PWD/node_modules/.bin:\$PATH\"" >> "$CLAUDE_ENV_FILE"
   echo "export COREPACK_ENABLE_DOWNLOAD_PROMPT=0" >> "$CLAUDE_ENV_FILE"
+  echo "export PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/pw-scenarios" >> "$CLAUDE_ENV_FILE"
 fi
 echo "[cloud-setup] Pronto: Node $(node -v), pnpm $(pnpm -v), dependências instaladas."
