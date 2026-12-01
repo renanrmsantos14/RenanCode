@@ -20,11 +20,7 @@ import { useAtomValue } from "@effect/atom-react";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
-import {
-  isAtomCommandInterrupted,
-  settlePromise,
-  squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import {
   CommonActions,
   StackActions,
@@ -86,6 +82,7 @@ import {
   useRemoteEnvironmentRuntime,
 } from "../../state/use-remote-environment-registry";
 import { useNewTaskFlow } from "./new-task-flow-provider";
+import { sendNewTaskToClaudeCloud } from "./new-task-cloud-send";
 import { resolveNewTaskDestination } from "./new-task-environment-routing";
 import { claudeCloudEnvironment } from "../../state/claudeCloud";
 import {
@@ -747,6 +744,25 @@ export function NewTaskDraftScreen(props: {
       }
       return null;
     }
+    if (flow.loadBalancing !== null) {
+      flow.setSubmitting(true);
+      const refreshed = await flow.refreshLoadBalancedEnvironment();
+      flow.setSubmitting(false);
+      if (refreshed === "unavailable") {
+        Dialog.alert(
+          gt("Choose a machine to continue"),
+          gt("No eligible machine has available resources. Choose a machine to override."),
+        );
+        return null;
+      }
+      if (refreshed === "moved") {
+        Dialog.alert(
+          gt("Moved to a less busy machine"),
+          gt("Another machine now has more free resources. Check the task and send it again."),
+        );
+        return null;
+      }
+    }
     const claudeProviderSelected =
       selectedEnvironmentServerConfig?.providers.find(
         (provider) => provider.instanceId === modelSelection.instanceId,
@@ -757,6 +773,7 @@ export function NewTaskDraftScreen(props: {
       claudeProviderSelected,
       hasAttachments: draft.attachments.length > 0,
       hasThreadContexts: (draft.context?.records.length ?? 0) > 0,
+      hasExistingWorktree: workspaceMode === "worktree" && !!workspaceSelection.worktreePath,
     });
     if (destination.kind === "blocked") {
       Dialog.alert(
@@ -765,55 +782,43 @@ export function NewTaskDraftScreen(props: {
       );
       return null;
     }
-    let autoCloud: { readonly pushBranch: boolean } | null = null;
-    if (destination.kind === "suggest-placement" && initialMessageText.length > 0) {
-      const worktreeBaseBranch =
-        workspaceMode === "worktree" && !workspaceSelection.worktreePath
-          ? selectedBranchName
-          : null;
-      flow.setSubmitting(true);
-      // Anything but a timely "cloud" answer runs the task on the machine as usual.
-      const placement = await suggestPlacement(
-        {
+    const messageId = MessageId.make(creationMetadata.messageId);
+    const worktreeBaseBranch =
+      workspaceMode === "worktree" && !workspaceSelection.worktreePath ? selectedBranchName : null;
+    flow.setSubmitting(true);
+    const cloudOutcome = await sendNewTaskToClaudeCloud({
+      destination: initialMessageText.length > 0 ? destination : { kind: "machine" },
+      suggestPlacement: () =>
+        suggestPlacement(
+          {
+            environmentId: selectedProject.environmentId,
+            input: {
+              projectId: selectedProject.id,
+              text: initialMessageText,
+              ...(worktreeBaseBranch ? { worktreeBaseBranch } : {}),
+            },
+          },
+          { signal: AbortSignal.timeout(PLACEMENT_TIMEOUT_MS) },
+        ),
+      startSession: ({ pushBranch }) =>
+        startClaudeCloudSession({
           environmentId: selectedProject.environmentId,
           input: {
             projectId: selectedProject.id,
+            messageId,
             text: initialMessageText,
-            ...(worktreeBaseBranch ? { worktreeBaseBranch } : {}),
+            // Each Claude instance is its own claude.ai login; other providers keep the cloud's defaults.
+            ...(claudeProviderSelected
+              ? { model: modelSelection.model, providerInstanceId: modelSelection.instanceId }
+              : {}),
+            ...(pushBranch ? { pushBranch: true } : {}),
           },
-        },
-        { signal: AbortSignal.timeout(PLACEMENT_TIMEOUT_MS) },
-      );
-      flow.setSubmitting(false);
-      if (AsyncResult.isSuccess(placement) && placement.value.placement === "cloud") {
-        autoCloud = { pushBranch: placement.value.pushRequired };
-      }
-    }
-    if ((destination.kind === "cloud" || autoCloud !== null) && initialMessageText.length > 0) {
-      const messageId = MessageId.make(creationMetadata.messageId);
-      flow.setSubmitting(true);
-      const started = await startClaudeCloudSession({
-        environmentId: selectedProject.environmentId,
-        input: {
-          projectId: selectedProject.id,
-          messageId,
-          text: initialMessageText,
-          // Each Claude instance is its own claude.ai login; other providers keep the cloud's defaults.
-          ...(claudeProviderSelected
-            ? { model: modelSelection.model, providerInstanceId: modelSelection.instanceId }
-            : {}),
-          ...(autoCloud?.pushBranch ? { pushBranch: true } : {}),
-        },
-      });
-      flow.setSubmitting(false);
-      if (AsyncResult.isSuccess(started)) {
+        }),
+      onStarted: (threadId) => {
         promptInputRef.current?.blur();
         navigation.dispatch(
           CommonActions.setParams(
-            submittedThreadParams(
-              String(selectedProject.environmentId),
-              String(started.value.threadId),
-            ),
+            submittedThreadParams(String(selectedProject.environmentId), String(threadId)),
           ),
         );
         abortComposerDraftOperations(draftKey);
@@ -821,18 +826,18 @@ export function NewTaskDraftScreen(props: {
           clearModelSelection: true,
           clearWorkspaceSelection: true,
         });
-        return messageId;
-      }
-      if (isAtomCommandInterrupted(started)) return null;
-      const description =
-        errorDisplayMessage(squashAtomCommandFailure(started), m) ??
-        gt("The Claude cloud session did not start.");
-      if (autoCloud === null) {
-        Dialog.alert(gt("Could not start the cloud session"), description);
-        return null;
-      }
-      Dialog.alert(gt("Running on this machine instead"), description);
-    }
+      },
+      onFailure: ({ error, fallsBackToMachine }) =>
+        Dialog.alert(
+          fallsBackToMachine
+            ? gt("Running on this machine instead")
+            : gt("Could not start the cloud session"),
+          errorDisplayMessage(error, m) ?? gt("The Claude cloud session did not start."),
+        ),
+    });
+    flow.setSubmitting(false);
+    if (cloudOutcome === "started") return messageId;
+    if (cloudOutcome === "stopped") return null;
 
     const message = flow.buildPendingTaskMessage(creationMetadata, {
       currentCheckoutBranch: queuesInsteadOfStarting ? null : flow.currentCheckoutBranchName,

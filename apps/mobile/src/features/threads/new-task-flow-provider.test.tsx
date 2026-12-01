@@ -116,7 +116,12 @@ vi.mock("../../state/preferences", async () => {
   return { mobilePreferencesAtom: Atom.make(AsyncResult.initial()) };
 });
 vi.mock("../../state/use-load-balanced-environment", () => ({
-  useLoadBalancedEnvironment: () => ({ environmentId: null, pending: false, failed: false }),
+  useLoadBalancedEnvironment: () => ({
+    environmentId: null,
+    pending: false,
+    failed: false,
+    refreshSelection: async () => null,
+  }),
 }));
 
 import { NewTaskFlowProvider, useNewTaskFlow } from "./new-task-flow-provider";

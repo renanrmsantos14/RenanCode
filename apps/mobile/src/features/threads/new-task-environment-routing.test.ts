@@ -86,6 +86,7 @@ describe("resolveNewTaskDestination", () => {
     claudeProviderSelected: true,
     hasAttachments: false,
     hasThreadContexts: false,
+    hasExistingWorktree: false,
   };
 
   it("sends a Claude cloud pick to the cloud", () => {
@@ -118,6 +119,7 @@ describe("resolveNewTaskDestination", () => {
       { claudeProviderSelected: false },
       { hasAttachments: true },
       { hasThreadContexts: true },
+      { hasExistingWorktree: true },
     ]) {
       expect(resolveNewTaskDestination({ ...base, ...patch })).toEqual({ kind: "machine" });
     }

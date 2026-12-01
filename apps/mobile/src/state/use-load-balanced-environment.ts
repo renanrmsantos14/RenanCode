@@ -49,11 +49,6 @@ export function useLoadBalancedEnvironment(
   weights: Readonly<Record<string, number>>,
 ) {
   const registry = useContext(RegistryContext);
-  const refresh = (ids: readonly EnvironmentId[]) => {
-    for (const environmentId of ids) {
-      registry.refresh(serverEnvironment.hostResources({ environmentId, input: {} }));
-    }
-  };
   const refreshSelection = async (ids: readonly EnvironmentId[]) => {
     const candidates = await Promise.all(
       ids.map(async (environmentId) => {
@@ -82,7 +77,6 @@ export function useLoadBalancedEnvironment(
     evaluatedAt,
   ) as EnvironmentId | null;
   return {
-    refresh,
     refreshSelection,
     pending,
     environmentId,

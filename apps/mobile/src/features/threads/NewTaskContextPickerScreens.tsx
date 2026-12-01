@@ -212,7 +212,7 @@ export function NewTaskEnvironmentPickerRouteScreen() {
                 icon="arrow.left.arrow.right"
                 title={gt("Automatic")}
                 subtitle={
-                  flow.loadBalancing !== null || !flow.taskRoutingOffered
+                  flow.autoBalancingOffered || !flow.taskRoutingOffered
                     ? gt("Runs on the machine with the most free resources")
                     : gt("Runs here or in a Claude cloud session")
                 }

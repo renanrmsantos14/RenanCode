@@ -34,13 +34,17 @@ export type NewTaskDestination =
   | { readonly kind: "suggest-placement" }
   | { readonly kind: "blocked"; readonly reason: "attachments" };
 
-/** Cloud sessions take text only, and only a Claude task may be routed there automatically. */
+/**
+ * Cloud sessions take text only, and only a Claude task the user has not steered
+ * to an existing worktree may be routed there automatically.
+ */
 export function resolveNewTaskDestination(input: {
   readonly selection: NewTaskEnvironmentSelection;
   readonly taskRoutingOffered: boolean;
   readonly claudeProviderSelected: boolean;
   readonly hasAttachments: boolean;
   readonly hasThreadContexts: boolean;
+  readonly hasExistingWorktree: boolean;
 }): NewTaskDestination {
   if (input.selection === "claude-cloud") {
     return input.hasAttachments ? { kind: "blocked", reason: "attachments" } : { kind: "cloud" };
@@ -50,7 +54,8 @@ export function resolveNewTaskDestination(input: {
     input.taskRoutingOffered &&
     input.claudeProviderSelected &&
     !input.hasAttachments &&
-    !input.hasThreadContexts
+    !input.hasThreadContexts &&
+    !input.hasExistingWorktree
   ) {
     return { kind: "suggest-placement" };
   }

@@ -133,6 +133,7 @@ import {
 type WorkspaceMode = "local" | "worktree";
 
 const NO_LOAD_BALANCING_WEIGHTS: Readonly<Record<string, number>> = {};
+const NO_LOAD_BALANCING_CANDIDATES: readonly EnvironmentId[] = [];
 
 export function branchBadgeLabel(
   input: {
@@ -223,6 +224,8 @@ type NewTaskFlowContextValue = {
   readonly claudeCloudAvailable: boolean;
   /** Automatic may send the task to a Claude cloud session. */
   readonly taskRoutingOffered: boolean;
+  /** Automatic would balance the task across machines. */
+  readonly autoBalancingOffered: boolean;
   /** Set while Automatic balances the task across machines. */
   readonly loadBalancing: {
     readonly resolved: boolean;
@@ -230,6 +233,8 @@ type NewTaskFlowContextValue = {
     readonly failed: boolean;
   } | null;
   readonly chooseAutomatic: () => void;
+  /** Re-checks machine resources before sending; "moved" retargets the draft to a less busy machine. */
+  readonly refreshLoadBalancedEnvironment: () => Promise<"ready" | "moved" | "unavailable">;
   /** False when the draft cannot go to a cloud session as it is. */
   readonly chooseClaudeCloud: () => boolean;
   readonly switchingToEnvironmentId: EnvironmentId | null;
@@ -970,6 +975,7 @@ export function NewTaskFlowProvider(
   const taskRoutingOffered =
     claudeCloudAvailable && routingSettings?.claudeCloudAutoRouting === true;
   const canAutoBalance = !isScratchDraft && environments.length > 1;
+  const autoBalancingOffered = canAutoBalance && loadBalancingEnabled;
   const autoEnvironmentOffered = newTaskAutoEnvironmentOffered({
     machineCount: environments.length,
     isScratch: isScratchDraft,
@@ -981,12 +987,12 @@ export function NewTaskFlowProvider(
     autoOffered: autoEnvironmentOffered,
     claudeCloudAvailable,
   });
-  const balancing = environmentSelection === "automatic" && canAutoBalance && loadBalancingEnabled;
+  const balancing = environmentSelection === "automatic" && autoBalancingOffered;
   const loadBalancedEnvironmentId = balancing ? flowState.loadBalancedEnvironmentId : null;
   const needsLoadBalancing =
     balancing && loadBalancedEnvironmentId === null && props.active !== false;
   const loadBalancingCandidates =
-    needsLoadBalancing && selectedProviderStatus
+    balancing && selectedProviderStatus
       ? loadBalancingCandidateEnvironments({
           candidates: repositoryProjects,
           environmentState: (environmentId) => ({
@@ -1011,7 +1017,10 @@ export function NewTaskFlowProvider(
           selectedDriver: selectedProviderStatus.driver,
         })
       : [];
-  const loadBalanced = useLoadBalancedEnvironment(loadBalancingCandidates, loadBalancingWeights);
+  const loadBalanced = useLoadBalancedEnvironment(
+    needsLoadBalancing ? loadBalancingCandidates : NO_LOAD_BALANCING_CANDIDATES,
+    loadBalancingWeights,
+  );
   const applyLoadBalancedEnvironment = useEffectEvent((environmentId: EnvironmentId) =>
     selectEnvironment(environmentId, {
       environmentSelection: "automatic",
@@ -1026,6 +1035,18 @@ export function NewTaskFlowProvider(
 
   const chooseAutomatic = () =>
     updateFlow({ environmentSelection: "automatic", loadBalancedEnvironmentId: null });
+  const refreshLoadBalancedEnvironment = async () => {
+    if (loadBalancedEnvironmentId === null) return "ready" as const;
+    // The pick may be stale: resources move, and the provider may have changed since.
+    const environmentId = await loadBalanced.refreshSelection(loadBalancingCandidates);
+    if (environmentId === null) return "unavailable" as const;
+    if (environmentId === loadBalancedEnvironmentId) return "ready" as const;
+    selectEnvironment(environmentId, {
+      environmentSelection: "automatic",
+      loadBalancedEnvironmentId: environmentId,
+    });
+    return "moved" as const;
+  };
   const chooseClaudeCloud = () => {
     if (attachments.length > 0) {
       Dialog.alert(
@@ -1090,6 +1111,7 @@ export function NewTaskFlowProvider(
     autoEnvironmentOffered,
     claudeCloudAvailable,
     taskRoutingOffered,
+    autoBalancingOffered,
     loadBalancing: balancing
       ? {
           resolved: loadBalancedEnvironmentId !== null,
@@ -1098,6 +1120,7 @@ export function NewTaskFlowProvider(
         }
       : null,
     chooseAutomatic,
+    refreshLoadBalancedEnvironment,
     chooseClaudeCloud,
     setSelectedModelKey,
     setWorkspaceMode,
