@@ -559,6 +559,24 @@ interface ProjectDraftSession extends DraftSessionState {
 
 export type ComposerThreadTarget = ScopedThreadRef | DraftId;
 
+/** A draft sent in automatic mode, between the send and the session starting. In memory only. */
+export interface PreparingDraft {
+  readonly stage: "machine" | "deciding" | "starting";
+  readonly prompt: string;
+  readonly target: "machine" | "cloud" | null;
+  readonly machineEnvironmentId: EnvironmentId | null;
+  readonly machineReason: string | null;
+  readonly cloudFailed?: boolean;
+}
+
+/** Where an automatically placed session started and why. In memory only. */
+export interface PlacementRecord {
+  readonly placement: "machine" | "cloud";
+  readonly environmentId: EnvironmentId;
+  readonly reason: string | null;
+  readonly cloudFailed: boolean;
+}
+
 interface ComposerDraftStoreState {
   draftsByThreadKey: Record<string, ComposerThreadDraftState>;
   draftThreadsByThreadKey: Record<string, DraftThreadState>;
@@ -569,6 +587,9 @@ interface ComposerDraftStoreState {
    * "Open draft" toast) after the draft is gone. In memory only, one small entry per sent draft.
    */
   promotedDraftRedirects: Record<string, ScopedThreadRef>;
+  /** Automatic sends still choosing or starting; "new thread" lookups never reuse these drafts. */
+  preparingDrafts: Record<string, PreparingDraft>;
+  placementRecordsByThreadKey: Record<string, PlacementRecord>;
   rewindingThreadKeys: ReadonlySet<string>;
   stickyModelSelectionByProvider: Partial<Record<ProviderInstanceId, ModelSelection>>;
   stickyOptionsByModelByProvider: Partial<
@@ -1873,6 +1894,12 @@ function draftThreadsEqual(left: DraftThreadState | undefined, right: DraftThrea
   );
 }
 
+function withoutKey<Value>(record: Record<string, Value>, key: string): Record<string, Value> {
+  if (!(key in record)) return record;
+  const { [key]: _removed, ...rest } = record;
+  return rest;
+}
+
 function removeDraftThreadReferences(
   state: Pick<
     ComposerDraftStoreState,
@@ -2858,6 +2885,8 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
         logicalProjectDraftThreadKeyByLogicalProjectKey: {},
         backgroundSubmissionThreadKeys: {},
         promotedDraftRedirects: {},
+        preparingDrafts: {},
+        placementRecordsByThreadKey: {},
         rewindingThreadKeys: new Set<string>(),
         stickyModelSelectionByProvider: {},
         stickyOptionsByModelByProvider: {},
@@ -2874,7 +2903,11 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
             return null;
           }
           const draftThread = get().draftThreadsByThreadKey[draftId];
-          if (!draftThread || isDraftThreadPromoting(draftThread)) {
+          if (
+            !draftThread ||
+            isDraftThreadPromoting(draftThread) ||
+            get().preparingDrafts[draftId]
+          ) {
             return null;
           }
           return toProjectDraftSession(DraftId.make(draftId), draftThread);
@@ -2888,7 +2921,11 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
             state.logicalProjectDraftThreadKeyByLogicalProjectKey,
           )) {
             const draftThread = state.draftThreadsByThreadKey[draftId];
-            if (!draftThread || isDraftThreadPromoting(draftThread)) {
+            if (
+              !draftThread ||
+              isDraftThreadPromoting(draftThread) ||
+              state.preparingDrafts[draftId]
+            ) {
               continue;
             }
             if (
@@ -2899,7 +2936,7 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
             }
           }
           for (const [draftId, draftThread] of Object.entries(state.draftThreadsByThreadKey)) {
-            if (isDraftThreadPromoting(draftThread)) {
+            if (isDraftThreadPromoting(draftThread) || state.preparingDrafts[draftId]) {
               continue;
             }
             if (
@@ -3251,6 +3288,7 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
             }
             return {
               ...removeDraftThreadReferences(state, threadKey, existing.promotedTo),
+              preparingDrafts: withoutKey(state.preparingDrafts, threadKey),
               promotedDraftRedirects: {
                 ...state.promotedDraftRedirects,
                 [threadKey]: existing.promotedTo,
@@ -4855,6 +4893,7 @@ export function restoreFailedDraftThread(
   draftThread: DraftThreadState,
   threadId: ThreadId,
 ): void {
+  preparingControls.delete(draftId);
   useComposerDraftStore.setState((state) => ({
     draftThreadsByThreadKey: {
       ...state.draftThreadsByThreadKey,
@@ -4864,6 +4903,73 @@ export function restoreFailedDraftThread(
         ...(threadId !== draftThread.threadId ? { createdAt: new Date().toISOString() } : {}),
         promotedTo: null,
       },
+    },
+    preparingDrafts: withoutKey(state.preparingDrafts, draftId),
+  }));
+}
+
+interface PreparingControl {
+  readonly cancel: AbortController;
+  readonly forceCloud: AbortController;
+}
+
+const preparingControls = new Map<DraftId, PreparingControl>();
+
+/** Marks the draft as preparing; the signals are the pipeline's cancel and "send to cloud" switches. */
+export function beginPreparingDraft(draftId: DraftId, initial: PreparingDraft) {
+  preparingControls.get(draftId)?.cancel.abort();
+  const control = { cancel: new AbortController(), forceCloud: new AbortController() };
+  preparingControls.set(draftId, control);
+  useComposerDraftStore.setState((state) => ({
+    preparingDrafts: { ...state.preparingDrafts, [draftId]: initial },
+  }));
+  return { signal: control.cancel.signal, forceCloudSignal: control.forceCloud.signal };
+}
+
+export function updatePreparingDraft(draftId: DraftId, patch: Partial<PreparingDraft>): void {
+  useComposerDraftStore.setState((state) => {
+    const current = state.preparingDrafts[draftId];
+    return current
+      ? { preparingDrafts: { ...state.preparingDrafts, [draftId]: { ...current, ...patch } } }
+      : state;
+  });
+}
+
+/** Drops the flag when the pipeline ends; the controls stay valid only while the flag is set. */
+export function clearPreparingDraft(draftId: DraftId): void {
+  preparingControls.delete(draftId);
+  useComposerDraftStore.setState((state) =>
+    state.preparingDrafts[draftId]
+      ? { preparingDrafts: withoutKey(state.preparingDrafts, draftId) }
+      : state,
+  );
+}
+
+function readCancellableControl(draftId: DraftId) {
+  const stage = useComposerDraftStore.getState().preparingDrafts[draftId]?.stage;
+  return stage === "machine" || stage === "deciding"
+    ? (preparingControls.get(draftId) ?? null)
+    : null;
+}
+
+/** Stops a send that has not started its session yet; the text never left the composer. */
+export function cancelPreparingDraft(draftId: DraftId): void {
+  const control = readCancellableControl(draftId);
+  if (!control) return;
+  control.cancel.abort();
+  clearPreparingDraft(draftId);
+}
+
+/** Skips the machine and placement choice and starts the session in the cloud. */
+export function forcePreparingDraftToCloud(draftId: DraftId): void {
+  readCancellableControl(draftId)?.forceCloud.abort();
+}
+
+export function recordPlacement(threadRef: ScopedThreadRef, record: PlacementRecord): void {
+  useComposerDraftStore.setState((state) => ({
+    placementRecordsByThreadKey: {
+      ...state.placementRecordsByThreadKey,
+      [scopedThreadKey(threadRef)]: record,
     },
   }));
 }

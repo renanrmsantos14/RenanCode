@@ -13666,5 +13666,18 @@
   "27d76249d09eb69f": "검토 가이드 준비됨",
   "faa3bb26abb39c93": "검토 가이드 실패",
   "b7df38b7d8792d78": "가이드 열기",
-  "9e91e9a77b664e4e": "검토 가이드를 시작할 수 없습니다"
+  "9e91e9a77b664e4e": "검토 가이드를 시작할 수 없습니다",
+  "a338db68d8038491": "only one machine available",
+  "3d655b3677eabedc": "least busy of {count}",
+  "9c08996d9f6b212e": "kept the machine picked at send",
+  "9dc24b3101a84fa3": "this machine",
+  "c927399be0963578": "Choosing machine…",
+  "e26bd84c9696424d": "Deciding: this machine or cloud…",
+  "1af2cde8ce5a8ad5": "Starting in the cloud…",
+  "49117b3f8392f6a1": "Starting on {machine}…",
+  "3fe32199475a0667": "Running in the cloud",
+  "15bddf21bd962125": "Cloud did not start; running on {machine}",
+  "1972ee06aa0173ab": "Running on {machine}",
+  "02055b50b3f08d80": "Send to cloud",
+  "c423bea5219921a3": "Started on {target}"
 }

@@ -13733,5 +13733,18 @@
   "27d76249d09eb69f": "Guia de revisão pronto",
   "faa3bb26abb39c93": "O guia de revisão falhou",
   "b7df38b7d8792d78": "Abrir guia",
-  "9e91e9a77b664e4e": "Não foi possível iniciar um guia de revisão"
+  "9e91e9a77b664e4e": "Não foi possível iniciar um guia de revisão",
+  "a338db68d8038491": "só uma máquina disponível",
+  "3d655b3677eabedc": "a menos ocupada de {count}",
+  "9c08996d9f6b212e": "manteve a máquina escolhida no envio",
+  "9dc24b3101a84fa3": "esta máquina",
+  "c927399be0963578": "Escolhendo máquina…",
+  "e26bd84c9696424d": "Decidindo: esta máquina ou nuvem…",
+  "1af2cde8ce5a8ad5": "Iniciando na nuvem…",
+  "49117b3f8392f6a1": "Iniciando em {machine}…",
+  "3fe32199475a0667": "Rodando na nuvem",
+  "15bddf21bd962125": "A nuvem não iniciou; rodando em {machine}",
+  "1972ee06aa0173ab": "Rodando em {machine}",
+  "02055b50b3f08d80": "Mandar para a nuvem",
+  "c423bea5219921a3": "Iniciada em {target}"
 }

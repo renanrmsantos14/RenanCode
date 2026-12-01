@@ -21,6 +21,18 @@ interface TaskCloudPlacementInput {
   readonly remoteBaseBranch: string | null;
 }
 
+/** What a placement answer is for; a send captures it so the answer does not follow the screen. */
+export interface TaskPlacementTarget {
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId;
+  readonly draftId: DraftId | null;
+  readonly worktreeBaseBranch: string | null;
+  readonly remoteBaseBranch: string | null;
+}
+
+const placementScope = (target: TaskPlacementTarget) =>
+  `${target.environmentId}:${target.projectId}:${target.draftId ?? ""}:${target.worktreeBaseBranch ?? ""}:${target.remoteBaseBranch ?? ""}`;
+
 type PlacementRequest = Promise<ClaudeCloudPlacementResult | null>;
 
 /** Asks the draft's machine whether the typed task can run in a Claude cloud session. */
@@ -30,6 +42,10 @@ export function useTaskCloudPlacement(input: TaskCloudPlacementInput) {
     reportFailure: false,
   });
   const scope = `${environmentId ?? ""}:${projectId ?? ""}:${draftId ?? ""}:${worktreeBaseBranch ?? ""}:${remoteBaseBranch ?? ""}`;
+  const currentTarget: TaskPlacementTarget | null =
+    active && environmentId !== null && projectId !== null
+      ? { environmentId, projectId, draftId, worktreeBaseBranch, remoteBaseBranch }
+      : null;
   const [placement, setPlacement] = useState<{
     readonly scope: string;
     readonly text: string;
@@ -42,39 +58,43 @@ export function useTaskCloudPlacement(input: TaskCloudPlacementInput) {
     next: null,
   });
 
-  const request = useStableCallback((rawText: string): PlacementRequest => {
-    const text = rawText.trim();
-    if (!active || environmentId === null || projectId === null || text.length === 0) {
-      return Promise.resolve(null);
-    }
-    if (placement?.scope === scope && placement.text === text) {
-      return Promise.resolve(placement.result);
-    }
-    const key = `${scope}\n${text}`;
-    const existing = requestsRef.current.get(key);
-    if (existing) return existing;
-    const call = suggest({
-      environmentId,
-      input: {
-        projectId,
-        text,
-        ...(worktreeBaseBranch ? { worktreeBaseBranch } : {}),
-        ...(remoteBaseBranch ? { remoteBaseBranch } : {}),
-      },
-    }).then((result) => {
-      if (result._tag === "Failure") return null;
-      setPlacement({ scope, text, result: result.value });
-      return result.value;
-    });
-    const timeout = new Promise<null>((resolve) => {
-      setTimeout(() => resolve(null), PLACEMENT_TIMEOUT_MS);
-    });
-    const pending = Promise.race([call, timeout]).finally(() => {
-      requestsRef.current.delete(key);
-    });
-    requestsRef.current.set(key, pending);
-    return pending;
-  });
+  const request = useStableCallback(
+    (rawText: string, captured?: TaskPlacementTarget): PlacementRequest => {
+      const target = captured ?? currentTarget;
+      const text = rawText.trim();
+      if (target === null || text.length === 0) {
+        return Promise.resolve(null);
+      }
+      const targetScope = placementScope(target);
+      if (placement?.scope === targetScope && placement.text === text) {
+        return Promise.resolve(placement.result);
+      }
+      const key = `${targetScope}\n${text}`;
+      const existing = requestsRef.current.get(key);
+      if (existing) return existing;
+      const call = suggest({
+        environmentId: target.environmentId,
+        input: {
+          projectId: target.projectId,
+          text,
+          ...(target.worktreeBaseBranch ? { worktreeBaseBranch: target.worktreeBaseBranch } : {}),
+          ...(target.remoteBaseBranch ? { remoteBaseBranch: target.remoteBaseBranch } : {}),
+        },
+      }).then((result) => {
+        if (result._tag === "Failure") return null;
+        setPlacement({ scope: targetScope, text, result: result.value });
+        return result.value;
+      });
+      const timeout = new Promise<null>((resolve) => {
+        setTimeout(() => resolve(null), PLACEMENT_TIMEOUT_MS);
+      });
+      const pending = Promise.race([call, timeout]).finally(() => {
+        requestsRef.current.delete(key);
+      });
+      requestsRef.current.set(key, pending);
+      return pending;
+    },
+  );
 
   const classifyWhileTyping = useStableCallback((text: string) => {
     const typing = typingRef.current;
@@ -113,10 +133,14 @@ export function useTaskCloudPlacement(input: TaskCloudPlacementInput) {
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a new scope must classify the unchanged text again
   }, [active, draftId, scope, classifyWhileTyping]);
 
+  const readTarget = useStableCallback(() => currentTarget);
+
   return {
     /** The latest answer for this draft, possibly for slightly older text. */
     placement: active && placement?.scope === scope ? placement.result : null,
     /** For sending: answers for exactly this text, null when routing is off, failed or timed out. */
     classify: request,
+    /** What a send would classify against right now; null when routing is off for this draft. */
+    readTarget,
   };
 }

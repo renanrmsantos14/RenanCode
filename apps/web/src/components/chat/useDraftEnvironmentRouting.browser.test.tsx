@@ -43,7 +43,12 @@ const resources = vi.hoisted(() => ({
       ) => Atom.Atom<AsyncResult.AsyncResult<ProjectReadFileResult, never>>
     >(),
   pickedEnvironmentId: null as EnvironmentId | null,
-  refreshSelection: vi.fn<(ids: readonly EnvironmentId[]) => Promise<EnvironmentId | null>>(),
+  refreshSelection:
+    vi.fn<
+      (
+        ids: readonly EnvironmentId[],
+      ) => Promise<{ environmentId: EnvironmentId; eligibleCount: number } | null>
+    >(),
 }));
 vi.mock("../../hooks/useLoadBalancedEnvironment", () => ({
   useLoadBalancedEnvironment: () => ({
@@ -223,7 +228,9 @@ function setup() {
     projectGroupingSettings: DEFAULT_UNIFIED_SETTINGS,
     sendInFlightRef: { current: false },
   };
-  resources.refreshSelection.mockImplementation(async (ids) => (ids.includes(b) ? b : null));
+  resources.refreshSelection.mockImplementation(async (ids) =>
+    ids.includes(b) ? { environmentId: b, eligibleCount: ids.length } : null,
+  );
   return { a, b, draftId, input, store };
 }
 
@@ -267,7 +274,7 @@ function RoutingProbe({ input, onPrepared }: HarnessProps) {
         disabled={routing.isEnvironmentChanging}
         onClick={async () => {
           const ready = await routing.refreshBeforeSend();
-          onPrepared?.(ready);
+          onPrepared?.(ready === null ? null : ready !== false);
         }}
       >
         Send
@@ -350,10 +357,12 @@ it("does not reuse a stored choice when refreshed resources have no winner", asy
 
 it("abandons a refresh when the draft changes while resources are in flight", async () => {
   const { a, b, draftId, input, store } = setup();
-  let resolve!: (environmentId: EnvironmentId) => void;
+  let resolveChoice!: (choice: { environmentId: EnvironmentId; eligibleCount: number }) => void;
+  const resolve = (environmentId: EnvironmentId) =>
+    resolveChoice({ environmentId, eligibleCount: 2 });
   resources.refreshSelection.mockReturnValue(
-    new Promise<EnvironmentId>((done) => {
-      resolve = done;
+    new Promise((done) => {
+      resolveChoice = done;
     }),
   );
   await using screen = await render(<Harness input={input} />);
@@ -477,7 +486,7 @@ it.each([
       environmentSelection: "auto",
       loadBalancedEnvironmentId: a,
     });
-    resources.refreshSelection.mockResolvedValue(a);
+    resources.refreshSelection.mockResolvedValue({ environmentId: a, eligibleCount: 1 });
     resources.refsEnvironment = a;
     resources.refs = [{ name: "main", current: true, isDefault: true, worktreePath: null }];
     const gate = Promise.withResolvers<void>();

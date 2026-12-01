@@ -78,6 +78,10 @@ import {
   finalizePromotedDraftThreadByRef,
   markPromotedDraftThreadByRef,
   restoreFailedDraftThread,
+  beginPreparingDraft,
+  clearPreparingDraft,
+  recordPlacement,
+  updatePreparingDraft,
   checkoutPullRequestUrlToLink,
   composerDraftHasUserContent,
   composerTargetKey,
@@ -112,7 +116,11 @@ import {
   composerDraftContentChanged,
   loadBalancingSendWarning,
   multipleModelSendBlock,
+  placementReason,
   referencedThreadContexts,
+  resolveTaskPlacement,
+  signalPromise,
+  startedOnToastTitle,
 } from "./composerSend.logic";
 import { useMultipleModelSend } from "./useMultipleModelSend";
 import type { SideChatMessage } from "./useSideChat";
@@ -267,6 +275,7 @@ interface ComposerSendInput {
   readonly refreshBeforeSend: DraftEnvironmentRouting["refreshBeforeSend"];
   readonly readPendingEnvironmentChange: DraftEnvironmentRouting["readPendingEnvironmentChange"];
   readonly classifyTaskPlacement: DraftEnvironmentRouting["classifyTaskPlacement"];
+  readonly readTaskPlacementTarget: DraftEnvironmentRouting["readTaskPlacementTarget"];
   readonly pendingApprovals: PendingThreadRequests["pendingApprovals"];
   readonly respondingRequestIds: PendingThreadRequests["respondingRequestIds"];
   readonly activePendingUserInput: PendingThreadRequests["activePendingUserInput"];
@@ -368,6 +377,7 @@ export function useComposerSend(input: ComposerSendInput) {
     refreshBeforeSend,
     readPendingEnvironmentChange,
     classifyTaskPlacement,
+    readTaskPlacementTarget,
     pendingApprovals,
     respondingRequestIds,
     activePendingUserInput,
@@ -456,6 +466,14 @@ export function useComposerSend(input: ComposerSendInput) {
       readonly prompt: string;
       readonly sendContext: ReturnType<NonNullable<ComposerHandleRef["current"]>["getSendContext"]>;
     },
+    /** An automatic send that already chose where to run; skips the placement question. */
+    prepared?: {
+      readonly cloud: {
+        readonly forced: boolean;
+        readonly pushBranch: boolean;
+        readonly reason: string | null;
+      } | null;
+    },
   ) => {
     e?.preventDefault();
     // What the user pressed send on; uploads below can take a while, and a redirect must not
@@ -482,6 +500,25 @@ export function useComposerSend(input: ComposerSendInput) {
       ? detachedOverride.sendContext
       : composerRef.current?.getSendContext();
     const isCurrentRouteThread = () => currentRouteThreadKeyRef.current === routeThreadKey;
+    const notifyStartedElsewhere = (placement: "machine" | "cloud", threadRef: ScopedThreadRef) => {
+      toastManager.add({
+        type: "success",
+        title: startedOnToastTitle(
+          placement,
+          readEnvironmentPresentation(environmentId)?.entry.target.label ?? null,
+        ),
+        timeout: 5_000,
+        actionProps: {
+          children: m(msg("Open", { $context: "verb, opens the background thread" })),
+          onClick: () => {
+            void navigate({
+              to: "/$environmentId/$threadId",
+              params: buildThreadRouteParams(threadRef),
+            });
+          },
+        },
+      });
+    };
     // `/side` beats an open question and a plan follow-up, which would send the text to main.
     const sideChatCommand =
       sendCtx && !directAnnotation && !queuedRunEdit.isEditing
@@ -627,11 +664,12 @@ export function useComposerSend(input: ComposerSendInput) {
       return;
     }
     const cloudText = promptAtSend.trim();
-    const pickedCloud = draftThread?.environmentSelection === "claude-cloud";
-    let autoCloud: { readonly pushBranch: boolean } | null = null;
-    if (isLocalDraftThread && draftId && !pickedCloud && cloudText.length > 0) {
+    const pickedCloud =
+      draftThread?.environmentSelection === "claude-cloud" || prepared?.cloud?.forced === true;
+    let autoCloud: { readonly pushBranch: boolean } | null =
+      prepared?.cloud && !prepared.cloud.forced ? { pushBranch: prepared.cloud.pushBranch } : null;
+    if (!prepared && isLocalDraftThread && draftId && !pickedCloud && cloudText.length > 0) {
       sendInFlightRef.current = true;
-      // Nothing starts until the answer is in; say so when it is not instant.
       const waitToast = setTimeout(() => {
         toastManager.add({
           id: "task-placement-pending",
@@ -673,6 +711,7 @@ export function useComposerSend(input: ComposerSendInput) {
       if (result._tag === "Failure" && autoCloud !== null) {
         if (isAtomCommandInterrupted(result)) return;
         const error = squashAtomCommandFailure(result);
+        updatePreparingDraft(draftId, { target: "machine", cloudFailed: true });
         toastManager.add(
           stackedThreadToast({
             type: "warning",
@@ -702,10 +741,20 @@ export function useComposerSend(input: ComposerSendInput) {
       if (result._tag === "Success") {
         promptRef.current = "";
         clearComposerDraftContent(composerDraftTarget);
-        void navigate({
-          to: "/$environmentId/$threadId",
-          params: buildThreadRouteParams(scopeThreadRef(environmentId, result.value.threadId)),
-        });
+        const cloudThreadRef = scopeThreadRef(environmentId, result.value.threadId);
+        const draftStore = useComposerDraftStore.getState();
+        // The draft route follows this redirect only while the user is still on it.
+        draftStore.markDraftThreadPromoting(draftId, cloudThreadRef);
+        draftStore.finalizePromotedDraftThread(draftId);
+        if (prepared) {
+          recordPlacement(cloudThreadRef, {
+            placement: "cloud",
+            environmentId,
+            reason: prepared.cloud?.reason ?? null,
+            cloudFailed: false,
+          });
+          if (!isCurrentRouteThread()) notifyStartedElsewhere("cloud", cloudThreadRef);
+        }
         return;
       }
     }
@@ -1855,6 +1904,9 @@ export function useComposerSend(input: ComposerSendInput) {
           releaseDraftAttachments(composerAttachmentsSnapshot);
         }
         acknowledgeActiveThreadWoke();
+        const preparingAtStart = draftId
+          ? useComposerDraftStore.getState().preparingDrafts[draftId]
+          : undefined;
         // A draft still on screen finalizes once its thread route takes over.
         if (sentDraftThreadRef) {
           if (backgroundDraftOpened || currentRouteThreadKeyRef.current !== routeThreadKey) {
@@ -1885,6 +1937,24 @@ export function useComposerSend(input: ComposerSendInput) {
           currentRouteThreadKeyRef.current === routeThreadKey
         ) {
           handleNewThreadInActiveProject();
+        }
+        if (preparingAtStart) {
+          const startedRef = scopeThreadRef(environmentId, threadIdForSend);
+          recordPlacement(startedRef, {
+            placement: "machine",
+            environmentId,
+            reason: placementReason({
+              target: "machine",
+              forced: false,
+              classified: null,
+              machineReason: preparingAtStart.machineReason,
+              cloudFailed: preparingAtStart.cloudFailed === true,
+            }),
+            cloudFailed: preparingAtStart.cloudFailed === true,
+          });
+          if (!backgroundThreadRef && !isCurrentRouteThread()) {
+            notifyStartedElsewhere("machine", startedRef);
+          }
         }
         void recordPromptSent(environmentId);
       }
@@ -2034,7 +2104,125 @@ export function useComposerSend(input: ComposerSendInput) {
     if (draftStatus === "edited") reportDraftChangedBeforeSend();
     return { result, draftReady: draftStatus === "ready", sameRoute };
   };
+  // An automatic send shows as a preparing draft and keeps running if the user leaves it.
+  // Resolves false when this send is not automatic, so the caller takes the plain path.
+  const automaticSendSignalRef = useRef<AbortSignal | null>(null);
+  const sendAutomatically = async (args: Parameters<typeof onSend>) => {
+    if (
+      args[3] ||
+      args[4] ||
+      !draftId ||
+      !isLocalDraftThread ||
+      !draftThread ||
+      draftThread.promotedTo ||
+      draftThread.environmentSelection === "claude-cloud" ||
+      sendInFlightRef.current ||
+      readPendingEnvironmentChange() !== null
+    ) {
+      return false;
+    }
+    // A remounted view has a fresh in-flight ref; the store still knows this draft is on its way.
+    if (useComposerDraftStore.getState().preparingDrafts[draftId]) return true;
+    const prompt = promptRef.current;
+    const capturedContext = composerRef.current?.getSendContext();
+    if (!capturedContext || prompt.trim().length === 0 || prompt.trimStart().startsWith("/")) {
+      return false;
+    }
+    const preparingDraftId = draftId;
+    const { signal, forceCloudSignal } = beginPreparingDraft(preparingDraftId, {
+      stage: "machine",
+      prompt,
+      target: null,
+      machineEnvironmentId: draftThread.environmentId,
+      machineReason: null,
+    });
+    const refresh = refreshBeforeSend({ detached: true, signal });
+    if (refresh === null && readTaskPlacementTarget() === null) {
+      clearPreparingDraft(preparingDraftId);
+      return false;
+    }
+    automaticSendSignalRef.current = signal;
+    sendInFlightRef.current = true;
+    // A cancelled send settling late must not release a newer send's lock.
+    const release = () => {
+      if (automaticSendSignalRef.current === signal) sendInFlightRef.current = false;
+    };
+    const stop = () => {
+      release();
+      if (!signal.aborted) clearPreparingDraft(preparingDraftId);
+    };
+    let machineReason: string | null = null;
+    if (refresh !== null) {
+      const refreshed = await refresh.catch(() => false as const);
+      if (signal.aborted) {
+        release();
+        return true;
+      }
+      if (!refreshed) {
+        stop();
+        return true;
+      }
+      machineReason = refreshed.reason;
+      updatePreparingDraft(preparingDraftId, {
+        machineEnvironmentId: refreshed.environmentId,
+        machineReason,
+      });
+    }
+    updatePreparingDraft(preparingDraftId, { stage: "deciding" });
+    const placementTarget = readTaskPlacementTarget();
+    const outcome =
+      forceCloudSignal.aborted || placementTarget === null
+        ? ({ kind: forceCloudSignal.aborted ? "forced" : "classified", classified: null } as const)
+        : await Promise.race([
+            classifyTaskPlacement(prompt.trim(), placementTarget).then(
+              (classified) => ({ kind: "classified", classified }) as const,
+            ),
+            signalPromise(forceCloudSignal).then(
+              () => ({ kind: "forced", classified: null }) as const,
+            ),
+            signalPromise(signal).then(() => ({ kind: "cancelled", classified: null }) as const),
+          ]);
+    if (signal.aborted || outcome.kind === "cancelled") {
+      release();
+      return true;
+    }
+    const decision = resolveTaskPlacement({
+      forcedToCloud: outcome.kind === "forced",
+      classified: outcome.classified,
+    });
+    updatePreparingDraft(preparingDraftId, { stage: "starting", target: decision.target });
+    release();
+    // After a retarget the on-screen composer carries the new machine's provider context.
+    const stayed = currentRouteThreadKeyRef.current === routeThreadKey;
+    const sendContext =
+      (stayed ? composerRef.current?.getSendContext() : undefined) ?? capturedContext;
+    await onSendLatest(
+      args[0],
+      args[1],
+      args[2],
+      undefined,
+      { prompt, sendContext },
+      {
+        cloud:
+          decision.target === "cloud"
+            ? {
+                forced: decision.forced,
+                pushBranch: decision.pushBranch,
+                reason: placementReason({
+                  target: "cloud",
+                  forced: decision.forced,
+                  classified: outcome.classified,
+                  machineReason,
+                  cloudFailed: false,
+                }),
+              }
+            : null,
+      },
+    ).finally(() => clearPreparingDraft(preparingDraftId));
+    return true;
+  };
   const sendWithEnvironmentRefresh = async (...args: Parameters<typeof onSend>) => {
+    if (await sendAutomatically(args)) return;
     const refresh =
       args[3] || sendInFlightRef.current || readPendingEnvironmentChange() !== null
         ? null

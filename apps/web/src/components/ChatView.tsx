@@ -294,6 +294,7 @@ import {
   useComposerDraftStore,
   DraftId,
 } from "../composerDraftStore";
+import { DraftPlacementCard } from "./chat/DraftPlacementCard";
 import { type TerminalContextDraft } from "../lib/terminalContext";
 import { collectInlineContextIds } from "../lib/composerContextReferences";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
@@ -1944,7 +1945,31 @@ export default function ChatView(props: ChatViewProps) {
     ...timelineEntriesInput,
     visibleTurnItems: serverTimelineRows,
   });
-  const draftTimelineEntries = optimisticUserMessages.map(
+  // A draft sent in Automatic shows its prompt as a message while the placement steps run.
+  const preparingDraft = useComposerDraftStore((store) =>
+    draftId ? store.preparingDrafts[draftId] : undefined,
+  );
+  const preparingPrompt = preparingDraft?.prompt ?? "";
+  const [preparingMessageSeed] = useState(() => ({
+    id: newMessageId(),
+    createdAt: new Date().toISOString(),
+  }));
+  const draftTimelineMessages =
+    preparingDraft && preparingPrompt.trim().length > 0 && optimisticUserMessages.length === 0
+      ? [
+          ...optimisticUserMessages,
+          {
+            id: preparingMessageSeed.id,
+            role: "user",
+            text: preparingPrompt,
+            runId: null,
+            streaming: false,
+            createdAt: preparingMessageSeed.createdAt,
+            updatedAt: preparingMessageSeed.createdAt,
+          } satisfies ChatMessage,
+        ]
+      : optimisticUserMessages;
+  const draftTimelineEntries = draftTimelineMessages.map(
     (message) =>
       ({
         id: message.id,
@@ -2217,6 +2242,7 @@ export default function ChatView(props: ChatViewProps) {
     taskRoutingOffered,
     taskRoutedToCloud,
     classifyTaskPlacement,
+    readTaskPlacementTarget,
     isEnvironmentChanging,
     readPendingEnvironmentChange,
     onEnvironmentChangeStable,
@@ -3511,6 +3537,7 @@ export default function ChatView(props: ChatViewProps) {
     refreshBeforeSend,
     readPendingEnvironmentChange,
     classifyTaskPlacement,
+    readTaskPlacementTarget,
     pendingApprovals,
     respondingRequestIds,
     activePendingUserInput,
@@ -3721,8 +3748,17 @@ export default function ChatView(props: ChatViewProps) {
       .join(" · ") || null;
   // The end of the timeline holds the thread's present and next turns: what it is doing now,
   // its lifecycle status, guest messages awaiting you, then your queued messages.
+  const placementRecord = useComposerDraftStore((store) =>
+    isServerThread && activeThreadKey
+      ? store.placementRecordsByThreadKey[activeThreadKey]
+      : undefined,
+  );
+  const placementHeaderNote = placementRecord ? (
+    <DraftPlacementCard mode="record" record={placementRecord} />
+  ) : null;
   const timelineFooter =
     pendingHandoff === null &&
+    preparingDraft === undefined &&
     !hasThreadNow &&
     threadStatusLine === null &&
     pendingGuestMessageCount === 0 &&
@@ -3738,6 +3774,11 @@ export default function ChatView(props: ChatViewProps) {
             />
           </div>
         )}
+        {preparingDraft && draftId ? (
+          <div className="chat-content-lane">
+            <DraftPlacementCard mode="preparing" draftId={draftId} preparing={preparingDraft} />
+          </div>
+        ) : null}
         <ThreadNow
           key={routeThreadKey}
           attention={attentionNow}
@@ -4146,6 +4187,7 @@ export default function ChatView(props: ChatViewProps) {
                   {...(onOpenWorktreeSetupTerminal ? { onOpenWorktreeSetupTerminal } : {})}
                   isPreparingWorktree={isPreparingWorktree}
                   footer={timelineFooter}
+                  headerNote={placementHeaderNote}
                   listRef={legendListRef}
                   runs={serverProjection?.runs ?? []}
                   latestRun={activeActivityRun}
@@ -4221,12 +4263,14 @@ export default function ChatView(props: ChatViewProps) {
                 setComposerOverlayElement(overlay);
                 attachFollowComposerOverlay(overlay);
               }}
-              inert={isRevertingCheckpoint}
+              inert={isRevertingCheckpoint || preparingDraft !== undefined}
               data-chat-composer-overlay="true"
               className={
-                isDraftHeroState
-                  ? "pointer-events-none absolute inset-0 z-20 flex flex-col before:basis-[max(0px,calc(50%-5rem))] *:shrink-0 [@media(max-height:34rem)]:before:basis-[max(0px,calc(100%-12rem))]"
-                  : "pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-1.5 sm:pt-2"
+                preparingDraft !== undefined
+                  ? "invisible pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-1.5 sm:pt-2"
+                  : isDraftHeroState
+                    ? "pointer-events-none absolute inset-0 z-20 flex flex-col before:basis-[max(0px,calc(50%-5rem))] *:shrink-0 [@media(max-height:34rem)]:before:basis-[max(0px,calc(100%-12rem))]"
+                    : "pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-1.5 sm:pt-2"
               }
             >
               <div ref={draftHeroTransitionGroupRef} className="chat-composer-lane w-full">
