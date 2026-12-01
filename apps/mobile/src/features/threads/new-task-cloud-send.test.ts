@@ -1,3 +1,4 @@
+import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
 import { ThreadId } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
@@ -7,16 +8,15 @@ import { sendNewTaskToClaudeCloud } from "./new-task-cloud-send";
 
 const cloudThreadId = ThreadId.make("claude-cloud:session-1");
 
+type Placement = {
+  readonly placement: "cloud" | "local";
+  readonly reason: string;
+  readonly pushRequired: boolean;
+};
+
 function setup(options: {
-  readonly placement?: AsyncResult.AsyncResult<
-    {
-      readonly placement: "cloud" | "local";
-      readonly reason: string;
-      readonly pushRequired: boolean;
-    },
-    unknown
-  >;
-  readonly started?: AsyncResult.AsyncResult<{ readonly threadId: ThreadId }, unknown>;
+  readonly placement?: AtomCommandResult<Placement, unknown>;
+  readonly started?: AtomCommandResult<{ readonly threadId: ThreadId }, unknown>;
 }) {
   const suggestPlacement = vi.fn(
     async () =>
@@ -66,10 +66,11 @@ describe("sendNewTaskToClaudeCloud", () => {
   });
 
   it("runs an automatic task on the machine when the placement is local or fails", async () => {
-    for (const placement of [
-      AsyncResult.success({ placement: "local" as const, reason: "", pushRequired: false }),
+    const placements: Array<AtomCommandResult<Placement, unknown>> = [
+      AsyncResult.success({ placement: "local", reason: "", pushRequired: false }),
       AsyncResult.failure(Cause.fail(new Error("timeout"))),
-    ]) {
+    ];
+    for (const placement of placements) {
       const calls = setup({ placement });
       await expect(
         sendNewTaskToClaudeCloud({ destination: { kind: "suggest-placement" }, ...calls }),

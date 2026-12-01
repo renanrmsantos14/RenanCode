@@ -14,6 +14,7 @@ import type {
   ProviderOptionSelection,
   RuntimeMode,
   ServerProvider,
+  ThreadContextRecord,
 } from "@t3tools/contracts";
 import {
   CommandId,
@@ -979,9 +980,11 @@ export function NewTaskFlowProvider(
     connectedEnvironments,
     storedSelection: flowState.environmentSelection,
     storedLoadBalancedEnvironmentId: flowState.loadBalancedEnvironmentId,
-    referencedContextEnvironmentIds: (selectedProjectDraft.context?.records ?? []).map(
-      (record) => record.environmentId,
-    ),
+    referencedContextEnvironmentIds: (selectedProjectDraft.context?.records ?? [])
+      .filter(
+        (record): record is ThreadContextRecord => record.kind === "thread" && "threadId" in record,
+      )
+      .map((record) => record.environmentId),
     activeProviderInstanceId: selectedModel?.instanceId ?? null,
     selectedDriver: selectedProviderStatus?.driver ?? null,
     selectEnvironment,
