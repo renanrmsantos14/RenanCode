@@ -17,7 +17,10 @@ type CandidateProvider = Pick<
 
 /** Machines that can run a new task on the selected provider, before resource scoring. */
 export function loadBalancingCandidateEnvironments<Id extends string>(input: {
-  readonly candidates: ReadonlyArray<{ readonly environmentId: Id; readonly projectId: ProjectId }>;
+  readonly candidates: ReadonlyArray<{
+    readonly environmentId: Id;
+    readonly projectId: ProjectId | null;
+  }>;
   readonly environmentState: (environmentId: Id) =>
     | {
         readonly connected: boolean;
