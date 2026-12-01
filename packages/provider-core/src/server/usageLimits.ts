@@ -218,7 +218,7 @@ function resetCreditsEqual(
 }
 
 /** What a provider reports when its limits need the user's usage access first. */
-export const needsUsageAccessLimits: Effect.Effect<ServerProviderUsageLimits> = Effect.map(
+const needsUsageAccessLimits: Effect.Effect<ServerProviderUsageLimits> = Effect.map(
   DateTime.now,
   (now) => ({ checkedAt: DateTime.formatIso(now), windows: [], needsUsageAccess: true }),
 );
