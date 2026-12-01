@@ -1,20 +1,3 @@
-    settle: acrossCloudCopies(
-      optimistic.wrap(
-        triage.queueWhenOffline(commands.settle, () => ({ type: "settle" as const })),
-        (thread, _input, now, accepted) => applySettle(thread, now, accepted),
-      ),
-    ),
-    unsettle: acrossCloudCopies(unsettle),
-    snooze: acrossCloudCopies(
-      optimistic.wrap(
-        triage.queueWhenOffline(commands.snooze, (input) => ({
-          type: "snooze" as const,
-          snoozedUntil: input.snoozedUntil,
-        })),
-        (thread, input, now, accepted) => applySnooze(thread, input.snoozedUntil, now, accepted),
-      ),
-    ),
-    unsnooze: acrossCloudCopies(unsnooze),
 import { CommandId, type ModelSelection, type ThreadId } from "@t3tools/contracts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
