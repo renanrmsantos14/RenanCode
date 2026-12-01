@@ -787,6 +787,7 @@ export function NewTaskDraftScreen(props: {
     const messageId = MessageId.make(creationMetadata.messageId);
     const worktreeBaseBranch =
       workspaceMode === "worktree" && !workspaceSelection.worktreePath ? selectedBranchName : null;
+    const remoteBaseBranch = flow.startFromOrigin ? worktreeBaseBranch : null;
     flow.setSubmitting(true);
     const cloudOutcome = await sendNewTaskToClaudeCloud({
       destination: initialMessageText.length > 0 ? destination : { kind: "machine" },
@@ -798,6 +799,7 @@ export function NewTaskDraftScreen(props: {
               projectId: selectedProject.id,
               text: initialMessageText,
               ...(worktreeBaseBranch ? { worktreeBaseBranch } : {}),
+              ...(remoteBaseBranch ? { remoteBaseBranch } : {}),
             },
           },
           { signal: AbortSignal.timeout(PLACEMENT_TIMEOUT_MS) },
@@ -814,6 +816,7 @@ export function NewTaskDraftScreen(props: {
               ? { model: modelSelection.model, providerInstanceId: modelSelection.instanceId }
               : {}),
             ...(pushBranch ? { pushBranch: true } : {}),
+            ...(remoteBaseBranch ? { remoteBaseBranch } : {}),
           },
         }),
       onStarted: (threadId) => {

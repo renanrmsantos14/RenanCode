@@ -1416,6 +1416,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const activePendingUserInput = pendingUserInputs[0] ?? null;
   const isChoiceOnlyPendingQuestion =
     activePendingProgress?.activeQuestion?.allowCustomAnswer === false;
+  const sidePanelQuestionIsChoiceOnly =
+    questionInSidePanel && incomingPendingProgress?.activeQuestion?.allowCustomAnswer === false;
   const showComposerTopDrawer = pendingUserInputs.length > 0 || questionInSidePanel;
   const showCollapsedMobilePromptRow = isComposerCollapsedMobile;
   const showComposerAttachAction =
@@ -2765,6 +2767,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     composerContextRecords.size === 0 &&
     !isComposerApprovalState &&
     !activePendingProgress &&
+    !questionInSidePanel &&
     !projectSelectionRequired &&
     !showProviderUnavailable
       ? promptSuggestion
@@ -4067,8 +4070,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                           className="-top-0.5 -right-0.5"
                         />
                       </span>
-                      <span className="min-w-0 truncate font-medium text-foreground">
-                        {gt("Question waiting in the side panel")}
+                      <span className="min-w-0 truncate">
+                        <span className="font-medium text-foreground">
+                          {gt("Question in the side panel")}
+                        </span>
+                        <span className="text-muted-foreground">
+                          {" · "}
+                          {sidePanelQuestionIsChoiceOnly
+                            ? gt("choose an option there")
+                            : gt("what you send here answers it")}
+                        </span>
                       </span>
                     </ComposerBanner.Content>
                     <ComposerBanner.Actions>
@@ -4331,11 +4342,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                               : gt(
                                   "Type your own answer, or leave this blank to use the selected option",
                                 )
-                          : projectSelectionRequired
-                            ? gt("Choose a project above to start a thread")
-                            : showProviderUnavailable
-                              ? gt("Enable a provider in Settings to send a message")
-                              : (offeredPromptSuggestion ?? m(DEFAULT_COMPOSER_PLACEHOLDER))
+                          : questionInSidePanel
+                            ? sidePanelQuestionIsChoiceOnly
+                              ? gt("Choose an option in the side panel")
+                              : gt("Answer the question in the side panel")
+                            : projectSelectionRequired
+                              ? gt("Choose a project above to start a thread")
+                              : showProviderUnavailable
+                                ? gt("Enable a provider in Settings to send a message")
+                                : (offeredPromptSuggestion ?? m(DEFAULT_COMPOSER_PLACEHOLDER))
                     }
                     placeholderSuffix={
                       offeredPromptSuggestion !== null ? (
@@ -4505,6 +4520,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     canResume={showResumeAction}
                     preserveComposerFocusOnPointerDown={isMobileViewport}
                     isEditingQueuedMessage={isEditingQueuedMessage}
+                    answersSidePanelQuestion={questionInSidePanel}
                     onSubmitMessage={handleSubmitMessageStable}
                     onResume={onResume}
                     onPreviousPendingQuestion={onPreviousActivePendingUserInputQuestion}

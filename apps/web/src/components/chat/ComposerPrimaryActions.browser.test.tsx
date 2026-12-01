@@ -195,6 +195,15 @@ it("swaps the collapsed composer's send button for Stop while a turn can be stop
   await expect.element(screen.getByRole("button", { name: "Send message" })).toBeVisible();
 });
 
+it("labels the send button as an answer while a side-panel question is open", async () => {
+  const props = { ...setup(), hasSendableContent: true };
+  await using screen = await render(<ComposerPrimaryActions {...props} />);
+  await expect.element(screen.getByRole("button", { name: "Steer message" })).toBeVisible();
+
+  await screen.rerender(<ComposerPrimaryActions {...props} answersSidePanelQuestion />);
+  await expect.element(screen.getByRole("button", { name: "Answer question" })).toBeVisible();
+});
+
 it("previews Steer only for the modifier that sends the alternate action on macOS", async () => {
   using _platform = (() => {
     const spy = vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");

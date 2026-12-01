@@ -18,6 +18,7 @@ interface TaskCloudPlacementInput {
   readonly projectId: ProjectId | null;
   readonly draftId: DraftId | null;
   readonly worktreeBaseBranch: string | null;
+  readonly remoteBaseBranch: string | null;
 }
 
 /** What a placement answer is for; a send captures it so the answer does not follow the screen. */
@@ -26,23 +27,24 @@ export interface TaskPlacementTarget {
   readonly projectId: ProjectId;
   readonly draftId: DraftId | null;
   readonly worktreeBaseBranch: string | null;
+  readonly remoteBaseBranch: string | null;
 }
 
 const placementScope = (target: TaskPlacementTarget) =>
-  `${target.environmentId}:${target.projectId}:${target.draftId ?? ""}:${target.worktreeBaseBranch ?? ""}`;
+  `${target.environmentId}:${target.projectId}:${target.draftId ?? ""}:${target.worktreeBaseBranch ?? ""}:${target.remoteBaseBranch ?? ""}`;
 
 type PlacementRequest = Promise<ClaudeCloudPlacementResult | null>;
 
 /** Asks the draft's machine whether the typed task can run in a Claude cloud session. */
 export function useTaskCloudPlacement(input: TaskCloudPlacementInput) {
-  const { active, environmentId, projectId, draftId, worktreeBaseBranch } = input;
+  const { active, environmentId, projectId, draftId, worktreeBaseBranch, remoteBaseBranch } = input;
   const suggest = useAtomCommand(claudeCloudEnvironment.suggestPlacement, {
     reportFailure: false,
   });
-  const scope = `${environmentId ?? ""}:${projectId ?? ""}:${draftId ?? ""}:${worktreeBaseBranch ?? ""}`;
+  const scope = `${environmentId ?? ""}:${projectId ?? ""}:${draftId ?? ""}:${worktreeBaseBranch ?? ""}:${remoteBaseBranch ?? ""}`;
   const currentTarget: TaskPlacementTarget | null =
     active && environmentId !== null && projectId !== null
-      ? { environmentId, projectId, draftId, worktreeBaseBranch }
+      ? { environmentId, projectId, draftId, worktreeBaseBranch, remoteBaseBranch }
       : null;
   const [placement, setPlacement] = useState<{
     readonly scope: string;
@@ -76,6 +78,7 @@ export function useTaskCloudPlacement(input: TaskCloudPlacementInput) {
           projectId: target.projectId,
           text,
           ...(target.worktreeBaseBranch ? { worktreeBaseBranch: target.worktreeBaseBranch } : {}),
+          ...(target.remoteBaseBranch ? { remoteBaseBranch: target.remoteBaseBranch } : {}),
         },
       }).then((result) => {
         if (result._tag === "Failure") return null;

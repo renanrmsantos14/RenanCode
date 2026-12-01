@@ -13,7 +13,9 @@ import {
   cloudToolItemSequence,
   isMirroredCloudSession,
   localOnlyReason,
+  placementPushRequired,
   projectForRepository,
+  remoteBaseBranchName,
   shouldStreamCloudSession,
   type CloudSession,
 } from "./ClaudeCloudSessions.ts";
@@ -84,6 +86,35 @@ describe("Claude cloud session mirroring", () => {
     expect(localOnlyReason({ ...status, refName: null })).not.toBeNull();
     expect(localOnlyReason({ ...status, isDefaultRef: true })).toBeNull();
     expect(localOnlyReason({ ...status, isDefaultRef: true, aheadCount: 1 })).not.toBeNull();
+  });
+
+  it("ignores a dirty or unpublished project root when the new worktree starts from GitHub", () => {
+    const root = {
+      refName: "wip/local",
+      isDefaultRef: false,
+      hasWorkingTreeChanges: true,
+      hasUpstream: false,
+      aheadCount: 0,
+    };
+    expect(localOnlyReason(root, "main", "main")).toBeNull();
+    expect(placementPushRequired(root, "main")).toBe(false);
+    expect(localOnlyReason({ ...root, refName: null }, "main", "origin/main")).toBeNull();
+    const defaultAhead = { ...root, refName: "main", isDefaultRef: true, aheadCount: 3 };
+    expect(localOnlyReason(defaultAhead, "main", "main")).toBeNull();
+    expect(placementPushRequired(defaultAhead, "main")).toBe(false);
+    // Without a remote base the root still decides, as before.
+    expect(localOnlyReason(root, "main")).not.toBeNull();
+    expect(localOnlyReason(root, "main", "HEAD")).not.toBeNull();
+    expect(placementPushRequired(root)).toBe(true);
+    expect(placementPushRequired({ ...root, hasUpstream: true })).toBe(false);
+  });
+
+  it("clones a remote worktree base by its GitHub name, not the project root's branch", () => {
+    expect(remoteBaseBranchName("main")).toBe("main");
+    expect(remoteBaseBranchName("origin/feature/x")).toBe("feature/x");
+    expect(remoteBaseBranchName("refs/heads/main")).toBe("main");
+    expect(remoteBaseBranchName("HEAD")).toBeNull();
+    expect(remoteBaseBranchName(undefined)).toBeNull();
   });
 
   it("skips Remote Control bridges but keeps archived sessions so the archive syncs", () => {

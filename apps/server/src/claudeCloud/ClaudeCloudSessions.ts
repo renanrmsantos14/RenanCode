@@ -54,9 +54,12 @@ import {
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectService from "../project/ProjectService.ts";
+import { resolveTarget } from "../pullRequest/pullRequestTarget.ts";
 import { resolveClaudeHomePath } from "../provider/Drivers/ClaudeHome.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as SourceControlProviderRegistry from "../sourceControl/SourceControlProviderRegistry.ts";
+import { threadPullRequestsOf } from "../sourceControl/threadPullRequests.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsStatusBroadcaster from "../vcs/VcsStatusBroadcaster.ts";
@@ -230,11 +233,25 @@ export function branchNeedsPush(status: PlacementStatus): boolean {
   return !status.hasUpstream || status.aheadCount > 0;
 }
 
+/** Starting in the cloud pushes the root's branch first; a remote base pushes nothing. */
+export function placementPushRequired(status: PlacementStatus, remoteBaseBranch?: string): boolean {
+  return remoteBaseBranchName(remoteBaseBranch) === null && branchNeedsPush(status);
+}
+
+/** The GitHub branch behind a remote worktree base; null when the task uses the project root's branch. */
+export function remoteBaseBranchName(baseBranch: string | undefined): string | null {
+  const name = baseBranch?.replace(/^refs\/heads\//, "").replace(/^origin\//, "");
+  return name === undefined || name === "" || name === "HEAD" ? null : name;
+}
+
 /** Checks that need no model. A reason keeps the task on this machine; null asks the classifier. */
 export function localOnlyReason(
   status: PlacementStatus,
   worktreeBaseBranch?: string,
+  remoteBaseBranch?: string,
 ): string | null {
+  // The cloud clones the remote base from GitHub, so the root's branch and files are not involved.
+  if (remoteBaseBranchName(remoteBaseBranch) !== null) return null;
   if (status.refName === null) return "No branch is checked out";
   // The cloud clones the root's branch, so a worktree based elsewhere is not what it would run.
   if (status.hasWorkingTreeChanges && worktreeBaseBranch !== status.refName) {
@@ -590,6 +607,7 @@ const make = Effect.gen(function* () {
   const orchestrator = yield* Orchestrator.OrchestratorV2;
   const eventSink = yield* EventSink.EventSinkV2;
   const path = yield* Path.Path;
+  const sourceControlProviders = yield* SourceControlProviderRegistry.SourceControlProviderRegistry;
   const { eventNames, fileBytes, getJson, post, postJson, toCloudError } =
     yield* makeClaudeCloudHttp;
 
@@ -599,6 +617,8 @@ const make = Effect.gen(function* () {
   // last_event_at itself lags while a turn runs, so it only vouches for idle sessions.
   const syncedEventAt = new Map<string, string>();
   const projectBySession = new Map<string, ProjectId>();
+  // The last event each idle session was checked for a pull request at, so a quiet poll skips it.
+  const pullRequestCheckedAt = new Map<string, string>();
 
   // Each enabled Claude provider instance is its own claude.ai login (its own home directory).
   const listAccounts = Effect.gen(function* () {
@@ -668,6 +688,47 @@ const make = Effect.gen(function* () {
     } while (cursor);
     return events.reverse();
   });
+
+  // The cloud agent opens its PR without T3's tools, so the thread links its branch's PR itself.
+  const linkSessionPullRequest = Effect.fn("ClaudeCloudSessions.linkSessionPullRequest")(
+    function* (session: CloudSession, projectId: ProjectId, branch: string) {
+      const eventAt = session.last_event_at ?? session.created_at;
+      if (pullRequestCheckedAt.get(session.id) === eventAt) return;
+      pullRequestCheckedAt.set(session.id, eventAt);
+      const threadId = cloudThreadId(session.id);
+      const { thread } = yield* orchestrator.getThreadRecords(threadId, []);
+      // Any link, even a dismissed one, means the user or agent already chose what to show.
+      if (threadPullRequestsOf(thread).length > 0) return;
+      const found = yield* findGitHubProject(projectId);
+      if (found === null) return;
+      const cwd = found.project.workspaceRoot;
+      const provider = yield* sourceControlProviders.resolve({ cwd });
+      const open = yield* provider.listChangeRequests({ cwd, headSelector: branch, state: "open" });
+      const pr = open.find((candidate) => candidate.headRefName === branch);
+      if (pr === undefined) return;
+      const target = yield* resolveTarget({ url: pr.url }, undefined);
+      yield* orchestrator.dispatch({
+        type: "thread.pull-request.link",
+        // One id per PR: the receipt keeps a later unlink from being undone by the next poll.
+        commandId: CommandId.make(`server:claude-cloud-pr:${session.id}:${target.number}`),
+        threadId,
+        host: target.host,
+        repository: target.repository,
+        number: target.number,
+        url: target.url,
+        source: "agent",
+      });
+    },
+    (effect, session) =>
+      effect.pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("Claude cloud session PR lookup failed", {
+            sessionId: session.id,
+            cause: Cause.pretty(cause),
+          }),
+        ),
+      ),
+  );
 
   const syncSession = Effect.fn("ClaudeCloudSessions.syncSession")(function* (
     account: CloudAccount,
@@ -800,6 +861,9 @@ const make = Effect.gen(function* () {
     ) {
       syncedSequence.set(session.id, lastSequence);
       syncedEventAt.set(session.id, session.last_event_at ?? session.created_at);
+      if (!sessionRunning && branch !== null) {
+        yield* linkSessionPullRequest(session, projectId, branch);
+      }
       return;
     }
     const ordinalBase = Option.isSome(existing) ? existing.value.turnItems.length : 0;
@@ -891,6 +955,9 @@ const make = Effect.gen(function* () {
     });
     syncedSequence.set(session.id, lastSequence);
     syncedEventAt.set(session.id, session.last_event_at ?? session.created_at);
+    if (!sessionRunning && branch !== null) {
+      yield* linkSessionPullRequest(session, projectId, branch);
+    }
   });
 
   // Archived on claude.ai: archive the T3 thread too. The archive effect then gets a 409, a no-op.
@@ -1114,7 +1181,7 @@ const make = Effect.gen(function* () {
       const found = yield* findGitHubProject(input.projectId);
       if (found === null) return local("The project has no GitHub remote");
       const status = yield* vcsStatus.getStatus({ cwd: found.project.workspaceRoot });
-      const reason = localOnlyReason(status, input.worktreeBaseBranch);
+      const reason = localOnlyReason(status, input.worktreeBaseBranch, input.remoteBaseBranch);
       if (reason !== null) return local(reason);
       const generated = yield* textGeneration
         .generateTaskPlacement({
@@ -1131,7 +1198,8 @@ const make = Effect.gen(function* () {
           (generated.placement === "cloud"
             ? "The task does not need this machine"
             : "The task needs this machine"),
-        pushRequired: generated.placement === "cloud" && branchNeedsPush(status),
+        pushRequired:
+          generated.placement === "cloud" && placementPushRequired(status, input.remoteBaseBranch),
       } satisfies ClaudeCloudPlacementResult;
     }).pipe(
       Effect.catchCause((cause) =>
@@ -1155,14 +1223,18 @@ const make = Effect.gen(function* () {
       return yield* startError("not-github", "Cloud sessions need a project with a GitHub remote.");
     }
     const { project, repository } = found;
-    const status = yield* vcsStatus
-      .getStatus({ cwd: project.workspaceRoot })
-      .pipe(Effect.mapError((cause) => startError("unavailable", cause.message)));
-    const branch = status.refName;
+    const remoteBase = remoteBaseBranchName(input.remoteBaseBranch);
+    const status =
+      remoteBase === null
+        ? yield* vcsStatus
+            .getStatus({ cwd: project.workspaceRoot })
+            .pipe(Effect.mapError((cause) => startError("unavailable", cause.message)))
+        : null;
+    const branch = remoteBase ?? status?.refName ?? null;
     if (branch === null) {
       return yield* startError("branch-not-pushed", "Check out a branch first.");
     }
-    if (branchNeedsPush(status)) {
+    if (status !== null && branchNeedsPush(status)) {
       if (input.pushBranch !== true || status.isDefaultRef) {
         return yield* startError(
           "branch-not-pushed",
