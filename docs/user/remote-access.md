@@ -47,7 +47,7 @@ Join both devices to a tailnet with [MagicDNS and HTTPS certificates](https://ta
 
 ### Balance new threads across machines
 
-On web and desktop with 2+ connected machines, enable **Settings → Environments → Load balancing** (per client) to auto-select a host for new threads in shared projects. Set each machine to **Prefer**, **Normal**, **Less often**, or **Manual only**.
+With 2+ connected machines, enable **Settings → Environments → Load balancing** on web and desktop, or **Settings → Labs → Load balancing** on mobile (per client), to auto-select a host for new threads in shared projects. Set each machine to **Prefer**, **Normal**, **Less often**, or **Manual only**.
 
 ## Desktop-managed SSH
 
