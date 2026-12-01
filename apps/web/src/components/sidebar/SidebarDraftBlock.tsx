@@ -211,50 +211,54 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
           style={{ "--sidebar-card-height": props.cardHeight } as CSSProperties}
         >
           <div className="flex h-5 min-w-0 items-center gap-1.5">
-            <SquarePenIcon aria-hidden className={draftPenClassName} />
-            {props.project ? (
-              <ProjectFavicon project={props.project} className="size-4 shrink-0" />
-            ) : null}
-            <span className="min-w-0 flex-1 truncate text-xs font-medium text-secondary-label">
-              {props.projectDisplayName}
-            </span>
+            {preparingLabel === null ? (
+              <>
+                <SquarePenIcon aria-hidden className={draftPenClassName} />
+                {props.project ? (
+                  <ProjectFavicon project={props.project} className="size-4 shrink-0" />
+                ) : null}
+                <span className="min-w-0 flex-1 truncate text-xs font-medium text-secondary-label">
+                  {props.projectDisplayName}
+                </span>
+              </>
+            ) : (
+              <span
+                role="status"
+                className="flex min-w-0 flex-1 items-center gap-1.5 text-xs font-medium text-foreground/80"
+              >
+                <Spinner size="sm" aria-hidden="true" />
+                <span className="truncate">{preparingLabel}</span>
+              </span>
+            )}
             <span
               className={cn(
                 "ml-auto flex h-5 min-w-5 shrink-0 items-center justify-end",
                 props.jumpLabel && JUMP_HINT_SLOT_CLASS_NAME,
               )}
             >
-              <SharedTooltipTrigger
-                render={
-                  <button
-                    type="button"
-                    aria-label={gt("Discard draft")}
-                    onClick={handleDiscard}
-                    className="pointer-events-none inline-flex cursor-pointer items-center rounded-md bg-transparent px-1 text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover/sidebar-row:pointer-events-auto group-hover/sidebar-row:opacity-100"
-                  >
-                    <XIcon className="size-3" />
-                  </button>
-                }
-                label={
-                  <>
-                    <T>Discard draft</T>
-                  </>
-                }
-              />
+              {preparingLabel === null ? (
+                <SharedTooltipTrigger
+                  render={
+                    <button
+                      type="button"
+                      aria-label={gt("Discard draft")}
+                      onClick={handleDiscard}
+                      className="pointer-events-none inline-flex cursor-pointer items-center rounded-md bg-transparent px-1 text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover/sidebar-row:pointer-events-auto group-hover/sidebar-row:opacity-100"
+                    >
+                      <XIcon className="size-3" />
+                    </button>
+                  }
+                  label={
+                    <>
+                      <T>Discard draft</T>
+                    </>
+                  }
+                />
+              ) : null}
               {props.jumpLabel ? <JumpHintBadge label={props.jumpLabel} /> : null}
             </span>
           </div>
-          {preparingLabel === null ? (
-            <div className="mt-0.5 truncate text-sm font-medium text-foreground/90">{preview}</div>
-          ) : (
-            <div
-              role="status"
-              className="mt-0.5 flex items-center gap-1.5 text-sm font-medium text-foreground/90"
-            >
-              <Spinner size="sm" aria-hidden="true" />
-              <span className="truncate">{`${preparingLabel} · ${preview}`}</span>
-            </div>
-          )}
+          <div className="mt-0.5 truncate text-sm font-medium text-foreground/90">{preview}</div>
         </div>
       </div>
     </li>
