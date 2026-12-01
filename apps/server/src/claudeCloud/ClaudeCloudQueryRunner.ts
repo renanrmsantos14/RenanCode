@@ -176,6 +176,30 @@ export function withSentFileImages(
   } as SDKMessage;
 }
 
+// One failed download drops every preview (the tool result still names the files): the
+// timeline pairs each image with its path by position.
+export const downloadSentFiles = <E, R>(
+  fileBytes: (account: ClaudeAccountRef, fileUuid: string) => Effect.Effect<ArrayBuffer, E, R>,
+  account: ClaudeAccountRef,
+  frame: SDKMessage,
+) =>
+  Effect.forEach(
+    sentFileImages(frame),
+    (image) =>
+      fileBytes(account, image.fileUuid).pipe(
+        Effect.filterOrFail((bytes) => bytes.byteLength <= PROVIDER_SEND_TURN_MAX_IMAGE_BYTES),
+        Effect.map((bytes) => ({ ...image, base64: Buffer.from(bytes).toString("base64") })),
+      ),
+    { concurrency: 4 },
+  ).pipe(
+    Effect.map((images) => withSentFileImages(frame, images)),
+    Effect.catch((cause) =>
+      Effect.logWarning("Could not download a Claude cloud sent file", { cause }).pipe(
+        Effect.as(frame),
+      ),
+    ),
+  );
+
 /**
  * Runs Claude cloud threads through the regular Claude adapter: the cloud session stands in
  * for the local SDK process, so runs, tool items, approvals and Stop work as they do locally.
@@ -232,25 +256,8 @@ export const makeClaudeCloudQueryRunner = Effect.fn("makeClaudeCloudQueryRunner"
     return events.reverse();
   });
 
-  // One failed download drops every preview (the tool result still names the files): the
-  // timeline pairs each image with its path by position.
   const withDownloadedSentFiles = (frame: SDKMessage) =>
-    Effect.forEach(
-      sentFileImages(frame),
-      (image) =>
-        http.fileBytes(account, image.fileUuid).pipe(
-          Effect.filterOrFail((bytes) => bytes.byteLength <= PROVIDER_SEND_TURN_MAX_IMAGE_BYTES),
-          Effect.map((bytes) => ({ ...image, base64: Buffer.from(bytes).toString("base64") })),
-        ),
-      { concurrency: 4 },
-    ).pipe(
-      Effect.map((images) => withSentFileImages(frame, images)),
-      Effect.catch((cause) =>
-        Effect.logWarning("Could not download a Claude cloud sent file", { cause }).pipe(
-          Effect.as(frame),
-        ),
-      ),
-    );
+    downloadSentFiles(http.fileBytes, account, frame);
 
   const postEvent = (sessionId: string, payload: unknown, operation: string) =>
     http.post(

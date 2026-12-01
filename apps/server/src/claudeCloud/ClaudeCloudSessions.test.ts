@@ -175,6 +175,13 @@ describe("Claude cloud session mirroring", () => {
       event(3, { type: "user", message: { content: [{ type: "tool_result", content: "ok" }] } }),
       event(4, { type: "assistant", parent_tool_use_id: "t1", message: { content: "sub" } }),
       event(5, { type: "system", subtype: "init" }),
+      event(6, {
+        type: "user",
+        isSynthetic: true,
+        message: {
+          content: [{ type: "text", text: "[Image: original 1082x2202, displayed at 983x2000.]" }],
+        },
+      }),
     ]);
     expect(
       messages.map(({ sequence, uuid, role, text }) => ({ sequence, uuid, role, text })),
