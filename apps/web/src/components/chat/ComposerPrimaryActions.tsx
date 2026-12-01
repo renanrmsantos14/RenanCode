@@ -385,8 +385,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   }
 
   const showResume = canResume && !hasSendableContent && !isEditingQueuedMessage;
-  const answersQuestion =
-    answersSidePanelQuestion && hasSendableContent && !isEditingQueuedMessage;
+  const answersQuestion = answersSidePanelQuestion && hasSendableContent && !isEditingQueuedMessage;
 
   const compactTokens =
     compactBeforeSendTokens !== null && !showResume && !isEditingQueuedMessage && !answersQuestion
@@ -401,12 +400,12 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
       : answersQuestion
         ? gt("Answer question")
         : compactsBeforeSend
-        ? gt("Compact and send")
-        : isQueuing
-          ? gt("Queue message")
-          : isRunning
-            ? gt("Steer message")
-            : gt("Submit message");
+          ? gt("Compact and send")
+          : isQueuing
+            ? gt("Queue message")
+            : isRunning
+              ? gt("Steer message")
+              : gt("Submit message");
   const submitStatus = isEnvironmentUnavailable
     ? gt("Environment disconnected")
     : isSendHeld
