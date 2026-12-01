@@ -8,11 +8,11 @@ description: Grava vídeo e prints de um fluxo do app web do RenanCode numa sess
 O ambiente já vem pronto pelo hook `SessionStart` (`scripts/cloud-setup.sh`: Node do `engines`, pnpm e dependências). Se `/tmp/cloud-setup.log` não terminar em `[cloud-setup] Pronto`, rode `bash scripts/cloud-setup.sh` e confira a saída antes de seguir.
 
 ## 1. Navegadores (uma vez por sessão, ~1 min)
-Pasta própria, para não mexer nos navegadores da imagem que o `print-nuvem` usa:
+Pasta própria, para não mexer nos navegadores da imagem que o `print-nuvem` usa. Instale pelo `playwright-core` de `scripts/`, que é a versão usada pelos Scenarios (o `playwright` da raiz é outra versão e baixa o navegador errado):
 
 ```sh
 export PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/pw-scenarios
-pnpm exec playwright install chromium-headless-shell ffmpeg
+pnpm --dir scripts exec playwright-core install chromium-headless-shell ffmpeg
 ```
 
 Mantenha o `PLAYWRIGHT_BROWSERS_PATH` exportado nos comandos seguintes.
