@@ -1,8 +1,20 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { classifyToolActivity, dynamicToolSurface, mergeToolActivityData } from "./toolActivity.ts";
+import {
+  classifyToolActivity,
+  dynamicToolSurface,
+  dynamicToolTitle,
+  mergeToolActivityData,
+} from "./toolActivity.ts";
 
 describe("toolActivity", () => {
+  it("titles a sent file with its caption", () => {
+    expect(
+      dynamicToolTitle("SendUserFile", { caption: " Settings › Labs ", files: ["/a.png"] }),
+    ).toBe("Settings › Labs");
+    expect(dynamicToolTitle("SendUserFile", { files: ["/a.png"] })).toBeUndefined();
+  });
+
   it("classifies from kind and toolName without sniffing titles", () => {
     expect(classifyToolActivity({ data: { kind: "read" } })).toBe("read");
     expect(classifyToolActivity({ data: { toolName: "Grep" } })).toBe("search");

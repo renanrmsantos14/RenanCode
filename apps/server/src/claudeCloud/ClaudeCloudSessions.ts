@@ -1,3 +1,4 @@
+import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import {
   CLAUDE_CLOUD_THREAD_ID_PREFIX,
   CommandId,
@@ -66,6 +67,7 @@ import {
   makeClaudeCloudHttp,
   type ClaudeAccountRef,
 } from "./ClaudeCloudHttp.ts";
+import { downloadSentFiles } from "./ClaudeCloudQueryRunner.ts";
 
 const IDLE_INTERVAL = Duration.seconds(60);
 // Past this the task runs locally; the client classifies while the user types to stay ahead of it.
@@ -330,12 +332,16 @@ export function cloudMessages(events: ReadonlyArray<CloudEvent>): ReadonlyArray<
           uuid?: unknown;
           isSidechain?: unknown;
           isMeta?: unknown;
+          isSynthetic?: unknown;
           parent_tool_use_id?: unknown;
           message?: { content?: unknown };
         }
       | undefined;
     if (payload?.type !== "user" && payload?.type !== "assistant") return [];
-    if (payload.isSidechain === true || payload.isMeta === true) return [];
+    // Synthetic user frames are harness notes (image resize hints, hook feedback), not prompts.
+    if (payload.isSidechain === true || payload.isMeta === true || payload.isSynthetic === true) {
+      return [];
+    }
     if (payload.parent_tool_use_id != null) return [];
     const text = textOf(payload.message?.content);
     if (text.length === 0) return [];
@@ -484,6 +490,20 @@ export function cloudToolCalls(events: ReadonlyArray<CloudEvent>): ReadonlyArray
   return [...calls.values()];
 }
 
+function cloudToolResultIds(event: CloudEvent): ReadonlyArray<string> {
+  const payload = event.payload as { type?: unknown; message?: { content?: unknown } } | undefined;
+  const content = payload?.type === "user" ? payload.message?.content : undefined;
+  if (!Array.isArray(content)) return [];
+  return content.flatMap((block) =>
+    typeof block === "object" &&
+    block !== null &&
+    (block as { type?: unknown }).type === "tool_result" &&
+    typeof (block as { tool_use_id?: unknown }).tool_use_id === "string"
+      ? [(block as { tool_use_id: string }).tool_use_id]
+      : [],
+  );
+}
+
 export function cloudToolItemSequence(itemId: string): number | null {
   if (!itemId.includes(CLOUD_TOOL_ITEM_MARKER)) return null;
   const sequence = Number(itemId.split(":").at(-1));
@@ -570,7 +590,8 @@ const make = Effect.gen(function* () {
   const orchestrator = yield* Orchestrator.OrchestratorV2;
   const eventSink = yield* EventSink.EventSinkV2;
   const path = yield* Path.Path;
-  const { eventNames, getJson, post, postJson, toCloudError } = yield* makeClaudeCloudHttp;
+  const { eventNames, fileBytes, getJson, post, postJson, toCloudError } =
+    yield* makeClaudeCloudHttp;
 
   // Last event sequence written per session; rebuilt from the projection after a restart.
   const syncedSequence = new Map<string, number>();
@@ -732,14 +753,34 @@ const make = Effect.gen(function* () {
         (message.uuid === null || !sentFromT3.has(message.uuid)) &&
         Date.parse(message.createdAt) > lastRunEndedAt,
     );
-    const toolCalls = cloudToolCalls(events).filter((call) => {
-      const id = `${EVENT_ID_PREFIX}:turn-item:${threadId}${CLOUD_TOOL_ITEM_MARKER}${call.toolUseId}:${call.sequence}`;
-      return cloudToolCallNeedsWrite(call, knownItems.get(id)?.status, {
-        afterSequence,
-        lastRunEndedAt,
-        sessionRunning,
+    const callsToWrite = (from: ReadonlyArray<CloudEvent>) =>
+      cloudToolCalls(from).filter((call) => {
+        const id = `${EVENT_ID_PREFIX}:turn-item:${threadId}${CLOUD_TOOL_ITEM_MARKER}${call.toolUseId}:${call.sequence}`;
+        return cloudToolCallNeedsWrite(call, knownItems.get(id)?.status, {
+          afterSequence,
+          lastRunEndedAt,
+          sessionRunning,
+        });
       });
-    });
+    const firstCalls = callsToWrite(events);
+    // Sent images live in the cloud's file store; only calls about to be written fetch them.
+    const sendingFiles = new Set(
+      firstCalls.flatMap((call) =>
+        call.toolName === "SendUserFile" && call.result !== null ? [call.toolUseId] : [],
+      ),
+    );
+    const toolCalls =
+      sendingFiles.size === 0
+        ? firstCalls
+        : callsToWrite(
+            yield* Effect.forEach(events, (event) =>
+              cloudToolResultIds(event).some((id) => sendingFiles.has(id))
+                ? downloadSentFiles(fileBytes, account, event.payload as SDKMessage).pipe(
+                    Effect.map((payload) => ({ ...event, payload })),
+                  )
+                : Effect.succeed(event),
+            ),
+          );
     const entries = [
       ...messages.map((message) => ({ sequence: Number(message.sequence), message })),
       ...toolCalls.map((call) => ({ sequence: Number(call.sequence), call })),

@@ -77,6 +77,10 @@ export function describeDynamicToolTitle(
       ? { kind: "computer-use" }
       : { kind: "run-javascript" };
   }
+  if (toolName === "SendUserFile") {
+    const caption = asTrimmedString(asRecord(input)?.caption);
+    if (caption) return { kind: "title", title: caption };
+  }
   const skill = claudeSkillInvocation(toolName, input);
   return skill === undefined ? undefined : { kind: "skill", name: skill.name };
 }
