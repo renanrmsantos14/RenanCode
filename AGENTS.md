@@ -77,8 +77,8 @@ See [00_development.md](docs/operations/00_development.md) for setup, ports, see
 
 ## Verifying
 
-- Before you push, run `vp run check:changed`. **Do not run repo-wide checks** (`vp check`, `vp run -r test`, `vp run -r typecheck`) unless asked—CI owns the full suite.
-- Iterate with `vp test run <files>` (add `-t "<name>"` for large files) and `vp run typecheck` (`effect-tsgo tsrs --noEmit`). Run `node -e` snippets from the owning package (`effect` does not resolve from repo root).
+- **Do not run `vp run check:changed`, `vp fmt`, typecheck, or repo-wide checks locally** (`vp check`, `vp run -r test`, `vp run -r typecheck`) unless asked—the developer's machines are RAM-limited and CI owns lint, format, i18n, typecheck, and the full suite. Push, open a draft PR if none exists, and read the result with `ci_logs`; fix what CI reports. Subagents follow this too.
+- Iterate locally only with `vp test run <changed *.test.ts files>` (add `-t "<name>"` for large files). Browser tests (`*.browser.test.tsx`) run only in CI. If the worktree has no `node_modules`, skip local tests and go straight to CI instead of running `vp i`. Run `node -e` snippets from the owning package (`effect` does not resolve from repo root).
 - Follow [15_testing.md](docs/internals/15_testing.md) for what to test, bug-fix proof, draining async work (no sleeps/polling), web browser tests (`await using screen = await render(...)`), and real-app [Scenarios](docs/internals/15_testing.md#scenarios) (`vp run scenarios:prove`).
 - Give user-visible frontend changes one integrated pass in a real client: `test-t3-app` for web, `test-t3-mobile` for mobile (primary agent only; subagents do not launch dev servers). Inspect the rendered result and walk the flow as a user using the feature—checking layout, visual hierarchy, and ergonomics—and fix anything rough until you are satisfied before handing back. Use the free `Replay (dev)` provider unless the change depends on a real provider (then pick its cheapest model, e.g. Haiku or Luna). On mobile, run `vp run mobile:install <ios|android> [device-id]` before Metro rather than rebuilding from scratch.
 
