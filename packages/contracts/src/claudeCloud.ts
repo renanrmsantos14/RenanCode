@@ -22,6 +22,8 @@ export const ClaudeCloudPlacementInput = Schema.Struct({
   text: TrimmedNonEmptyString,
   /** The task opens a fresh worktree from this branch, leaving the project root's uncommitted files behind. */
   worktreeBaseBranch: Schema.optional(TrimmedNonEmptyString),
+  /** The fresh worktree starts from this branch as GitHub has it, so the project root's state does not matter. */
+  remoteBaseBranch: Schema.optional(TrimmedNonEmptyString),
 });
 export type ClaudeCloudPlacementInput = typeof ClaudeCloudPlacementInput.Type;
 

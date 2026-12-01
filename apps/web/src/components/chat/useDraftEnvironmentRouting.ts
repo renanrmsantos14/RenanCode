@@ -606,12 +606,14 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
     !composerHasAttachments &&
     !composerNeedsMachine &&
     referencedThreadContexts.length === 0;
+  const worktreeBaseBranch = draftThread ? draftWorktreeBaseBranch(draftThread) : null;
   const taskPlacement = useTaskCloudPlacement({
     active: taskRoutingActive,
     environmentId: draftThread?.environmentId ?? null,
     projectId: draftThread?.projectId ?? null,
     draftId,
-    worktreeBaseBranch: draftThread ? draftWorktreeBaseBranch(draftThread) : null,
+    worktreeBaseBranch,
+    remoteBaseBranch: draftThread?.startFromOrigin ? worktreeBaseBranch : null,
   });
 
   const taskRoutedToCloud = taskPlacement.placement?.placement === "cloud";
