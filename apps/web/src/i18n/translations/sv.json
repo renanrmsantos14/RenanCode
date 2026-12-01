@@ -5293,6 +5293,8 @@
   "4b28cffa64ecad9c": "Skicka igen när det har gått igenom eller misslyckats.",
   "6d00220bfee72afd": "Inte ansluten: meddelandet skickades inte",
   "f62c43120e8c60e7": "Återansluter till miljön. Försök igen när den är ansluten.",
+  "baecb757e4235023": "Väljer var det ska köras…",
+  "387c0a98be132474": "Kontrollerar om den här uppgiften kan köras i en Claude cloud-session.",
   "90dce9d241679d57": "Körs på den här datorn i stället",
   "3cd62b63fbc94add": "Claude cloud-sessionen startade inte.",
   "9bd594758d03f5d4": "Det gick inte att starta molnsessionen",

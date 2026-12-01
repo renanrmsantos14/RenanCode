@@ -1956,7 +1956,7 @@ export default function ChatView(props: ChatViewProps) {
   const draftTimelineMessages =
     preparingDraft &&
     preparingPrompt.trim().length > 0 &&
-    !optimisticUserMessages.some((message) => message.text === preparingPrompt)
+    optimisticUserMessages.length === 0
       ? [
           ...optimisticUserMessages,
           {

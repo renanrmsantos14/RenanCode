@@ -5293,6 +5293,8 @@
   "4b28cffa64ecad9c": "Renvoyez une fois qu’il a abouti ou échoué.",
   "6d00220bfee72afd": "Non connecté : message non envoyé",
   "f62c43120e8c60e7": "Reconnexion à l’environnement. Réessayez une fois la connexion établie.",
+  "baecb757e4235023": "Choix du lieu d’exécution…",
+  "387c0a98be132474": "Vérification que cette tâche peut s’exécuter dans une session Claude cloud.",
   "90dce9d241679d57": "Exécution sur cette machine à la place",
   "3cd62b63fbc94add": "La session Claude cloud n’a pas démarré.",
   "9bd594758d03f5d4": "Impossible de démarrer la session cloud",

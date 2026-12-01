@@ -5294,6 +5294,8 @@
   "4b28cffa64ecad9c": "Send again once it goes through or fails.",
   "6d00220bfee72afd": "Not connected: message not sent",
   "f62c43120e8c60e7": "Reconnecting to the environment. Try again once it is connected.",
+  "baecb757e4235023": "Deciding where to run…",
+  "387c0a98be132474": "Checking whether this task can run in a Claude cloud session.",
   "90dce9d241679d57": "Running on this machine instead",
   "3cd62b63fbc94add": "The Claude cloud session did not start.",
   "9bd594758d03f5d4": "Could not start the cloud session",

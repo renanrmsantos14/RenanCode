@@ -5291,6 +5291,8 @@
   "4b28cffa64ecad9c": "Envie novamente quando ela for enviada ou falhar.",
   "6d00220bfee72afd": "Não conectado: mensagem não enviada",
   "f62c43120e8c60e7": "Reconectando ao ambiente. Tente novamente quando estiver conectado.",
+  "baecb757e4235023": "Decidindo onde executar…",
+  "387c0a98be132474": "Verificando se esta tarefa pode rodar em uma sessão do Claude cloud.",
   "90dce9d241679d57": "Executando nesta máquina em vez disso",
   "3cd62b63fbc94add": "A sessão do Claude cloud não iniciou.",
   "9bd594758d03f5d4": "Não foi possível iniciar a sessão na nuvem",

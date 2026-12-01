@@ -5294,6 +5294,8 @@
   "4b28cffa64ecad9c": "Sende erneut, sobald sie durch ist oder fehlschlägt.",
   "6d00220bfee72afd": "Nicht verbunden: Nachricht nicht gesendet",
   "f62c43120e8c60e7": "Verbindung zur Umgebung wird wiederhergestellt. Versuche es erneut, sobald sie verbunden ist.",
+  "baecb757e4235023": "Ausführungsort wird gewählt…",
+  "387c0a98be132474": "Es wird geprüft, ob diese Aufgabe in einer Claude cloud-Sitzung laufen kann.",
   "90dce9d241679d57": "Wird stattdessen auf diesem Rechner ausgeführt",
   "3cd62b63fbc94add": "Die Claude cloud-Sitzung wurde nicht gestartet.",
   "9bd594758d03f5d4": "Cloud-Sitzung konnte nicht gestartet werden",

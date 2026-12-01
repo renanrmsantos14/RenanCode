@@ -606,7 +606,17 @@ export function useComposerSend(input: ComposerSendInput) {
         : null;
     if (!prepared && isLocalDraftThread && draftId && !pickedCloud && cloudText.length > 0) {
       sendInFlightRef.current = true;
+      const waitToast = setTimeout(() => {
+        toastManager.add({
+          id: "task-placement-pending",
+          type: "loading",
+          title: m(msg("Deciding where to run…")),
+          description: m(msg("Checking whether this task can run in a Claude cloud session.")),
+        });
+      }, 300);
       const placement = await classifyTaskPlacement(cloudText);
+      clearTimeout(waitToast);
+      toastManager.close("task-placement-pending");
       sendInFlightRef.current = false;
       if (placement?.placement === "cloud") autoCloud = { pushBranch: placement.pushRequired };
     }
@@ -2030,6 +2040,7 @@ export function useComposerSend(input: ComposerSendInput) {
   };
   // An automatic send shows as a preparing draft and keeps running if the user leaves it.
   // Resolves false when this send is not automatic, so the caller takes the plain path.
+  const automaticSendSignalRef = useRef<AbortSignal | null>(null);
   const sendAutomatically = async (args: Parameters<typeof onSend>) => {
     if (
       args[3] ||
@@ -2044,6 +2055,8 @@ export function useComposerSend(input: ComposerSendInput) {
     ) {
       return false;
     }
+    // A remounted view has a fresh in-flight ref; the store still knows this draft is on its way.
+    if (useComposerDraftStore.getState().preparingDrafts[draftId]) return true;
     const prompt = promptRef.current;
     const capturedContext = composerRef.current?.getSendContext();
     if (!capturedContext || prompt.trim().length === 0 || prompt.trimStart().startsWith("/")) {
@@ -2062,16 +2075,21 @@ export function useComposerSend(input: ComposerSendInput) {
       clearPreparingDraft(preparingDraftId);
       return false;
     }
+    automaticSendSignalRef.current = signal;
     sendInFlightRef.current = true;
+    // A cancelled send settling late must not release a newer send's lock.
+    const release = () => {
+      if (automaticSendSignalRef.current === signal) sendInFlightRef.current = false;
+    };
     const stop = () => {
-      sendInFlightRef.current = false;
-      clearPreparingDraft(preparingDraftId);
+      release();
+      if (!signal.aborted) clearPreparingDraft(preparingDraftId);
     };
     let machineReason: string | null = null;
     if (refresh !== null) {
       const refreshed = await refresh.catch(() => false as const);
       if (signal.aborted) {
-        sendInFlightRef.current = false;
+        release();
         return true;
       }
       if (!refreshed) {
@@ -2099,7 +2117,7 @@ export function useComposerSend(input: ComposerSendInput) {
             signalPromise(signal).then(() => ({ kind: "cancelled", classified: null }) as const),
           ]);
     if (signal.aborted || outcome.kind === "cancelled") {
-      sendInFlightRef.current = false;
+      release();
       return true;
     }
     const decision = resolveTaskPlacement({
@@ -2107,7 +2125,7 @@ export function useComposerSend(input: ComposerSendInput) {
       classified: outcome.classified,
     });
     updatePreparingDraft(preparingDraftId, { stage: "starting", target: decision.target });
-    sendInFlightRef.current = false;
+    release();
     // After a retarget the on-screen composer carries the new machine's provider context.
     const stayed = currentRouteThreadKeyRef.current === routeThreadKey;
     const sendContext =
