@@ -207,6 +207,39 @@ export function NewTaskEnvironmentPickerRouteScreen() {
           showsVerticalScrollIndicator={false}
         >
           <PickerSurface>
+            {flow.autoEnvironmentOffered ? (
+              <SelectionRow
+                icon="arrow.left.arrow.right"
+                title={gt("Automatic")}
+                subtitle={
+                  flow.autoBalancingOffered || !flow.taskRoutingOffered
+                    ? gt("Runs on the machine with the most free resources")
+                    : gt("Runs here or in a Claude cloud session")
+                }
+                isLast={!flow.claudeCloudAvailable && flow.environments.length === 0}
+                disabled={flow.switchingToEnvironmentId !== null}
+                selected={flow.environmentSelection === "automatic"}
+                onPress={() => {
+                  void Haptics.selectionAsync();
+                  flow.chooseAutomatic();
+                  navigation.goBack();
+                }}
+              />
+            ) : null}
+            {flow.claudeCloudAvailable ? (
+              <SelectionRow
+                icon="cloud"
+                title={gt("Claude cloud")}
+                subtitle={gt("Runs in a Claude Code cloud session")}
+                isLast={flow.environments.length === 0}
+                disabled={flow.switchingToEnvironmentId !== null}
+                selected={flow.environmentSelection === "claude-cloud"}
+                onPress={() => {
+                  void Haptics.selectionAsync();
+                  if (flow.chooseClaudeCloud()) navigation.goBack();
+                }}
+              />
+            ) : null}
             {flow.environments.map((environment, index) => (
               <EnvironmentPickerRow
                 key={String(environment.environmentId)}
@@ -219,7 +252,10 @@ export function NewTaskEnvironmentPickerRouteScreen() {
                     if (switched) navigation.goBack();
                   });
                 }}
-                selected={flow.selectedEnvironmentId === environment.environmentId}
+                selected={
+                  flow.environmentSelection === "machine" &&
+                  flow.selectedEnvironmentId === environment.environmentId
+                }
                 title={environment.environmentLabel}
               />
             ))}
