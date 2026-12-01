@@ -72,10 +72,12 @@ export function useLoadBalancedEnvironment(
       }),
     );
     const choice = chooseLoadBalancedEnvironmentWithReason(candidates, Date.now());
-    return choice && {
-      environmentId: choice.environmentId as EnvironmentId,
-      eligibleCount: choice.eligibleCount,
-    };
+    return (
+      choice && {
+        environmentId: choice.environmentId as EnvironmentId,
+        eligibleCount: choice.eligibleCount,
+      }
+    );
   };
   const { evaluatedAt, resources } = useAtomValue(hostResourcesAtom(environmentIds.join("\n")));
   const pending = resources.some((resource) => resource.pending);

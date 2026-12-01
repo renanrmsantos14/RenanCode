@@ -46,13 +46,19 @@ function PreparingCard(props: { draftId: DraftId; preparing: PreparingDraft }) {
       ? [machineName(machineLabel, resolve), preparing.machineReason].filter(Boolean).join(" · ")
       : preparingStageLabel({ stage: "machine", target: null }, machineLabel, resolve);
   const steps = [
-    machineStep,
-    preparingStageLabel({ stage: "deciding", target: null }, machineLabel, resolve),
-    preparingStageLabel(
-      { stage: "starting", target: preparing.target },
-      preparing.target === "cloud" ? null : machineLabel,
-      resolve,
-    ),
+    { key: "machine", label: machineStep },
+    {
+      key: "deciding",
+      label: preparingStageLabel({ stage: "deciding", target: null }, machineLabel, resolve),
+    },
+    {
+      key: "starting",
+      label: preparingStageLabel(
+        { stage: "starting", target: preparing.target },
+        preparing.target === "cloud" ? null : machineLabel,
+        resolve,
+      ),
+    },
   ];
   return (
     <div
@@ -62,9 +68,9 @@ function PreparingCard(props: { draftId: DraftId; preparing: PreparingDraft }) {
       className="rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-card-foreground"
     >
       <ol className="flex flex-col gap-1.5">
-        {steps.map((label, index) => (
+        {steps.map(({ key, label }, index) => (
           <li
-            key={index}
+            key={key}
             aria-current={index === current ? "step" : undefined}
             className="flex items-center gap-2"
           >

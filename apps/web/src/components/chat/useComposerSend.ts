@@ -601,9 +601,7 @@ export function useComposerSend(input: ComposerSendInput) {
     const pickedCloud =
       draftThread?.environmentSelection === "claude-cloud" || prepared?.cloud?.forced === true;
     let autoCloud: { readonly pushBranch: boolean } | null =
-      prepared?.cloud && !prepared.cloud.forced
-        ? { pushBranch: prepared.cloud.pushBranch }
-        : null;
+      prepared?.cloud && !prepared.cloud.forced ? { pushBranch: prepared.cloud.pushBranch } : null;
     if (!prepared && isLocalDraftThread && draftId && !pickedCloud && cloudText.length > 0) {
       sendInFlightRef.current = true;
       const waitToast = setTimeout(() => {

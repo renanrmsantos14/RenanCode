@@ -188,9 +188,7 @@ describe("automatic send stages", () => {
   } as const;
 
   it("labels each stage and the machine behind the start", () => {
-    expect(preparingStageLabel({ stage: "machine", target: null }, null)).toBe(
-      "Choosing machine…",
-    );
+    expect(preparingStageLabel({ stage: "machine", target: null }, null)).toBe("Choosing machine…");
     expect(preparingStageLabel({ stage: "deciding", target: null }, null)).toBe(
       "Deciding: this machine or cloud…",
     );
@@ -249,9 +247,7 @@ describe("automatic send stages", () => {
 
   it("keeps the reason that belongs to where the session started", () => {
     const base = { forced: false, classified: cloudPlacement, machineReason: "least busy of 2" };
-    expect(placementReason({ ...base, target: "cloud", cloudFailed: false })).toBe(
-      "Long refactor",
-    );
+    expect(placementReason({ ...base, target: "cloud", cloudFailed: false })).toBe("Long refactor");
     expect(
       placementReason({ ...base, target: "cloud", forced: true, cloudFailed: false }),
     ).toBeNull();

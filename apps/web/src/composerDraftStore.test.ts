@@ -1253,9 +1253,7 @@ describe("composerDraftStore project draft thread mapping", () => {
       expect(state.getDraftSession(draftId)).toBeNull();
       expect(state.getPromotedDraftRedirect(draftId)).toEqual(cloudRef);
       expect(state.preparingDrafts[draftId]).toBeUndefined();
-      expect(state.placementRecordsByThreadKey[scopedThreadKey(cloudRef)]?.placement).toBe(
-        "cloud",
-      );
+      expect(state.placementRecordsByThreadKey[scopedThreadKey(cloudRef)]?.placement).toBe("cloud");
     });
   });
 
