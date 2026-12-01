@@ -20,6 +20,9 @@ import { terminalContextDisplayLabels } from "~/lib/terminalContext";
 import { cn } from "~/lib/utils";
 import { useTerminalLabelsByThreadKey } from "~/state/terminalSessions";
 import { resolveSidebarRowAccessibility } from "../Sidebar.logic";
+import { preparingStageLabel } from "../chat/composerSend.logic";
+import { Spinner } from "../ui/spinner";
+import { useEnvironmentPresentation } from "~/state/presentation";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 import {
   composerDraftHasUserContent,
@@ -105,6 +108,7 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
   isActive: boolean;
   jumpLabel: string | null;
   cardHeight: string;
+  environmentId: EnvironmentId;
   onNavigate: (draftId: DraftId) => void;
   onDiscard: (draftId: DraftId) => void;
   onContextMenu: (
@@ -117,6 +121,13 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
   const composer = props.composer ?? EMPTY_COMPOSER_PARTS;
   const gt = useGT();
   const resolve = useMessages();
+  const preparing = useComposerDraftStore((store) => store.preparingDrafts[draftId]);
+  const preparingMachineLabel =
+    useEnvironmentPresentation(preparing?.machineEnvironmentId ?? props.environmentId).presentation
+      ?.entry.target.label ?? null;
+  const preparingLabel = preparing
+    ? preparingStageLabel(preparing, preparingMachineLabel, resolve)
+    : null;
   const terminalLabels = terminalContextDisplayLabels(composer.terminalContexts, resolve);
   const promptPreview =
     assistantCitationsToPlainText(
@@ -150,7 +161,7 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
           });
   const accessibility = resolveSidebarRowAccessibility({
     title: preview,
-    statusLabel: gt("Unsent draft"),
+    statusLabel: preparingLabel ?? gt("Unsent draft"),
     projectDisplayName: props.projectDisplayName,
     isActive: props.isActive,
   });
@@ -233,7 +244,17 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
               {props.jumpLabel ? <JumpHintBadge label={props.jumpLabel} /> : null}
             </span>
           </div>
-          <div className="mt-0.5 truncate text-sm font-medium text-foreground/90">{preview}</div>
+          {preparingLabel === null ? (
+            <div className="mt-0.5 truncate text-sm font-medium text-foreground/90">{preview}</div>
+          ) : (
+            <div
+              role="status"
+              className="mt-0.5 flex items-center gap-1.5 text-sm font-medium text-foreground/90"
+            >
+              <Spinner size="sm" aria-hidden="true" />
+              <span className="truncate">{`${preparingLabel} · ${preview}`}</span>
+            </div>
+          )}
         </div>
       </div>
     </li>
@@ -245,7 +266,10 @@ function listedDraftComposer(draftId: string | null): ComposerThreadDraftState |
   const store = useComposerDraftStore.getState();
   const session = store.draftThreadsByThreadKey[draftId];
   const composer = store.draftsByThreadKey[draftId];
-  return session && session.promotedTo == null && composer && composerDraftHasUserContent(composer)
+  return session &&
+    session.promotedTo == null &&
+    composer &&
+    (composerDraftHasUserContent(composer) || store.preparingDrafts[draftId] !== undefined)
     ? composer
     : null;
 }
@@ -281,6 +305,7 @@ export function useSidebarDrafts(
         }
         // Composer edits stay frozen while open; terminals come and go live.
         const isListed =
+          store.preparingDrafts[draftKey] !== undefined ||
           draftTerminalLabel(session, terminalLabels) !== null ||
           (draftKey === routeDraftId
             ? routeDraftComposer !== null
@@ -345,6 +370,7 @@ export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
             isActive={draftId === props.routeDraftId}
             jumpLabel={props.jumpLabelByDraftId?.get(draftId) ?? null}
             cardHeight={cardHeight}
+            environmentId={session.environmentId}
             onNavigate={props.onNavigateToDraft}
             onDiscard={discardComposerDraft}
             onContextMenu={props.onDraftContextMenu}

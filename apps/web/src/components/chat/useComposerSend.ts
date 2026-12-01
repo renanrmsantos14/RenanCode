@@ -2052,6 +2052,7 @@ export function useComposerSend(input: ComposerSendInput) {
     const preparingDraftId = draftId;
     const { signal, forceCloudSignal } = beginPreparingDraft(preparingDraftId, {
       stage: "machine",
+      prompt,
       target: null,
       machineEnvironmentId: draftThread.environmentId,
       machineReason: null,

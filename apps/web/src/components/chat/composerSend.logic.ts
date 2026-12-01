@@ -144,7 +144,7 @@ export function keptMachineReason(resolve: MessageResolver = m): string {
   return resolve(msg("kept the machine picked at send"));
 }
 
-function machineName(machineLabel: string | null, resolve: MessageResolver) {
+export function machineName(machineLabel: string | null, resolve: MessageResolver) {
   return machineLabel ?? resolve(msg("this machine"));
 }
 

@@ -562,6 +562,7 @@ export type ComposerThreadTarget = ScopedThreadRef | DraftId;
 /** A draft sent in automatic mode, between the send and the session starting. In memory only. */
 export interface PreparingDraft {
   readonly stage: "machine" | "deciding" | "starting";
+  readonly prompt: string;
   readonly target: "machine" | "cloud" | null;
   readonly machineEnvironmentId: EnvironmentId | null;
   readonly machineReason: string | null;

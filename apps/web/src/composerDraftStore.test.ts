@@ -1178,6 +1178,7 @@ describe("composerDraftStore project draft thread mapping", () => {
   describe("preparing drafts", () => {
     const preparing = {
       stage: "machine",
+      prompt: "Fix the send flow",
       target: null,
       machineEnvironmentId: TEST_ENVIRONMENT_ID,
       machineReason: null,
