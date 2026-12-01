@@ -36,6 +36,7 @@ import {
   startAttachmentUpload,
   useAttachmentUploadStore,
 } from "../../lib/attachmentUploadQueue";
+import { stripInlineContextReferences } from "../../lib/composerContextReferences";
 import { cloneComposerImageForRetry } from "../ChatView.logic";
 import { composerDraftContentChanged } from "./composerSend.logic";
 import {
@@ -725,7 +726,9 @@ export function usePendingThreadRequests(input: {
         startAttachmentUpload({ environmentId, image: attachment, draftTarget });
       }
     }
-    if (answer.text.trim()) onChangeActivePendingUserInputCustomAnswer(question.id, answer.text);
+    // A composer file also sits in the prompt as an inline link; it travels as an attachment instead.
+    const text = stripInlineContextReferences(answer.text).trim();
+    if (text) onChangeActivePendingUserInputCustomAnswer(question.id, text);
     if (attachments.length === 0) {
       onAdvanceActivePendingUserInput();
       return "answered";

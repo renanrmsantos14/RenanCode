@@ -277,6 +277,17 @@ it("answers the side-panel question with text sent from the composer", async () 
     activePendingQuestionIndex: 1,
     activePendingDraftAnswers: { "question-0": { customAnswer: "swap that emoji" } },
   });
+
+  // A composer file leaves an inline link in the prompt, which must not become answer text.
+  await act(() => {
+    requests.onAnswerSidePanelQuestionFromComposer({
+      ...answer,
+      text: "keep this [nota.txt](t3-context://v1/file/file_1) ",
+    });
+  });
+  expect(requests.activePendingDraftAnswers["question-1"]).toMatchObject({
+    customAnswer: "keep this",
+  });
 });
 
 function QuestionPositionProbe(props: ProbeProps) {
