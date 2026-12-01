@@ -18,17 +18,18 @@ interface TaskCloudPlacementInput {
   readonly projectId: ProjectId | null;
   readonly draftId: DraftId | null;
   readonly worktreeBaseBranch: string | null;
+  readonly remoteBaseBranch: string | null;
 }
 
 type PlacementRequest = Promise<ClaudeCloudPlacementResult | null>;
 
 /** Asks the draft's machine whether the typed task can run in a Claude cloud session. */
 export function useTaskCloudPlacement(input: TaskCloudPlacementInput) {
-  const { active, environmentId, projectId, draftId, worktreeBaseBranch } = input;
+  const { active, environmentId, projectId, draftId, worktreeBaseBranch, remoteBaseBranch } = input;
   const suggest = useAtomCommand(claudeCloudEnvironment.suggestPlacement, {
     reportFailure: false,
   });
-  const scope = `${environmentId ?? ""}:${projectId ?? ""}:${draftId ?? ""}:${worktreeBaseBranch ?? ""}`;
+  const scope = `${environmentId ?? ""}:${projectId ?? ""}:${draftId ?? ""}:${worktreeBaseBranch ?? ""}:${remoteBaseBranch ?? ""}`;
   const [placement, setPlacement] = useState<{
     readonly scope: string;
     readonly text: string;
@@ -54,7 +55,12 @@ export function useTaskCloudPlacement(input: TaskCloudPlacementInput) {
     if (existing) return existing;
     const call = suggest({
       environmentId,
-      input: { projectId, text, ...(worktreeBaseBranch ? { worktreeBaseBranch } : {}) },
+      input: {
+        projectId,
+        text,
+        ...(worktreeBaseBranch ? { worktreeBaseBranch } : {}),
+        ...(remoteBaseBranch ? { remoteBaseBranch } : {}),
+      },
     }).then((result) => {
       if (result._tag === "Failure") return null;
       setPlacement({ scope, text, result: result.value });

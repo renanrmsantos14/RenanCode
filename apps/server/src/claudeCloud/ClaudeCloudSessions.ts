@@ -230,6 +230,11 @@ export function branchNeedsPush(status: PlacementStatus): boolean {
   return !status.hasUpstream || status.aheadCount > 0;
 }
 
+/** Starting in the cloud pushes the root's branch first; a remote base pushes nothing. */
+export function placementPushRequired(status: PlacementStatus, remoteBaseBranch?: string): boolean {
+  return remoteBaseBranchName(remoteBaseBranch) === null && branchNeedsPush(status);
+}
+
 /** The GitHub branch behind a remote worktree base; null when the task uses the project root's branch. */
 export function remoteBaseBranchName(baseBranch: string | undefined): string | null {
   const name = baseBranch?.replace(/^refs\/heads\//, "").replace(/^origin\//, "");
@@ -240,7 +245,10 @@ export function remoteBaseBranchName(baseBranch: string | undefined): string | n
 export function localOnlyReason(
   status: PlacementStatus,
   worktreeBaseBranch?: string,
+  remoteBaseBranch?: string,
 ): string | null {
+  // The cloud clones the remote base from GitHub, so the root's branch and files are not involved.
+  if (remoteBaseBranchName(remoteBaseBranch) !== null) return null;
   if (status.refName === null) return "No branch is checked out";
   // The cloud clones the root's branch, so a worktree based elsewhere is not what it would run.
   if (status.hasWorkingTreeChanges && worktreeBaseBranch !== status.refName) {
@@ -1120,7 +1128,7 @@ const make = Effect.gen(function* () {
       const found = yield* findGitHubProject(input.projectId);
       if (found === null) return local("The project has no GitHub remote");
       const status = yield* vcsStatus.getStatus({ cwd: found.project.workspaceRoot });
-      const reason = localOnlyReason(status, input.worktreeBaseBranch);
+      const reason = localOnlyReason(status, input.worktreeBaseBranch, input.remoteBaseBranch);
       if (reason !== null) return local(reason);
       const generated = yield* textGeneration
         .generateTaskPlacement({
@@ -1137,7 +1145,8 @@ const make = Effect.gen(function* () {
           (generated.placement === "cloud"
             ? "The task does not need this machine"
             : "The task needs this machine"),
-        pushRequired: generated.placement === "cloud" && branchNeedsPush(status),
+        pushRequired:
+          generated.placement === "cloud" && placementPushRequired(status, input.remoteBaseBranch),
       } satisfies ClaudeCloudPlacementResult;
     }).pipe(
       Effect.catchCause((cause) =>
