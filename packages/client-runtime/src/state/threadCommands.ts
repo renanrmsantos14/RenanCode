@@ -725,16 +725,18 @@ export function createThreadEnvironmentAtoms<R, E, StateError>(
         );
       // Each environment allocates its own command id; the outbox tells entries apart by it.
       const { commandId: _commandId, ...shared } = target.input as I & { commandId?: unknown };
-      return command.run(registry, target).pipe(
-        Effect.tap(() =>
-          Effect.forEach(
-            copies,
-            (environmentId) =>
-              command.run(registry, { environmentId, input: shared as I }).pipe(Effect.ignore),
-            { concurrency: "unbounded", discard: true },
-          ).pipe(Effect.forkDetach),
-        ),
-      );
+      return command
+        .run(registry, target)
+        .pipe(
+          Effect.tap(() =>
+            Effect.forEach(
+              copies,
+              (environmentId) =>
+                command.run(registry, { environmentId, input: shared as I }).pipe(Effect.ignore),
+              { concurrency: "unbounded", discard: true },
+            ).pipe(Effect.forkDetach),
+          ),
+        );
     },
   });
   const unsettle = triage.cancelQueued(
