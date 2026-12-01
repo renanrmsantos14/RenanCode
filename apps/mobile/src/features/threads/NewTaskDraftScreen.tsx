@@ -814,6 +814,9 @@ export function NewTaskDraftScreen(props: {
               ? { model: modelSelection.model, providerInstanceId: modelSelection.instanceId }
               : {}),
             ...(pushBranch ? { pushBranch: true } : {}),
+            ...(worktreeBaseBranch && flow.startFromOrigin
+              ? { remoteBaseBranch: worktreeBaseBranch }
+              : {}),
           },
         }),
       onStarted: (threadId) => {
