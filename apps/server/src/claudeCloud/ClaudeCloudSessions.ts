@@ -230,6 +230,12 @@ export function branchNeedsPush(status: PlacementStatus): boolean {
   return !status.hasUpstream || status.aheadCount > 0;
 }
 
+/** The GitHub branch behind a remote worktree base; null when the task uses the project root's branch. */
+export function remoteBaseBranchName(baseBranch: string | undefined): string | null {
+  const name = baseBranch?.replace(/^refs\/heads\//, "").replace(/^origin\//, "");
+  return name === undefined || name === "" || name === "HEAD" ? null : name;
+}
+
 /** Checks that need no model. A reason keeps the task on this machine; null asks the classifier. */
 export function localOnlyReason(
   status: PlacementStatus,
@@ -1155,14 +1161,18 @@ const make = Effect.gen(function* () {
       return yield* startError("not-github", "Cloud sessions need a project with a GitHub remote.");
     }
     const { project, repository } = found;
-    const status = yield* vcsStatus
-      .getStatus({ cwd: project.workspaceRoot })
-      .pipe(Effect.mapError((cause) => startError("unavailable", cause.message)));
-    const branch = status.refName;
+    const remoteBase = remoteBaseBranchName(input.remoteBaseBranch);
+    const status =
+      remoteBase === null
+        ? yield* vcsStatus
+            .getStatus({ cwd: project.workspaceRoot })
+            .pipe(Effect.mapError((cause) => startError("unavailable", cause.message)))
+        : null;
+    const branch = remoteBase ?? status?.refName ?? null;
     if (branch === null) {
       return yield* startError("branch-not-pushed", "Check out a branch first.");
     }
-    if (branchNeedsPush(status)) {
+    if (status !== null && branchNeedsPush(status)) {
       if (input.pushBranch !== true || status.isDefaultRef) {
         return yield* startError(
           "branch-not-pushed",
