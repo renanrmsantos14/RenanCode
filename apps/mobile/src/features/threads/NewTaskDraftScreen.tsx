@@ -734,7 +734,9 @@ export function NewTaskDraftScreen(props: {
       if (flow.loadBalancing.pending) {
         Dialog.alert(
           gt("Checking machine resources"),
-          gt("Resource checks are still running. You can choose a machine in the environment picker."),
+          gt(
+            "Resource checks are still running. You can choose a machine in the environment picker.",
+          ),
         );
       } else {
         Dialog.alert(

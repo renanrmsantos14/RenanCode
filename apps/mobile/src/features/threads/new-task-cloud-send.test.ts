@@ -9,13 +9,19 @@ const cloudThreadId = ThreadId.make("claude-cloud:session-1");
 
 function setup(options: {
   readonly placement?: AsyncResult.AsyncResult<
-    { readonly placement: "cloud" | "local"; readonly reason: string; readonly pushRequired: boolean },
+    {
+      readonly placement: "cloud" | "local";
+      readonly reason: string;
+      readonly pushRequired: boolean;
+    },
     unknown
   >;
   readonly started?: AsyncResult.AsyncResult<{ readonly threadId: ThreadId }, unknown>;
 }) {
-  const suggestPlacement = vi.fn(async () =>
-    options.placement ?? AsyncResult.success({ placement: "cloud" as const, reason: "", pushRequired: false }),
+  const suggestPlacement = vi.fn(
+    async () =>
+      options.placement ??
+      AsyncResult.success({ placement: "cloud" as const, reason: "", pushRequired: false }),
   );
   const startSession = vi.fn(
     async (_options: { readonly pushBranch: boolean }) =>

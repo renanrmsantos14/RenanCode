@@ -165,7 +165,9 @@ export function LoadBalancingSection() {
   const gt = useGT();
   const m = useMessages();
   const { environments } = useEnvironments();
-  const machines = environments.filter((environment) => environment.connection.phase === "connected");
+  const machines = environments.filter(
+    (environment) => environment.connection.phase === "connected",
+  );
   const preferencesResult = useAtomValue(mobilePreferencesAtom);
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const ready = AsyncResult.isSuccess(preferencesResult) && !preferencesResult.waiting;
