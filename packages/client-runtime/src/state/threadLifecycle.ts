@@ -16,6 +16,11 @@ import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 import { arrayElementsEqual, parseThreadKey, threadKey } from "./entities.ts";
 import type { AtomCommand } from "./runtime.ts";
 import type { EnvironmentThreadState } from "./threadState.ts";
+import {
+  type EnvironmentShellState,
+  type ShellCommandReceipt,
+  shellCommandHistoryInvalidated,
+} from "./shell.ts";
 
 interface PendingThreadUpdate {
   readonly threadId: ThreadId;
@@ -27,6 +32,9 @@ export function createOptimisticThreadLifecycle(
   sourceSnapshotAtom: (
     environmentId: EnvironmentId,
   ) => Atom.Atom<OrchestrationV2ShellSnapshot | null>,
+  commandHistoryAtom: (
+    environmentId: EnvironmentId,
+  ) => Atom.Atom<EnvironmentShellState["commandHistory"]>,
 ) {
   const pendingAtom = Atom.family((_environmentId: EnvironmentId) =>
     Atom.make<ReadonlyArray<PendingThreadUpdate>>([]).pipe(Atom.keepAlive),
@@ -67,7 +75,7 @@ export function createOptimisticThreadLifecycle(
   function wrap<Input extends { readonly threadId: ThreadId }, E>(
     command: AtomCommand<
       { readonly environmentId: EnvironmentId; readonly input: Input },
-      { readonly sequence: number },
+      ShellCommandReceipt,
       E
     >,
     apply: (
@@ -76,23 +84,57 @@ export function createOptimisticThreadLifecycle(
       now: DateTime.Utc,
       accepted: boolean,
     ) => OrchestrationV2ThreadShell,
-  ): typeof command {
+  ): AtomCommand<
+    { readonly environmentId: EnvironmentId; readonly input: Input },
+    ShellCommandReceipt["value"],
+    E
+  > {
     return {
       label: command.label,
       run: (registry, target) =>
         Effect.suspend(() => {
           const now = DateTime.nowUnsafe();
+          const pending = pendingAtom(target.environmentId);
+          const source = sourceSnapshotAtom(target.environmentId);
+          const history = commandHistoryAtom(target.environmentId);
+          let latestSequence = registry.get(source)?.snapshotSequence ?? -Infinity;
           const update: PendingThreadUpdate = {
             threadId: target.input.threadId,
             apply: (thread) => apply(thread, target.input, now, update.sequence !== undefined),
           };
-          return runWithPendingUpdate(
-            registry,
-            pendingAtom(target.environmentId),
-            sourceSnapshotAtom(target.environmentId),
-            (snapshot, sequence) => snapshot === null || snapshot.snapshotSequence >= sequence,
-            update,
-            command.run(registry, target),
+          const remove = () =>
+            registry.update(pending, (current) => current.filter((item) => item !== update));
+          // Stays applied after the reply until a snapshot at or past its sequence replaces it,
+          // or the shell rewinds (a restored backup) past the event log the reply refers to.
+          const confirm = ({ value: { sequence }, dispatched }: ShellCommandReceipt) => {
+            update.sequence = sequence;
+            registry.update(pending, (current) => [...current]);
+            const reconcile = () => {
+              const snapshot = registry.get(source);
+              const currentHistory = registry.get(history);
+              if (
+                shellCommandHistoryInvalidated(dispatched, currentHistory) ||
+                snapshot === null ||
+                snapshot.snapshotSequence >= sequence ||
+                (currentHistory === undefined && snapshot.snapshotSequence < latestSequence)
+              ) {
+                remove();
+                unsubscribeSource();
+                unsubscribeHistory();
+              } else {
+                latestSequence = snapshot.snapshotSequence;
+              }
+            };
+            const unsubscribeSource = registry.subscribe(source, reconcile);
+            const unsubscribeHistory = registry.subscribe(history, reconcile);
+            reconcile();
+          };
+          registry.update(pending, (current) => [...current, update]);
+          return command.run(registry, target).pipe(
+            Effect.onExit((exit) =>
+              Effect.sync(() => (Exit.isSuccess(exit) ? confirm(exit.value) : remove())),
+            ),
+            Effect.map(({ value }) => value),
           );
         }),
     };

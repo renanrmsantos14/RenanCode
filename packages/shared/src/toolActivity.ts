@@ -1,4 +1,14 @@
-import type { ToolLifecycleItemType } from "@t3tools/contracts";
+import type { OrchestrationV2Notification, ToolLifecycleItemType } from "@t3tools/contracts";
+
+export function truncatedCommandNotificationPrefix(
+  notification: Pick<OrchestrationV2Notification, "source" | "summary">,
+): string | undefined {
+  if (notification.source.kind !== "command") return undefined;
+  // Match the single-command summary written by backgroundWorkNotification.
+  return /^Command "(.+)…" (?:finished|failed|was stopped|updated)(?: \(exit -?\d+\))?$/u.exec(
+    notification.summary,
+  )?.[1];
+}
 
 function asRecord(value: unknown): Record<string, unknown> | undefined {
   return value !== null && typeof value === "object" && !Array.isArray(value)
@@ -66,6 +76,10 @@ export function describeDynamicToolTitle(
     return dynamicToolSurface(toolName, input) === "computer"
       ? { kind: "computer-use" }
       : { kind: "run-javascript" };
+  }
+  if (toolName === "SendUserFile") {
+    const caption = asTrimmedString(asRecord(input)?.caption);
+    if (caption) return { kind: "title", title: caption };
   }
   const skill = claudeSkillInvocation(toolName, input);
   return skill === undefined ? undefined : { kind: "skill", name: skill.name };
@@ -189,8 +203,8 @@ function collectPaths(value: unknown, paths: string[], seen: Set<string>, depth:
     return;
   }
   for (const key of PATH_KEYS) {
-    const candidate = asTrimmedString(record[key]);
-    if (!candidate || seen.has(candidate)) {
+    const candidate = record[key];
+    if (typeof candidate !== "string" || !candidate.trim() || seen.has(candidate)) {
       continue;
     }
     seen.add(candidate);

@@ -5,6 +5,7 @@ import { m } from "~/i18n/messages";
 import { isClearComposerCommand, parseSideChatCommand } from "@t3tools/shared/composerTrigger";
 import { readWorktreeBaseBranch } from "../../worktreeRepositoryChoiceStore";
 import { armFreshSession, disarmFreshSession, readFreshSessionArm } from "./freshSessionArms";
+import { draftWorktreeBaseBranch } from "./taskRouting";
 import {
   mergeDirectPreviewAnnotation,
   resolveBackgroundDraftWorkspaceOptions,
@@ -649,6 +650,7 @@ export function useComposerSend(input: ComposerSendInput) {
       const text = cloudText;
       if (text.length === 0) return;
       sendInFlightRef.current = true;
+      const remoteBaseBranch = startFromOrigin ? draftWorktreeBaseBranch(draftThread) : null;
       const result = await startClaudeCloudSession({
         environmentId,
         input: {
@@ -664,6 +666,7 @@ export function useComposerSend(input: ComposerSendInput) {
               }
             : {}),
           ...(autoCloud?.pushBranch ? { pushBranch: true } : {}),
+          ...(remoteBaseBranch ? { remoteBaseBranch } : {}),
         },
       });
       sendInFlightRef.current = false;

@@ -6,6 +6,7 @@ import { Atom } from "effect/reactivity";
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { isNewTaskDraftKey } from "../../state/new-task-draft-key";
+import type { NewTaskEnvironmentSelection } from "./new-task-environment-routing";
 import {
   draftRouteIdentity,
   isDraftThreadRoute,
@@ -26,6 +27,10 @@ export function newTaskFlowKey(route: {
 
 export interface NewTaskFlowState {
   readonly environmentId: EnvironmentId | null;
+  /** Null until the user picks; the draft then follows the default for its machines. */
+  readonly environmentSelection: NewTaskEnvironmentSelection | null;
+  /** The machine Automatic balanced onto; null while it is still choosing. */
+  readonly loadBalancedEnvironmentId: EnvironmentId | null;
   readonly projectKey: string | null;
   readonly draftKey: string | null;
   readonly submitting: boolean;
@@ -34,6 +39,8 @@ export interface NewTaskFlowState {
 
 export const INITIAL_NEW_TASK_FLOW_STATE: NewTaskFlowState = {
   environmentId: null,
+  environmentSelection: null,
+  loadBalancedEnvironmentId: null,
   projectKey: null,
   draftKey: null,
   submitting: false,

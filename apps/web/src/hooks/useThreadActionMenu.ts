@@ -32,6 +32,8 @@ import { stackedThreadToast, toastManager } from "../components/ui/toast";
 import { copyThreadReference } from "../lib/copyThreadReference";
 import { m } from "../i18n/messages";
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
+import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
+import { openThreadHandoffDialog, readCanMoveThreads } from "../state/threadHandoff";
 import { threadEnvironment } from "../state/threads";
 import { threadTriagePermitted, useOrchestrationCommand } from "../state/use-orchestration-command";
 import { readEnvironmentScope } from "../state/session";
@@ -73,7 +75,7 @@ export function useThreadActionMenu(input: {
   readonly onStartRename?: (() => void) | undefined;
   readonly onFind?: ((threadRef: ScopedThreadRef) => void) | undefined;
   readonly canShareWithGuest: boolean;
-  readonly canContinueElsewhere?: boolean;
+  readonly canContinueOffline?: boolean;
   readonly hasContinuation?: boolean;
 }) {
   const {
@@ -82,7 +84,7 @@ export function useThreadActionMenu(input: {
     onStartRename,
     onFind,
     canShareWithGuest,
-    canContinueElsewhere = false,
+    canContinueOffline = false,
     hasContinuation = false,
   } = input;
   const router = useRouter();
@@ -165,8 +167,10 @@ export function useThreadActionMenu(input: {
       supports,
       snoozePresets,
       canShareWithGuest,
-      canContinueElsewhere,
+      canContinueOffline,
       hasContinuation,
+      canContinueElsewhere:
+        threadCanStartHandoff(thread.handoff) && readCanMoveThreads(threadRef.environmentId),
       canTurnIntoProject: canTurnThreadIntoProject(threadRef),
     });
     const run = async (action: ThreadActionMenuId) => {
@@ -292,10 +296,13 @@ export function useThreadActionMenu(input: {
         case "mark-unread":
           markThreadUnread(threadRef);
           return;
+        case "continue-elsewhere":
+          openThreadHandoffDialog(threadRef);
+          return;
         case "share-guest":
           openGuestShareDialog(threadRef);
           return;
-        case "continue-elsewhere":
+        case "continue-offline":
           openContinueThreadDialog(threadRef);
           return;
         case "turn-into-project": {

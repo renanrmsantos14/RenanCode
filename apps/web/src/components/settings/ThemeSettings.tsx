@@ -809,7 +809,7 @@ export function ThemeLibrary({
             openThemeEditor({
               editingThemeId: null,
               seedThemeId: null,
-              seedName: `${standardTheme.label} copy`,
+              seedName: gt("{label} copy", { label: standardTheme.label }),
               initialAppearance,
             })
           }
@@ -829,7 +829,7 @@ export function ThemeLibrary({
               openThemeEditor({
                 editingThemeId: null,
                 seedThemeId: maintainerTheme.id,
-                seedName: `${maintainerTheme.label} copy`,
+                seedName: gt("{label} copy", { label: maintainerTheme.label }),
                 initialAppearance,
               })
             }
@@ -853,7 +853,7 @@ export function ThemeLibrary({
               openThemeEditor({
                 editingThemeId: null,
                 seedThemeId: environmentTheme.id,
-                seedName: `${environmentTheme.label} copy`,
+                seedName: gt("{label} copy", { label: environmentTheme.label }),
                 initialAppearance,
               })
             }
@@ -877,7 +877,7 @@ export function ThemeLibrary({
             openThemeEditor({
               editingThemeId: null,
               seedThemeId: customTheme.id,
-              seedName: `${customTheme.label} copy`,
+              seedName: gt("{label} copy", { label: customTheme.label }),
               initialAppearance,
             })
           }

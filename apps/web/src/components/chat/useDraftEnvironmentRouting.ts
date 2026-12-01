@@ -9,7 +9,6 @@ import {
   type EnvironmentId,
   type ProviderDriverKind,
   ProviderInstanceId,
-  resolveProjectProviderInstanceEnabled,
   type ScopedProjectRef,
   type ThreadContextRecord,
 } from "@t3tools/contracts";
@@ -18,6 +17,7 @@ import {
   scopeProjectRef,
   scopeThreadRef,
 } from "@t3tools/client-runtime/environment";
+import { loadBalancingCandidateEnvironments } from "@t3tools/client-runtime/load-balancing";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -137,37 +137,25 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
   const { openScratchProject } = useScratchProject();
   const needsLoadBalancing = automaticEnvironment && !draftThread?.loadBalancedEnvironmentId;
   const loadBalancingCandidates = automaticEnvironment
-    ? logicalProjectEnvironments
-        .filter((candidate) => {
-          const environment = environmentById.get(candidate.environmentId);
+    ? loadBalancingCandidateEnvironments({
+        candidates: logicalProjectEnvironments,
+        environmentState: (environmentId) => {
+          const environment = environmentById.get(environmentId);
           return (
-            environment?.connection.phase === "connected" &&
-            (loadBalancingSettings.loadBalancingWeights[candidate.environmentId] ?? 50) > 0 &&
-            referencedThreadContexts.every(
-              (record) => record.environmentId === candidate.environmentId,
-            ) &&
-            providersByEnvironment
-              .get(candidate.environmentId)
-              ?.some(
-                (provider) =>
-                  (activeProviderInstanceId === null ||
-                    provider.instanceId === activeProviderInstanceId) &&
-                  provider.driver === selectedProvider &&
-                  (environment.serverConfig?.settings
-                    ? resolveProjectProviderInstanceEnabled(
-                        environment.serverConfig.settings,
-                        candidate.projectId,
-                        provider.instanceId,
-                      )
-                    : provider.enabled) &&
-                  provider.installed &&
-                  provider.status !== "error" &&
-                  provider.auth.status !== "unauthenticated" &&
-                  provider.availability !== "unavailable",
-              )
+            environment && {
+              connected: environment.connection.phase === "connected",
+              settings: environment.serverConfig?.settings ?? null,
+            }
           );
-        })
-        .map((candidate) => candidate.environmentId)
+        },
+        weights: loadBalancingSettings.loadBalancingWeights,
+        referencedContextEnvironmentIds: referencedThreadContexts.map(
+          (record) => record.environmentId,
+        ),
+        providersByEnvironment,
+        activeProviderInstanceId,
+        selectedDriver: selectedProvider,
+      })
     : [];
   const loadBalancing = useLoadBalancedEnvironment(
     needsLoadBalancing ? loadBalancingCandidates : [],

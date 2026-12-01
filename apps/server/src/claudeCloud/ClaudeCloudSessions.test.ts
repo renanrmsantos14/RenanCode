@@ -14,6 +14,7 @@ import {
   isMirroredCloudSession,
   localOnlyReason,
   projectForRepository,
+  remoteBaseBranchName,
   shouldStreamCloudSession,
   type CloudSession,
 } from "./ClaudeCloudSessions.ts";
@@ -84,6 +85,14 @@ describe("Claude cloud session mirroring", () => {
     expect(localOnlyReason({ ...status, refName: null })).not.toBeNull();
     expect(localOnlyReason({ ...status, isDefaultRef: true })).toBeNull();
     expect(localOnlyReason({ ...status, isDefaultRef: true, aheadCount: 1 })).not.toBeNull();
+  });
+
+  it("clones a remote worktree base by its GitHub name, not the project root's branch", () => {
+    expect(remoteBaseBranchName("main")).toBe("main");
+    expect(remoteBaseBranchName("origin/feature/x")).toBe("feature/x");
+    expect(remoteBaseBranchName("refs/heads/main")).toBe("main");
+    expect(remoteBaseBranchName("HEAD")).toBeNull();
+    expect(remoteBaseBranchName(undefined)).toBeNull();
   });
 
   it("skips Remote Control bridges but keeps archived sessions so the archive syncs", () => {
@@ -175,6 +184,13 @@ describe("Claude cloud session mirroring", () => {
       event(3, { type: "user", message: { content: [{ type: "tool_result", content: "ok" }] } }),
       event(4, { type: "assistant", parent_tool_use_id: "t1", message: { content: "sub" } }),
       event(5, { type: "system", subtype: "init" }),
+      event(6, {
+        type: "user",
+        isSynthetic: true,
+        message: {
+          content: [{ type: "text", text: "[Image: original 1082x2202, displayed at 983x2000.]" }],
+        },
+      }),
     ]);
     expect(
       messages.map(({ sequence, uuid, role, text }) => ({ sequence, uuid, role, text })),
