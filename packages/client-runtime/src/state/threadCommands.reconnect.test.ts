@@ -8,7 +8,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 
 import { AVAILABLE_CONNECTION_STATE, BearerConnectionTarget } from "../connection/model.ts";
 import * as EnvironmentRegistry from "../connection/registry.ts";
@@ -21,6 +21,7 @@ import type { RpcSession } from "../rpc/session.ts";
 import { v2ShellSnapshot, v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
 import type { EnvironmentShellState, EnvironmentShellStatus } from "./shell.ts";
 import { createThreadEnvironmentAtoms } from "./threadCommands.ts";
+import type { EnvironmentThreadState } from "./threadState.ts";
 
 describe("thread placement while reconnecting", () => {
   it.effect.each(["resume", "snapshot"] as const)(
@@ -87,6 +88,7 @@ describe("thread placement while reconnecting", () => {
           () => snapshot,
           () => status,
           () => history,
+          () => Atom.make(AsyncResult.initial<EnvironmentThreadState, never>()),
         );
         const registry = AtomRegistry.make();
         yield* Effect.addFinalizer(() => Effect.sync(() => registry.dispose()));
