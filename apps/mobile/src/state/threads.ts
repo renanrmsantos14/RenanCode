@@ -23,7 +23,7 @@ import {
   pendingThreadCreationOutcomesAtom,
   selectThreadCreationDetail,
 } from "./pending-thread-creation";
-import { connectedEnvironmentIdsAtom } from "./presentation";
+import { connectedEnvironmentIdsAtom, environmentIdsAtom } from "./presentation";
 import { serverEnvironment } from "./server";
 import { environmentShell } from "./shell";
 import { environmentPresentations } from "./presentation";
@@ -44,6 +44,7 @@ export const threadEnvironment = createThreadEnvironmentAtoms(
   environmentShell.statusAtom,
   environmentShell.commandHistoryAtom,
   environmentThreads.stateAtom,
+  environmentIdsAtom,
 );
 export const environmentThreadDetails = createEnvironmentThreadDetailAtoms(
   threadEnvironment.threadStateAtom,

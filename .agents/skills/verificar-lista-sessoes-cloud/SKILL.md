@@ -14,13 +14,14 @@ Cada ambiente logado na mesma conta Claude espelha a mesma sessão com o mesmo i
 - Mobile, outras listas: paleta de comandos (`CommandPalette.tsx`, cópia de ambiente conectado), arquivadas (`buildArchivedThreadGroups`) e a linha selecionada da sidebar no tablet (`useSidebarRowThreadKey` + `listedCloudSessionEnvironmentAtom`).
 - Web e mobile: menções de thread no composer (`matchComposerThreadItems`), preferindo a cópia do ambiente do composer.
 - Mobile, arquivadas: desarquivar ou excluir uma sessão cloud age na cópia arquivada de cada ambiente (`archivedThreadCopies` + `useArchivedThreadListActions`).
+- Triagem entre cópias (`acrossCloudCopies` em packages/client-runtime/src/state/threadCommands.ts): Settled, reabrir, Snooze e acordar numa sessão cloud vão para a cópia de cada ambiente salvo que tem a sessão; ambiente offline recebe pela fila de triagem quando reconecta. Pin, arquivar e auto-settle do servidor ficam por cópia (arquivar já sincroniza pela nuvem).
 - Web: `Sidebar.tsx` chama o dedupe com o ambiente primário; `SidebarThreadRow` mostra o ícone de nuvem. A paleta de comandos (`useCommandPaletteThreadItems`) usa a mesma escolha, mostra "Cloud" e deixa a sessão aberta fora de "Recentes".
 
 ## Testes
 
 ```bash
 export PATH=$HOME/.nvm/versions/node/v26.12.1/bin:$PWD/node_modules/.bin:$PATH
-(cd packages/client-runtime && vp test run src/state/claudeCloud.test.ts src/composerThreadItems.test.ts)
+(cd packages/client-runtime && vp test run src/state/claudeCloud.test.ts src/composerThreadItems.test.ts src/state/threadCommands.test.ts -t "Claude cloud session|local thread")
 (cd apps/mobile && vp test run src/features/threads/threadListV2.test.ts src/features/archive/archivedThreadList.test.ts)
 ```
 
@@ -30,8 +31,11 @@ export PATH=$HOME/.nvm/versions/node/v26.12.1/bin:$PWD/node_modules/.bin:$PATH
 2. Esperado: uma linha por sessão cloud, com ícone de nuvem; no celular o rótulo é "Cloud"/"Nuvem", não o nome da máquina.
 3. Celular, filtro por máquina: a sessão cloud continua na lista em qualquer máquina filtrada.
 4. Desligue a máquina cuja cópia estava listada: a linha continua e abre pela cópia de uma máquina conectada.
+5. Dê Settled numa sessão cloud no celular, abra o web do desktop e do notebook (e reinicie o app): a sessão segue em Settled em todos. Com uma máquina desligada, ela fica em Settled ao voltar.
 
 ## Lacunas conhecidas
 
+- Cópias que já divergiram antes da triagem entre cópias continuam divergentes até a próxima ação nelas.
+- Ambiente que o aparelho não tem salvo (ou sem cache do shell) não recebe a triagem feita nele.
 - Arquivadas do mobile: se o ambiente de alguma cópia estiver fora do ar, a ação falha nela (alerta) e a linha volta como essa cópia.
 - Paleta (web e mobile): escolher a sessão cloud já aberta pode trocar para a cópia listada de outro ambiente.

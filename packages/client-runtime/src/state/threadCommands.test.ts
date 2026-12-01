@@ -143,6 +143,7 @@ const makeHarness = Effect.fn("TestThreadCommands.makeHarness")(function* (optio
   readonly family?: (input: {
     threadId: ThreadId;
   }) => Effect.Effect<OrchestrationV2ThreadFamily, Error>;
+  readonly environmentIds?: ReadonlyArray<EnvironmentId>;
 }) {
   const requests = yield* Queue.unbounded<{
     command: OrchestrationV2Command;
@@ -233,6 +234,7 @@ const makeHarness = Effect.fn("TestThreadCommands.makeHarness")(function* (optio
     statusAtom,
     history,
     threadStateAtom,
+    Atom.make(options?.environmentIds ?? [ENVIRONMENT_ID]),
   );
   const registry = AtomRegistry.make();
   yield* Effect.addFinalizer(() => Effect.sync(() => registry.dispose()));
@@ -725,6 +727,74 @@ describe("remote thread lifecycle commands", () => {
       yield* Deferred.fail(request.reply, new Error("Thread removed"));
       yield* Fiber.join(result);
       expect(h.registry.get(h.visibleAtom)).toBe(removed);
+    }),
+  );
+
+  it.effect.each(["settle", "unsettle", "snooze", "unsnooze"] as const)(
+    "%s on a Claude cloud session reaches the copy on every environment",
+    (action) =>
+      Effect.gen(function* () {
+        const otherEnvironment = EnvironmentId.make("other-remote");
+        const absentEnvironment = EnvironmentId.make("absent-remote");
+        const h = yield* makeHarness({
+          environmentIds: [ENVIRONMENT_ID, otherEnvironment, absentEnvironment],
+        });
+        const cloudThreadId = ThreadId.make("claude-cloud:session_1");
+        const copy = {
+          ...SNAPSHOT,
+          threads: [
+            {
+              ...SNAPSHOT.threads[0]!,
+              id: cloudThreadId,
+              ...(action === "unsettle"
+                ? { settledOverride: "settled" as const, settledAt: NOW }
+                : {}),
+              ...(action === "unsnooze" ? { snoozedUntil: FUTURE, snoozedAt: NOW } : {}),
+            },
+          ],
+        };
+        h.registry.set(h.snapshotAtom(ENVIRONMENT_ID), copy);
+        h.registry.set(h.snapshotAtom(otherEnvironment), copy);
+        h.registry.set(h.snapshotAtom(absentEnvironment), { ...SNAPSHOT, threads: [] });
+        const result = yield* Effect.forkChild(
+          h.commands[action].run(h.registry, {
+            environmentId: ENVIRONMENT_ID,
+            input: {
+              threadId: cloudThreadId,
+              commandId: CommandId.make(action),
+              reason: "user",
+              snoozedUntil: "2099-01-01T00:00:00.000Z",
+            },
+          }),
+          { startImmediately: true },
+        );
+        const first = yield* Queue.take(h.requests);
+        expect(first.command.commandId).toBe(action);
+        yield* Deferred.succeed(first.reply, { sequence: 1 });
+        yield* Fiber.join(result);
+        const second = yield* Queue.take(h.requests);
+        expect(second.command).toMatchObject({ type: first.command.type, threadId: cloudThreadId });
+        expect(second.command.commandId).not.toBe(action);
+        yield* Deferred.succeed(second.reply, { sequence: 1 });
+        expect(yield* Queue.size(h.requests)).toBe(0);
+      }),
+  );
+
+  it.effect("settling a local thread leaves other environments alone", () =>
+    Effect.gen(function* () {
+      const otherEnvironment = EnvironmentId.make("other-remote");
+      const h = yield* makeHarness({ environmentIds: [ENVIRONMENT_ID, otherEnvironment] });
+      const result = yield* Effect.forkChild(
+        h.commands.settle.run(h.registry, {
+          environmentId: ENVIRONMENT_ID,
+          input: { threadId: THREAD_ID },
+        }),
+        { startImmediately: true },
+      );
+      const request = yield* Queue.take(h.requests);
+      yield* Deferred.succeed(request.reply, { sequence: 1 });
+      yield* Fiber.join(result);
+      expect(yield* Queue.size(h.requests)).toBe(0);
     }),
   );
 

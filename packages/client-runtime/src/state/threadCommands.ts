@@ -1,9 +1,27 @@
+    settle: acrossCloudCopies(
+      optimistic.wrap(
+        triage.queueWhenOffline(commands.settle, () => ({ type: "settle" as const })),
+        (thread, _input, now, accepted) => applySettle(thread, now, accepted),
+      ),
+    ),
+    unsettle: acrossCloudCopies(unsettle),
+    snooze: acrossCloudCopies(
+      optimistic.wrap(
+        triage.queueWhenOffline(commands.snooze, (input) => ({
+          type: "snooze" as const,
+          snoozedUntil: input.snoozedUntil,
+        })),
+        (thread, input, now, accepted) => applySnooze(thread, input.snoozedUntil, now, accepted),
+      ),
+    ),
+    unsnooze: acrossCloudCopies(unsnooze),
 import { CommandId, type ModelSelection, type ThreadId } from "@t3tools/contracts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 import {
+  isClaudeCloudThreadId,
   ORCHESTRATION_V2_WS_METHODS,
   WS_METHODS,
   type EnvironmentId,
@@ -151,6 +169,8 @@ export function createThreadEnvironmentAtoms<R, E, StateError>(
     environmentId: EnvironmentId,
     threadId: ThreadId,
   ) => Atom.Atom<AsyncResult.AsyncResult<EnvironmentThreadState, StateError>>,
+  /** Saved environments; settling a Claude cloud session reaches each one's copy. */
+  environmentIdsAtom?: Atom.Atom<ReadonlyArray<EnvironmentId>>,
 ) {
   const scheduler = createAtomCommandScheduler();
   const concurrency = {
@@ -699,6 +719,65 @@ export function createThreadEnvironmentAtoms<R, E, StateError>(
         ),
       ),
   };
+  // Every environment on the same Claude account mirrors a cloud session under the same id, each
+  // with its own triage. Acting on one copy acts on all, or another device or a restart lists an
+  // untouched copy again. An offline copy goes through the triage outbox like any other.
+  const acrossCloudCopies = <I extends { readonly threadId: ThreadId }, A, CE>(
+    command: AtomCommand<{ readonly environmentId: EnvironmentId; readonly input: I }, A, CE>,
+  ): typeof command => ({
+    label: command.label,
+    run: (registry, target) => {
+      const { threadId } = target.input;
+      if (environmentIdsAtom === undefined || !isClaudeCloudThreadId(threadId)) {
+        return command.run(registry, target);
+      }
+      const copies = registry
+        .get(environmentIdsAtom)
+        .filter(
+          (environmentId) =>
+            environmentId !== target.environmentId &&
+            registry
+              .get(snapshotAtom(environmentId))
+              ?.threads.some((thread) => thread.id === threadId) === true,
+        );
+      // Each environment allocates its own command id; the outbox tells entries apart by it.
+      const { commandId: _commandId, ...shared } = target.input as I & { commandId?: unknown };
+      return command.run(registry, target).pipe(
+        Effect.tap(() =>
+          Effect.forEach(
+            copies,
+            (environmentId) =>
+              command.run(registry, { environmentId, input: shared as I }).pipe(Effect.ignore),
+            { concurrency: "unbounded", discard: true },
+          ).pipe(Effect.forkDetach),
+        ),
+      );
+    },
+  });
+  const unsettle = triage.cancelQueued(
+    optimistic.wrap(commands.unsettle, (thread, input, now) => ({
+      ...thread,
+      settledOverride: input.reason === "user" ? "active" : null,
+      settledAt: null,
+      unsettledAt:
+        thread.settledOverride === "active"
+          ? (thread.unsettledAt ?? null)
+          : input.restoreUnsettledAt === undefined
+            ? now
+            : input.restoreUnsettledAt === null
+              ? null
+              : DateTime.makeUnsafe(input.restoreUnsettledAt),
+    })),
+    "settle",
+  );
+  const unsnooze = triage.cancelQueued(
+    optimistic.wrap(commands.unsnooze, (thread) => ({
+      ...thread,
+      snoozedUntil: null,
+      snoozedAt: null,
+    })),
+    "snooze",
+  );
   return {
     ...commands,
     regenerateTitle,
@@ -717,41 +796,23 @@ export function createThreadEnvironmentAtoms<R, E, StateError>(
     pendingThreadIdsAtom: optimistic.pendingThreadIdsAtom,
     pendingSyncAtom: triage.pendingSyncAtom,
     // Queued inside the optimistic update, so it stays shown until the queued entry replaces it.
-    settle: optimistic.wrap(
-      triage.queueWhenOffline(commands.settle, () => ({ type: "settle" as const })),
-      (thread, _input, now, accepted) => applySettle(thread, now, accepted),
+    settle: acrossCloudCopies(
+      optimistic.wrap(
+        triage.queueWhenOffline(commands.settle, () => ({ type: "settle" as const })),
+        (thread, _input, now, accepted) => applySettle(thread, now, accepted),
+      ),
     ),
-    unsettle: triage.cancelQueued(
-      optimistic.wrap(commands.unsettle, (thread, input, now) => ({
-        ...thread,
-        settledOverride: input.reason === "user" ? "active" : null,
-        settledAt: null,
-        unsettledAt:
-          thread.settledOverride === "active"
-            ? (thread.unsettledAt ?? null)
-            : input.restoreUnsettledAt === undefined
-              ? now
-              : input.restoreUnsettledAt === null
-                ? null
-                : DateTime.makeUnsafe(input.restoreUnsettledAt),
-      })),
-      "settle",
+    unsettle: acrossCloudCopies(unsettle),
+    snooze: acrossCloudCopies(
+      optimistic.wrap(
+        triage.queueWhenOffline(commands.snooze, (input) => ({
+          type: "snooze" as const,
+          snoozedUntil: input.snoozedUntil,
+        })),
+        (thread, input, now, accepted) => applySnooze(thread, input.snoozedUntil, now, accepted),
+      ),
     ),
-    snooze: optimistic.wrap(
-      triage.queueWhenOffline(commands.snooze, (input) => ({
-        type: "snooze" as const,
-        snoozedUntil: input.snoozedUntil,
-      })),
-      (thread, input, now, accepted) => applySnooze(thread, input.snoozedUntil, now, accepted),
-    ),
-    unsnooze: triage.cancelQueued(
-      optimistic.wrap(commands.unsnooze, (thread) => ({
-        ...thread,
-        snoozedUntil: null,
-        snoozedAt: null,
-      })),
-      "snooze",
-    ),
+    unsnooze: acrossCloudCopies(unsnooze),
     setTesting: optimistic.wrap(commands.setTesting, (thread, input, now) =>
       input.testing
         ? {
