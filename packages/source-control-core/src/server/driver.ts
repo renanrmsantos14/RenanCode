@@ -50,6 +50,27 @@ export interface SourceControlSignIn {
   ) => Effect.Effect<SourceControlAppAccess["status"]>;
 }
 
+/**
+ * A repository webhook this server keeps, told apart from others' by how its URL ends: the
+ * machine's own token, which outlives any change of public URL.
+ */
+export interface SourceControlRepositoryWebhook {
+  readonly host: string;
+  /** `owner/name`. */
+  readonly repository: string;
+  readonly urlSuffix: string;
+}
+
+/** Keeps this server's change request webhook on a repository. Failures only log. */
+export interface SourceControlRepositoryWebhooks {
+  /** Creates the hook, or points the existing one at `url` and `secret`; true once it is. */
+  readonly ensure: (
+    input: SourceControlRepositoryWebhook & { readonly url: string; readonly secret: string },
+  ) => Effect.Effect<boolean>;
+  /** True once no hook of this server is left on the repository. */
+  readonly remove: (input: SourceControlRepositoryWebhook) => Effect.Effect<boolean>;
+}
+
 export interface SourceControlDriverInstance {
   readonly sourceControl: SourceControlProvider.SourceControlProvider["Service"];
   readonly discovery: SourceControlProviderDiscoverySpec;
@@ -73,6 +94,7 @@ export interface SourceControlDriverInstance {
   readonly isRepositoryStarred?: (host: string, repository: string) => Effect.Effect<boolean>;
   /** Stars `repository` as the server's account on `host`; false when the forge refused. */
   readonly starRepository?: (host: string, repository: string) => Effect.Effect<boolean>;
+  readonly repositoryWebhooks?: SourceControlRepositoryWebhooks;
 }
 
 /** What the server gives every driver. A driver builds anything else it needs itself. */
