@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
-import type { OrchestrationProjectShell } from "@t3tools/contracts";
+import { CALM_HOST_PRESSURE, type OrchestrationProjectShell } from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
 
 import {
   branchNeedsPush,
@@ -13,6 +14,7 @@ import {
   cloudToolItemSequence,
   isMirroredCloudSession,
   localOnlyReason,
+  placeTask,
   placementPushRequired,
   projectForRepository,
   remoteBaseBranchName,
@@ -294,4 +296,71 @@ describe("Claude cloud session mirroring", () => {
       expect(cloudToolItemSequence("claude-cloud:turn-item:claude-cloud:s1:42")).toBeNull();
     });
   });
+});
+
+describe("placing a task on an overloaded machine", () => {
+  const status = {
+    refName: "feature/x",
+    isDefaultRef: false,
+    hasWorkingTreeChanges: false,
+    hasUpstream: false,
+    aheadCount: 0,
+  };
+  const severe = (kind: "memory" | "io" | "disk" | "cpu") =>
+    Effect.succeed({ ...CALM_HOST_PRESSURE, [kind]: "severe" as const });
+  const calm = Effect.succeed(CALM_HOST_PRESSURE);
+  const failing = Effect.fail("classifier unavailable");
+  const answers = (placement: "cloud" | "local") =>
+    Effect.succeed({ placement, reason: "" });
+
+  it.effect("sends the task to the cloud when the classifier fails on a severe machine", () =>
+    Effect.gen(function* () {
+      for (const kind of ["memory", "io", "disk"] as const) {
+        const result = yield* placeTask({ status, classify: failing, readPressure: severe(kind) });
+        expect(result).toEqual({
+          placement: "cloud",
+          reason: "This machine is overloaded",
+          pushRequired: true,
+        });
+      }
+    }),
+  );
+
+  it.effect("keeps the task local when the classifier fails and the machine is fine", () =>
+    Effect.gen(function* () {
+      for (const readPressure of [calm, severe("cpu"), Effect.die("no sample")]) {
+        const result = yield* placeTask({ status, classify: failing, readPressure });
+        expect(result).toEqual({
+          placement: "local",
+          reason: "Could not classify the task",
+          pushRequired: false,
+        });
+      }
+    }),
+  );
+
+  it.effect("keeps a task local when the root has changes only this machine holds", () =>
+    Effect.gen(function* () {
+      const result = yield* placeTask({
+        status: { ...status, hasWorkingTreeChanges: true },
+        classify: failing,
+        readPressure: severe("memory"),
+      });
+      expect(result.placement).toBe("local");
+      expect(result.reason).toBe("Uncommitted changes exist only on this machine");
+    }),
+  );
+
+  it.effect("respects the classifier even when the machine is severe", () =>
+    Effect.gen(function* () {
+      const local = yield* placeTask({
+        status,
+        classify: answers("local"),
+        readPressure: severe("memory"),
+      });
+      expect(local).toMatchObject({ placement: "local", pushRequired: false });
+      const cloud = yield* placeTask({ status, classify: answers("cloud"), readPressure: calm });
+      expect(cloud).toMatchObject({ placement: "cloud", pushRequired: true });
+    }),
+  );
 });

@@ -24,6 +24,7 @@ const hostResourcesAtom = Atom.family((environmentIdsKey: string) =>
       return {
         environmentId,
         resources: result._tag === "Success" ? result.value : null,
+        pressure: get(serverEnvironment.configValueAtom(environmentId))?.hostPressure ?? null,
         receivedAt: result._tag === "Success" ? result.timestamp : 0,
         pending: result._tag === "Initial" || result.waiting,
         failed: result._tag === "Failure",
@@ -60,6 +61,8 @@ export function useLoadBalancedEnvironment(
         return {
           environmentId,
           resources: result._tag === "Success" ? result.value : null,
+          pressure:
+            registry.get(serverEnvironment.configValueAtom(environmentId))?.hostPressure ?? null,
           receivedAt: Date.now(),
           weight: weights[environmentId] ?? DEFAULT_LOAD_BALANCING_WEIGHT,
         };
