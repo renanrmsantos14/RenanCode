@@ -1593,7 +1593,7 @@ const layerWorkflowToolkit = toolkitRegistration(WorkflowToolkit, WorkflowHandle
 export const layerMessageToolkit = toolkitRegistration(MessageToolkit, MessageHandlers.layer);
 
 // Its own toolkit so the other orchestrator layers need no ClaudeCloudSessions.
-export const layerCloudToolkit = toolkitRegistration(CloudToolkit, CloudHandlers.layer);
+const layerCloudToolkit = toolkitRegistration(CloudToolkit, CloudHandlers.layer);
 
 const layerWorktreeToolkitRegistration = toolkitRegistration(
   WorktreeToolkit,

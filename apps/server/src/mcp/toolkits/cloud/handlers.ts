@@ -11,7 +11,7 @@ import * as McpToolAccess from "../../McpToolAccess.ts";
 import { newCommandId, readCaller, resolveProjectId } from "../../threadAccess.ts";
 import { CloudToolkit } from "./tools.ts";
 
-export const startFailure = (error: ClaudeCloudStartSessionError) =>
+const startFailure = (error: ClaudeCloudStartSessionError) =>
   new OrchestratorMcpFailure({
     // `unavailable` is the cloud's or the login's fault; the rest the caller can fix.
     code: error.reason === "unavailable" ? "orchestration_error" : "invalid_request",
