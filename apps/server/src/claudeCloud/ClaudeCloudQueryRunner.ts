@@ -5,6 +5,7 @@ import {
   isProviderSendTurnSupportedImageMimeType,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
 } from "@t3tools/contracts";
+import * as Clock from "effect/Clock";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -235,41 +236,40 @@ export interface SentVideoStore {
 }
 
 // Keyed by the cloud file, so a later sync of the same call reuses the stored copy.
-const storeSentVideo = <E, R>(
+const storeSentVideo = Effect.fn("storeSentVideo")(function* <E, R>(
   fileBytes: (account: ClaudeAccountRef, fileUuid: string) => Effect.Effect<ArrayBuffer, E, R>,
   account: ClaudeAccountRef,
   store: SentVideoStore,
   video: SentFile,
-) =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const extension = SENT_VIDEO_EXTENSIONS[video.mediaType];
-    const baseId = createDeterministicAttachmentId(
-      store.threadId,
-      `claude-cloud-file:${video.fileUuid}`,
+) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const extension = SENT_VIDEO_EXTENSIONS[video.mediaType];
+  const baseId = createDeterministicAttachmentId(
+    store.threadId,
+    `claude-cloud-file:${video.fileUuid}`,
+  );
+  const attachmentId = baseId === null ? null : `${baseId}-${extension}`;
+  const filePath =
+    attachmentId === null
+      ? null
+      : resolveAttachmentRelativePath({
+          attachmentsDir: store.attachmentsDir,
+          relativePath: `${attachmentId}.${extension}`,
+        });
+  if (attachmentId === null || filePath === null) {
+    return yield* Effect.fail("Cannot store a sent video for this thread" as const);
+  }
+  if (!(yield* fileSystem.exists(filePath))) {
+    const bytes = yield* fileBytes(account, video.fileUuid).pipe(
+      Effect.filterOrFail((bytes) => bytes.byteLength <= SENT_VIDEO_MAX_BYTES),
     );
-    const attachmentId = baseId === null ? null : `${baseId}-${extension}`;
-    const filePath =
-      attachmentId === null
-        ? null
-        : resolveAttachmentRelativePath({
-            attachmentsDir: store.attachmentsDir,
-            relativePath: `${attachmentId}.${extension}`,
-          });
-    if (attachmentId === null || filePath === null) {
-      return yield* Effect.fail("Cannot store a sent video for this thread" as const);
-    }
-    if (!(yield* fileSystem.exists(filePath))) {
-      const bytes = yield* fileBytes(account, video.fileUuid).pipe(
-        Effect.filterOrFail((bytes) => bytes.byteLength <= SENT_VIDEO_MAX_BYTES),
-      );
-      const partialPath = `${filePath}.${process.pid}-${Date.now()}.tmp`;
-      yield* fileSystem.makeDirectory(store.attachmentsDir, { recursive: true });
-      yield* fileSystem.writeFile(partialPath, new Uint8Array(bytes));
-      yield* fileSystem.rename(partialPath, filePath);
-    }
-    return { ...video, attachmentId };
-  });
+    const partialPath = `${filePath}.${process.pid}-${yield* Clock.currentTimeMillis}.tmp`;
+    yield* fileSystem.makeDirectory(store.attachmentsDir, { recursive: true });
+    yield* fileSystem.writeFile(partialPath, new Uint8Array(bytes));
+    yield* fileSystem.rename(partialPath, filePath);
+  }
+  return { ...video, attachmentId };
+});
 
 const warnSkipped = (fileUuid: string) => (cause: unknown) =>
   Effect.logWarning("Could not download a Claude cloud sent file", { fileUuid, cause }).pipe(

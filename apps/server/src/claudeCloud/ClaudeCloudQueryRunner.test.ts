@@ -159,10 +159,7 @@ describe("Claude cloud query runner", () => {
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
       const attachmentsDir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-sent-" });
-      const fileBytes = (
-        _account: unknown,
-        fileUuid: string,
-      ): Effect.Effect<ArrayBuffer, string> =>
+      const fileBytes = (_account: unknown, fileUuid: string): Effect.Effect<ArrayBuffer, string> =>
         fileUuid === "i2"
           ? Effect.fail("unavailable")
           : Effect.succeed(new TextEncoder().encode(fileUuid).buffer as ArrayBuffer);
