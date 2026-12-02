@@ -215,6 +215,7 @@ export function WorkingSectionSettings() {
   const workingShelfEnabled = loaded && preferences.value.workingShelfEnabled !== false;
   const projectFoldersEnabled =
     loaded && preferences.value.threadListProjectFoldersEnabled === true;
+  const simpleRows = loaded && preferences.value.threadListSimpleRows === true;
 
   return (
     <View className="gap-3">
@@ -225,6 +226,14 @@ export function WorkingSectionSettings() {
           value={projectFoldersEnabled}
           onValueChange={(value) => {
             void savePreferences({ threadListProjectFoldersEnabled: value });
+          }}
+        />
+        <SettingsSwitchRow
+          icon="line.3.horizontal"
+          label={gt`Simple rows`}
+          value={simpleRows}
+          onValueChange={(value) => {
+            void savePreferences({ threadListSimpleRows: value });
           }}
         />
         <SettingsSwitchRow
@@ -242,6 +251,9 @@ export function WorkingSectionSettings() {
           Group by project folds active threads into a folder per project. Pinned threads stay on
           top, and Snoozed and Settled stay below the folders. Folders replace the Working section.
         </T>
+      </Text>
+      <Text className="px-2 text-sm text-foreground-muted">
+        <T>Simple rows show only the title and the time or status, on one line.</T>
       </Text>
       <Text className="px-2 text-sm text-foreground-muted">
         <T>
