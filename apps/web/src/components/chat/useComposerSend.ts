@@ -646,7 +646,8 @@ export function useComposerSend(input: ComposerSendInput) {
       }
       return;
     }
-    if (needsLoadBalancing) {
+    // A cloud placement needs no machine; overloaded from the start, none was ever picked.
+    if (needsLoadBalancing && !prepared?.cloud) {
       const draft = useComposerDraftStore.getState().getComposerDraft(composerDraftTarget);
       toastManager.add({
         type: "warning",
