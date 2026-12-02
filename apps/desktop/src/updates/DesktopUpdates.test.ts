@@ -443,6 +443,78 @@ describe("DesktopUpdates", () => {
     },
   );
 
+  it.effect("skips the network retry once the app started quitting", () => {
+    const harness = makeHarness({
+      checkForUpdates: Effect.fail(
+        new ElectronUpdater.ElectronUpdaterCheckForUpdatesError({
+          channel: "latest",
+          cause: new Error("net::ERR_TIMED_OUT"),
+        }),
+      ),
+    });
+
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const updates = yield* DesktopUpdates.DesktopUpdates;
+        const desktopState = yield* DesktopState.DesktopState;
+        yield* updates.configure;
+
+        const check = yield* updates.check("remote-update").pipe(Effect.forkScoped);
+        yield* flushCallbacks;
+        yield* Ref.set(desktopState.quitting, true);
+        yield* TestClock.adjust("10 seconds");
+        yield* Fiber.join(check);
+
+        assert.equal(harness.checkCount(), 1);
+      }),
+    ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
+  });
+
+  it.effect("logs an updater error event during a check as a warning", () => {
+    let failed = false;
+    const harness = makeHarness({
+      checkForUpdates: Effect.suspend(
+        (): Effect.Effect<void, ElectronUpdater.ElectronUpdaterCheckForUpdatesError> => {
+          if (failed) return Effect.sync(() => harness.emit("update-not-available"));
+          failed = true;
+          const cause = new Error("net::ERR_TIMED_OUT");
+          harness.emit("error", cause);
+          return Effect.fail(
+            new ElectronUpdater.ElectronUpdaterCheckForUpdatesError({ channel: "latest", cause }),
+          );
+        },
+      ),
+    });
+    const levels: Array<string> = [];
+    const logger = Logger.make(({ fiber, logLevel }) => {
+      const annotations = fiber.getRef(References.CurrentLogAnnotations);
+      if (annotations.errorTag === "DesktopUpdaterReportedError") levels.push(logLevel);
+    });
+
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const updates = yield* DesktopUpdates.DesktopUpdates;
+        yield* updates.configure;
+
+        const check = yield* updates.check("remote-update").pipe(Effect.forkScoped);
+        yield* TestClock.adjust("10 seconds");
+        yield* Fiber.join(check);
+        yield* flushCallbacks;
+
+        assert.deepEqual(levels, ["Warn"]);
+        assert.equal((yield* updates.getState).status, "up-to-date");
+      }),
+    ).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          TestClock.layer(),
+          harness.layer,
+          Logger.layer([logger], { mergeWithExisting: false }),
+        ),
+      ),
+    );
+  });
+
   it.effect("logs the redacted cause of a rejected update check", () => {
     const cause = Object.assign(
       new Error("request failed for https://user:secret@example.com/update?token=secret"),
