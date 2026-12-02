@@ -11535,6 +11535,7 @@
   "027e2932ddfe5c89": "Restore prompt",
   "9dfc8e8321893f3b": "Return to the original draft and send or clear its current prompt before restoring.",
   "a3296906f98b4272": "This machine is overloaded",
+  "1f23df4648724000": "Every machine is overloaded",
   "d0e057d36866485e": "New tasks here may stall. Claude cloud runs without using this machine.",
   "c26b11160a1551d9": "Send to Claude cloud",
   "5fe5dba1cc9d4f85": "Answer changed while preparing attachments. Review it and send again.",

@@ -3,6 +3,7 @@ import {
   chooseLoadBalancedEnvironment,
   chooseLoadBalancedEnvironmentWithReason,
   DEFAULT_LOAD_BALANCING_WEIGHT,
+  isHostOverloaded,
 } from "@t3tools/client-runtime/load-balancing";
 import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts";
@@ -75,12 +76,16 @@ export function useLoadBalancedEnvironment(
       }),
     );
     const choice = chooseLoadBalancedEnvironmentWithReason(candidates, Date.now());
-    return (
-      choice && {
+    if (choice) {
+      return {
         environmentId: choice.environmentId as EnvironmentId,
         eligibleCount: choice.eligibleCount,
-      }
-    );
+      };
+    }
+    return candidates.length > 0 &&
+      candidates.every((candidate) => isHostOverloaded(candidate.pressure))
+      ? ("overloaded" as const)
+      : null;
   };
   const { evaluatedAt, resources } = useAtomValue(hostResourcesAtom(environmentIds.join("\n")));
   const pending = resources.some((resource) => resource.pending);

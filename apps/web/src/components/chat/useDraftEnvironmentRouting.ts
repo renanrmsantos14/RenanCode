@@ -200,11 +200,14 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
   /**
    * Re-picks the machine for a send. A `detached` send carries its own prompt, so it keeps the
    * draft's current machine instead of dropping when the user has left the draft meanwhile.
-   * Resolves false when the send must stop, else the machine it runs on and why.
+   * Resolves false when the send must stop, else the machine it runs on and why. With
+   * `keepWhenOverloaded`, every machine being overloaded keeps the draft's machine so the cloud
+   * classifier can still take the task.
    */
   const refreshBeforeSend = (options?: {
     readonly detached?: boolean;
     readonly signal?: AbortSignal;
+    readonly keepWhenOverloaded?: boolean;
   }) => {
     if (
       !automaticEnvironment ||
@@ -257,7 +260,15 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
       if (options?.signal?.aborted) return false;
       const current = readCurrentRouting();
       if (!current) return keepWhenLeft();
-      const environmentId = choice?.environmentId ?? null;
+      if (choice === "overloaded" && options?.keepWhenOverloaded) {
+        return {
+          environmentId: originalDraft.environmentId,
+          reason: null,
+          everyMachineOverloaded: true,
+        };
+      }
+      const picked = choice === "overloaded" ? null : choice;
+      const environmentId = picked?.environmentId ?? null;
       const target = current.input.logicalProjectEnvironments.find(
         (candidate) => candidate.environmentId === environmentId,
       );
@@ -304,7 +315,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
       );
       return {
         environmentId: target.environmentId,
-        reason: machineChoiceReason({ eligibleCount: choice?.eligibleCount ?? 1 }),
+        reason: machineChoiceReason({ eligibleCount: picked?.eligibleCount ?? 1 }),
       };
     });
   };

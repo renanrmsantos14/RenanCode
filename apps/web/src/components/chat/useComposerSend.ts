@@ -122,6 +122,7 @@ import { environmentPresentations } from "../../state/presentation";
 import {
   approvalRedirectNotice,
   composerDraftContentChanged,
+  everyMachineOverloadedWarning,
   loadBalancingSendWarning,
   multipleModelSendBlock,
   placementReason,
@@ -2211,8 +2212,9 @@ export function useComposerSend(input: ComposerSendInput) {
       machineEnvironmentId: draftThread.environmentId,
       machineReason: null,
     });
-    const refresh = refreshBeforeSend({ detached: true, signal });
-    if (refresh === null && readTaskPlacementTarget() === null) {
+    const cloudRouting = readTaskPlacementTarget() !== null;
+    const refresh = refreshBeforeSend({ detached: true, signal, keepWhenOverloaded: cloudRouting });
+    if (refresh === null && !cloudRouting) {
       clearPreparingDraft(preparingDraftId);
       return false;
     }
@@ -2227,6 +2229,7 @@ export function useComposerSend(input: ComposerSendInput) {
       if (!signal.aborted) clearPreparingDraft(preparingDraftId);
     };
     let machineReason: string | null = null;
+    let everyMachineOverloaded = false;
     if (refresh !== null) {
       const refreshed = await refresh.catch(() => false as const);
       if (signal.aborted) {
@@ -2238,6 +2241,7 @@ export function useComposerSend(input: ComposerSendInput) {
         return true;
       }
       machineReason = refreshed.reason;
+      everyMachineOverloaded = "everyMachineOverloaded" in refreshed;
       updatePreparingDraft(preparingDraftId, {
         machineEnvironmentId: refreshed.environmentId,
         machineReason,
@@ -2265,6 +2269,14 @@ export function useComposerSend(input: ComposerSendInput) {
       forcedToCloud: outcome.kind === "forced",
       classified: outcome.classified,
     });
+    if (everyMachineOverloaded && decision.target === "machine") {
+      toastManager.add({
+        type: "warning",
+        ...everyMachineOverloadedWarning(outcome.classified?.reason ?? null),
+      });
+      stop();
+      return true;
+    }
     updatePreparingDraft(preparingDraftId, { stage: "starting", target: decision.target });
     release();
     // After a retarget the on-screen composer carries the new machine's provider context.

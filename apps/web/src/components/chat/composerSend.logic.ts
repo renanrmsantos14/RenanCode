@@ -141,6 +141,14 @@ export function machineChoiceReason(
 }
 
 /** The reason when the user left the draft before the machine was chosen. */
+/** Every machine is overloaded and the task needs one, so the send stops instead of stalling it. */
+export function everyMachineOverloadedWarning(reason: string | null, resolve: MessageResolver = m) {
+  return {
+    title: resolve(msg("Every machine is overloaded")),
+    ...(reason ? { description: reason } : {}),
+  };
+}
+
 export function keptMachineReason(resolve: MessageResolver = m): string {
   return resolve(msg("kept the machine picked at send"));
 }
