@@ -93,7 +93,7 @@ type Refreshes = Queue.Queue<PullRequestWatchReactor.PullRequestWatchRefresh>;
 
 const makeHandler = (refreshes: Refreshes) => {
   const secrets = Layer.mock(ServerSecretStore.ServerSecretStore)({
-    get: () => Effect.succeed(Option.none()),
+    get: () => Effect.succeedNone,
     getOrCreateRandom: (name, bytes) =>
       Effect.succeed(new Uint8Array(bytes).fill(name.endsWith("token") ? 1 : 2)),
   });

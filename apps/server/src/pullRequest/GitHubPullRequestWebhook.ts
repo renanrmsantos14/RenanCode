@@ -65,7 +65,10 @@ const refreshFor = (
 
 const checkRefresh = (
   repository: typeof Repository.Type,
-  run: { readonly head_sha: string; readonly pull_requests?: ReadonlyArray<{ number: number }> },
+  run: {
+    readonly head_sha: string;
+    readonly pull_requests?: ReadonlyArray<{ readonly number: number }> | undefined;
+  },
 ) =>
   refreshFor(repository, {
     headSha: run.head_sha,
