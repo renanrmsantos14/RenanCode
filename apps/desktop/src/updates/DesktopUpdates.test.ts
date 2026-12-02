@@ -408,7 +408,7 @@ describe("DesktopUpdates", () => {
   ] as const)(
     "retries a check once after a network blip ($failures failures, $message)",
     ({ failures, status, checks, message }) => {
-      let remainingFailures = failures;
+      let remainingFailures: number = failures;
       const harness = makeHarness({
         checkForUpdates: Effect.suspend(
           (): Effect.Effect<void, ElectronUpdater.ElectronUpdaterCheckForUpdatesError> => {
