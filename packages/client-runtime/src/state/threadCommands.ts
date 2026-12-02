@@ -22,6 +22,7 @@ import {
   shellCommandHistoryInvalidated,
 } from "./shell.ts";
 import type { EnvironmentThreadState } from "./threadState.ts";
+import { createClaudeCloudSettleRepair } from "./claudeCloudSettleRepair.ts";
 import { createThreadTriageOutbox } from "./threadTriageOutbox.ts";
 import * as DateTime from "effect/DateTime";
 
@@ -640,6 +641,10 @@ export function createThreadEnvironmentAtoms<R, E, StateError>(
     pin: rowAction(sent.pin),
     unpin: rowAction(sent.unpin),
   };
+  const readFamily = createEnvironmentRpcCommand(runtime, {
+    label: "environment-data:commands:thread:read-family",
+    tag: ORCHESTRATION_V2_WS_METHODS.getThreadFamily,
+  });
   const triage = createThreadTriageOutbox({
     runtime,
     sourceSnapshotAtom: snapshotAtom,
@@ -655,10 +660,7 @@ export function createThreadEnvironmentAtoms<R, E, StateError>(
             environmentId,
             input: { threadId, commandId, snoozedUntil: action.snoozedUntil },
           }),
-    readFamily: createEnvironmentRpcCommand(runtime, {
-      label: "environment-data:commands:thread:read-family",
-      tag: ORCHESTRATION_V2_WS_METHODS.getThreadFamily,
-    }),
+    readFamily,
   });
   const optimistic = createOptimisticThreadLifecycle(triage.snapshotAtom, commandHistoryAtom);
   const settle = optimistic.wrap(commands.settle, (thread, _input, now, accepted) =>
@@ -739,6 +741,24 @@ export function createThreadEnvironmentAtoms<R, E, StateError>(
         );
     },
   });
+  // The fan-out above reaches only the copies listed when the user acts; this covers the rest.
+  const cloudSettleRepairAtom =
+    environmentIdsAtom === undefined
+      ? undefined
+      : createClaudeCloudSettleRepair({
+          runtime,
+          environmentIdsAtom,
+          snapshotAtom,
+          shellStatusAtom,
+          settle: commands.settle,
+          readFamily,
+        });
+  const repairedSnapshotAtom = Atom.family((environmentId: EnvironmentId) =>
+    Atom.make((get) => {
+      if (cloudSettleRepairAtom !== undefined) get.mount(cloudSettleRepairAtom);
+      return get(optimistic.snapshotAtom(environmentId));
+    }),
+  );
   const unsettle = triage.cancelQueued(
     optimistic.wrap(commands.unsettle, (thread, input, now) => ({
       ...thread,
@@ -768,7 +788,7 @@ export function createThreadEnvironmentAtoms<R, E, StateError>(
     regenerateTitle,
     rowActionsAtom,
     mcpSignedInAtom,
-    snapshotAtom: optimistic.snapshotAtom,
+    snapshotAtom: repairedSnapshotAtom,
     threadStateAtom: responses.stateAtom,
     respondToApproval: responses.wrap(commands.respondToApproval, (input) => ({
       decision: input.decision,

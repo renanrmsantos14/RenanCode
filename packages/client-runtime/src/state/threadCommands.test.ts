@@ -780,6 +780,54 @@ describe("remote thread lifecycle commands", () => {
       }),
   );
 
+  it.effect("settles the open copy of a Claude cloud session another environment settled", () =>
+    Effect.gen(function* () {
+      const otherEnvironment = EnvironmentId.make("other-remote");
+      const h = yield* makeHarness({ environmentIds: [ENVIRONMENT_ID, otherEnvironment] });
+      const cloudThreadId = ThreadId.make("claude-cloud:session_1");
+      const open = { ...SNAPSHOT.threads[0]!, id: cloudThreadId };
+      h.registry.set(h.snapshotAtom(ENVIRONMENT_ID), { ...SNAPSHOT, threads: [open] });
+      h.registry.set(h.snapshotAtom(otherEnvironment), {
+        ...SNAPSHOT,
+        threads: [{ ...open, settledOverride: "settled" as const, settledAt: NOW }],
+      });
+      const request = yield* Queue.take(h.requests);
+      expect(request.command).toMatchObject({ type: "thread.settle", threadId: cloudThreadId });
+      yield* Deferred.succeed(request.reply, { sequence: 1 });
+      expect(yield* Queue.size(h.requests)).toBe(0);
+    }),
+  );
+
+  it.effect("settles the open copy when the settled one left the other environment's shell", () =>
+    Effect.gen(function* () {
+      const otherEnvironment = EnvironmentId.make("other-remote");
+      const cloudThreadId = ThreadId.make("claude-cloud:session_1");
+      const open = { ...SNAPSHOT.threads[0]!, id: cloudThreadId };
+      const h = yield* makeHarness({
+        environmentIds: [ENVIRONMENT_ID, otherEnvironment],
+        family: () =>
+          Effect.succeed({
+            snapshotSequence: 1,
+            threads: [{ ...open, settledOverride: "settled" as const, settledAt: NOW }],
+          }),
+      });
+      h.registry.set(h.snapshotAtom(otherEnvironment), {
+        ...SNAPSHOT,
+        threads: [],
+        olderSettled: {
+          before: DateTime.formatIso(FUTURE),
+          asOfSequence: 1,
+          counts: [{ projectId: open.projectId, count: 1 }],
+        },
+      });
+      h.registry.set(h.snapshotAtom(ENVIRONMENT_ID), { ...SNAPSHOT, threads: [open] });
+      const request = yield* Queue.take(h.requests);
+      expect(request.command).toMatchObject({ type: "thread.settle", threadId: cloudThreadId });
+      yield* Deferred.succeed(request.reply, { sequence: 1 });
+      expect(yield* Queue.size(h.requests)).toBe(0);
+    }),
+  );
+
   it.effect("settling a local thread leaves other environments alone", () =>
     Effect.gen(function* () {
       const otherEnvironment = EnvironmentId.make("other-remote");
