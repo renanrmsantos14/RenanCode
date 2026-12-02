@@ -213,7 +213,8 @@ export function WorkingSectionSettings() {
   const preferences = useAtomValue(mobilePreferencesAtom);
   const loaded = AsyncResult.isSuccess(preferences);
   const workingShelfEnabled = loaded && preferences.value.workingShelfEnabled !== false;
-  const projectFoldersEnabled = loaded && preferences.value.threadListProjectFoldersEnabled === true;
+  const projectFoldersEnabled =
+    loaded && preferences.value.threadListProjectFoldersEnabled === true;
 
   return (
     <View className="gap-3">

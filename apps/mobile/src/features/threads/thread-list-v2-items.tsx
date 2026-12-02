@@ -600,31 +600,33 @@ export const ThreadListV2SettledShelfHeader = memo(function ThreadListV2SettledS
   return <ThreadListV2ShelfHeader {...props} kind="settled" />;
 });
 
-export const ThreadListV2ProjectFolderHeader = memo(function ThreadListV2ProjectFolderHeader(props: {
-  readonly folderKey: string;
-  readonly title: string;
-  readonly count: number;
-  readonly expanded: boolean;
-  readonly onToggle: (folderKey: string) => void;
-  readonly pane?: "screen" | "sidebar";
-}) {
-  const gt = useGT();
-  const { title, count } = props;
-  return (
-    <ThreadListV2Section
-      label={props.expanded ? title : gt`${{ title }} (${{ count }})`}
-      pane={props.pane}
-      disclosure={{
-        expanded: props.expanded,
-        onToggle: () => props.onToggle(props.folderKey),
-        accessibilityLabel: gt`${{ title }}, ${{ count }} active threads`,
-        accessibilityHint: props.expanded
-          ? gt`Collapses this project's threads.`
-          : gt`Expands this project's threads.`,
-      }}
-    />
-  );
-});
+export const ThreadListV2ProjectFolderHeader = memo(
+  function ThreadListV2ProjectFolderHeader(props: {
+    readonly folderKey: string;
+    readonly title: string;
+    readonly count: number;
+    readonly expanded: boolean;
+    readonly onToggle: (folderKey: string) => void;
+    readonly pane?: "screen" | "sidebar";
+  }) {
+    const gt = useGT();
+    const { title, count } = props;
+    return (
+      <ThreadListV2Section
+        label={props.expanded ? title : gt`${{ title }} (${{ count }})`}
+        pane={props.pane}
+        disclosure={{
+          expanded: props.expanded,
+          onToggle: () => props.onToggle(props.folderKey),
+          accessibilityLabel: gt`${{ title }}, ${{ count }} active threads`,
+          accessibilityHint: props.expanded
+            ? gt`Collapses this project's threads.`
+            : gt`Expands this project's threads.`,
+        }}
+      />
+    );
+  },
+);
 
 export const ThreadListV2ShowMoreRow = memo(function ThreadListV2ShowMoreRow(props: {
   readonly pane?: "screen" | "sidebar";

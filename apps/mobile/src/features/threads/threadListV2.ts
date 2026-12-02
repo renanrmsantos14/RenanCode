@@ -1056,10 +1056,7 @@ export function buildThreadListV2Items(input: {
   if (input.projectFolders == null) {
     for (const thread of orderedActive) pushActive(thread);
   } else {
-    const { ungrouped, folders } = groupThreadsByProjectFolder(
-      input.projectFolders,
-      orderedActive,
-    );
+    const { ungrouped, folders } = groupThreadsByProjectFolder(input.projectFolders, orderedActive);
     for (const thread of ungrouped) pushActive(thread);
     for (const { folder, threads } of folders) {
       const expanded = input.collapsedProjectFolderKeys?.has(folder.key) !== true;
