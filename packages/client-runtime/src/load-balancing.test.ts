@@ -104,7 +104,7 @@ describe("chooseLoadBalancedEnvironmentWithReason", () => {
     ...CALM_HOST_PRESSURE,
     ...overrides,
   });
-  const choose = (aPressure?: HostPressure | null) =>
+  const choose = (aPressure: HostPressure | null = null) =>
     chooseLoadBalancedEnvironmentWithReason(
       [
         { environmentId: "a", resources: resources(0.1), pressure: aPressure, weight: 50 },
