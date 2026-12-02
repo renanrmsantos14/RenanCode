@@ -395,6 +395,52 @@ describe("DesktopUpdates", () => {
     ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
   });
 
+  it.effect.each([
+    { failures: 1, status: "up-to-date", checks: 2, message: "net::ERR_TIMED_OUT" },
+    { failures: 2, status: "error", checks: 2, message: "net::ERR_TIMED_OUT" },
+    {
+      failures: 1,
+      status: "up-to-date",
+      checks: 2,
+      message:
+        "Unable to find latest version on GitHub (https://github.com/o/r/releases/latest): Error: net::ERR_CONNECTION_RESET\n    at x",
+    },
+  ] as const)(
+    "retries a check once after a network blip ($failures failures, $message)",
+    ({ failures, status, checks, message }) => {
+      let remainingFailures = failures;
+      const harness = makeHarness({
+        checkForUpdates: Effect.suspend(() => {
+          if (remainingFailures === 0) {
+            return Effect.sync(() => harness.emit("update-not-available"));
+          }
+          remainingFailures -= 1;
+          return Effect.fail(
+            new ElectronUpdater.ElectronUpdaterCheckForUpdatesError({
+              channel: "latest",
+              cause: new Error(message),
+            }),
+          );
+        }),
+      });
+
+      return Effect.scoped(
+        Effect.gen(function* () {
+          const updates = yield* DesktopUpdates.DesktopUpdates;
+          yield* updates.configure;
+
+          const check = yield* updates.check("remote-update").pipe(Effect.forkScoped);
+          yield* TestClock.adjust("10 seconds");
+          yield* Fiber.join(check);
+
+          yield* flushCallbacks;
+          assert.equal(harness.checkCount(), checks);
+          assert.equal((yield* updates.getState).status, status);
+        }),
+      ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
+    },
+  );
+
   it.effect("logs the redacted cause of a rejected update check", () => {
     const cause = Object.assign(
       new Error("request failed for https://user:secret@example.com/update?token=secret"),
@@ -421,6 +467,7 @@ describe("DesktopUpdates", () => {
         yield* updates.check("manual");
 
         const state = yield* updates.getState;
+        assert.equal(harness.checkCount(), 1);
         const loggedAnnotation = loggedAnnotations.at(-1);
         assert.isDefined(loggedAnnotation);
         assert.equal(loggedAnnotation.errorTag, "ElectronUpdaterCheckForUpdatesError");
