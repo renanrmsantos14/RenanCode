@@ -20,7 +20,6 @@ import {
   type Ref,
   type RefObject,
 } from "react";
-import { flushSync } from "react-dom";
 
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useAssetUrlState } from "../../../assets/assetUrls";
@@ -488,11 +487,8 @@ export function ReviewViewer({
   });
   const editing = image !== undefined && editingKey === image.key && image.edit !== undefined;
   const exitEdit = () => {
-    // Commit saving: false before focusing so the draw button is enabled in the DOM.
-    flushSync(() => {
-      setEditingKey(null);
-      setEditStatus({ dirty: false, saving: false });
-    });
+    setEditingKey(null);
+    setEditStatus({ dirty: false, saving: false });
     editButtonRef.current?.focus({ preventScroll: true });
   };
   const cancelEdit = () => {
