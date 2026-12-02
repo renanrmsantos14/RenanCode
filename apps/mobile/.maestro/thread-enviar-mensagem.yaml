@@ -20,11 +20,11 @@ name: Enviar mensagem numa thread nova
 - tapOn:
     text: "Ask anything"
     optional: true
-- inputText: "Olá do CI"
+- inputText: "Mensagem do CI"
 - takeScreenshot: "${SCREENSHOT_DIR}/02-mensagem-digitada"
 - tapOn: "Send"
 - extendedWaitUntil:
-    visible: "Olá do CI"
+    visible: "Mensagem do CI"
     timeout: 30000
 - extendedWaitUntil:
     visible: ".*clamp.*"
