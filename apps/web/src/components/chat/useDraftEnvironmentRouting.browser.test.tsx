@@ -47,7 +47,7 @@ const resources = vi.hoisted(() => ({
     vi.fn<
       (
         ids: readonly EnvironmentId[],
-      ) => Promise<{ environmentId: EnvironmentId; eligibleCount: number } | null>
+      ) => Promise<{ environmentId: EnvironmentId; eligibleCount: number } | "overloaded" | null>
     >(),
 }));
 vi.mock("../../hooks/useLoadBalancedEnvironment", () => ({
@@ -237,6 +237,8 @@ function setup() {
 interface HarnessProps {
   input: Parameters<typeof useDraftEnvironmentRouting>[0];
   onPrepared?: (ready: boolean | null) => void;
+  keepWhenOverloaded?: boolean;
+  onRefreshed?: (result: unknown) => void;
 }
 
 function Harness(props: HarnessProps) {
@@ -247,7 +249,7 @@ function Harness(props: HarnessProps) {
   );
 }
 
-function RoutingProbe({ input, onPrepared }: HarnessProps) {
+function RoutingProbe({ input, onPrepared, keepWhenOverloaded, onRefreshed }: HarnessProps) {
   const routing = useDraftEnvironmentRouting(input);
   const draft = useComposerDraftStore((state) => state.getDraftSession(input.draftId!));
   const selections = useAtomValue(
@@ -273,7 +275,10 @@ function RoutingProbe({ input, onPrepared }: HarnessProps) {
       <button
         disabled={routing.isEnvironmentChanging}
         onClick={async () => {
-          const ready = await routing.refreshBeforeSend();
+          const ready = await routing.refreshBeforeSend(
+            keepWhenOverloaded ? { keepWhenOverloaded } : undefined,
+          );
+          onRefreshed?.(ready);
           onPrepared?.(ready === null ? null : ready !== false);
         }}
       >
@@ -353,6 +358,44 @@ it("does not reuse a stored choice when refreshed resources have no winner", asy
   await screen.getByRole("button", { name: "Send" }).click();
   await expect.element(screen.getByText(a)).toBeInTheDocument();
   await vi.waitFor(() => expect(onPrepared).toHaveBeenCalledWith(false));
+});
+
+it.each([true, false])(
+  "keeps the draft's machine when every machine is overloaded only for cloud routing (%s)",
+  async (keepWhenOverloaded) => {
+    const { a, input } = setup();
+    resources.refreshSelection.mockResolvedValue("overloaded");
+    const onRefreshed = vi.fn();
+    await using screen = await render(
+      <Harness input={input} keepWhenOverloaded={keepWhenOverloaded} onRefreshed={onRefreshed} />,
+    );
+    await screen.getByRole("button", { name: "Send" }).click();
+    await vi.waitFor(() =>
+      expect(onRefreshed).toHaveBeenCalledWith(
+        keepWhenOverloaded
+          ? { environmentId: a, reason: null, everyMachineOverloaded: true }
+          : false,
+      ),
+    );
+  },
+);
+
+it("reports every machine overloaded for cloud routing before any machine was picked", async () => {
+  const { a, draftId, input, store } = setup();
+  store.setDraftThreadContext(draftId, { loadBalancedEnvironmentId: null });
+  resources.refreshSelection.mockResolvedValue("overloaded");
+  const onRefreshed = vi.fn();
+  await using screen = await render(
+    <Harness input={input} keepWhenOverloaded onRefreshed={onRefreshed} />,
+  );
+  await screen.getByRole("button", { name: "Send" }).click();
+  await vi.waitFor(() =>
+    expect(onRefreshed).toHaveBeenCalledWith({
+      environmentId: a,
+      reason: null,
+      everyMachineOverloaded: true,
+    }),
+  );
 });
 
 it("abandons a refresh when the draft changes while resources are in flight", async () => {

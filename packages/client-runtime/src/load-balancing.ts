@@ -69,6 +69,11 @@ export function loadBalancingCandidateEnvironments<Id extends string>(input: {
     .map((candidate) => candidate.environmentId);
 }
 
+/** Memory, I/O and disk pressure stall turns; CPU only slows them. */
+export function isHostOverloaded(pressure: HostPressure | null | undefined): boolean {
+  return pressure?.memory === "severe" || pressure?.io === "severe" || pressure?.disk === "severe";
+}
+
 /**
  * Callers supply only connected machines hosting the project and selected provider.
  * `eligibleCount` is how many of them had fresh, usable resources to compete.
@@ -89,9 +94,7 @@ export function chooseLoadBalancedEnvironmentWithReason(
   let bestScore = 0;
   let eligibleCount = 0;
   for (const { environmentId, resources, pressure, receivedAt, weight } of candidates) {
-    if (pressure?.memory === "severe" || pressure?.io === "severe" || pressure?.disk === "severe") {
-      continue;
-    }
+    if (isHostOverloaded(pressure)) continue;
     const sampledAt = receivedAt ?? resources?.sampledAt ?? 0;
     if (
       !resources ||

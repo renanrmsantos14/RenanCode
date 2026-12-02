@@ -11713,6 +11713,7 @@
   "027e2932ddfe5c89": "Restaurar prompt",
   "9dfc8e8321893f3b": "Vuelve al borrador original y envía o borra su prompt actual antes de restaurar.",
   "a3296906f98b4272": "Esta máquina está sobrecargada",
+  "1f23df4648724000": "Todas las máquinas están sobrecargadas",
   "d0e057d36866485e": "Las tareas nuevas aquí pueden atascarse. Claude cloud se ejecuta sin usar esta máquina.",
   "c26b11160a1551d9": "Enviar a Claude cloud",
   "5fe5dba1cc9d4f85": "La respuesta cambió mientras se preparaban los adjuntos. Revísala y vuelve a enviarla.",

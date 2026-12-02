@@ -8,6 +8,7 @@ import { threadContextRecord } from "@t3tools/shared/composerContextReferences";
 import {
   approvalRedirectNotice,
   composerDraftContentChanged,
+  everyMachineOverloadedWarning,
   keptMachineReason,
   loadBalancingSendWarning,
   machineChoiceReason,
@@ -88,6 +89,16 @@ describe("referencedThreadContexts", () => {
     expect(
       referencedThreadContexts({ prompt, threadContexts: [localThread, remoteThread] }),
     ).toEqual([remoteThread]);
+  });
+});
+
+describe("everyMachineOverloadedWarning", () => {
+  it("explains why the task needed a machine when the classifier said so", () => {
+    expect(everyMachineOverloadedWarning("The task needs the local dev server")).toEqual({
+      title: "Every machine is overloaded",
+      description: "The task needs the local dev server",
+    });
+    expect(everyMachineOverloadedWarning(null)).toEqual({ title: "Every machine is overloaded" });
   });
 });
 
