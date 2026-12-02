@@ -310,8 +310,7 @@ describe("placing a task on an overloaded machine", () => {
     Effect.succeed({ ...CALM_HOST_PRESSURE, [kind]: "severe" as const });
   const calm = Effect.succeed(CALM_HOST_PRESSURE);
   const failing = Effect.fail("classifier unavailable");
-  const answers = (placement: "cloud" | "local") =>
-    Effect.succeed({ placement, reason: "" });
+  const answers = (placement: "cloud" | "local") => Effect.succeed({ placement, reason: "" });
 
   it.effect("sends the task to the cloud when the classifier fails on a severe machine", () =>
     Effect.gen(function* () {

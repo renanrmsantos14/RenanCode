@@ -279,11 +279,11 @@ const hostIsOverloaded = (pressure: HostPressure) =>
  * Places a task from the project's git status. A model answer is always respected; the machine's
  * pressure only decides when the classifier fails or times out.
  */
-export const placeTask = Effect.fn("ClaudeCloudSessions.placeTask")(function* (input: {
+export const placeTask = Effect.fn("ClaudeCloudSessions.placeTask")(function* <E>(input: {
   readonly status: PlacementStatus;
-  readonly worktreeBaseBranch?: string;
-  readonly remoteBaseBranch?: string;
-  readonly classify: Effect.Effect<Pick<ClaudeCloudPlacementResult, "placement" | "reason">, unknown>;
+  readonly worktreeBaseBranch?: string | undefined;
+  readonly remoteBaseBranch?: string | undefined;
+  readonly classify: Effect.Effect<Pick<ClaudeCloudPlacementResult, "placement" | "reason">, E>;
   readonly readPressure: Effect.Effect<HostPressure>;
 }) {
   const reason = localOnlyReason(input.status, input.worktreeBaseBranch, input.remoteBaseBranch);
@@ -293,7 +293,7 @@ export const placeTask = Effect.fn("ClaudeCloudSessions.placeTask")(function* (i
   const pushRequired = placementPushRequired(input.status, input.remoteBaseBranch);
   const generated = yield* input.classify.pipe(
     Effect.timeout(PLACEMENT_TIMEOUT),
-    Effect.map(Option.some),
+    Effect.asSome,
     Effect.catchCause((cause) =>
       Cause.hasInterruptsOnly(cause)
         ? Effect.interrupt

@@ -135,9 +135,10 @@ describe("chooseLoadBalancedEnvironmentWithReason", () => {
   });
 
   it("keeps a machine that is only under elevated pressure or severe CPU", () => {
-    expect(
-      choose(pressure({ memory: "elevated", io: "elevated", disk: "elevated" })),
-    ).toEqual({ environmentId: "a", eligibleCount: 2 });
+    expect(choose(pressure({ memory: "elevated", io: "elevated", disk: "elevated" }))).toEqual({
+      environmentId: "a",
+      eligibleCount: 2,
+    });
     expect(choose(pressure({ cpu: "severe" }))).toEqual({ environmentId: "a", eligibleCount: 2 });
   });
 
