@@ -410,18 +410,20 @@ describe("DesktopUpdates", () => {
     ({ failures, status, checks, message }) => {
       let remainingFailures = failures;
       const harness = makeHarness({
-        checkForUpdates: Effect.suspend(() => {
-          if (remainingFailures === 0) {
-            return Effect.sync(() => harness.emit("update-not-available"));
-          }
-          remainingFailures -= 1;
-          return Effect.fail(
-            new ElectronUpdater.ElectronUpdaterCheckForUpdatesError({
-              channel: "latest",
-              cause: new Error(message),
-            }),
-          );
-        }),
+        checkForUpdates: Effect.suspend(
+          (): Effect.Effect<void, ElectronUpdater.ElectronUpdaterCheckForUpdatesError> => {
+            if (remainingFailures === 0) {
+              return Effect.sync(() => harness.emit("update-not-available"));
+            }
+            remainingFailures -= 1;
+            return Effect.fail(
+              new ElectronUpdater.ElectronUpdaterCheckForUpdatesError({
+                channel: "latest",
+                cause: new Error(message),
+              }),
+            );
+          },
+        ),
       });
 
       return Effect.scoped(
