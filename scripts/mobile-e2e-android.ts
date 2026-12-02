@@ -258,9 +258,11 @@ async function main(): Promise<void> {
       await runCommand(ADB, ["shell", "pkill", "-2", "screenrecord"]).catch(() => undefined);
       await Promise.race([exited(recorder), delay(10_000)]);
       await delay(2_000);
-      await runCommand(ADB, ["pull", REMOTE_VIDEO_PATH, NodePath.join(OUTPUT_DIR, "fluxo.mp4")]).catch(
-        (error: unknown) => log(`Could not pull the recording: ${String(error)}`),
-      );
+      await runCommand(ADB, [
+        "pull",
+        REMOTE_VIDEO_PATH,
+        NodePath.join(OUTPUT_DIR, "fluxo.mp4"),
+      ]).catch((error: unknown) => log(`Could not pull the recording: ${String(error)}`));
       await stopProcess(recorder);
     }
     if (metro) await stopProcess(metro);
