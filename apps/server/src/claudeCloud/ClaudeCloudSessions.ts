@@ -23,6 +23,8 @@ import {
   type ClaudeCloudPlacementInput,
   type ClaudeCloudPlacementResult,
   type ClaudeCloudStartSessionInput,
+  type HostPressure,
+  CALM_HOST_PRESSURE,
 } from "@t3tools/contracts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as Cause from "effect/Cause";
@@ -56,6 +58,7 @@ import * as ServerConfig from "../config.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectService from "../project/ProjectService.ts";
+import * as HostResources from "../resourceTelemetry/HostResources.ts";
 import { resolveTarget } from "../pullRequest/pullRequestTarget.ts";
 import { resolveClaudeHomePath } from "../provider/Drivers/ClaudeHome.ts";
 import { forkParked } from "../serverActivation.ts";
@@ -265,6 +268,68 @@ export function localOnlyReason(
   }
   return null;
 }
+
+const placementOverloadReason = "This machine is overloaded";
+
+/** Memory, IO and disk pressure end or stall local turns; CPU only slows them. */
+const hostIsOverloaded = (pressure: HostPressure) =>
+  pressure.memory === "severe" || pressure.io === "severe" || pressure.disk === "severe";
+
+/**
+ * Places a task from the project's git status. A model answer is always respected; the machine's
+ * pressure only decides when the classifier fails or times out.
+ */
+export const placeTask = Effect.fn("ClaudeCloudSessions.placeTask")(function* <E>(input: {
+  readonly status: PlacementStatus;
+  readonly worktreeBaseBranch?: string | undefined;
+  readonly remoteBaseBranch?: string | undefined;
+  readonly classify: Effect.Effect<Pick<ClaudeCloudPlacementResult, "placement" | "reason">, E>;
+  readonly readPressure: Effect.Effect<HostPressure>;
+}) {
+  const reason = localOnlyReason(input.status, input.worktreeBaseBranch, input.remoteBaseBranch);
+  if (reason !== null) {
+    return { placement: "local", reason, pushRequired: false } satisfies ClaudeCloudPlacementResult;
+  }
+  const pushRequired = placementPushRequired(input.status, input.remoteBaseBranch);
+  const generated = yield* input.classify.pipe(
+    Effect.timeout(PLACEMENT_TIMEOUT),
+    Effect.asSome,
+    Effect.catchCause((cause) =>
+      Cause.hasInterruptsOnly(cause)
+        ? Effect.interrupt
+        : Effect.logWarning("Claude cloud placement failed", { cause }).pipe(
+            Effect.as(Option.none()),
+          ),
+    ),
+  );
+  if (Option.isSome(generated)) {
+    return {
+      placement: generated.value.placement,
+      reason:
+        generated.value.reason ||
+        (generated.value.placement === "cloud"
+          ? "The task does not need this machine"
+          : "The task needs this machine"),
+      pushRequired: generated.value.placement === "cloud" && pushRequired,
+    } satisfies ClaudeCloudPlacementResult;
+  }
+  const pressure = yield* input.readPressure.pipe(
+    Effect.catchCause((cause) =>
+      Cause.hasInterruptsOnly(cause) ? Effect.interrupt : Effect.succeed(CALM_HOST_PRESSURE),
+    ),
+  );
+  return hostIsOverloaded(pressure)
+    ? ({
+        placement: "cloud",
+        reason: placementOverloadReason,
+        pushRequired,
+      } satisfies ClaudeCloudPlacementResult)
+    : ({
+        placement: "local",
+        reason: "Could not classify the task",
+        pushRequired: false,
+      } satisfies ClaudeCloudPlacementResult);
+});
 
 function gitHubRepository(url: string | undefined): CloudRepository | null {
   const match =
@@ -606,6 +671,7 @@ const make = Effect.gen(function* () {
   const vcsStatus = yield* VcsStatusBroadcaster.VcsStatusBroadcaster;
   const git = yield* GitVcsDriver.GitVcsDriver;
   const textGeneration = yield* TextGeneration.TextGeneration;
+  const hostResources = yield* HostResources.HostResources;
   const orchestrator = yield* Orchestrator.OrchestratorV2;
   const eventSink = yield* EventSink.EventSinkV2;
   const path = yield* Path.Path;
@@ -1189,26 +1255,18 @@ const make = Effect.gen(function* () {
       const found = yield* findGitHubProject(input.projectId);
       if (found === null) return local("The project has no GitHub remote");
       const status = yield* vcsStatus.getStatus({ cwd: found.project.workspaceRoot });
-      const reason = localOnlyReason(status, input.worktreeBaseBranch, input.remoteBaseBranch);
-      if (reason !== null) return local(reason);
-      const generated = yield* textGeneration
-        .generateTaskPlacement({
+      return yield* placeTask({
+        status,
+        worktreeBaseBranch: input.worktreeBaseBranch,
+        remoteBaseBranch: input.remoteBaseBranch,
+        classify: textGeneration.generateTaskPlacement({
           cwd: found.project.workspaceRoot,
           message: input.text,
           modelSelection: resolveProjectSettings(current, found.project.id).settings
             .textGenerationModelSelection,
-        })
-        .pipe(Effect.timeout(PLACEMENT_TIMEOUT));
-      return {
-        placement: generated.placement,
-        reason:
-          generated.reason ||
-          (generated.placement === "cloud"
-            ? "The task does not need this machine"
-            : "The task needs this machine"),
-        pushRequired:
-          generated.placement === "cloud" && placementPushRequired(status, input.remoteBaseBranch),
-      } satisfies ClaudeCloudPlacementResult;
+        }),
+        readPressure: hostResources.readPressure,
+      });
     }).pipe(
       Effect.catchCause((cause) =>
         Cause.hasInterruptsOnly(cause)

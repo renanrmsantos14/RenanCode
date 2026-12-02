@@ -1,5 +1,6 @@
 import {
   resolveProjectProviderInstanceEnabled,
+  type HostPressure,
   type HostResourcesSnapshot,
   type ProjectId,
   type ProviderDriverKind,
@@ -76,6 +77,8 @@ export function chooseLoadBalancedEnvironmentWithReason(
   candidates: ReadonlyArray<{
     environmentId: string;
     resources: HostResourcesSnapshot | null;
+    /** A machine already starved of memory, I/O or disk cannot take more work, whatever its CPU. */
+    pressure?: HostPressure | null;
     /** Client receipt time avoids comparing clocks on different machines. */
     receivedAt?: number;
     weight: number;
@@ -85,7 +88,10 @@ export function chooseLoadBalancedEnvironmentWithReason(
   let selected: string | null = null;
   let bestScore = 0;
   let eligibleCount = 0;
-  for (const { environmentId, resources, receivedAt, weight } of candidates) {
+  for (const { environmentId, resources, pressure, receivedAt, weight } of candidates) {
+    if (pressure?.memory === "severe" || pressure?.io === "severe" || pressure?.disk === "severe") {
+      continue;
+    }
     const sampledAt = receivedAt ?? resources?.sampledAt ?? 0;
     if (
       !resources ||

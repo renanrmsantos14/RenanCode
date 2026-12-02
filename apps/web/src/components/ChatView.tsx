@@ -473,6 +473,7 @@ import {
   type EnvironmentUnavailableState,
   useSystemComposerBanners,
 } from "./chat/useSystemComposerBanners";
+import { useOverloadedMachineBanner } from "./chat/useOverloadedMachineBanner";
 import { useDraftHeroLayoutTransition } from "./chat/useDraftHeroLayoutTransition";
 import { useLocalDispatchState } from "./chat/useLocalDispatchState";
 import { draftFanoutSelectionsAtom, draftSendState } from "./chat/chatViewSend";
@@ -3211,6 +3212,11 @@ export default function ChatView(props: ChatViewProps) {
     messages,
   );
   const threadHandoffBannerItem = useThreadHandoffBannerItem(activeThreadShell);
+  const overloadedMachineBanner = useOverloadedMachineBanner({
+    environmentId: draftThread?.environmentId ?? null,
+    offered: draftId !== null && !envLocked && !automaticEnvironment && !claudeCloudSelected,
+    onSendToClaudeCloud: onClaudeCloudStable,
+  });
   const composerBannerItems = (() => {
     const handoffItems = threadHandoffBannerItem === null ? [] : [threadHandoffBannerItem];
     const fallbackSelection = draftFallback?.selection;
@@ -3299,6 +3305,7 @@ export default function ChatView(props: ChatViewProps) {
         ...freshSessionItems,
         ...heldSendItems,
         ...systemComposerBannerItems,
+        ...(overloadedMachineBanner ? [overloadedMachineBanner] : []),
         ...handoffItems,
       ];
     }
@@ -3312,6 +3319,7 @@ export default function ChatView(props: ChatViewProps) {
       ...freshSessionItems,
       ...heldSendItems,
       ...systemComposerBannerItems,
+      ...(overloadedMachineBanner ? [overloadedMachineBanner] : []),
       ...handoffItems,
       branchMismatchBannerItem(
         {
