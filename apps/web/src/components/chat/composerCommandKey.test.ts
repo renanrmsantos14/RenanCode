@@ -1,7 +1,7 @@
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { DraftId } from "../../composerDraftStore";
+import { composerTargetKey, DraftId } from "../../composerDraftStore";
 import { composerCommandKeyHandler } from "./composerCommandKey";
 
 type HandlerInput = Parameters<typeof composerCommandKeyHandler>[0];
@@ -16,7 +16,7 @@ function setup(input: {
   const dismissPromptSuggestion = vi.fn();
   const applyPromptReplacement = vi.fn<HandlerInput["applyPromptReplacement"]>(() => true);
   const submitComposer = vi.fn();
-  const handler = composerCommandKeyHandler({
+  const handlerInput: HandlerInput = {
     keybindings: DEFAULT_RESOLVED_KEYBINDINGS,
     getShortcutContext: () => ({
       terminalFocus: false,
@@ -34,8 +34,9 @@ function setup(input: {
     followUpBehavior: "queue",
     isSoftwareKeyboardOpen: false,
     isLiteralPendingAnswer: false,
-    pendingUserInputs: [],
-    promptHistoryEntries: [],
+    readPromptHistory: () => ({ entries: [], earlier: null }),
+    canRecallPromptHistory: () => false,
+    pendingPromptHistoryRef: { current: null },
     promptHistoryPositionRef: { current: null },
     composerDraftTarget: DraftId.make("draft"),
     promptRef,
@@ -80,8 +81,15 @@ function setup(input: {
     promptSuggestion: input.suggestion ?? null,
     dismissPromptSuggestion,
     steerQueuedMessage: () => false,
-  });
-  return { handler, promptRef, applyPromptReplacement, dismissPromptSuggestion, submitComposer };
+  };
+  return {
+    input: handlerInput,
+    handler: composerCommandKeyHandler(handlerInput),
+    promptRef,
+    applyPromptReplacement,
+    dismissPromptSuggestion,
+    submitComposer,
+  };
 }
 
 const key = (name: string, init: KeyboardEventInit = {}) =>
@@ -130,4 +138,26 @@ describe.each([false, true])("composer list keys (rich text: %s)", (richText) =>
     expect(harness.applyPromptReplacement).toHaveBeenCalledTimes(richText ? 1 : 0);
     expect(harness.submitComposer).not.toHaveBeenCalled();
   });
+});
+
+it("keeps ArrowUp in the editor after a recalled prompt changes outside the editor", () => {
+  const { input } = setup({ prompt: "Edited prompt" });
+  const load = vi.fn(() => Promise.resolve());
+  const onKey = composerCommandKeyHandler({
+    ...input,
+    canRecallPromptHistory: () => true,
+    readPromptHistory: () => ({ entries: [], earlier: { cursor: "older", load } }),
+    promptHistoryPositionRef: {
+      current: {
+        targetKey: composerTargetKey(input.composerDraftTarget),
+        position: { entryId: "last-loaded-prompt", recalled: "Original prompt" },
+      },
+    },
+  });
+
+  const handled = onKey("ArrowUp", key("ArrowUp"));
+  input.pendingPromptHistoryRef.current = null;
+
+  expect(load).not.toHaveBeenCalled();
+  expect(handled).toBe(false);
 });
