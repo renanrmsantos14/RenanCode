@@ -636,14 +636,19 @@ export const make = Effect.gen(function* () {
       }
       yield* logUpdaterInfo("checking for updates", { reason });
 
-      return yield* runUpdaterCheck(allowDowngrade).pipe(
+      // The retry waits, so each attempt re-reads quitting and skips once shutdown began.
+      const attempt = Ref.get(desktopState.quitting).pipe(
+        Effect.flatMap((quitting) =>
+          quitting ? Effect.succeed(false) : runUpdaterCheck(allowDowngrade).pipe(Effect.as(true)),
+        ),
+      );
+      return yield* attempt.pipe(
         // Chromium timed out after ~30 s per attempt in the field; one retry stays inside UPDATE_CHECK_WAIT.
         Effect.retry({
           while: isTransientNetworkFailure,
           schedule: Schedule.spaced(UPDATE_CHECK_NETWORK_RETRY_DELAY),
           times: 1,
         }),
-        Effect.as(true),
         Effect.catchTags({
           ElectronUpdaterCheckForUpdatesError: Effect.fn(
             "desktop.updates.handleCheckForUpdatesFailure",
@@ -1237,7 +1242,12 @@ export const make = Effect.gen(function* () {
       }));
     }
 
-    yield* logUpdaterError(error.message, {
+    // A check's rejection is logged once it settles, so a network blip the retry absorbs stays a warning.
+    const log =
+      Option.isSome(activeAction) && activeAction.value === "check"
+        ? logUpdaterWarning
+        : logUpdaterError;
+    yield* log(error.message, {
       errorTag: error._tag,
       cause: describeUpdateErrorCause(error.cause),
       operation: error.operation,
