@@ -944,7 +944,11 @@ export const make = Effect.gen(function* () {
       (group) =>
         numbers.has(group.targets[0]!.link.number) ||
         (input.headSha !== undefined &&
-          group.targets.some(({ watch }) => watch.headSha === input.headSha)),
+          // The sweep's groups predate its reads, so the head comes from the latest read.
+          group.targets.some(
+            (target) =>
+              (lives.get(lifeKey(target))?.headSha ?? target.watch.headSha) === input.headSha,
+          )),
     );
     if (matched.length === 0 && input.headSha !== undefined && numbers.size === 0) {
       const now = yield* Clock.currentTimeMillis;
