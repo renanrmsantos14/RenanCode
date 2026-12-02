@@ -485,6 +485,26 @@ export interface ThreadListV2Layout {
   readonly nextSnoozeWakeAt: string | null;
   /** Threads listed only because their messages match the search. */
   readonly contentOnlyThreadKeys: ReadonlySet<string>;
+  /** Folder headers, each placed before the item at its index, in order. */
+  readonly projectFolderHeaders: ReadonlyArray<ThreadListV2ProjectFolderHeader>;
+}
+
+/** A project the active threads fold into; a repository group can span environments. */
+export interface ThreadListV2ProjectFolder {
+  readonly key: string;
+  readonly title: string;
+  readonly projectRefs: ReadonlyArray<{
+    readonly environmentId: EnvironmentId;
+    readonly projectId: ProjectId;
+  }>;
+}
+
+export interface ThreadListV2ProjectFolderHeader {
+  readonly key: string;
+  readonly title: string;
+  readonly count: number;
+  readonly expanded: boolean;
+  readonly index: number;
 }
 
 export interface ThreadListV2ThreadListItem {
@@ -534,8 +554,18 @@ export interface ThreadListV2SettledShelfListItem {
   readonly disabled: boolean;
 }
 
+export interface ThreadListV2ProjectFolderListItem {
+  readonly type: "v2-project-folder";
+  readonly key: string;
+  readonly folderKey: string;
+  readonly title: string;
+  readonly count: number;
+  readonly expanded: boolean;
+}
+
 export type ThreadListV2ListItem =
   | ThreadListV2ThreadListItem
+  | ThreadListV2ProjectFolderListItem
   | ThreadListV2PendingListItem
   | ThreadListV2WorkingShelfListItem
   | ThreadListV2SnoozedShelfListItem
@@ -547,6 +577,7 @@ export function isThreadListV2ListItem(value: {
   return (
     value.type === "v2-thread" ||
     value.type === "v2-pending" ||
+    value.type === "v2-project-folder" ||
     value.type === "v2-working-shelf" ||
     value.type === "v2-snoozed-shelf" ||
     value.type === "v2-settled-shelf"
@@ -583,6 +614,14 @@ export function threadListV2ListItemsAreEqual(
         previous.pendingTask === item.pendingTask &&
         previous.showPendingDivider === item.showPendingDivider &&
         previous.showTrailingDivider === item.showTrailingDivider
+      );
+    case "v2-project-folder":
+      return (
+        previous.type === "v2-project-folder" &&
+        previous.key === item.key &&
+        previous.title === item.title &&
+        previous.count === item.count &&
+        previous.expanded === item.expanded
       );
     case "v2-working-shelf":
       return (
@@ -643,6 +682,7 @@ export function buildThreadListV2ListItems(input: {
   readonly settledCount?: number;
   readonly settledShelfExpanded?: boolean;
   readonly settledShelfHeaderIndex?: number | null;
+  readonly projectFolderHeaders?: ReadonlyArray<ThreadListV2ProjectFolderHeader>;
   readonly snoozeLabelNow?: string;
   readonly snoozeEnvironmentIds?: ReadonlySet<EnvironmentId>;
   readonly queuedThreadKeys?: ReadonlySet<string>;
@@ -699,7 +739,28 @@ export function buildThreadListV2ListItems(input: {
   const snoozedEnd = settledShelfHeaderIndex ?? threadItems.length;
   const workingEnd = snoozedShelfHeaderIndex ?? snoozedEnd;
   const activeEnd = workingShelfHeaderIndex ?? workingEnd;
-  const result: ThreadListV2ListItem[] = [...pendingItems, ...threadItems.slice(0, activeEnd)];
+  const result: ThreadListV2ListItem[] = [...pendingItems];
+  const folderHeaders = input.projectFolderHeaders ?? [];
+  let folderIndex = 0;
+  const pushFolderHeadersAt = (index: number) => {
+    while (folderIndex < folderHeaders.length && folderHeaders[folderIndex]!.index <= index) {
+      const header = folderHeaders[folderIndex]!;
+      result.push({
+        type: "v2-project-folder",
+        key: `v2-project-folder:${header.key}`,
+        folderKey: header.key,
+        title: header.title,
+        count: header.count,
+        expanded: header.expanded,
+      });
+      folderIndex += 1;
+    }
+  };
+  for (let index = 0; index < activeEnd; index += 1) {
+    pushFolderHeadersAt(index);
+    result.push(threadItems[index]!);
+  }
+  pushFolderHeadersAt(activeEnd);
   const shelfDisabled = input.shelfPreferencesLoading === true;
   if (workingShelfHeaderIndex !== null && workingCount > 0) {
     result.push({
@@ -790,6 +851,9 @@ export function buildThreadListV2Items(input: {
   readonly isListedSettled?: (thread: EnvironmentThreadShell) => boolean;
   /** Settled threads in scope that are not local (older settled threads not loaded). */
   readonly unloadedSettledCount?: number;
+  /** Folds the active threads into these projects, in order of their latest thread. */
+  readonly projectFolders?: ReadonlyArray<ThreadListV2ProjectFolder> | null;
+  readonly collapsedProjectFolderKeys?: ReadonlySet<string>;
 }): ThreadListV2Layout {
   const now = input.now;
   const pending =
@@ -914,6 +978,7 @@ export function buildThreadListV2Items(input: {
       settledShelfHeaderIndex: null,
       nextSnoozeWakeAt,
       contentOnlyThreadKeys,
+      projectFolderHeaders: [],
     };
   }
 
@@ -978,7 +1043,7 @@ export function buildThreadListV2Items(input: {
       isLast: false,
     });
   }
-  for (const thread of orderedActive) {
+  const pushActive = (thread: EnvironmentThreadShell) =>
     items.push({
       thread,
       variant: "card",
@@ -987,6 +1052,28 @@ export function buildThreadListV2Items(input: {
       wokeAt: resolveThreadListV2WokeAt(thread, { now }),
       isLast: false,
     });
+  const projectFolderHeaders: ThreadListV2ProjectFolderHeader[] = [];
+  if (input.projectFolders == null) {
+    for (const thread of orderedActive) pushActive(thread);
+  } else {
+    const { ungrouped, folders } = groupThreadsByProjectFolder(input.projectFolders, orderedActive);
+    for (const thread of ungrouped) pushActive(thread);
+    for (const { folder, threads } of folders) {
+      const expanded = input.collapsedProjectFolderKeys?.has(folder.key) !== true;
+      projectFolderHeaders.push({
+        key: folder.key,
+        title: folder.title,
+        count: threads.length,
+        expanded,
+        index: items.length,
+      });
+      for (const thread of threads) {
+        // A closed folder still lists the open thread.
+        if (expanded || `${thread.environmentId}:${thread.id}` === selectedThreadKey) {
+          pushActive(thread);
+        }
+      }
+    }
   }
   const workingShelfHeaderIndex = orderedWorking.length > 0 ? items.length : null;
   for (const thread of visibleWorking) {
@@ -1037,5 +1124,35 @@ export function buildThreadListV2Items(input: {
     settledShelfHeaderIndex,
     nextSnoozeWakeAt,
     contentOnlyThreadKeys,
+    projectFolderHeaders,
   };
+}
+
+/** Folders come in the order of their first thread; a thread with no folder stays unfiled. */
+function groupThreadsByProjectFolder(
+  projectFolders: ReadonlyArray<ThreadListV2ProjectFolder>,
+  threads: ReadonlyArray<EnvironmentThreadShell>,
+) {
+  const folderByProjectKey = new Map<string, ThreadListV2ProjectFolder>();
+  for (const folder of projectFolders) {
+    for (const ref of folder.projectRefs) {
+      folderByProjectKey.set(`${ref.environmentId}:${ref.projectId}`, folder);
+    }
+  }
+  const ungrouped: EnvironmentThreadShell[] = [];
+  const folders = new Map<
+    string,
+    { folder: ThreadListV2ProjectFolder; threads: EnvironmentThreadShell[] }
+  >();
+  for (const thread of threads) {
+    const folder = folderByProjectKey.get(`${thread.environmentId}:${thread.projectId}`);
+    if (folder === undefined) {
+      ungrouped.push(thread);
+      continue;
+    }
+    const entry = folders.get(folder.key);
+    if (entry === undefined) folders.set(folder.key, { folder, threads: [thread] });
+    else entry.threads.push(thread);
+  }
+  return { ungrouped, folders: [...folders.values()] };
 }

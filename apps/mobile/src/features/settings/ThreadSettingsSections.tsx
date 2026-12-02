@@ -211,21 +211,38 @@ export function WorkingSectionSettings() {
   const gt = useGT();
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const preferences = useAtomValue(mobilePreferencesAtom);
-  const workingShelfEnabled =
-    AsyncResult.isSuccess(preferences) && preferences.value.workingShelfEnabled !== false;
+  const loaded = AsyncResult.isSuccess(preferences);
+  const workingShelfEnabled = loaded && preferences.value.workingShelfEnabled !== false;
+  const projectFoldersEnabled =
+    loaded && preferences.value.threadListProjectFoldersEnabled === true;
 
   return (
     <View className="gap-3">
       <SettingsSection title={gt`Sidebar`}>
         <SettingsSwitchRow
+          icon="folder"
+          label={gt`Group by project`}
+          value={projectFoldersEnabled}
+          onValueChange={(value) => {
+            void savePreferences({ threadListProjectFoldersEnabled: value });
+          }}
+        />
+        <SettingsSwitchRow
           icon="bolt.circle"
           label={gt`Working section`}
-          value={workingShelfEnabled}
+          value={workingShelfEnabled && !projectFoldersEnabled}
+          disabled={projectFoldersEnabled}
           onValueChange={(value) => {
             void savePreferences({ workingShelfEnabled: value });
           }}
         />
       </SettingsSection>
+      <Text className="px-2 text-sm text-foreground-muted">
+        <T>
+          Group by project folds active threads into a folder per project. Pinned threads stay on
+          top, and Snoozed and Settled stay below the folders. Folders replace the Working section.
+        </T>
+      </Text>
       <Text className="px-2 text-sm text-foreground-muted">
         <T>
           Fold working and monitoring threads into a Working section. They return to the top of the
