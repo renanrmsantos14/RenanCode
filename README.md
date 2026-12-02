@@ -181,5 +181,5 @@ O RenanCode é um fork não oficial baseado no código-fonte do [T3 Code](https:
 O código está sob a [licença MIT](./LICENSE). A licença cobre **apenas o código-fonte**. Os nomes T3 Code, T3 Connect e T3 Tools, além de logos, ícones e identidade visual, pertencem à T3 Tools, Inc. e não fazem parte deste projeto. Veja o [TRADEMARK.md](./TRADEMARK.md).
 
 <p align="center">
-  <img src="./.github/readme/renancode-logo.svg" width="48" height="48" alt="Logo do RenanCode" />
+  <img src="./.github/readme/renancode-logo.png" width="64" height="64" alt="Logo do RenanCode" />
 </p>
