@@ -1,0 +1,32 @@
+appId: com.t3tools.t3code
+name: Enviar mensagem numa thread nova
+---
+# O script abre o app pelo dev client; o pareamento só vale depois que o JS carregou.
+- extendedWaitUntil:
+    visible: "Add environment|New (task|thread|chat)"
+    timeout: 240000
+- retry:
+    maxRetries: 2
+    commands:
+      - openLink: "${PAIRING_LINK}"
+      - extendedWaitUntil:
+          visible: "Make remote coding feel local.*"
+          timeout: 60000
+- takeScreenshot: "${SCREENSHOT_DIR}/01-lista-de-threads"
+- tapOn: "New thread"
+- extendedWaitUntil:
+    visible: "Ask anything"
+    timeout: 30000
+- tapOn:
+    text: "Ask anything"
+    optional: true
+- inputText: "Olá do CI"
+- takeScreenshot: "${SCREENSHOT_DIR}/02-mensagem-digitada"
+- tapOn: "Send"
+- extendedWaitUntil:
+    visible: "Olá do CI"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: ".*clamp.*"
+    timeout: 90000
+- takeScreenshot: "${SCREENSHOT_DIR}/03-resposta-do-replay"
