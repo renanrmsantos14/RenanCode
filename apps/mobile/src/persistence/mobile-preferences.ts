@@ -205,6 +205,8 @@ export interface Preferences {
   /** Local counterpart of the web `boringSidebarEnabled` setting; unset means off. */
   readonly threadListProjectFoldersEnabled?: boolean;
   readonly threadListCollapsedProjectFolders?: ReadonlyArray<string>;
+  /** One-line rows with only the title and time or status; unset means off. */
+  readonly threadListSimpleRows?: boolean;
   readonly threadListFilters?: ThreadListFilters;
   readonly pullRequestListFilters?: PullRequestListPreferences;
   readonly workspaceSelections?: WorkspaceSelections;
@@ -305,6 +307,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     threadListWorkingShelfExpanded?: boolean;
     threadListProjectFoldersEnabled?: boolean;
     threadListCollapsedProjectFolders?: ReadonlyArray<string>;
+    threadListSimpleRows?: boolean;
     threadListFilters?: ThreadListFilters;
     pullRequestListFilters?: PullRequestListPreferences;
     workspaceSelections?: WorkspaceSelections;
@@ -514,6 +517,9 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   }
   if (typeof parsed.threadListProjectFoldersEnabled === "boolean") {
     preferences.threadListProjectFoldersEnabled = parsed.threadListProjectFoldersEnabled;
+  }
+  if (typeof parsed.threadListSimpleRows === "boolean") {
+    preferences.threadListSimpleRows = parsed.threadListSimpleRows;
   }
   if (Array.isArray(parsed.threadListCollapsedProjectFolders)) {
     preferences.threadListCollapsedProjectFolders = parsed.threadListCollapsedProjectFolders.filter(

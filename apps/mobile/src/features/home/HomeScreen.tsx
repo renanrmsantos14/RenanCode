@@ -527,6 +527,7 @@ export function HomeScreen(props: HomeScreenProps) {
           title={item.title}
           count={item.count}
           expanded={item.expanded}
+          project={projectByKey.get(item.projectKey) ?? null}
           onToggle={toggleProjectFolder}
         />
       );

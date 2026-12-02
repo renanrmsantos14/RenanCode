@@ -606,24 +606,78 @@ export const ThreadListV2ProjectFolderHeader = memo(
     readonly title: string;
     readonly count: number;
     readonly expanded: boolean;
+    readonly project: EnvironmentProject | null;
     readonly onToggle: (folderKey: string) => void;
     readonly pane?: "screen" | "sidebar";
   }) {
     const gt = useGT();
-    const { title, count } = props;
+    const { title, count, project } = props;
+    const sidebarPane = props.pane === "sidebar";
     return (
-      <ThreadListV2Section
-        label={props.expanded ? title : gt`${{ title }} (${{ count }})`}
-        pane={props.pane}
-        disclosure={{
-          expanded: props.expanded,
-          onToggle: () => props.onToggle(props.folderKey),
-          accessibilityLabel: gt`${{ title }}, ${{ count }} active threads`,
-          accessibilityHint: props.expanded
-            ? gt`Collapses this project's threads.`
-            : gt`Expands this project's threads.`,
-        }}
-      />
+      <View className={cn("mt-3", sidebarPane ? "px-3" : "px-5")}>
+        <View className={cn("h-px", sidebarPane ? "bg-drawer-border" : "bg-border")} />
+        <Pressable
+          accessibilityHint={
+            props.expanded
+              ? gt`Collapses this project's threads.`
+              : gt`Expands this project's threads.`
+          }
+          accessibilityLabel={gt`${{ title }}, ${{ count }} active threads`}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: props.expanded }}
+          className="min-h-[44px] flex-row items-center gap-2.5 py-2"
+          onPress={() => props.onToggle(props.folderKey)}
+          style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+        >
+          {project ? (
+            <ProjectFavicon
+              environmentId={project.environmentId}
+              faviconPath={project.faviconPath}
+              projectIcon={project.projectIcon}
+              size={20}
+              projectTitle={project.title}
+              workspaceRoot={project.workspaceRoot}
+            />
+          ) : (
+            <SymbolView
+              name="folder"
+              size={18}
+              tintColorClassName={
+                sidebarPane ? "accent-drawer-foreground-muted" : "accent-foreground-muted"
+              }
+              type="monochrome"
+            />
+          )}
+          <Text
+            className={cn(
+              "flex-1 text-[15px] font-t3-semibold",
+              sidebarPane ? "text-drawer-foreground" : "text-foreground",
+            )}
+            numberOfLines={1}
+          >
+            {title}
+          </Text>
+          {props.expanded ? null : (
+            <Text
+              className={cn(
+                "text-xs font-t3-medium",
+                sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-tertiary",
+              )}
+            >
+              {count}
+            </Text>
+          )}
+          <SymbolView
+            name="chevron.down"
+            size={12}
+            tintColorClassName={
+              sidebarPane ? "accent-drawer-foreground-muted" : "accent-foreground-muted"
+            }
+            type="monochrome"
+            style={{ transform: [{ rotate: props.expanded ? "180deg" : "0deg" }] }}
+          />
+        </Pressable>
+      </View>
     );
   },
 );

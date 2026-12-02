@@ -502,6 +502,8 @@ export interface ThreadListV2ProjectFolder {
 export interface ThreadListV2ProjectFolderHeader {
   readonly key: string;
   readonly title: string;
+  /** `environmentId:projectId` of the folder's first thread, for its icon. */
+  readonly projectKey: string;
   readonly count: number;
   readonly expanded: boolean;
   readonly index: number;
@@ -559,6 +561,7 @@ export interface ThreadListV2ProjectFolderListItem {
   readonly key: string;
   readonly folderKey: string;
   readonly title: string;
+  readonly projectKey: string;
   readonly count: number;
   readonly expanded: boolean;
 }
@@ -620,6 +623,7 @@ export function threadListV2ListItemsAreEqual(
         previous.type === "v2-project-folder" &&
         previous.key === item.key &&
         previous.title === item.title &&
+        previous.projectKey === item.projectKey &&
         previous.count === item.count &&
         previous.expanded === item.expanded
       );
@@ -750,6 +754,7 @@ export function buildThreadListV2ListItems(input: {
         key: `v2-project-folder:${header.key}`,
         folderKey: header.key,
         title: header.title,
+        projectKey: header.projectKey,
         count: header.count,
         expanded: header.expanded,
       });
@@ -1063,6 +1068,7 @@ export function buildThreadListV2Items(input: {
       projectFolderHeaders.push({
         key: folder.key,
         title: folder.title,
+        projectKey: `${threads[0]!.environmentId}:${threads[0]!.projectId}`,
         count: threads.length,
         expanded,
         index: items.length,
