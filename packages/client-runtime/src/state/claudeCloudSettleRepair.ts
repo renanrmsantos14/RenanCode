@@ -143,7 +143,7 @@ export function createClaudeCloudSettleRepair<R, E, SE, RE>(input: {
     sourceSettledAtMs: number,
   ) =>
     Effect.suspend(() => {
-      const key = JSON.stringify([copy.environmentId, copy.threadId, sourceSettledAtMs]);
+      const key = `${copy.environmentId}\0${copy.threadId}\0${sourceSettledAtMs}`;
       if (sourceSettledAtMs <= copy.triagedAtMs || sent.has(key)) return Effect.void;
       // Marked once answered: a repair restarted by a shell change sends an interrupted one again.
       return input.settle
@@ -160,7 +160,7 @@ export function createClaudeCloudSettleRepair<R, E, SE, RE>(input: {
   ) {
     for (const copy of plan.settle) yield* settleOnce(registry, copy, copy.settledAtMs);
     for (const { environmentId, threadId, copies } of plan.lookups) {
-      const key = JSON.stringify([environmentId, threadId]);
+      const key = `${environmentId}\0${threadId}`;
       let found = read.get(key);
       if (found === undefined) {
         const family = yield* Effect.exit(
