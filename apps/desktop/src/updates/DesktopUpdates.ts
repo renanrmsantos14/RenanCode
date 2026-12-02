@@ -65,6 +65,12 @@ const CHANNEL_CHANGE_RETRIES = 30;
 const AUTO_UPDATE_STARTUP_DELAY = "15 seconds";
 const AUTO_UPDATE_POLL_INTERVAL = "4 hours";
 const UPDATE_CHECK_WAIT = Duration.seconds(90);
+const UPDATE_CHECK_NETWORK_RETRY_DELAY = Duration.seconds(10);
+const TRANSIENT_NETWORK_ERROR =
+  /\bnet::ERR_(TIMED_OUT|CONNECTION_[A-Z_]+|NETWORK_CHANGED|INTERNET_DISCONNECTED|NAME_NOT_RESOLVED|ADDRESS_UNREACHABLE|NETWORK_IO_SUSPENDED)\b/;
+
+const isTransientNetworkFailure = (error: ElectronUpdater.ElectronUpdaterCheckForUpdatesError) =>
+  error.cause instanceof Error && TRANSIENT_NETWORK_ERROR.test(error.cause.message);
 
 type UpdateAction = "check" | "download" | "install" | "install-recovery" | "channel";
 
@@ -631,6 +637,12 @@ export const make = Effect.gen(function* () {
       yield* logUpdaterInfo("checking for updates", { reason });
 
       return yield* runUpdaterCheck(allowDowngrade).pipe(
+        // Chromium timed out after ~30 s per attempt in the field; one retry stays inside UPDATE_CHECK_WAIT.
+        Effect.retry({
+          while: isTransientNetworkFailure,
+          schedule: Schedule.spaced(UPDATE_CHECK_NETWORK_RETRY_DELAY),
+          times: 1,
+        }),
         Effect.as(true),
         Effect.catchTags({
           ElectronUpdaterCheckForUpdatesError: Effect.fn(
