@@ -71,6 +71,7 @@ import { EnvironmentToolkit } from "../../apps/server/src/mcp/toolkits/environme
 import { HtmlToolkit } from "../../apps/server/src/mcp/toolkits/html/tools.ts";
 import { IssuesToolkit } from "../../apps/server/src/mcp/toolkits/issues/tools.ts";
 import { MessageToolkit } from "../../apps/server/src/mcp/toolkits/message/tools.ts";
+import { CloudToolkit } from "../../apps/server/src/mcp/toolkits/cloud/tools.ts";
 import { ComputerToolkit } from "../../apps/server/src/mcp/toolkits/computer/tools.ts";
 import { OrchestratorToolkit } from "../../apps/server/src/mcp/toolkits/orchestrator/tools.ts";
 import { PreviewToolkit } from "../../apps/server/src/mcp/toolkits/preview/tools.ts";
@@ -512,6 +513,7 @@ const t3SourceTools: ReadonlyArray<Tool.Any> = [
   FeedbackToolkit,
   PreviewControlsToolkit,
   WorktreeToolkit,
+  CloudToolkit,
   PullRequestsToolkit,
   PreviewToolkit,
   IssuesToolkit,
