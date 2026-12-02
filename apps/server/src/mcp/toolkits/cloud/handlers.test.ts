@@ -69,33 +69,25 @@ const mcpClient = McpSchema.McpServerClient.of({
   getClient: Effect.die("unused"),
 });
 
-interface StartParams {
-  readonly projectId?: ProjectId;
-  readonly message: string;
-  readonly baseBranch?: string;
-  readonly pushBranch?: boolean;
-  readonly model?: string;
-  readonly providerInstanceId?: ProviderInstanceId;
-}
+const makeCall =
+  (toolkit: Effect.Success<typeof CloudToolkit>) =>
+  (params: Parameters<typeof toolkit.handle<"t3_cloud_session_start">>[1]) =>
+    toolkit.handle("t3_cloud_session_start", params).pipe(
+      Stream.unwrap,
+      Stream.runCollect,
+      Effect.map((parts) => parts.at(-1)?.result),
+    );
 
-const run = <A>(
+const run = <A, E, R>(
   scope: McpInvocationContext.McpInvocationScope,
   start: (
     input: ClaudeCloudStartSessionInput,
   ) => Effect.Effect<{ readonly threadId: ThreadId }, ClaudeCloudStartSessionError>,
-  body: (
-    call: (params: StartParams) => Effect.Effect<unknown, unknown, never>,
-  ) => Effect.Effect<A, unknown, never>,
+  body: (call: ReturnType<typeof makeCall>) => Effect.Effect<A, E, R>,
 ) =>
   Effect.gen(function* () {
     const toolkit = yield* CloudToolkit;
-    return yield* body((params) =>
-      toolkit.handle("t3_cloud_session_start", params).pipe(
-        Stream.unwrap,
-        Stream.runCollect,
-        Effect.map((parts) => parts.at(-1)?.result),
-      ),
-    );
+    return yield* body(makeCall(toolkit));
   }).pipe(
     Effect.provide(
       McpToolAccess.HandlersLayer.layer(CloudHandlers.layer).pipe(
