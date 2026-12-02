@@ -2,7 +2,6 @@ import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as Mac from "effect/crypto/Mac";
 import * as Effect from "effect/Effect";
-import * as Hex from "effect/encoding/Hex";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -13,12 +12,9 @@ import {
   constantTimeEquals,
   verifyWebhookSignature,
 } from "../scheduledTasks/webhookVerification.ts";
+import { hookSigningSecret, hookToken } from "./gitHubWebhookSecrets.ts";
 
-/** Fixed id in `/api/hooks/:hookId/:token`; the token is per machine. */
-export const HOOK_ID = "gh-pr";
-
-const TOKEN_SECRET = "github-pull-request-webhook-token";
-const SIGNING_SECRET = "github-pull-request-webhook-secret";
+export { HOOK_ID } from "./gitHubWebhookSecrets.ts";
 
 const SIGNATURE = { header: "x-hub-signature-256", prefix: "sha256=", encoding: "hex" } as const;
 
@@ -115,7 +111,8 @@ export type GitHubWebhookDelivery =
   | { readonly _tag: "rejected_signature" }
   | { readonly _tag: "pong" }
   | { readonly _tag: "ignored" }
-  | { readonly _tag: "refreshed"; readonly count: number };
+  /** The reread runs after the answer: GitHub gives up on a delivery after 10 seconds. */
+  | { readonly _tag: "accepted" };
 
 export class GitHubPullRequestWebhook extends Context.Service<
   GitHubPullRequestWebhook,
@@ -137,11 +134,9 @@ export const make = Effect.gen(function* () {
   const reactor = yield* PullRequestWatchReactor.PullRequestWatchReactor;
   const digest = yield* Digest.Digest;
   const mac = yield* Mac.Mac;
-
-  const randomHex = (name: string) =>
-    secrets.getOrCreateRandom(name, 32).pipe(Effect.map((bytes) => Hex.encode(bytes)));
-  const token = randomHex(TOKEN_SECRET);
-  const secret = randomHex(SIGNING_SECRET);
+  const scope = yield* Effect.scope;
+  const token = hookToken(secrets);
+  const secret = hookSigningSecret(secrets);
 
   const withCrypto = <A>(effect: Effect.Effect<A, never, Digest.Digest | Mac.Mac>) =>
     effect.pipe(
@@ -171,8 +166,8 @@ export const make = Effect.gen(function* () {
       translateGitHubEvent(name, new TextDecoder().decode(request.body)),
     );
     if (Option.isNone(refresh)) return { _tag: "ignored" } as const;
-    const count = yield* reactor.refresh(refresh.value);
-    return count === 0 ? ({ _tag: "ignored" } as const) : ({ _tag: "refreshed", count } as const);
+    yield* reactor.refresh(refresh.value).pipe(Effect.forkIn(scope));
+    return { _tag: "accepted" } as const;
   });
 
   return { token, secret, deliver } satisfies GitHubPullRequestWebhook["Service"];

@@ -11,6 +11,7 @@ import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Queue from "effect/Queue";
 
 import { EnvironmentHttpApi, EnvironmentId } from "@t3tools/contracts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
@@ -88,18 +89,16 @@ const environmentId = EnvironmentId.make("env-1");
 const TOKEN = "01".repeat(32);
 const SECRET = "02".repeat(32);
 
-const makeHandler = (refreshes: Array<PullRequestWatchReactor.PullRequestWatchRefresh>) => {
+type Refreshes = Queue.Queue<PullRequestWatchReactor.PullRequestWatchRefresh>;
+
+const makeHandler = (refreshes: Refreshes) => {
   const secrets = Layer.mock(ServerSecretStore.ServerSecretStore)({
     get: () => Effect.succeed(Option.none()),
     getOrCreateRandom: (name, bytes) =>
       Effect.succeed(new Uint8Array(bytes).fill(name.endsWith("token") ? 1 : 2)),
   });
   const reactor = Layer.mock(PullRequestWatchReactor.PullRequestWatchReactor)({
-    refresh: (input) =>
-      Effect.sync(() => {
-        refreshes.push(input);
-        return input.repository === "Acme/Widgets" ? 1 : 0;
-      }),
+    refresh: (input) => Queue.offer(refreshes, input).pipe(Effect.as(1)),
   });
   return HttpRouter.toWebHandler(
     HttpApiBuilder.layer(WebhookTestApi).pipe(
@@ -162,39 +161,38 @@ const deliver = (
 describe("gh-pr webhook route", () => {
   it.live("rereads the pull request a signed pull_request event names (A1)", () =>
     Effect.gen(function* () {
-      const refreshes: Array<PullRequestWatchReactor.PullRequestWatchRefresh> = [];
+      const refreshes: Refreshes = yield* Queue.unbounded();
       const { handler, dispose } = makeHandler(refreshes);
       const response = yield* deliver(handler, {
         event: "pull_request",
         payload: { repository, pull_request: { number: 7 } },
       });
+      const refreshed = yield* Queue.take(refreshes);
       yield* Effect.promise(dispose);
       expect(response.status).toBe(202);
-      expect(refreshes).toEqual([
-        { host: "github.com", repository: "Acme/Widgets", numbers: [7] },
-      ]);
+      expect(yield* Effect.promise(() => response.json())).toEqual({ status: "accepted" });
+      expect(refreshed).toEqual({ host: "github.com", repository: "Acme/Widgets", numbers: [7] });
     }),
   );
 
   it.live("rereads by head commit for a check_suite event (A2)", () =>
     Effect.gen(function* () {
-      const refreshes: Array<PullRequestWatchReactor.PullRequestWatchRefresh> = [];
+      const refreshes: Refreshes = yield* Queue.unbounded();
       const { handler, dispose } = makeHandler(refreshes);
       const response = yield* deliver(handler, {
         event: "check_suite",
         payload: { repository, check_suite: { head_sha: "abc", pull_requests: [] } },
       });
+      const refreshed = yield* Queue.take(refreshes);
       yield* Effect.promise(dispose);
       expect(response.status).toBe(202);
-      expect(refreshes).toEqual([
-        { host: "github.com", repository: "Acme/Widgets", headSha: "abc" },
-      ]);
+      expect(refreshed).toEqual({ host: "github.com", repository: "Acme/Widgets", headSha: "abc" });
     }),
   );
 
   it.live("refuses a missing, wrong or malformed signature and a wrong token (A3)", () =>
     Effect.gen(function* () {
-      const refreshes: Array<PullRequestWatchReactor.PullRequestWatchRefresh> = [];
+      const refreshes: Refreshes = yield* Queue.unbounded();
       const { handler, dispose } = makeHandler(refreshes);
       const payload = { repository, pull_request: { number: 7 } };
       const status = (input: Omit<Parameters<typeof deliver>[1], "event" | "payload">) =>
@@ -207,13 +205,13 @@ describe("gh-pr webhook route", () => {
       expect(yield* status({ signature: "sha256=zz" })).toBe(401);
       expect(yield* status({ token: "wrong" })).toBe(404);
       yield* Effect.promise(dispose);
-      expect(refreshes).toEqual([]);
+      expect(yield* Queue.size(refreshes)).toBe(0);
     }),
   );
 
-  it.live("answers ping, and ignores other events and unobserved repositories (A4)", () =>
+  it.live("answers ping, ignores other events, and accepts any repository's events (A4)", () =>
     Effect.gen(function* () {
-      const refreshes: Array<PullRequestWatchReactor.PullRequestWatchRefresh> = [];
+      const refreshes: Refreshes = yield* Queue.unbounded();
       const { handler, dispose } = makeHandler(refreshes);
       const ping = yield* deliver(handler, { event: "ping", payload: { zen: "ok" } });
       const push = yield* deliver(handler, { event: "push", payload: { repository } });
@@ -224,10 +222,13 @@ describe("gh-pr webhook route", () => {
           pull_request: { number: 1 },
         },
       });
+      const refreshed = yield* Queue.take(refreshes);
       yield* Effect.promise(dispose);
       expect([ping.status, push.status, other.status]).toEqual([200, 202, 202]);
-      expect(yield* Effect.promise(() => other.json())).toEqual({ status: "ignored" });
-      expect(refreshes.map((refresh) => refresh.repository)).toEqual(["Acme/Other"]);
+      expect(yield* Effect.promise(() => push.json())).toEqual({ status: "ignored" });
+      expect(yield* Effect.promise(() => other.json())).toEqual({ status: "accepted" });
+      expect(refreshed.repository).toBe("Acme/Other");
+      expect(yield* Queue.size(refreshes)).toBe(0);
     }),
   );
 });

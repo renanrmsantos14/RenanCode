@@ -41,6 +41,7 @@ import {
   type ProviderChangeRequestWatchFingerprint,
   PullRequestProviderError,
 } from "@t3tools/source-control-core/server/PullRequestProvider";
+import * as GitHubRepositoryWebhooks from "../pullRequest/GitHubRepositoryWebhooks.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as Orchestrator from "./Orchestrator.ts";
@@ -56,6 +57,7 @@ import {
 
 /** Checks take minutes; faster sweeps waste the account's shared host quota. */
 const SWEEP_MINUTES = 2;
+const HOOK_RECHECK_MS = 60 * 60 * 1000;
 const READ_FAILURE_LIMIT = 8;
 /** Group reads in flight at once, inside the host's own request limit. */
 const GROUP_READS = 4;
@@ -260,6 +262,9 @@ export const make = Effect.gen(function* () {
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const pullRequests = yield* PullRequestService.PullRequestService;
   const random = yield* SecureRandom.SecureRandom;
+  const webhooks = Option.getOrUndefined(
+    yield* Effect.serviceOption(GitHubRepositoryWebhooks.GitHubRepositoryWebhooks),
+  );
   const bootedAt = yield* Clock.currentTimeMillis;
   const lives = new Map<string, WatchLife>();
 
@@ -1000,6 +1005,13 @@ export const make = Effect.gen(function* () {
     );
     // One feed per pull request: the host keeps one subscription per pull request and account.
     const feeds = yield* FiberMap.make<string>();
+    // Repositories whose webhook points here, by when it was last ensured. The first sweep
+    // ensures those already watched; an hourly recheck follows a Connect URL that changed.
+    const hookSyncs = yield* FiberMap.make<string>();
+    let hooked = new Map<
+      string,
+      { readonly host: string; readonly repository: string; readonly ensuredAt: number }
+    >();
     const follow = Effect.gen(function* () {
       const wanted = new Map(currentGroups.map((group) => [pullRequestOf(group), group]));
       const stale = Array.from(feeds, ([pullRequest]) => pullRequest).filter(
@@ -1018,6 +1030,27 @@ export const make = Effect.gen(function* () {
           ),
         );
       }
+      if (webhooks === undefined) return;
+      const now = yield* Clock.currentTimeMillis;
+      const repositories = new Map(
+        currentGroups.map((group) => {
+          const { host, repository } = normalizeThreadPullRequestKey(group.targets[0]!.link);
+          const key = `${host} ${repository}`;
+          const ensuredAt = hooked.get(key)?.ensuredAt;
+          const fresh = ensuredAt !== undefined && now - ensuredAt < HOOK_RECHECK_MS;
+          return [key, { host, repository, ensuredAt: fresh ? ensuredAt : now }] as const;
+        }),
+      );
+      // Hook calls run beside the sweep; a newer call for the same repository replaces one.
+      for (const [key, { host, repository, ensuredAt }] of repositories) {
+        if (ensuredAt !== now) continue;
+        yield* FiberMap.run(hookSyncs, key)(webhooks.ensure(host, repository));
+      }
+      for (const [key, { host, repository }] of hooked) {
+        if (repositories.has(key)) continue;
+        yield* FiberMap.run(hookSyncs, key)(webhooks.remove(host, repository));
+      }
+      hooked = repositories;
     });
     // A watch's first read is its baseline, so it reads now: CI that finishes before the next
     // sweep would otherwise be taken as old news and never wake the thread.

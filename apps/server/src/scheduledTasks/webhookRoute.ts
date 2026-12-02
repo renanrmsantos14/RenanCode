@@ -158,8 +158,8 @@ export const layer = HttpApiBuilder.group(
             return json(200, { status: "pong" }, "accepted");
           case "ignored":
             return json(202, { status: "ignored" }, "filtered");
-          case "refreshed":
-            return json(202, { status: "refreshed" }, "accepted");
+          case "accepted":
+            return json(202, { status: "accepted" }, "accepted");
         }
       }
       const result = yield* scheduledTasks
