@@ -32,9 +32,9 @@ const make = Effect.gen(function* () {
 
   const targetOf = Effect.fnUntraced(function* (host: string, repository: string) {
     if (hooks === undefined || host.trim().toLowerCase() !== "github.com") return undefined;
-    const credentials = yield* Effect.all([hookToken(secrets), hookSigningSecret(secrets)]).pipe(
-      Effect.option,
-    );
+    const credentials = yield* Effect.all([hookToken(secrets), hookSigningSecret(secrets)], {
+      concurrency: 2,
+    }).pipe(Effect.option);
     if (Option.isNone(credentials)) {
       yield* Effect.logDebug("GitHub repository webhook secrets unavailable");
       return undefined;
@@ -51,10 +51,10 @@ const make = Effect.gen(function* () {
     "GitHubRepositoryWebhooks.ensure",
   )(function* (host, repository) {
     if (ManagedPolicy.deniedBy(managedPolicy, "webhookTasks") !== undefined) return false;
-    const found = yield* targetOf(host, repository);
-    if (found === undefined) return false;
     const { relayHookBaseUrl } = yield* readOrigin;
     if (relayHookBaseUrl === null) return false;
+    const found = yield* targetOf(host, repository);
+    if (found === undefined) return false;
     return yield* found.hooks.ensure({
       ...found.target,
       url: `${relayHookBaseUrl}${found.target.urlSuffix}`,

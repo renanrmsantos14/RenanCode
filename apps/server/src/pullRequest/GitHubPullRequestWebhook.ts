@@ -14,8 +14,6 @@ import {
 } from "../scheduledTasks/webhookVerification.ts";
 import { hookSigningSecret, hookToken } from "./gitHubWebhookSecrets.ts";
 
-export { HOOK_ID } from "./gitHubWebhookSecrets.ts";
-
 const SIGNATURE = { header: "x-hub-signature-256", prefix: "sha256=", encoding: "hex" } as const;
 
 const Repository = Schema.Struct({
@@ -120,10 +118,6 @@ export type GitHubWebhookDelivery =
 export class GitHubPullRequestWebhook extends Context.Service<
   GitHubPullRequestWebhook,
   {
-    /** The URL token of this machine's hook, created on first use. */
-    readonly token: Effect.Effect<string, ServerSecretStore.SecretStoreError>;
-    /** The HMAC secret GitHub signs this machine's deliveries with. */
-    readonly secret: Effect.Effect<string, ServerSecretStore.SecretStoreError>;
     readonly deliver: (request: {
       readonly token: string;
       readonly headers: Readonly<Record<string, string>>;
@@ -147,7 +141,7 @@ const make = Effect.gen(function* () {
   const deliver: GitHubPullRequestWebhook["Service"]["deliver"] = Effect.fn(
     "GitHubPullRequestWebhook.deliver",
   )(function* (request) {
-    const [expectedToken, signingSecret] = yield* Effect.all([token, secret]);
+    const [expectedToken, signingSecret] = yield* Effect.all([token, secret], { concurrency: 2 });
     if (!(yield* withCrypto(constantTimeEquals(request.token, expectedToken)))) {
       return { _tag: "not_found" } as const;
     }
@@ -170,7 +164,7 @@ const make = Effect.gen(function* () {
     return { _tag: "accepted" } as const;
   });
 
-  return { token, secret, deliver } satisfies GitHubPullRequestWebhook["Service"];
+  return { deliver } satisfies GitHubPullRequestWebhook["Service"];
 });
 
 export const layer = Layer.effect(GitHubPullRequestWebhook, make);

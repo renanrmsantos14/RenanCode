@@ -4,6 +4,7 @@ import type {
 } from "@t3tools/source-control-core/server/driver";
 import { normalizeHost } from "@t3tools/source-control-core/server/pullRequestUtils";
 import * as Clock from "effect/Clock";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -21,7 +22,7 @@ export const WEBHOOK_EVENTS = [
 ] as const;
 
 /** How long a repository that refused its hooks to this credential is left alone. */
-const REFUSED_PAUSE_MS = 60 * 60 * 1000;
+const REFUSED_PAUSE = Duration.hours(1);
 
 const decodeHooks = Schema.decodeUnknownOption(
   Schema.fromJsonString(
@@ -50,12 +51,6 @@ const refused = (error: GitHubApiError) =>
  * Credentials come from `GitHubRest`, which retries a request the app was refused with the
  * user's own credential. Hook URLs carry this machine's token, so they are never logged.
  */
-interface OwnHook {
-  readonly id: number;
-}
-
-type HookSync = (path: string, ours: ReadonlyArray<OwnHook>) => Effect.Effect<void, GitHubApiError>;
-
 export const make = Effect.gen(function* () {
   const api = yield* GitHubRest.GitHubRest;
   const pausedUntil = new Map<string, number>();
@@ -63,7 +58,7 @@ export const make = Effect.gen(function* () {
   const sync = Effect.fnUntraced(function* (
     input: SourceControlRepositoryWebhook,
     operation: string,
-    run: HookSync,
+    run: (path: string, ours: ReadonlyArray<number>) => Effect.Effect<void, GitHubApiError>,
   ) {
     const path = hooksPath(input.repository);
     if (path === undefined) return false;
@@ -79,16 +74,19 @@ export const make = Effect.gen(function* () {
       const hooks = Option.getOrElse(decodeHooks(listed.body), () => []);
       yield* run(
         path,
-        hooks.flatMap((hook): ReadonlyArray<OwnHook> =>
-          hook.config.url?.endsWith(input.urlSuffix) === true ? [{ id: hook.id }] : [],
-        ),
+        hooks
+          .filter((hook) => hook.config.url?.endsWith(input.urlSuffix) === true)
+          .map((hook) => hook.id),
       );
       return true;
     }).pipe(
       Effect.catch((error) =>
         Effect.gen(function* () {
           if (refused(error)) {
-            pausedUntil.set(key, (yield* Clock.currentTimeMillis) + REFUSED_PAUSE_MS);
+            pausedUntil.set(
+              key,
+              (yield* Clock.currentTimeMillis) + Duration.toMillis(REFUSED_PAUSE),
+            );
           }
           yield* Effect.logDebug("GitHub repository webhook not synced", {
             repository: input.repository,
@@ -139,11 +137,11 @@ export const make = Effect.gen(function* () {
             host,
             operation: "updateRepositoryWebhook",
             method: "PATCH",
-            path: `${path}/${kept.id}`,
+            path: `${path}/${kept}`,
             body: hook,
           });
         }
-        yield* Effect.forEach(extra, ({ id }) => deleteHook(host, path, id), { discard: true });
+        yield* Effect.forEach(extra, (id) => deleteHook(host, path, id), { discard: true });
       }),
     );
   });
@@ -153,7 +151,7 @@ export const make = Effect.gen(function* () {
   )(function* (input) {
     const host = normalizeHost(input.host);
     return yield* sync(input, "remove", (path, ours) =>
-      Effect.forEach(ours, ({ id }) => deleteHook(host, path, id), { discard: true }),
+      Effect.forEach(ours, (id) => deleteHook(host, path, id), { discard: true }),
     );
   });
 

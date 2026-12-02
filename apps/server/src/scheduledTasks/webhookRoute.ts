@@ -14,6 +14,7 @@ import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import * as Metrics from "../observability/Metrics.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as GitHubPullRequestWebhook from "../pullRequest/GitHubPullRequestWebhook.ts";
+import { HOOK_ID } from "../pullRequest/gitHubWebhookSecrets.ts";
 import * as Workflows from "../workflows/Workflows.ts";
 import * as RelayDeliveryProof from "./RelayDeliveryProof.ts";
 import * as ScheduledTaskService from "./ScheduledTaskService.ts";
@@ -141,7 +142,7 @@ export const layer = HttpApiBuilder.group(
           ? json(404, { error: "hook_not_found" }, "not_found")
           : json(202, { runId: started.success.value.runId }, "accepted");
       }
-      if (params.hookId === GitHubPullRequestWebhook.HOOK_ID) {
+      if (params.hookId === HOOK_ID) {
         if (ManagedPolicy.deniedBy(managedPolicy, "webhookTasks") !== undefined) {
           return json(403, { error: "blocked_by_policy" }, "blocked_by_policy");
         }
