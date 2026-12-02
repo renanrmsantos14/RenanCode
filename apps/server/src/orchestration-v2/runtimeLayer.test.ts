@@ -6219,6 +6219,109 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
     }),
   );
 
+  it.effect("refresh rereads only the watched pull requests a host webhook names", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+      const threadId = ThreadId.make("runtime-pull-request-watch-refresh");
+      const projectId = ProjectId.make("pr-watch-refresh-project");
+      yield* seedProject({
+        projectId,
+        title: "Watch refresh",
+        workspaceRoot: "/workspace/watch-refresh",
+        defaultModelSelection: null,
+        createdAt: "2026-10-01T00:00:00.000Z",
+      });
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make("pr-watch-refresh-create"),
+        threadId,
+        projectId,
+        title: "Watch refresh",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+      });
+      const watched = [
+        ["pingdotgg/t3code", 12],
+        ["pingdotgg/t3code", 13],
+        ["acme/widgets", 5],
+      ] as const;
+      for (const [repository, number] of watched) {
+        yield* orchestrator.dispatch({
+          type: "thread.pull-request.watch",
+          commandId: CommandId.make(`pr-watch-refresh-start-${number}`),
+          threadId,
+          host: "github.com",
+          repository,
+          number,
+          watching: true,
+          link: { url: `https://github.com/${repository}/pull/${number}`, source: "agent" },
+        });
+      }
+      let status = "before";
+      const reads = new Map<number, number>();
+      const host = Layer.mergeAll(
+        NodeServices.layer,
+        NodeCrypto.layer,
+        Layer.mock(PullRequestService.PullRequestService)({
+          detail: (input) =>
+            Effect.sync(() => {
+              reads.set(input.number, (reads.get(input.number) ?? 0) + 1);
+              return {
+                ...watchedPullRequestDetail({
+                  projectId,
+                  number: input.number,
+                  at: "2026-10-02T12:00:00.000Z",
+                }),
+                headSha: `head${input.number}`,
+              };
+            }),
+          activity: () =>
+            Effect.succeed({
+              comments: [],
+              commentCount: 0,
+              commentsTruncated: false,
+              reviewThreads: [],
+              commits: [],
+            }),
+          watchFingerprint: () => Effect.sync(() => ({ status, remarks: "" })),
+          invalidate: () => Effect.void,
+        }),
+      );
+      const reactor = yield* PullRequestWatchReactor.make.pipe(Effect.provide(host));
+      yield* reactor.sweep;
+      yield* worker.drain();
+      assert.deepEqual(
+        [...reads],
+        [
+          [12, 1],
+          [13, 1],
+          [5, 1],
+        ],
+      );
+
+      status = "after";
+      const base = { host: "GitHub.com", repository: "PingDotGG/T3Code" };
+      assert.equal(yield* reactor.refresh({ ...base, numbers: [13] }), 1);
+      assert.deepEqual([reads.get(12), reads.get(13), reads.get(5)], [1, 2, 1]);
+      assert.equal(yield* reactor.refresh({ ...base, headSha: "head12" }), 1);
+      assert.deepEqual([reads.get(12), reads.get(13), reads.get(5)], [2, 2, 1]);
+      // A head no watch knows, as when a push moved it, falls back to the whole repository.
+      assert.equal(yield* reactor.refresh({ ...base, headSha: "unknown" }), 2);
+      assert.equal(yield* reactor.refresh({ ...base, headSha: "unknown", numbers: [99] }), 0);
+      assert.equal(yield* reactor.refresh({ ...base, numbers: [99] }), 0);
+      const elsewhere = { host: "github.com", repository: "other/repo", headSha: "head12" };
+      assert.equal(yield* reactor.refresh(elsewhere), 0);
+      assert.equal(yield* reactor.refresh({ ...elsewhere, host: "gitlab.com" }), 0);
+      assert.equal(reads.get(5), 1);
+    }),
+  );
+
   it.effect.each([
     ["an idle", false],
     ["a busy", true],

@@ -235,11 +235,22 @@ function watchesEqual(left: ThreadPullRequestWatch, right: ThreadPullRequestWatc
   );
 }
 
+export interface PullRequestWatchRefresh {
+  readonly host: string;
+  readonly repository: string;
+  /** Pull requests the event names. */
+  readonly numbers?: ReadonlyArray<number>;
+  /** The head commit of a check event; unknown to every watch, it rereads the repository's. */
+  readonly headSha?: string;
+}
+
 export class PullRequestWatchReactor extends Context.Service<
   PullRequestWatchReactor,
   {
     readonly start: () => Effect.Effect<void, never, Scope.Scope>;
     readonly sweep: Effect.Effect<void>;
+    /** Rereads the watched pull requests a host webhook named; returns how many it reread. */
+    readonly refresh: (input: PullRequestWatchRefresh) => Effect.Effect<number>;
   }
 >()("t3/orchestration-v2/PullRequestWatchReactor") {}
 
@@ -895,6 +906,29 @@ export const make = Effect.gen(function* () {
       Effect.withSpan("PullRequestWatchReactor.readOnChange"),
     );
 
+  const refresh: PullRequestWatchReactor["Service"]["refresh"] = Effect.fn(
+    "PullRequestWatchReactor.refresh",
+  )(function* (input) {
+    const host = input.host.trim().toLowerCase();
+    const repository = input.repository.trim().toLowerCase();
+    const numbers = new Set(input.numbers ?? []);
+    const inRepository = currentGroups.filter((group) => {
+      const key = normalizeThreadPullRequestKey(group.targets[0]!.link);
+      return key.host === host && key.repository === repository;
+    });
+    const named = inRepository.filter(
+      (group) =>
+        numbers.has(group.targets[0]!.link.number) ||
+        (input.headSha !== undefined &&
+          group.targets.some(({ watch }) => watch.headSha === input.headSha)),
+    );
+    const matched =
+      named.length > 0 || input.headSha === undefined || numbers.size > 0 ? named : inRepository;
+    const keys = new Set(matched.map(pullRequestOf));
+    yield* Effect.forEach(keys, readOnChange, { discard: true });
+    return keys.size;
+  });
+
   // A full read, since an unchanged fingerprint or snapshot would otherwise skip the detail.
   const readThreadWatches = (threadId: ThreadId) =>
     projections.getThreadsWithPullRequests(threadId).pipe(
@@ -1007,7 +1041,7 @@ export const make = Effect.gen(function* () {
     );
   });
 
-  return { start, sweep } satisfies PullRequestWatchReactor["Service"];
+  return { start, sweep, refresh } satisfies PullRequestWatchReactor["Service"];
 });
 
 export const layer = Layer.effect(PullRequestWatchReactor, make);

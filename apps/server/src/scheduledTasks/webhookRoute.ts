@@ -13,6 +13,7 @@ import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 
 import * as Metrics from "../observability/Metrics.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
+import * as GitHubPullRequestWebhook from "../pullRequest/GitHubPullRequestWebhook.ts";
 import * as Workflows from "../workflows/Workflows.ts";
 import * as RelayDeliveryProof from "./RelayDeliveryProof.ts";
 import * as ScheduledTaskService from "./ScheduledTaskService.ts";
@@ -42,6 +43,7 @@ export const layer = HttpApiBuilder.group(
     const relayDeliveryProof = yield* RelayDeliveryProof.RelayDeliveryProof;
     const workflows = yield* Workflows.Workflows;
     const managedPolicy = yield* ManagedPolicy.ManagedPolicy;
+    const gitHubPullRequests = yield* GitHubPullRequestWebhook.GitHubPullRequestWebhook;
     /**
      * The endpoint is raw so the signature is checked over the exact body
      * bytes; the service checks the token and signature.
@@ -138,6 +140,27 @@ export const layer = HttpApiBuilder.group(
         return Option.isNone(started.success)
           ? json(404, { error: "hook_not_found" }, "not_found")
           : json(202, { runId: started.success.value.runId }, "accepted");
+      }
+      if (params.hookId === GitHubPullRequestWebhook.HOOK_ID) {
+        const delivered = yield* gitHubPullRequests
+          .deliver({ token: params.token, headers, body: body.value })
+          .pipe(Effect.result);
+        if (Result.isFailure(delivered)) {
+          yield* Effect.logWarning("GitHub pull request webhook delivery failed");
+          return json(500, { error: "internal_error" }, "error");
+        }
+        switch (delivered.success._tag) {
+          case "not_found":
+            return json(404, { error: "hook_not_found" }, "not_found");
+          case "rejected_signature":
+            return json(401, { error: "invalid_signature" }, "rejected_signature");
+          case "pong":
+            return json(200, { status: "pong" }, "accepted");
+          case "ignored":
+            return json(202, { status: "ignored" }, "filtered");
+          case "refreshed":
+            return json(202, { status: "refreshed" }, "accepted");
+        }
       }
       const result = yield* scheduledTasks
         .triggerWebhook({
