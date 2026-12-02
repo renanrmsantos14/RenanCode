@@ -380,6 +380,24 @@ it.each([true, false])(
   },
 );
 
+it("reports every machine overloaded for cloud routing before any machine was picked", async () => {
+  const { a, draftId, input, store } = setup();
+  store.setDraftThreadContext(draftId, { loadBalancedEnvironmentId: null });
+  resources.refreshSelection.mockResolvedValue("overloaded");
+  const onRefreshed = vi.fn();
+  await using screen = await render(
+    <Harness input={input} keepWhenOverloaded onRefreshed={onRefreshed} />,
+  );
+  await screen.getByRole("button", { name: "Send" }).click();
+  await vi.waitFor(() =>
+    expect(onRefreshed).toHaveBeenCalledWith({
+      environmentId: a,
+      reason: null,
+      everyMachineOverloaded: true,
+    }),
+  );
+});
+
 it("abandons a refresh when the draft changes while resources are in flight", async () => {
   const { a, b, draftId, input, store } = setup();
   let resolveChoice!: (choice: { environmentId: EnvironmentId; eligibleCount: number }) => void;

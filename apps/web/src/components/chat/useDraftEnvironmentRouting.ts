@@ -210,7 +210,9 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
     if (
       !automaticEnvironment ||
       !draftId ||
-      !draftThread?.loadBalancedEnvironmentId ||
+      !draftThread ||
+      // Overloaded from the start, the draft never got a machine; cloud routing still must know.
+      (!draftThread.loadBalancedEnvironmentId && !options?.keepWhenOverloaded) ||
       draftThread.promotedTo ||
       composerHasAttachments
     )
@@ -265,6 +267,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
           everyMachineOverloaded: true,
         };
       }
+      if (!draftThread.loadBalancedEnvironmentId) return null;
       const picked = choice === "overloaded" ? null : choice;
       const environmentId = picked?.environmentId ?? null;
       const target = current.input.logicalProjectEnvironments.find(
