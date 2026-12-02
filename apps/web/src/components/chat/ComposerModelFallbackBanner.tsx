@@ -32,16 +32,15 @@ export function modelFallbackBannerItem(
     id: "fallback-model",
     variant: "info",
     icon: <GaugeIcon />,
-    title: m(msg("Using {model}"), { model: fallbackModelName }),
+    title: m(msg`Using ${{ model: fallbackModelName }}`),
     description: resetsAt
-      ? m(msg("{provider} is out of usage · resets {time}"), {
-          provider: defaultProviderName,
-          time: formatUpcomingTimestamp(resetsAt, timestampFormat),
-        })
-      : m(msg("{provider} is out of usage"), { provider: defaultProviderName }),
+      ? m(
+          msg`${{ provider: defaultProviderName }} is out of usage · resets ${{ time: formatUpcomingTimestamp(resetsAt, timestampFormat) }}`,
+        )
+      : m(msg`${{ provider: defaultProviderName }} is out of usage`),
     actions: (
       <Button size="xs" variant="ghost" onClick={onUseDefault}>
-        {m(msg("Use {model}"), { model: defaultModelName })}
+        {m(msg`Use ${{ model: defaultModelName }}`)}
       </Button>
     ),
     dismissLabel: m(msg("Dismiss fallback model notice")),

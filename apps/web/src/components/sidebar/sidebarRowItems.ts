@@ -6,9 +6,9 @@ import type { SidebarRowItemId } from "./sidebarRowLayout";
 // Ids are stored in client settings, so never rename one.
 export const SIDEBAR_FOLDER_ROW_ITEMS = [
   { id: "pullRequestStatus", label: msg("Pull request status"), twoLineOnly: false },
-  { id: "branch", label: msg("Branch", { $context: "sidebar row detail" }), twoLineOnly: true },
+  { id: "branch", label: msg({ context: "sidebar row detail" })`Branch`, twoLineOnly: true },
   { id: "pullRequest", label: msg("Pull request number"), twoLineOnly: true },
-  { id: "agent", label: msg("Agent", { $context: "sidebar row detail" }), twoLineOnly: false },
+  { id: "agent", label: msg({ context: "sidebar row detail" })`Agent`, twoLineOnly: false },
   { id: "machine", label: msg("Remote machine"), twoLineOnly: false },
 ] as const;
 

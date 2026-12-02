@@ -45,7 +45,7 @@ function ChildApproval({
             result,
             entry.thread,
             requestId,
-            gt("Failed to submit approval decision."),
+            gt`Failed to submit approval decision.`,
             parentRef ?? entry.thread,
           );
           setResponding(false);

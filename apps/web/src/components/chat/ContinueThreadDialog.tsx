@@ -146,7 +146,7 @@ function ContinueThreadDialog({
     (candidates.length === 1 ? candidates[0]! : null);
   const sourceLabel =
     machines.find((machine) => machine.environmentId === threadRef.environmentId)?.label ??
-    gt("the original machine");
+    gt`the original machine`;
 
   const submit = async () => {
     if (copy.status !== "ready" || destination === null || destination.projectId === null) return;
@@ -173,7 +173,7 @@ function ContinueThreadDialog({
         },
       });
       if (refs._tag !== "Success") {
-        fail(gt("Could not check the branch on the other machine."));
+        fail(gt`Could not check the branch on the other machine.`);
         return;
       }
       const workspace = resolveContinuationWorkspace(thread.branch, refs.value.refs);
@@ -189,7 +189,7 @@ function ContinueThreadDialog({
         });
         if (created._tag !== "Success") {
           const error = squashAtomCommandFailure(created);
-          fail(error instanceof Error ? error.message : gt("Could not create the worktree."));
+          fail(error instanceof Error ? error.message : gt`Could not create the worktree.`);
           return;
         }
         branch = created.value.worktree.refName;
@@ -213,15 +213,15 @@ function ContinueThreadDialog({
     });
     if (result._tag !== "Success") {
       const error = squashAtomCommandFailure(result);
-      fail(error instanceof Error ? error.message : gt("Could not continue the thread."));
+      fail(error instanceof Error ? error.message : gt`Could not continue the thread.`);
       return;
     }
     onClose();
     if (missingBranch !== null) {
       toastManager.add({
         type: "warning",
-        title: gt("Branch {branch} does not exist on this machine", { branch: missingBranch }),
-        description: gt("Code that was not pushed stayed on the original machine."),
+        title: gt`Branch ${{ branch: missingBranch }} does not exist on this machine`,
+        description: gt`Code that was not pushed stayed on the original machine.`,
       });
     }
     void navigate({
@@ -233,9 +233,9 @@ function ContinueThreadDialog({
   const threadBranch = copy.status === "ready" ? copy.projection.thread.branch : null;
   const disabledReason =
     copy.status === "missing"
-      ? gt("No local copy of this thread")
+      ? gt`No local copy of this thread`
       : copy.status === "ready" && candidates.length === 0
-        ? gt("No connected machine has this project")
+        ? gt`No connected machine has this project`
         : null;
 
   return (
@@ -251,10 +251,7 @@ function ContinueThreadDialog({
             <T>Continue on another machine</T>
           </DialogTitle>
           <DialogDescription>
-            {gt(
-              "{machine} is offline. This starts a new thread from the conversation saved on this device. The original stays where it is and is archived when {machine} is back.",
-              { machine: sourceLabel },
-            )}
+            {gt`${{ machine: sourceLabel }} is offline. This starts a new thread from the conversation saved on this device. The original stays where it is and is archived when ${{ machine: sourceLabel }} is back.`}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
@@ -266,7 +263,7 @@ function ContinueThreadDialog({
             </p>
           ) : (
             <RadioGroup
-              aria-label={gt("Machine")}
+              aria-label={gt`Machine`}
               value={destination?.environmentId ?? ""}
               onValueChange={(value) => setChosen(value as EnvironmentId)}
             >
@@ -280,10 +277,7 @@ function ContinueThreadDialog({
           )}
           {threadBranch !== null && copy.status === "ready" ? (
             <p className="mt-3 text-muted-foreground text-xs">
-              {gt(
-                "The thread worked on branch {branch}. If it is missing on the other machine, the thread starts in the project folder.",
-                { branch: threadBranch },
-              )}
+              {gt`The thread worked on branch ${{ branch: threadBranch }}. If it is missing on the other machine, the thread starts in the project folder.`}
             </p>
           ) : null}
           {run.status === "failed" ? (
@@ -302,8 +296,8 @@ function ContinueThreadDialog({
             disabled={destination === null || run.status === "running"}
           >
             {run.status === "running"
-              ? gt("Continuing...")
-              : gt("Continue", { $context: "verb, button" })}
+              ? gt`Continuing...`
+              : gt({ context: "verb, button" })`Continue`}
           </Button>
         </DialogFooter>
       </DialogPopup>

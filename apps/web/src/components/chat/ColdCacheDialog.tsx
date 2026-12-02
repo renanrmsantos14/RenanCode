@@ -37,16 +37,11 @@ export function ColdCacheDialog(props: {
         <AlertDialogHeader>
           <AlertDialogTitle>
             {prompt?.costUsd == null
-              ? gt("Cache expired")
-              : gt("Cache expired · estimated re-read {cost}", {
-                  cost: formatContextWindowCost({ amount: prompt.costUsd, currency: "USD" }),
-                })}
+              ? gt`Cache expired`
+              : gt`Cache expired · estimated re-read ${{ cost: formatContextWindowCost({ amount: prompt.costUsd, currency: "USD" }) }}`}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {gt(
-              "This thread has about {tokens} tokens and its prompt cache expired, so sending re-reads the whole history at full price. The cost is an estimate.",
-              { tokens: prompt?.usedTokens.toLocaleString("en-US") ?? "" },
-            )}
+            {gt`This thread has about ${{ tokens: prompt?.usedTokens.toLocaleString("en-US") ?? "" }} tokens and its prompt cache expired, so sending re-reads the whole history at full price. The cost is an estimate.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

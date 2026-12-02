@@ -29,13 +29,13 @@ export function ChecklistDueDatePicker(props: {
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         disabled={props.disabled}
-        render={<Button variant="ghost" size={props.size ?? "sm"} aria-label={gt("Due date")} />}
+        render={<Button variant="ghost" size={props.size ?? "sm"} aria-label={gt`Due date`} />}
       >
         <span className={props.overdue ? "text-destructive" : "text-muted-foreground"}>
-          {props.value === null ? gt("No due date") : formatShortDate(props.value)}
+          {props.value === null ? gt`No due date` : formatShortDate(props.value)}
         </span>
       </PopoverTrigger>
-      <PopoverPopup align="start" aria-label={gt("Choose due date")}>
+      <PopoverPopup align="start" aria-label={gt`Choose due date`}>
         <Calendar
           mode="single"
           {...(selected === null ? {} : { selected, defaultMonth: selected })}

@@ -51,7 +51,6 @@ const commit = (annotation: PreviewAnnotationPayload) =>
   commitPickedElement({
     threadRef,
     result: { annotation, submission: "attach" },
-    gt: (message) => message,
   });
 
 const chips = () =>

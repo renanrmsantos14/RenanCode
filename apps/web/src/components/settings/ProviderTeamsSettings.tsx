@@ -66,22 +66,20 @@ export function ProviderTeamsSettings({
     <>
       <SettingsSection
         {...searchableSetting("provider-teams")}
-        title={gt("Teams")}
+        title={gt`Teams`}
         headerAction={
           readOnly ? null : (
             <Button size="xs" variant="outline" onClick={() => setEditing("new")}>
               <PlusIcon className="size-3" aria-hidden />
-              {gt("Add team")}
+              {gt`Add team`}
             </Button>
           )
         }
       >
         {teams.length === 0 ? (
           <SettingsRow
-            title={gt("No teams yet")}
-            description={gt(
-              "A team lists the providers and models a thread can hand tasks to. Pick one in the composer to have the thread lead it.",
-            )}
+            title={gt`No teams yet`}
+            description={gt`A team lists the providers and models a thread can hand tasks to. Pick one in the composer to have the thread lead it.`}
           />
         ) : null}
         {teams.map(([id, team]) => (
@@ -96,22 +94,18 @@ export function ProviderTeamsSettings({
                 <Menu>
                   <MenuTrigger
                     render={
-                      <Button
-                        size="icon-sm"
-                        variant="ghost-muted"
-                        aria-label={gt("Team actions")}
-                      />
+                      <Button size="icon-sm" variant="ghost-muted" aria-label={gt`Team actions`} />
                     }
                   >
                     <MoreVertical />
                   </MenuTrigger>
                   <MenuPopup align="end">
-                    <MenuItem onClick={() => setEditing({ id, team })}>{gt("Edit")}</MenuItem>
+                    <MenuItem onClick={() => setEditing({ id, team })}>{gt`Edit`}</MenuItem>
                     <MenuItem
                       variant="destructive"
                       onClick={() => updateSettings({ providerTeams: { [id]: null } })}
                     >
-                      {gt("Remove")}
+                      {gt`Remove`}
                     </MenuItem>
                   </MenuPopup>
                 </Menu>
@@ -176,13 +170,13 @@ function ProviderTeamDialog({
   const problem = providerTeamDraftProblem(draft);
   const problemText =
     problem === "name"
-      ? gt("Name the team.")
+      ? gt`Name the team.`
       : problem === "members"
-        ? gt("Add at least one member.")
+        ? gt`Add at least one member.`
         : problem === "member-name"
-          ? gt("Every member needs a name.")
+          ? gt`Every member needs a name.`
           : problem === "duplicate-member"
-            ? gt("Member names must differ.")
+            ? gt`Member names must differ.`
             : null;
   const setMember = (index: number, next: ProviderTeamMember) =>
     setMembers((current) => current.map((member, at) => (at === index ? next : member)));
@@ -196,12 +190,12 @@ function ProviderTeamDialog({
     >
       <DialogPopup className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{initial === null ? gt("Add a team") : gt("Edit team")}</DialogTitle>
+          <DialogTitle>{initial === null ? gt`Add a team` : gt`Edit team`}</DialogTitle>
         </DialogHeader>
         <DialogPanel>
           <div className="grid gap-4">
             <div className="grid gap-1.5">
-              <Label htmlFor="provider-team-name">{gt("Name")}</Label>
+              <Label htmlFor="provider-team-name">{gt`Name`}</Label>
               <Input
                 id="provider-team-name"
                 value={name}
@@ -210,7 +204,7 @@ function ProviderTeamDialog({
               />
             </div>
             <div className="grid gap-2">
-              <span className="text-sm font-medium">{gt("Members")}</span>
+              <span className="text-sm font-medium">{gt`Members`}</span>
               {members.map((member, index) => (
                 <div
                   // oxlint-disable-next-line react/no-array-index-key -- members have no id until saved, and names change while typing.
@@ -218,7 +212,7 @@ function ProviderTeamDialog({
                   className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-2"
                 >
                   <Input
-                    aria-label={gt("Member name")}
+                    aria-label={gt`Member name`}
                     value={member.name}
                     maxLength={64}
                     onChange={(event) => setMember(index, { ...member, name: event.target.value })}
@@ -233,7 +227,7 @@ function ProviderTeamDialog({
                       );
                     }}
                   >
-                    <SelectTrigger size="sm" className="w-36" aria-label={gt("Role")}>
+                    <SelectTrigger size="sm" className="w-36" aria-label={gt`Role`}>
                       <SelectValue>{(value: ProviderTeamRole) => roleLabel(gt, value)}</SelectValue>
                     </SelectTrigger>
                     <SelectPopup align="end" alignItemWithTrigger={false}>
@@ -257,7 +251,7 @@ function ProviderTeamDialog({
                       member.modelSelection.model,
                     )}
                     triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
-                    triggerAriaLabel={gt("Member model")}
+                    triggerAriaLabel={gt`Member model`}
                     onInstanceModelChange={(instanceId, model) =>
                       setMember(index, {
                         ...member,
@@ -272,7 +266,7 @@ function ProviderTeamDialog({
                   <Button
                     size="icon-sm"
                     variant="ghost-muted"
-                    aria-label={gt("Remove member")}
+                    aria-label={gt`Remove member`}
                     onClick={() => setMembers((current) => current.filter((_, at) => at !== index))}
                   >
                     <Trash2Icon aria-hidden />
@@ -295,17 +289,17 @@ function ProviderTeamDialog({
                   }}
                 >
                   <PlusIcon className="size-3" aria-hidden />
-                  {gt("Add member")}
+                  {gt`Add member`}
                 </Button>
               </div>
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor="provider-team-guidance">{gt("Lead guidance")}</Label>
+              <Label htmlFor="provider-team-guidance">{gt`Lead guidance`}</Label>
               <Textarea
                 id="provider-team-guidance"
                 value={guidance}
                 maxLength={4_000}
-                placeholder={gt("Optional. How the lead should split and review work.")}
+                placeholder={gt`Optional. How the lead should split and review work.`}
                 onChange={(event) => setGuidance(event.target.value)}
               />
             </div>
@@ -316,10 +310,10 @@ function ProviderTeamDialog({
         </DialogPanel>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
-            {gt("Cancel")}
+            {gt`Cancel`}
           </Button>
           <Button disabled={problem !== null} onClick={() => onSave(draft)}>
-            {gt("Save")}
+            {gt`Save`}
           </Button>
         </DialogFooter>
       </DialogPopup>
@@ -330,16 +324,16 @@ function ProviderTeamDialog({
 function roleLabel(gt: ReturnType<typeof useGT>, role: ProviderTeamRole): string {
   switch (role) {
     case "general":
-      return gt("Any task");
+      return gt`Any task`;
     case "implementation":
-      return gt("Implementation");
+      return gt`Implementation`;
     case "research":
-      return gt("Research");
+      return gt`Research`;
     case "review":
-      return gt("Review");
+      return gt`Review`;
     case "design":
-      return gt("Design");
+      return gt`Design`;
     case "test":
-      return gt("Testing");
+      return gt`Testing`;
   }
 }

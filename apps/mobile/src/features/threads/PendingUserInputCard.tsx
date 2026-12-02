@@ -202,7 +202,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
   };
   const submitButton = (
     <Button
-      label={gt("Submit answers")}
+      label={gt`Submit answers`}
       fullWidth
       tone={props.answers ? "primary" : "secondary"}
       disabled={!props.canOperateThread || responseDisabled || props.answers === null}
@@ -234,7 +234,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
 
   const stopButton = props.onStopThread ? (
     <ControlPill
-      accessibilityLabel={gt("Stop", { $context: "verb, stops the thread" })}
+      accessibilityLabel={gt({ context: "verb, stops the thread" })`Stop`}
       icon="stop.fill"
       variant="danger"
       className="h-9 w-9"
@@ -254,14 +254,10 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
         accessibilityRole="button"
         accessibilityLabel={
           counter && activeQuestion
-            ? gt("Expand question {index} of {count}, {header}", {
-                index: questionIndex + 1,
-                count: questionCount,
-                header: activeQuestion.header,
-              })
+            ? gt`Expand question ${{ index: questionIndex + 1 }} of ${{ count: questionCount }}, ${{ header: activeQuestion.header }}`
             : activeQuestion
-              ? gt("Expand question, {header}", { header: activeQuestion.header })
-              : gt("Expand question")
+              ? gt`Expand question, ${{ header: activeQuestion.header }}`
+              : gt`Expand question`
         }
         onPress={props.onToggleCollapsed}
         className="min-h-10 flex-1 flex-row items-center gap-2 active:opacity-70"
@@ -270,7 +266,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
           numberOfLines={1}
           className="min-w-0 shrink font-t3-bold text-2xs uppercase tracking-[1.1px] text-foreground-secondary"
         >
-          {activeQuestion?.header ?? gt("Question")}
+          {activeQuestion?.header ?? gt`Question`}
         </Text>
         {counter ? (
           <Text className="font-sans text-xs text-foreground-muted">· {counter}</Text>
@@ -298,7 +294,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
       <View className="flex-row items-center gap-2">
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt("Collapse question")}
+          accessibilityLabel={gt`Collapse question`}
           onPress={props.onToggleCollapsed}
           className="min-w-0 flex-1 flex-row items-center gap-2"
         >
@@ -308,7 +304,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
               className="font-t3-bold text-2xs uppercase tracking-[1.1px] text-foreground-secondary"
               style={proseDirectionStyle(activeQuestion?.header ?? "", setDirection)}
             >
-              {activeQuestion?.header ?? gt("Question")}
+              {activeQuestion?.header ?? gt`Question`}
             </Text>
           </View>
           {counter ? (
@@ -479,7 +475,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
         <View className="flex-row gap-2">
           <View className="flex-1">
             <Button
-              label={gt("Back")}
+              label={gt`Back`}
               fullWidth
               tone="text"
               disabled={questionIndex === 0}
@@ -491,7 +487,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
               submitButton
             ) : (
               <Button
-                label={gt("Next")}
+                label={gt`Next`}
                 fullWidth
                 tone={progress.canAdvance ? "primary" : "secondary"}
                 disabled={responseDisabled || !progress.canAdvance}
@@ -505,7 +501,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
       )}
       {props.pendingUserInput.dismissible ? (
         <Button
-          label={gt("Dismiss without answering")}
+          label={gt`Dismiss without answering`}
           tone="text"
           disabled={isResponding}
           onPress={() => void props.onDismiss()}

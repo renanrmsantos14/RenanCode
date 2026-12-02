@@ -55,7 +55,7 @@ export function HtmlVariantsGrid(props: {
           {props.variants.map((variant, index) => (
             <Button
               key={variant.attachmentId}
-              aria-label={gt("Show {variant}", { variant: variant.label })}
+              aria-label={gt`Show ${{ variant: variant.label }}`}
               className="shrink-0"
               size="xs"
               variant="outline"
@@ -71,7 +71,7 @@ export function HtmlVariantsGrid(props: {
       )}
       <RadioGroup
         ref={scrollerRef}
-        aria-label={gt("Variants")}
+        aria-label={gt`Variants`}
         value={chosen === null ? "" : String(chosen)}
         onValueChange={(value) => setChosen(Number(value))}
         className={cn(
@@ -105,7 +105,7 @@ export function HtmlVariantsGrid(props: {
               </label>
               {onOpen ? (
                 <Button
-                  aria-label={gt("Open {variant}", { variant: variant.label })}
+                  aria-label={gt`Open ${{ variant: variant.label }}`}
                   size="icon-xs"
                   variant="ghost"
                   onClick={() => onOpen(index)}
@@ -129,13 +129,13 @@ export function HtmlVariantsGrid(props: {
               props.onFollow?.({
                 index: chosen,
                 label: chosenVariant.label,
-                text: `${gt("I chose {choice}", { choice: tag })} `,
+                text: `${gt`I chose ${{ choice: tag }}`} `,
               });
             }}
           >
             {chosen === null
-              ? gt("Choose", { $context: "button, picks the selected variant" })
-              : gt("Choose {letter}", { letter: htmlVariantLetter(chosen) })}
+              ? gt({ context: "button, picks the selected variant" })`Choose`
+              : gt`Choose ${{ letter: htmlVariantLetter(chosen) }}`}
           </Button>
         </div>
       ) : null}

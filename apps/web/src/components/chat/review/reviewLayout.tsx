@@ -71,7 +71,7 @@ export function ReviewSheetHandle({
     <div className="relative z-30 shrink-0 bg-background">
       <button
         type="button"
-        aria-label={peek ? gt("Expand chat") : gt("Resize chat")}
+        aria-label={peek ? gt`Expand chat` : gt`Resize chat`}
         aria-expanded={!peek}
         className="flex h-6 w-full touch-none items-center justify-center outline-none focus-visible:bg-accent"
         onPointerDown={(event) => {
@@ -109,7 +109,7 @@ export function ReviewSheetHandle({
           className="absolute inset-x-0 top-6 z-30 flex h-10 items-center gap-2 bg-background px-4 text-left text-sm"
           onClick={() => review.setSheet("half")}
         >
-          <span className="min-w-0 flex-1 truncate">{peekLabel ?? gt("Chat")}</span>
+          <span className="min-w-0 flex-1 truncate">{peekLabel ?? gt`Chat`}</span>
           <ChevronsUpDownIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         </button>
       ) : null}

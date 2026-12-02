@@ -55,9 +55,9 @@ function AccountName({ label }: { readonly label: string }) {
     <RedactedSensitiveText
       key={label}
       value={label}
-      ariaLabel={gt("Toggle account label visibility")}
-      revealTooltip={gt("Click to reveal account")}
-      hideTooltip={gt("Click to hide account")}
+      ariaLabel={gt`Toggle account label visibility`}
+      revealTooltip={gt`Click to reveal account`}
+      hideTooltip={gt`Click to hide account`}
       className="max-w-full truncate align-bottom font-sans text-xs leading-normal"
     />
   ) : (
@@ -204,23 +204,22 @@ function ClaudeAccountBlock({
           {Number.isFinite(resetsAt) && weekly.resetsAt ? (
             <span className="text-xs text-muted-foreground">
               {resetsAt > now
-                ? gt("Resets {time} · in {duration}", {
+                ? gt`Resets ${{
                     time: formatUpcomingTimestamp(
                       weekly.resetsAt,
                       timestampFormat,
                       now,
                       USAGE_GOAL_TIME_ZONE,
                     ),
-                    duration: formatDuration(resetsAt - now, messages),
-                  })
-                : gt("Resets {time}", {
+                  }} · in ${{ duration: formatDuration(resetsAt - now, messages) }}`
+                : gt`Resets ${{
                     time: formatUpcomingTimestamp(
                       weekly.resetsAt,
                       timestampFormat,
                       now,
                       USAGE_GOAL_TIME_ZONE,
                     ),
-                  })}
+                  }}`}
             </span>
           ) : null}
           {forecastWarning ? (

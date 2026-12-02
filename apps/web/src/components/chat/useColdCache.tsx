@@ -3,7 +3,7 @@ import type { CacheKeepWarmStatus, EnvironmentId, ThreadId } from "@t3tools/cont
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { KEEP_WARM_DEFAULT_HOURS, supportsPromptCacheFeatures } from "@t3tools/shared/promptCache";
 import { useNavigate } from "@tanstack/react-router";
-import { T, useGT } from "gt-react";
+import { T, useGT, plural, part } from "gt-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useStableCallback } from "~/hooks/useStableCallback";
@@ -90,8 +90,8 @@ export function useColdCache(input: {
     if (threadId === null) return;
     toastManager.add({
       type: "info",
-      title: gt("Handoff started"),
-      description: gt("The model is writing a summary."),
+      title: gt`Handoff started`,
+      description: gt`The model is writing a summary.`,
     });
     const result = await handoffCommand({ environmentId, input: { threadId } });
     if (result._tag !== "Success") return;
@@ -159,17 +159,11 @@ export function useColdCache(input: {
         </div>
         {status.active && status.deadlineAt ? (
           <div className="text-2xs text-secondary-label">
-            {gt(
-              "{count, plural, one {Warm until {time} · {count} ping} other {Warm until {time} · {count} pings}}",
-              { count: status.pings, time: formatClock(status.deadlineAt) },
-            )}
+            {gt`${plural({ count: status.pings }, { one: part`Warm until ${{ time: formatClock(status.deadlineAt) }} · ${{ count: status.pings }} ping`, other: part`Warm until ${{ time: formatClock(status.deadlineAt) }} · ${{ count: status.pings }} pings` })}`}
           </div>
         ) : (
           <div className="text-pretty text-2xs text-secondary-label">
-            {gt(
-              "Keep warm sends a real, billed turn shortly before each cache expiry, for up to {hours} hours while the thread is idle.",
-              { hours: KEEP_WARM_DEFAULT_HOURS },
-            )}
+            {gt`Keep warm sends a real, billed turn shortly before each cache expiry, for up to ${{ hours: KEEP_WARM_DEFAULT_HOURS }} hours while the thread is idle.`}
           </div>
         )}
         <Button
@@ -178,7 +172,7 @@ export function useColdCache(input: {
           className="w-full justify-center"
           onClick={toggleKeepWarm}
         >
-          {status.active ? gt("Off", { $context: "turn keep warm off" }) : gt("Keep warm")}
+          {status.active ? gt({ context: "turn keep warm off" })`Off` : gt`Keep warm`}
         </Button>
       </div>
     ) : null;

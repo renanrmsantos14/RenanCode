@@ -43,7 +43,7 @@ export function ReleaseHistorySettingsRow() {
     } catch (error) {
       setState({
         status: "error",
-        message: thrownErrorMessage(error, m) ?? gt("Could not load releases"),
+        message: thrownErrorMessage(error, m) ?? gt`Could not load releases`,
       });
     }
   };
@@ -61,10 +61,8 @@ export function ReleaseHistorySettingsRow() {
       {...searchableSetting("release-history")}
       description={
         state.status === "error"
-          ? gt("Could not load releases: {message}", { message: state.message })
-          : gt(
-              "Published versions of this app. Install the newest one with the Version button above.",
-            )
+          ? gt`Could not load releases: ${{ message: state.message }}`
+          : gt`Published versions of this app. Install the newest one with the Version button above.`
       }
       control={
         <Button
@@ -74,10 +72,10 @@ export function ReleaseHistorySettingsRow() {
           onClick={() => void load()}
         >
           {state.status === "loading"
-            ? gt("Loading…")
+            ? gt`Loading…`
             : state.status === "idle"
-              ? gt("Show versions")
-              : gt("Refresh")}
+              ? gt`Show versions`
+              : gt`Refresh`}
         </Button>
       }
     >
@@ -109,7 +107,7 @@ export function ReleaseHistorySettingsRow() {
                 <Button
                   size="icon-xs"
                   variant="ghost"
-                  aria-label={gt("Open notes for v{version}", { version: release.version })}
+                  aria-label={gt`Open notes for v${{ version: release.version }}`}
                   onClick={() => openRelease(release.url)}
                 >
                   <ExternalLinkIcon aria-hidden />

@@ -137,7 +137,7 @@ export function machineChoiceReason(
 ): string {
   return choice.eligibleCount <= 1
     ? resolve(msg("only one machine available"))
-    : resolve(msg("least busy of {count}", { count: choice.eligibleCount }));
+    : resolve(msg`least busy of ${{ count: choice.eligibleCount }}`);
 }
 
 /** The reason when the user left the draft before the machine was chosen. */
@@ -163,7 +163,7 @@ export function preparingStageLabel(
     case "starting":
       return preparing.target === "cloud"
         ? resolve(msg("Starting in the cloud…"))
-        : resolve(msg("Starting on {machine}…", { machine: machineName(machineLabel, resolve) }));
+        : resolve(msg`Starting on ${{ machine: machineName(machineLabel, resolve) }}…`);
   }
 }
 
@@ -176,8 +176,8 @@ export function placementRecordLabel(
   if (record.placement === "cloud") return resolve(msg("Running in the cloud"));
   const machine = machineName(machineLabel, resolve);
   return record.cloudFailed
-    ? resolve(msg("Cloud did not start; running on {machine}", { machine }))
-    : resolve(msg("Running on {machine}", { machine }));
+    ? resolve(msg`Cloud did not start; running on ${{ machine }}`)
+    : resolve(msg`Running on ${{ machine }}`);
 }
 
 export function preparingActionLabels(resolve: MessageResolver = m) {
@@ -191,9 +191,7 @@ export function startedOnToastTitle(
   resolve: MessageResolver = m,
 ): string {
   return resolve(
-    msg("Started on {target}", {
-      target: placement === "cloud" ? "Claude cloud" : machineName(machineLabel, resolve),
-    }),
+    msg`Started on ${{ target: placement === "cloud" ? "Claude cloud" : machineName(machineLabel, resolve) }}`,
   );
 }
 

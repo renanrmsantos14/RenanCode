@@ -4,7 +4,7 @@ import {
   wasteFindingKey,
   type WasteFinding,
 } from "@t3tools/client-runtime/work-log/waste-receipt";
-import { T, Var, useGT } from "gt-react";
+import { T, Var, useGT, plural, part } from "gt-react";
 import { ChevronRightIcon, ReceiptTextIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -30,12 +30,7 @@ export function WasteReceipt({ threadRef, runId }: { threadRef: ScopedThreadRef;
         <CollapsibleTrigger className="flex items-center gap-1.5 rounded-sm py-0.5 hover:text-foreground">
           <ReceiptTextIcon aria-hidden className="size-3" />
           <span>
-            {gt(
-              "{count, plural, =1 {Waste receipt: 1 finding} other {Waste receipt: {count} findings}}",
-              {
-                count: findings.length,
-              },
-            )}
+            {gt`${plural({ count: findings.length }, { "=1": "Waste receipt: 1 finding", other: part`Waste receipt: ${{ count: findings.length }} findings` })}`}
           </span>
           <ChevronRightIcon
             aria-hidden

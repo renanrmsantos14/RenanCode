@@ -213,8 +213,8 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
         render={<ComposerBanner.Row render={<button type="button" />} />}
         title={
           isCollapsed
-            ? gt("Show the question and its options")
-            : gt("Hide the question and its options")
+            ? gt`Show the question and its options`
+            : gt`Hide the question and its options`
         }
         data-pending-user-input-toggle={isCollapsed ? "collapsed" : "expanded"}
         className="px-4 py-1.5"
@@ -253,14 +253,10 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
             <ComposerBanner.Dismiss
               render={<span role="button" tabIndex={0} />}
               aria-label={
-                moveTo === "side"
-                  ? gt("Move question to side panel")
-                  : gt("Move question to composer")
+                moveTo === "side" ? gt`Move question to side panel` : gt`Move question to composer`
               }
               title={
-                moveTo === "side"
-                  ? gt("Move question to side panel")
-                  : gt("Move question to composer")
+                moveTo === "side" ? gt`Move question to side panel` : gt`Move question to composer`
               }
               data-pending-user-input-move={moveTo}
               onClick={(event) => {
@@ -285,8 +281,8 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
           {prompt.dismissible ? (
             <ComposerBanner.Dismiss
               render={<span role="button" tabIndex={0} />}
-              aria-label={gt("Dismiss question without answering")}
-              title={gt("Dismiss question without answering")}
+              aria-label={gt`Dismiss question without answering`}
+              title={gt`Dismiss question without answering`}
               disabled={isResponding}
               data-pending-user-input-dismiss
               onClick={(event) => {

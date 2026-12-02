@@ -135,11 +135,8 @@ function ClaudeAccountBlock(props: {
           {Number.isFinite(resetsAt) ? (
             <Text className="text-xs text-foreground-muted">
               {resetsAt > now
-                ? gt("Resets {time} · in {duration}", {
-                    time: formatGoalZoneInstant(resetsAt, now),
-                    duration: formatDuration(resetsAt - now, m),
-                  })
-                : gt("Resets {time}", { time: formatGoalZoneInstant(resetsAt, now) })}
+                ? gt`Resets ${{ time: formatGoalZoneInstant(resetsAt, now) }} · in ${{ duration: formatDuration(resetsAt - now, m) }}`
+                : gt`Resets ${{ time: formatGoalZoneInstant(resetsAt, now) }}`}
             </Text>
           ) : null}
           {forecastWarning ? (
@@ -279,7 +276,7 @@ export function ClaudeUsageSheet({ route }: StaticScreenProps<{ environmentId: E
               tintColorClassName="accent-foreground"
               hideBackButton
               hideShadow={false}
-              title={gt("Usage limits")}
+              title={gt`Usage limits`}
               titleColorClassName="accent-foreground"
               titleFontSize={18}
               titleFontWeight="800"
@@ -293,7 +290,7 @@ export function ClaudeUsageSheet({ route }: StaticScreenProps<{ environmentId: E
   return (
     <View collapsable={false} className="flex-1 bg-sheet">
       <NativeStackScreenOptions options={{ sheetCornerRadius: 28 }} />
-      <AppBar sheet title={gt("Usage limits")} onBack={() => navigation.goBack()} />
+      <AppBar sheet title={gt`Usage limits`} onBack={() => navigation.goBack()} />
       <ScreenContent insetHorizontal={layout.usesSplitView}>{content}</ScreenContent>
     </View>
   );

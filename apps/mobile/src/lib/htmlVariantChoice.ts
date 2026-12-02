@@ -10,5 +10,5 @@ export function htmlVariantChoiceText(
   resolve: MessageResolver = m,
 ): string {
   const choice = htmlVariantChoiceTag(index, label).trimEnd();
-  return `${resolve(msg("I chose {choice}", { choice }))} `;
+  return `${resolve(msg`I chose ${{ choice }}`)} `;
 }

@@ -39,7 +39,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from "react";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 
 import { m } from "~/i18n/messages";
 
@@ -197,9 +197,9 @@ async function postGuest(
   }
 }
 
-const STATUS_LABEL: Record<ThreadGuestMessageStatus, string> = {
+const STATUS_LABEL: Record<ThreadGuestMessageStatus, string | Msg> = {
   pending: msg("Waiting for approval"),
-  sent: msg("Sent", { $context: "message status" }),
+  sent: msg({ context: "message status" })`Sent`,
   dismissed: msg("Not sent"),
 };
 
@@ -248,7 +248,7 @@ export function GuestPage() {
   return (
     <div className="flex h-dvh flex-col bg-background text-foreground">
       {access === "checking" ? (
-        <Notice title={gt("Connecting...")} />
+        <Notice title={gt`Connecting...`} />
       ) : access === "name" && credential !== null ? (
         <NameForm
           credential={credential}
@@ -262,8 +262,8 @@ export function GuestPage() {
         <GuestSession shareId={shareId} />
       ) : (
         <Notice
-          title={gt("This link has ended or is not valid")}
-          detail={gt("Ask the owner for a new link. Each link works in one browser.")}
+          title={gt`This link has ended or is not valid`}
+          detail={gt`Ask the owner for a new link. Each link works in one browser.`}
         />
       )}
     </div>
@@ -327,14 +327,11 @@ function GuestSession({ shareId }: { readonly shareId: string }) {
 
   if (stream.ended || (rejected && stream.view !== null)) {
     return (
-      <Notice
-        title={gt("This link has ended")}
-        detail={gt("The owner stopped sharing this thread.")}
-      />
+      <Notice title={gt`This link has ended`} detail={gt`The owner stopped sharing this thread.`} />
     );
   }
   if (stream.view !== null) {
-    if (stream.projection === null) return <Notice title={gt("Connecting...")} />;
+    if (stream.projection === null) return <Notice title={gt`Connecting...`} />;
     return (
       <GuestThread
         view={stream.view}
@@ -344,11 +341,11 @@ function GuestSession({ shareId }: { readonly shareId: string }) {
       />
     );
   }
-  if (!rejected) return <Notice title={gt("Connecting...")} />;
+  if (!rejected) return <Notice title={gt`Connecting...`} />;
   return (
     <Notice
-      title={gt("This link has ended or is not valid")}
-      detail={gt("Ask the owner for a new link. Each link works in one browser.")}
+      title={gt`This link has ended or is not valid`}
+      detail={gt`Ask the owner for a new link. Each link works in one browser.`}
     />
   );
 }
@@ -389,7 +386,7 @@ function NameForm({
         <T>Join a shared thread</T>
       </h1>
       <label className="flex flex-col gap-1.5 text-sm" htmlFor="guest-name">
-        {gt("Your name")}
+        {gt`Your name`}
         <Input
           id="guest-name"
           autoFocus
@@ -662,7 +659,7 @@ function useGuestQuestionAlert(title: string, requestId: string | null) {
     void playNotificationSound("input", () => !guestFocused());
     if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
     try {
-      const notification = new Notification(gt("New question"), {
+      const notification = new Notification(gt`New question`, {
         body: title,
         tag: `guest-question:${requestId}`,
         silent: true,
@@ -733,7 +730,7 @@ function UnplacedGuestMessage({
   const url = (attachment: { readonly id: string }) => guestAttachmentUrl(shareId, attachment.id);
   return (
     <div className="flex flex-col items-end gap-1">
-      <GuestMessageName name={gt("You", { $context: "the guest's own messages" })} />
+      <GuestMessageName name={gt({ context: "the guest's own messages" })`You`} />
       <div
         className={cn(
           BUBBLE,
@@ -769,7 +766,7 @@ function GuestModelLabel({ model }: { readonly model: GuestThreadModel }) {
   return (
     <ComposerControl
       render={<span />}
-      aria-label={gt("Model: {model}", { model: fullLabel })}
+      aria-label={gt`Model: ${{ model: fullLabel }}`}
       className="pointer-events-none min-w-0 shrink"
     >
       {model.driver === null ? null : (
@@ -909,7 +906,7 @@ function GuestComposer({
       }}
     >
       {files.length > 0 ? (
-        <ul className="flex flex-wrap gap-2" aria-label={gt("Attached files")}>
+        <ul className="flex flex-wrap gap-2" aria-label={gt`Attached files`}>
           {files.map((staged) => (
             <li
               key={staged.key}
@@ -931,7 +928,7 @@ function GuestComposer({
               <Button
                 size="icon-xs"
                 variant="ghost-muted"
-                aria-label={gt("Remove {name}", { name: staged.file.name })}
+                aria-label={gt`Remove ${{ name: staged.file.name }}`}
                 onClick={() => {
                   setError(null);
                   setFiles((current) => current.filter((candidate) => candidate !== staged));
@@ -944,8 +941,8 @@ function GuestComposer({
         </ul>
       ) : null}
       <textarea
-        aria-label={gt("Message", { $context: "message input" })}
-        placeholder={gt("Message", { $context: "message input" })}
+        aria-label={gt({ context: "message input" })`Message`}
+        placeholder={gt({ context: "message input" })`Message`}
         rows={2}
         maxLength={GUEST_MESSAGE_MAX_LENGTH}
         value={text}
@@ -960,7 +957,7 @@ function GuestComposer({
           type="file"
           multiple
           hidden
-          aria-label={gt("Files to attach")}
+          aria-label={gt`Files to attach`}
           onChange={(event) => {
             addFiles(Array.from(event.target.files ?? []));
             // The same file can be picked again after it is removed.
@@ -968,7 +965,7 @@ function GuestComposer({
           }}
         />
         <ComposerControl
-          aria-label={gt("Attach files")}
+          aria-label={gt`Attach files`}
           onClick={() => fileInputRef.current?.click()}
         >
           <ComposerControlIcon icon={PaperclipIcon} />
@@ -981,13 +978,13 @@ function GuestComposer({
         ) : (
           <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
             {canAnswer
-              ? gt("Messages go straight to the agent")
-              : gt("The owner approves each message")}
+              ? gt`Messages go straight to the agent`
+              : gt`The owner approves each message`}
           </p>
         )}
         <button
           type="submit"
-          aria-label={gt("Send", { $context: "verb, sends the message" })}
+          aria-label={gt({ context: "verb, sends the message" })`Send`}
           disabled={sending || (!answering && text.trim() === "" && files.length === 0)}
           className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-message-action text-message-action-foreground shadow-xs hover:bg-message-action-hover focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-64"
         >

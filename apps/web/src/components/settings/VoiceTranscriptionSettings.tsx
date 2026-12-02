@@ -19,9 +19,9 @@ export function VoiceTranscriptionSettings() {
   const { environment, scope } = useSettingsScope();
   if (scope.kind !== "environment" || !environment) {
     return (
-      <SettingsSection title={gt("Voice dictation")} id="voice-dictation">
+      <SettingsSection title={gt`Voice dictation`} id="voice-dictation">
         <SettingsScopeNotice target="environment">
-          {gt("Choose one environment to configure voice dictation.")}
+          {gt`Choose one environment to configure voice dictation.`}
         </SettingsScopeNotice>
       </SettingsSection>
     );
@@ -41,7 +41,7 @@ function VoiceTranscriptionForm() {
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: true });
 
   return (
-    <SettingsSection title={gt("Voice dictation")} id="voice-dictation">
+    <SettingsSection title={gt`Voice dictation`} id="voice-dictation">
       <form
         className="grid gap-4 px-4 py-4 sm:px-5"
         onSubmit={async (event) => {
@@ -58,20 +58,14 @@ function VoiceTranscriptionForm() {
       >
         <p className="text-xs text-muted-foreground">
           {saved.apiKey === ""
-            ? gt(
-                "Uses Groq's free Whisper by default. Create a key at console.groq.com. Not configured.",
-              )
-            : gt("Uses Groq's free Whisper by default. Create a key at console.groq.com.")}
+            ? gt`Uses Groq's free Whisper by default. Create a key at console.groq.com. Not configured.`
+            : gt`Uses Groq's free Whisper by default. Create a key at console.groq.com.`}
         </p>
         {!canEdit && (
           <p className="text-xs text-muted-foreground">
             {environment
-              ? gt("This connection lacks permission to change settings on {environment}.", {
-                  environment: environment.label,
-                })
-              : gt(
-                  "This connection lacks permission to change settings on the selected environment.",
-                )}
+              ? gt`This connection lacks permission to change settings on ${{ environment: environment.label }}.`
+              : gt`This connection lacks permission to change settings on the selected environment.`}
           </p>
         )}
         <ProviderSettingsForm

@@ -55,11 +55,7 @@ export function ComposerVoiceControl({ voice }: { readonly voice: ComposerVoiceI
 
   if (phase === "recording") {
     return (
-      <div
-        role="status"
-        aria-label={gt("Recording dictation")}
-        className="flex items-center gap-1.5"
-      >
+      <div role="status" aria-label={gt`Recording dictation`} className="flex items-center gap-1.5">
         <VoiceWaveform level={voice.level} />
         <span className="w-8 text-end text-xs tabular-nums text-muted-foreground">
           {formatElapsed(voice.elapsedSeconds)}
@@ -67,7 +63,7 @@ export function ComposerVoiceControl({ voice }: { readonly voice: ComposerVoiceI
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label={gt("Cancel dictation")}
+          aria-label={gt`Cancel dictation`}
           onClick={voice.cancel}
         >
           <XIcon />
@@ -75,7 +71,7 @@ export function ComposerVoiceControl({ voice }: { readonly voice: ComposerVoiceI
         <Button
           variant="default"
           size="icon-sm"
-          aria-label={gt("Finish dictation")}
+          aria-label={gt`Finish dictation`}
           onClick={voice.stop}
         >
           <SquareIcon className="fill-current" />
@@ -88,7 +84,7 @@ export function ComposerVoiceControl({ voice }: { readonly voice: ComposerVoiceI
     return (
       <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <Spinner size="sm" />
-        {phase === "transcribing" ? gt("Transcribing…") : null}
+        {phase === "transcribing" ? gt`Transcribing…` : null}
       </span>
     );
   }
@@ -104,13 +100,13 @@ export function ComposerVoiceControl({ voice }: { readonly voice: ComposerVoiceI
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label={gt("Dismiss", { $context: "dismiss dictation error" })}
+          aria-label={gt({ context: "dismiss dictation error" })`Dismiss`}
           onClick={voice.cancel}
         >
           <XIcon />
         </Button>
       ) : null}
-      <Button variant="ghost" size="icon-sm" aria-label={gt("Dictate")} onClick={voice.toggle}>
+      <Button variant="ghost" size="icon-sm" aria-label={gt`Dictate`} onClick={voice.toggle}>
         <MicIcon />
       </Button>
     </div>

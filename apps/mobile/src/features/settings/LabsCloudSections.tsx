@@ -55,16 +55,14 @@ export function ClaudeCloudSection() {
             <SettingsSection
               title={
                 connected.length === 1
-                  ? gt("Beta: Claude cloud sessions")
-                  : gt("Beta: Claude cloud sessions · {label}", { label: environment.label })
+                  ? gt`Beta: Claude cloud sessions`
+                  : gt`Beta: Claude cloud sessions · ${{ label: environment.label }}`
               }
             >
               <SettingsSwitchRow
                 icon="cloud"
-                label={gt("Claude cloud sessions")}
-                subtitle={gt(
-                  "Show this machine's Claude Code cloud sessions (claude.ai/code) in the project of the same GitHub repository, read-only. Uses the Claude CLI login here and an undocumented API that may change.",
-                )}
+                label={gt`Claude cloud sessions`}
+                subtitle={gt`Show this machine's Claude Code cloud sessions (claude.ai/code) in the project of the same GitHub repository, read-only. Uses the Claude CLI login here and an undocumented API that may change.`}
                 value={settings.claudeCloudSessionsEnabled}
                 disabled={locked("claudeCloudSessionsEnabled")}
                 onValueChange={(value) =>
@@ -78,10 +76,8 @@ export function ClaudeCloudSection() {
                 <>
                   <SettingsSwitchRow
                     icon="bolt.circle"
-                    label={gt("Route tasks automatically")}
-                    subtitle={gt(
-                      "When a new task is set to Automatic, Claude drafts go to a cloud session if the task does not need this machine. Sending waits up to 15 seconds for the check.",
-                    )}
+                    label={gt`Route tasks automatically`}
+                    subtitle={gt`When a new task is set to Automatic, Claude drafts go to a cloud session if the task does not need this machine. Sending waits up to 15 seconds for the check.`}
                     value={settings.claudeCloudAutoRouting}
                     disabled={locked("claudeCloudAutoRouting")}
                     onValueChange={(value) =>
@@ -103,7 +99,7 @@ export function ClaudeCloudSection() {
             </SettingsSection>
             {isManagedSettingPath(policy, "claudeCloudSessionsEnabled") ? (
               <Text className="px-2 text-sm text-foreground-muted">
-                {gt("Managed by {organization}.", { organization: policy?.organization })}
+                {gt`Managed by ${{ organization: policy?.organization }}.`}
               </Text>
             ) : null}
           </View>
@@ -122,9 +118,9 @@ function ExtraRepositoriesField(props: {
   const [draft, setDraft] = useState(props.saved);
   return (
     <View className="gap-2 border-t border-border-subtle bg-grouped-card px-4 py-3">
-      <Text className="text-foreground">{gt("Extra repositories")}</Text>
+      <Text className="text-foreground">{gt`Extra repositories`}</Text>
       <TextInput
-        accessibilityLabel={gt("Extra repositories for cloud sessions")}
+        accessibilityLabel={gt`Extra repositories for cloud sessions`}
         placeholder="owner/name, owner/other"
         autoCapitalize="none"
         autoCorrect={false}
@@ -139,9 +135,7 @@ function ExtraRepositoriesField(props: {
         className="rounded-lg bg-background px-3 py-2 text-foreground"
       />
       <Text className="text-sm text-foreground-muted">
-        {gt(
-          "GitHub repositories cloned next to the project in every new cloud session, separated by commas (owner/name). Use it for shared instructions or skills the session should load.",
-        )}
+        {gt`GitHub repositories cloned next to the project in every new cloud session, separated by commas (owner/name). Use it for shared instructions or skills the session should load.`}
       </Text>
     </View>
   );
@@ -149,7 +143,7 @@ function ExtraRepositoriesField(props: {
 
 const LOAD_PREFERENCES = [
   { value: 100, label: msg("Prefer") },
-  { value: 50, label: msg("Normal", { $context: "load balancing preference" }) },
+  { value: 50, label: msg({ context: "load balancing preference" })`Normal` },
   { value: 25, label: msg("Less often") },
   { value: 0, label: msg("Manual only") },
 ] as const;
@@ -178,10 +172,10 @@ export function LoadBalancingSection() {
   const weights = preferences?.loadBalancingWeights ?? {};
   return (
     <View className="gap-3">
-      <SettingsSection title={gt("Load balancing")}>
+      <SettingsSection title={gt`Load balancing`}>
         <SettingsSwitchRow
           icon="arrow.left.arrow.right"
-          label={gt("Automatically balance load")}
+          label={gt`Automatically balance load`}
           value={enabled}
           disabled={!ready}
           onValueChange={(value) => void savePreferences({ loadBalancingEnabled: value })}

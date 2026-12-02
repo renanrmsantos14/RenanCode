@@ -194,13 +194,13 @@ export function SettingsNotificationsRouteScreen() {
   }
   if (!hasCloudPublicConfig()) {
     return (
-      <SettingsScreen title={gt("Notifications")}>
+      <SettingsScreen title={gt`Notifications`}>
         <ScrollView
           contentInsetAdjustmentBehavior="automatic"
           contentContainerClassName="px-5 pt-4"
         >
           <Text className="text-base text-foreground-muted">
-            {gt("Notifications require {product} in this app build.", { product: "T3 Connect" })}
+            {gt`Notifications require ${{ product: "T3 Connect" }} in this app build.`}
           </Text>
         </ScrollView>
       </SettingsScreen>
@@ -219,13 +219,11 @@ function LocalSettingsNotificationsRouteScreen() {
   const handleChange = async (enabled: boolean) => {
     if (!enabled) {
       Dialog.alert(
-        gt("Disable notifications"),
-        gt("Open system Settings to disable notifications for {product}.", {
-          product: "RenanCode",
-        }),
+        gt`Disable notifications`,
+        gt`Open system Settings to disable notifications for ${{ product: "RenanCode" }}.`,
         [
-          { text: gt("Cancel"), style: "cancel" },
-          { text: gt("Open Settings"), onPress: () => void Linking.openSettings() },
+          { text: gt`Cancel`, style: "cancel" },
+          { text: gt`Open Settings`, onPress: () => void Linking.openSettings() },
         ],
       );
       return;
@@ -244,18 +242,18 @@ function LocalSettingsNotificationsRouteScreen() {
     setNotificationStatus(result.value.type === "unsupported" ? "unsupported" : "disabled");
     if (result.value.type === "denied" && !result.value.canAskAgain) {
       Dialog.alert(
-        gt("Notifications disabled"),
-        gt("Notifications were denied for this app. Open Settings to enable them."),
+        gt`Notifications disabled`,
+        gt`Notifications were denied for this app. Open Settings to enable them.`,
         [
-          { text: gt("Cancel"), style: "cancel" },
-          { text: gt("Open Settings"), onPress: () => void Linking.openSettings() },
+          { text: gt`Cancel`, style: "cancel" },
+          { text: gt`Open Settings`, onPress: () => void Linking.openSettings() },
         ],
       );
     }
   };
 
   return (
-    <SettingsScreen title={gt("Notifications")}>
+    <SettingsScreen title={gt`Notifications`}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
@@ -263,14 +261,12 @@ function LocalSettingsNotificationsRouteScreen() {
         contentContainerClassName="gap-6 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
-        <SettingsSection title={gt("Agent activity")}>
+        <SettingsSection title={gt`Agent activity`}>
           <SettingsSwitchRow
             icon="bell.badge"
-            label={gt("Device Notifications")}
+            label={gt`Device Notifications`}
             disabled={notificationStatus === "checking" || notificationStatus === "unsupported"}
-            subtitle={gt("Alerts while {product} is open or in the background", {
-              product: "RenanCode",
-            })}
+            subtitle={gt`Alerts while ${{ product: "RenanCode" }} is open or in the background`}
             value={notificationStatus === "enabled"}
             onValueChange={(enabled) => void handleChange(enabled)}
           />
@@ -288,7 +284,7 @@ function ConfiguredSettingsNotificationsRouteScreen() {
   const agentAwarenessPlatform = resolveAgentAwarenessPlatformPresentation(Platform.OS, m);
   const agentAwarenessSubtitle =
     Platform.OS === "android" && !agentAwarenessPushAvailable
-      ? gt("Install a newer app build to enable notifications")
+      ? gt`Install a newer app build to enable notifications`
       : agentAwarenessPlatform.subtitle;
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
@@ -339,10 +335,10 @@ function ConfiguredSettingsNotificationsRouteScreen() {
       if (!isAtomCommandInterrupted(result)) {
         const error = squashAtomCommandFailure(result);
         Dialog.alert(
-          gt("Notifications unavailable"),
+          gt`Notifications unavailable`,
           error instanceof Error
             ? (errorDisplayMessage(error, resolveMessage) ?? error.message)
-            : gt("Could not request notification permission."),
+            : gt`Could not request notification permission.`,
         );
       }
       return;
@@ -351,11 +347,8 @@ function ConfiguredSettingsNotificationsRouteScreen() {
       setNotificationStatus("enabled");
       if (!agentAwarenessNotificationsReady()) {
         Dialog.alert(
-          gt("Couldn't finish enabling notifications"),
-          gt(
-            "Notification access was granted, but this device could not be registered with {product}. Notifications will start once registration succeeds.",
-            { product: "T3 Connect" },
-          ),
+          gt`Couldn't finish enabling notifications`,
+          gt`Notification access was granted, but this device could not be registered with ${{ product: "T3 Connect" }}. Notifications will start once registration succeeds.`,
         );
       }
       return;
@@ -363,36 +356,34 @@ function ConfiguredSettingsNotificationsRouteScreen() {
     if (result.value.type === "unsupported") {
       setNotificationStatus("unsupported");
       Dialog.alert(
-        gt("Notifications unavailable"),
-        gt("Agent notifications are unavailable on this platform."),
+        gt`Notifications unavailable`,
+        gt`Agent notifications are unavailable on this platform.`,
       );
       return;
     }
     setNotificationStatus("disabled");
     if (result.value.canAskAgain) {
-      Dialog.alert(gt("Notifications disabled"), gt("Notifications were not enabled."));
+      Dialog.alert(gt`Notifications disabled`, gt`Notifications were not enabled.`);
       return;
     }
     Dialog.alert(
-      gt("Notifications disabled"),
-      gt("Notifications were denied for this app. Open Settings to enable them."),
+      gt`Notifications disabled`,
+      gt`Notifications were denied for this app. Open Settings to enable them.`,
       [
-        { text: gt("Cancel"), style: "cancel" },
-        { text: gt("Open Settings"), onPress: () => void Linking.openSettings() },
+        { text: gt`Cancel`, style: "cancel" },
+        { text: gt`Open Settings`, onPress: () => void Linking.openSettings() },
       ],
     );
   };
 
   const promptSignIn = () => {
     Dialog.alert(
-      gt("Sign in to {product}", { product: "T3 Connect" }),
-      gt("Live Activity updates require {product} so relay can deliver updates to this device.", {
-        product: "T3 Connect",
-      }),
+      gt`Sign in to ${{ product: "T3 Connect" }}`,
+      gt`Live Activity updates require ${{ product: "T3 Connect" }} so relay can deliver updates to this device.`,
       [
-        { text: gt("Cancel"), style: "cancel" },
+        { text: gt`Cancel`, style: "cancel" },
         {
-          text: gt("Continue"),
+          text: gt`Continue`,
           onPress: () => navigation.navigate("SettingsAuth"),
         },
       ],
@@ -414,21 +405,21 @@ function ConfiguredSettingsNotificationsRouteScreen() {
         setLiveActivityStatus("disabled");
         const error = squashAtomCommandFailure(permission);
         Dialog.alert(
-          gt("Ongoing activity unavailable"),
+          gt`Ongoing activity unavailable`,
           error instanceof Error
             ? (errorDisplayMessage(error, resolveMessage) ?? error.message)
-            : gt("Could not enable agent notifications."),
+            : gt`Could not enable agent notifications.`,
         );
         return;
       }
       if (permission.value.type !== "granted") {
         setLiveActivityStatus("disabled");
         Dialog.alert(
-          gt("Notification permission needed"),
-          gt("Enable notifications in system Settings to show ongoing agent activity."),
+          gt`Notification permission needed`,
+          gt`Enable notifications in system Settings to show ongoing agent activity.`,
           [
-            { text: gt("Cancel"), style: "cancel" },
-            { text: gt("Open Settings"), onPress: () => void Linking.openSettings() },
+            { text: gt`Cancel`, style: "cancel" },
+            { text: gt`Open Settings`, onPress: () => void Linking.openSettings() },
           ],
         );
         return;
@@ -441,11 +432,11 @@ function ConfiguredSettingsNotificationsRouteScreen() {
       const error = squashAtomCommandFailure(tokenResult);
       Dialog.alert(
         Platform.OS === "android"
-          ? gt("Ongoing activity unavailable")
-          : gt("Live Activities unavailable"),
+          ? gt`Ongoing activity unavailable`
+          : gt`Live Activities unavailable`,
         error instanceof Error
           ? (errorDisplayMessage(error, resolveMessage) ?? error.message)
-          : gt("Could not enable agent activity updates."),
+          : gt`Could not enable agent activity updates.`,
       );
       return;
     }
@@ -479,11 +470,11 @@ function ConfiguredSettingsNotificationsRouteScreen() {
         if (reportPartialEnvironmentUpdate(error)) return;
         Dialog.alert(
           Platform.OS === "android"
-            ? gt("Ongoing activity unavailable")
-            : gt("Live Activities unavailable"),
+            ? gt`Ongoing activity unavailable`
+            : gt`Live Activities unavailable`,
           error instanceof Error
             ? (errorDisplayMessage(error, resolveMessage) ?? error.message)
-            : gt("Could not enable agent activity updates."),
+            : gt`Could not enable agent activity updates.`,
         );
       }
       return;
@@ -494,27 +485,20 @@ function ConfiguredSettingsNotificationsRouteScreen() {
     // Environment linking can precede device registration; only registered devices can receive Live Activities.
     if (updateResult.value) {
       Dialog.alert(
-        gt("Some environments need an update"),
-        gt(
-          "The device preference was saved. Update older environment servers to apply the setting there.",
-        ),
+        gt`Some environments need an update`,
+        gt`The device preference was saved. Update older environment servers to apply the setting there.`,
       );
     } else if (getAgentAwarenessRegistrationStatus() === "registered") {
       Dialog.alert(
-        Platform.OS === "android" ? gt("Ongoing activity enabled") : gt("Live Activities enabled"),
+        Platform.OS === "android" ? gt`Ongoing activity enabled` : gt`Live Activities enabled`,
         environmentCount > 0
-          ? gt("Agent activity updates are enabled for eligible environments.")
-          : gt(
-              "Agent activity updates are enabled. Add an environment to start receiving updates.",
-            ),
+          ? gt`Agent activity updates are enabled for eligible environments.`
+          : gt`Agent activity updates are enabled. Add an environment to start receiving updates.`,
       );
     } else {
       Dialog.alert(
-        gt("Couldn't finish enabling activity updates"),
-        gt(
-          "This device could not be registered with {product}, so activity updates won't appear yet. They'll start once registration succeeds.",
-          { product: "T3 Connect" },
-        ),
+        gt`Couldn't finish enabling activity updates`,
+        gt`This device could not be registered with ${{ product: "T3 Connect" }}, so activity updates won't appear yet. They'll start once registration succeeds.`,
       );
     }
   };
@@ -530,11 +514,11 @@ function ConfiguredSettingsNotificationsRouteScreen() {
     }
 
     Dialog.alert(
-      gt("Disable notifications"),
-      gt("Open system Settings to disable notifications for {product}.", { product: "RenanCode" }),
+      gt`Disable notifications`,
+      gt`Open system Settings to disable notifications for ${{ product: "RenanCode" }}.`,
       [
-        { text: gt("Cancel"), style: "cancel" },
-        { text: gt("Open Settings"), onPress: () => void Linking.openSettings() },
+        { text: gt`Cancel`, style: "cancel" },
+        { text: gt`Open Settings`, onPress: () => void Linking.openSettings() },
       ],
     );
   };
@@ -583,10 +567,8 @@ function ConfiguredSettingsNotificationsRouteScreen() {
     setLiveActivityStatus("disabled");
     if (updateResult.value) {
       Dialog.alert(
-        gt("Some environments need an update"),
-        gt(
-          "The device preference was saved. Update older environment servers to apply the setting there.",
-        ),
+        gt`Some environments need an update`,
+        gt`The device preference was saved. Update older environment servers to apply the setting there.`,
       );
     }
   }
@@ -595,10 +577,8 @@ function ConfiguredSettingsNotificationsRouteScreen() {
     if (!isLiveActivityEnvironmentUpdateError(error)) return false;
     refreshManagedRelayEnvironments();
     Dialog.alert(
-      gt("Some environments were updated"),
-      gt("The device setting was not saved. The new setting was applied to: {environments}.", {
-        environments: error.updatedEnvironments.join(", "),
-      }),
+      gt`Some environments were updated`,
+      gt`The device setting was not saved. The new setting was applied to: ${{ environments: error.updatedEnvironments.join(", ") }}.`,
     );
     return true;
   }
@@ -625,7 +605,7 @@ function ConfiguredSettingsNotificationsRouteScreen() {
   };
 
   return (
-    <SettingsScreen title={gt("Notifications")}>
+    <SettingsScreen title={gt`Notifications`}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
@@ -635,10 +615,10 @@ function ConfiguredSettingsNotificationsRouteScreen() {
           paddingBottom: Math.max(insets.bottom, 18) + 18,
         }}
       >
-        <SettingsSection title={gt("Agent activity")}>
+        <SettingsSection title={gt`Agent activity`}>
           <SettingsSwitchRow
             icon="bell.badge"
-            label={gt("Device Notifications")}
+            label={gt`Device Notifications`}
             disabled={
               !agentAwarenessPlatform.supported ||
               !agentAwarenessPushAvailable ||
@@ -663,9 +643,9 @@ function ConfiguredSettingsNotificationsRouteScreen() {
             label={
               Platform.OS === "android"
                 ? supportsAndroidLiveUpdateSettings()
-                  ? gt("Agent Live Updates")
-                  : gt("Ongoing Agent Activity")
-                : gt("Live Activity Updates")
+                  ? gt`Agent Live Updates`
+                  : gt`Ongoing Agent Activity`
+                : gt`Live Activity Updates`
             }
             subtitle={agentAwarenessSubtitle}
             value={
@@ -678,22 +658,19 @@ function ConfiguredSettingsNotificationsRouteScreen() {
           {liveActivityStatus === "signed-out" && canClearLiveActivitiesPreference ? (
             <SettingsRow
               icon="bolt.circle"
-              label={gt("Turn off Live Activity preference")}
+              label={gt`Turn off Live Activity preference`}
               onPress={() => void handleLiveActivitiesChange(false)}
             />
           ) : null}
           {supportsAndroidLiveUpdateSettings() ? (
             <SettingsRow
               icon="bolt.circle"
-              label={gt("Live Update Settings")}
+              label={gt`Live Update Settings`}
               onPress={() => {
                 void openAndroidLiveUpdateSettings().catch(() => {
                   Dialog.alert(
-                    gt("Couldn't open Settings"),
-                    gt(
-                      "Open Android Settings, select {product}, then enable Live Updates in Notifications.",
-                      { product: "RenanCode" },
-                    ),
+                    gt`Couldn't open Settings`,
+                    gt`Open Android Settings, select ${{ product: "RenanCode" }}, then enable Live Updates in Notifications.`,
                   );
                 });
               }}
