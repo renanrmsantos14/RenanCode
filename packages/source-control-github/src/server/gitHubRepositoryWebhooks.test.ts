@@ -8,9 +8,11 @@ import * as GitHubRepositoryWebhooks from "./gitHubRepositoryWebhooks.ts";
 import { GitHubApiResponseError } from "./GitHubRequestPolicy.ts";
 import * as GitHubRest from "./GitHubRest.ts";
 
-const PREFIX = "https://relay.example/v1/hooks/0123456789abcdef/gh-pr/";
+const SUFFIX = "/gh-pr/one";
+const URL_A = `https://relay.example/v1/hooks/0123456789abcdef${SUFFIX}`;
+const URL_B = `https://relay-2.example/v1/hooks/aaaabbbbccccdddd${SUFFIX}`;
 const OTHER = "https://relay.example/v1/hooks/fedcba9876543210/gh-pr/other";
-const target = { host: "github.com", repository: "Acme/Widgets", urlPrefix: PREFIX };
+const target = { host: "github.com", repository: "Acme/Widgets", urlSuffix: SUFFIX };
 
 interface Hook {
   readonly id: number;
@@ -83,13 +85,11 @@ const webhooksOf = (rest: GitHubRest.GitHubRest["Service"]) =>
 const writes = (calls: ReadonlyArray<{ readonly method: string }>) =>
   calls.filter((call) => call.method !== "GET").map((call) => call.method);
 
-it.effect("creates one hook, keeps it, and repoints it when the URL changes (A5)", () =>
+it.effect("creates one hook, keeps it, and follows a Connect URL that changed (A5)", () =>
   Effect.gen(function* () {
     const fake = fakeRest({});
     const webhooks = yield* webhooksOf(fake.rest);
-    yield* webhooks.ensure({ ...target, url: `${PREFIX}one`, secret: "s1" });
-    yield* webhooks.ensure({ ...target, url: `${PREFIX}one`, secret: "s1" });
-    assert.deepStrictEqual(writes(fake.calls), ["POST"]);
+    assert.isTrue(yield* webhooks.ensure({ ...target, url: URL_A, secret: "s1" }));
     assert.deepStrictEqual(fake.calls[1], {
       method: "POST",
       path: "repos/Acme/Widgets/hooks",
@@ -97,32 +97,58 @@ it.effect("creates one hook, keeps it, and repoints it when the URL changes (A5)
         name: "web",
         active: true,
         events: GitHubRepositoryWebhooks.WEBHOOK_EVENTS,
-        config: { url: `${PREFIX}one`, content_type: "json", secret: "s1", insecure_ssl: "0" },
+        config: { url: URL_A, content_type: "json", secret: "s1", insecure_ssl: "0" },
       },
     });
+
+    // GitHub never shows the secret, so a recheck sets it again on the same hook.
+    assert.isTrue(yield* webhooks.ensure({ ...target, url: URL_A, secret: "s2" }));
+    assert.deepStrictEqual(writes(fake.calls), ["POST", "PATCH"]);
     assert.strictEqual(fake.hooks.length, 1);
 
-    yield* webhooks.ensure({ ...target, url: `${PREFIX}two`, secret: "s1" });
-    assert.deepStrictEqual(writes(fake.calls), ["POST", "PATCH"]);
+    assert.isTrue(yield* webhooks.ensure({ ...target, url: URL_B, secret: "s2" }));
+    assert.deepStrictEqual(writes(fake.calls), ["POST", "PATCH", "PATCH"]);
     assert.strictEqual(fake.calls.at(-1)?.path, "repos/Acme/Widgets/hooks/100");
     assert.deepStrictEqual(
       fake.hooks.map((hook) => [hook.id, hook.config.url]),
-      [[100, `${PREFIX}two`]],
+      [[100, URL_B]],
     );
   }),
 );
 
-it.effect("removes only this machine's hook (A6)", () =>
+it.effect("keeps one hook when an older Connect URL left another", () =>
+  Effect.gen(function* () {
+    const fake = fakeRest({
+      hooks: [
+        { id: 1, config: { url: URL_A } },
+        { id: 2, config: { url: URL_B } },
+        { id: 3, config: { url: OTHER } },
+      ],
+    });
+    const webhooks = yield* webhooksOf(fake.rest);
+    assert.isTrue(yield* webhooks.ensure({ ...target, url: URL_B, secret: "s1" }));
+    assert.deepStrictEqual(
+      fake.hooks.map((hook) => [hook.id, hook.config.url]),
+      [
+        [1, URL_B],
+        [3, OTHER],
+      ],
+    );
+  }),
+);
+
+it.effect("removes only this machine's hooks, whatever Connect URL they carry (A6)", () =>
   Effect.gen(function* () {
     const fake = fakeRest({
       hooks: [
         { id: 1, config: { url: OTHER } },
-        { id: 2, config: { url: `${PREFIX}one` } },
+        { id: 2, config: { url: URL_A } },
+        { id: 3, config: { url: URL_B } },
       ],
     });
     const webhooks = yield* webhooksOf(fake.rest);
-    yield* webhooks.remove(target);
-    assert.deepStrictEqual(writes(fake.calls), ["DELETE"]);
+    assert.isTrue(yield* webhooks.remove(target));
+    assert.deepStrictEqual(writes(fake.calls), ["DELETE", "DELETE"]);
     assert.deepStrictEqual(fake.hooks, [{ id: 1, config: { url: OTHER } }]);
   }),
 );
@@ -131,16 +157,16 @@ it.effect("leaves a repository that refused its hooks alone for an hour (A7)", (
   Effect.gen(function* () {
     const fake = fakeRest({ refuse: true });
     const webhooks = yield* webhooksOf(fake.rest);
-    yield* webhooks.ensure({ ...target, url: `${PREFIX}one`, secret: "s1" });
+    assert.isFalse(yield* webhooks.ensure({ ...target, url: URL_A, secret: "s1" }));
     assert.strictEqual(fake.calls.length, 1);
 
-    yield* webhooks.ensure({ ...target, url: `${PREFIX}one`, secret: "s1" });
+    assert.isFalse(yield* webhooks.ensure({ ...target, url: URL_A, secret: "s1" }));
     yield* TestClock.adjust("59 minutes");
-    yield* webhooks.remove(target);
+    assert.isFalse(yield* webhooks.remove(target));
     assert.strictEqual(fake.calls.length, 1);
 
     yield* TestClock.adjust("1 minute");
-    yield* webhooks.ensure({ ...target, url: `${PREFIX}one`, secret: "s1" });
+    yield* webhooks.ensure({ ...target, url: URL_A, secret: "s1" });
     assert.strictEqual(fake.calls.length, 2);
   }),
 );

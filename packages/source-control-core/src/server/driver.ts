@@ -50,21 +50,25 @@ export interface SourceControlSignIn {
   ) => Effect.Effect<SourceControlAppAccess["status"]>;
 }
 
-/** A repository webhook this server keeps, told apart from others' by its URL prefix. */
+/**
+ * A repository webhook this server keeps, told apart from others' by how its URL ends: the
+ * machine's own token, which outlives any change of public URL.
+ */
 export interface SourceControlRepositoryWebhook {
   readonly host: string;
   /** `owner/name`. */
   readonly repository: string;
-  readonly urlPrefix: string;
+  readonly urlSuffix: string;
 }
 
 /** Keeps this server's change request webhook on a repository. Failures only log. */
 export interface SourceControlRepositoryWebhooks {
-  /** Creates the hook, or points the existing one at `url` and `secret`. */
+  /** Creates the hook, or points the existing one at `url` and `secret`; true once it is. */
   readonly ensure: (
     input: SourceControlRepositoryWebhook & { readonly url: string; readonly secret: string },
-  ) => Effect.Effect<void>;
-  readonly remove: (input: SourceControlRepositoryWebhook) => Effect.Effect<void>;
+  ) => Effect.Effect<boolean>;
+  /** True once no hook of this server is left on the repository. */
+  readonly remove: (input: SourceControlRepositoryWebhook) => Effect.Effect<boolean>;
 }
 
 export interface SourceControlDriverInstance {

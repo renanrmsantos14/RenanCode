@@ -52,7 +52,6 @@ const refused = (error: GitHubApiError) =>
  */
 interface OwnHook {
   readonly id: number;
-  readonly url: string;
 }
 
 type HookSync = (path: string, ours: ReadonlyArray<OwnHook>) => Effect.Effect<void, GitHubApiError>;
@@ -67,11 +66,11 @@ export const make = Effect.gen(function* () {
     run: HookSync,
   ) {
     const path = hooksPath(input.repository);
-    if (path === undefined) return;
+    if (path === undefined) return false;
     const host = normalizeHost(input.host);
     const key = `${host} ${input.repository.toLowerCase()}`;
-    if ((pausedUntil.get(key) ?? 0) > (yield* Clock.currentTimeMillis)) return;
-    yield* Effect.gen(function* () {
+    if ((pausedUntil.get(key) ?? 0) > (yield* Clock.currentTimeMillis)) return false;
+    return yield* Effect.gen(function* () {
       const listed = yield* api.rest({
         host,
         operation: "listRepositoryWebhooks",
@@ -81,11 +80,12 @@ export const make = Effect.gen(function* () {
       yield* run(
         path,
         hooks.flatMap((hook): ReadonlyArray<OwnHook> =>
-          hook.config.url?.startsWith(input.urlPrefix) === true
-            ? [{ id: hook.id, url: hook.config.url }]
+          hook.config.url?.endsWith(input.urlSuffix) === true
+            ? [{ id: hook.id }]
             : [],
         ),
       );
+      return true;
     }).pipe(
       Effect.catch((error) =>
         Effect.gen(function* () {
@@ -99,6 +99,7 @@ export const make = Effect.gen(function* () {
             ...(error._tag === "GitHubApiResponseError" ? { status: error.status } : {}),
             paused: refused(error),
           });
+          return false;
         }),
       ),
     );
@@ -125,11 +126,9 @@ export const make = Effect.gen(function* () {
       events: WEBHOOK_EVENTS,
       config: { url: input.url, content_type: "json", secret: input.secret, insecure_ssl: "0" },
     };
-    yield* sync(input, "ensure", (path, ours) =>
+    return yield* sync(input, "ensure", (path, ours) =>
       Effect.gen(function* () {
-        const [kept, ...extra] = ours.toSorted(
-          (left, right) => Number(right.url === input.url) - Number(left.url === input.url),
-        );
+        const [kept, ...extra] = ours;
         if (kept === undefined) {
           yield* api.rest({
             host,
@@ -138,7 +137,8 @@ export const make = Effect.gen(function* () {
             path,
             body: { name: "web", ...hook },
           });
-        } else if (kept.url !== input.url) {
+        } else {
+          // Also on an unchanged URL: GitHub never shows the secret, so it is set each time.
           yield* api.rest({
             host,
             operation: "updateRepositoryWebhook",
@@ -156,7 +156,7 @@ export const make = Effect.gen(function* () {
     "GitHubRepositoryWebhooks.remove",
   )(function* (input) {
     const host = normalizeHost(input.host);
-    yield* sync(input, "remove", (path, ours) =>
+    return yield* sync(input, "remove", (path, ours) =>
       Effect.forEach(ours, ({ id }) => deleteHook(host, path, id), { discard: true }),
     );
   });

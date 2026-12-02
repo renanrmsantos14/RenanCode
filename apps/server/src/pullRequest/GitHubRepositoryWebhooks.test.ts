@@ -6,6 +6,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as RelayHookOrigin from "../relay/RelayHookOrigin.ts";
 import * as BuiltInDrivers from "../sourceControl/builtInDrivers.ts";
 import { BUILT_IN_SOURCE_CONTROL_DRIVER_LIST } from "../sourceControl/sourceControlDefinitions.ts";
@@ -14,12 +15,15 @@ import * as GitHubRepositoryWebhooks from "./GitHubRepositoryWebhooks.ts";
 const BASE = "https://relay.example/v1/hooks/0123456789abcdef";
 const github = BUILT_IN_SOURCE_CONTROL_DRIVER_LIST.find((driver) => driver.kind === "github")!;
 
-const run = (relayHookBaseUrl: string | null) =>
+const run = (
+  relayHookBaseUrl: string | null,
+  policy?: Parameters<typeof ManagedPolicy.layerTest>[0],
+) =>
   Effect.gen(function* () {
     const calls: Array<{ readonly operation: string; readonly input: unknown }> = [];
     const repositoryWebhooks: SourceControlRepositoryWebhooks = {
-      ensure: (input) => Effect.sync(() => void calls.push({ operation: "ensure", input })),
-      remove: (input) => Effect.sync(() => void calls.push({ operation: "remove", input })),
+      ensure: (input) => Effect.sync(() => calls.push({ operation: "ensure", input }) > 0),
+      remove: (input) => Effect.sync(() => calls.push({ operation: "remove", input }) > 0),
     };
     const layer = GitHubRepositoryWebhooks.layer.pipe(
       Layer.provide(
@@ -40,6 +44,7 @@ const run = (relayHookBaseUrl: string | null) =>
       Layer.provide(
         Layer.succeed(RelayHookOrigin.RelayHookOrigin, Effect.succeed({ relayHookBaseUrl })),
       ),
+      Layer.provide(ManagedPolicy.layerTest(policy)),
     );
     yield* Effect.gen(function* () {
       const webhooks = yield* GitHubRepositoryWebhooks.GitHubRepositoryWebhooks;
@@ -50,27 +55,40 @@ const run = (relayHookBaseUrl: string | null) =>
     return calls;
   });
 
+const target = {
+  host: "github.com",
+  repository: "acme/widgets",
+  urlSuffix: `/gh-pr/${"01".repeat(32)}`,
+};
+
 describe("GitHubRepositoryWebhooks", () => {
-  it.effect("registers nothing without a public relay URL", () =>
+  it.effect("registers nothing without a public relay URL, but still removes", () =>
     Effect.gen(function* () {
-      expect(yield* run(null)).toEqual([]);
+      expect(yield* run(null)).toEqual([{ operation: "remove", input: target }]);
     }),
   );
 
   it.effect("points github.com hooks at this machine's relay URL and skips other hosts", () =>
     Effect.gen(function* () {
-      const target = {
-        host: "github.com",
-        repository: "acme/widgets",
-        urlPrefix: `${BASE}/gh-pr/`,
-      };
       expect(yield* run(BASE)).toEqual([
         {
           operation: "ensure",
-          input: { ...target, url: `${BASE}/gh-pr/${"01".repeat(32)}`, secret: "02".repeat(32) },
+          input: { ...target, url: `${BASE}${target.urlSuffix}`, secret: "02".repeat(32) },
         },
         { operation: "remove", input: target },
       ]);
+    }),
+  );
+
+  it.effect("registers nothing when managed policy blocks webhooks", () =>
+    Effect.gen(function* () {
+      expect(
+        yield* run(BASE, {
+          schemaVersion: 1,
+          organization: "Example Corp",
+          limits: { webhookTasks: false },
+        }),
+      ).toEqual([{ operation: "remove", input: target }]);
     }),
   );
 });

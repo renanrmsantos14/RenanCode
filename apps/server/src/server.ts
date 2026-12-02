@@ -474,6 +474,7 @@ const layerPullRequestWatchReactor = PullRequestWatchReactor.layer.pipe(
       Layer.provide(layerSourceControlProviderRegistry),
       Layer.provide(RelayHookOrigin.layer),
       Layer.provide(ServerSecretStore.layer),
+      Layer.provide(ManagedPolicy.layer),
     ),
   ),
 );

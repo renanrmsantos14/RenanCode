@@ -142,11 +142,16 @@ export const layer = HttpApiBuilder.group(
           : json(202, { runId: started.success.value.runId }, "accepted");
       }
       if (params.hookId === GitHubPullRequestWebhook.HOOK_ID) {
+        if (ManagedPolicy.deniedBy(managedPolicy, "webhookTasks") !== undefined) {
+          return json(403, { error: "blocked_by_policy" }, "blocked_by_policy");
+        }
         const delivered = yield* gitHubPullRequests
           .deliver({ token: params.token, headers, body: body.value })
           .pipe(Effect.result);
         if (Result.isFailure(delivered)) {
-          yield* Effect.logWarning("GitHub pull request webhook delivery failed");
+          yield* Effect.logWarning("GitHub pull request webhook delivery failed", {
+            reason: delivered.failure._tag,
+          });
           return json(500, { error: "internal_error" }, "error");
         }
         switch (delivered.success._tag) {
