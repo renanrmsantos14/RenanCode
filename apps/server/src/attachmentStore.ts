@@ -9,6 +9,7 @@ import {
   htmlVariantsFromToolItem,
   mcpAppFromToolItem,
   previewRecordingIdFromToolItem,
+  sentFilesFromToolItem,
 } from "@t3tools/shared/toolOutput";
 
 import {
@@ -137,13 +138,13 @@ export function threadHtmlRenderAttachmentIds(
   const segment = toSafeThreadAttachmentSegment(threadId);
   if (segment === null) return [];
   return Array.from(items).flatMap((item) => {
-    const attachmentIds = htmlVariantsFromToolItem(item)?.map(
-      (variant) => variant.attachmentId,
-    ) ?? [
-      htmlRenderFromToolItem(item)?.attachmentId ??
-        mcpAppFromToolItem(item)?.attachmentId ??
-        previewRecordingIdFromToolItem(item),
-    ];
+    const sentVideoIds = sentFilesFromToolItem(item)?.videos.map((video) => video.attachmentId);
+    const attachmentIds = htmlVariantsFromToolItem(item)?.map((variant) => variant.attachmentId) ??
+      sentVideoIds ?? [
+        htmlRenderFromToolItem(item)?.attachmentId ??
+          mcpAppFromToolItem(item)?.attachmentId ??
+          previewRecordingIdFromToolItem(item),
+      ];
     return attachmentIds.filter(
       (attachmentId): attachmentId is string =>
         attachmentId !== undefined && parseThreadSegmentFromAttachmentId(attachmentId) === segment,

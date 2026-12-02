@@ -30,6 +30,7 @@ import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FiberMap from "effect/FiberMap";
+import * as FileSystem from "effect/FileSystem";
 import * as Context from "effect/Context";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -51,6 +52,7 @@ import {
   classifyClaudeNativeTool,
   isClaudeToolResultError,
 } from "../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
+import * as ServerConfig from "../config.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectService from "../project/ProjectService.ts";
@@ -607,6 +609,8 @@ const make = Effect.gen(function* () {
   const orchestrator = yield* Orchestrator.OrchestratorV2;
   const eventSink = yield* EventSink.EventSinkV2;
   const path = yield* Path.Path;
+  const fileSystem = yield* FileSystem.FileSystem;
+  const { attachmentsDir } = yield* ServerConfig.ServerConfig;
   const sourceControlProviders = yield* SourceControlProviderRegistry.SourceControlProviderRegistry;
   const { eventNames, fileBytes, getJson, post, postJson, toCloudError } =
     yield* makeClaudeCloudHttp;
@@ -836,7 +840,11 @@ const make = Effect.gen(function* () {
         : callsToWrite(
             yield* Effect.forEach(events, (event) =>
               cloudToolResultIds(event).some((id) => sendingFiles.has(id))
-                ? downloadSentFiles(fileBytes, account, event.payload as SDKMessage).pipe(
+                ? downloadSentFiles(fileBytes, account, event.payload as SDKMessage, {
+                    attachmentsDir,
+                    threadId,
+                  }).pipe(
+                    Effect.provideService(FileSystem.FileSystem, fileSystem),
                     Effect.map((payload) => ({ ...event, payload })),
                   )
                 : Effect.succeed(event),

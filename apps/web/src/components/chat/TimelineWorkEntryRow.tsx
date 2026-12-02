@@ -28,6 +28,7 @@ import {
   turnItemNeedsDetailFetch,
 } from "@t3tools/client-runtime/work-log/item-detail";
 import { claudeSkillInvocation } from "@t3tools/shared/toolActivity";
+import type { SentFileVideo } from "@t3tools/shared/toolOutput";
 import { msg, T, useGT, useMessages, Var, select, part } from "gt-react";
 import { memo, use, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
@@ -37,7 +38,7 @@ import {
 } from "../../session-logic";
 import ChatMarkdown from "../ChatMarkdown";
 import { ChatMarkdownAssetImage } from "./ChatMarkdownMedia";
-import type { ExpandedImagePreview } from "./ExpandedImagePreview";
+import { buildAttachmentVideoAsset, type ExpandedImagePreview } from "./ExpandedImagePreview";
 import { workGroupImageGallery } from "./markdownImageGallery";
 import { McpSignInAction } from "./McpSignInAction";
 import * as DateTime from "effect/DateTime";
@@ -51,7 +52,8 @@ import {
 } from "lucide-react";
 import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
 import { Button, InlineButton } from "../ui/button";
-import { useAssetUrls } from "../../assets/assetUrls";
+import { useAssetUrlRefresh, useAssetUrls, useAssetUrlState } from "../../assets/assetUrls";
+import { MediaVideoPlayer } from "../media/MediaVideoPlayer";
 import { observeResize } from "../../lib/observeResize";
 import { useThreadShell } from "../../state/entities";
 import { useAtomValue } from "@effect/atom-react";
@@ -366,7 +368,46 @@ export function ViewedImagesTimelineRow({
           />
         ) : null;
       })}
+      {row.videos.map((video) => (
+        <SentVideo key={video.attachmentId} environmentId={threadRef.environmentId} video={video} />
+      ))}
     </div>
+  );
+}
+
+function SentVideo({
+  environmentId,
+  video,
+}: {
+  environmentId: EnvironmentId;
+  video: SentFileVideo;
+}) {
+  const { onImageExpand } = use(TimelineRowCtx);
+  const name = video.path.split(/[\\/]/).pop() || video.path;
+  const asset = buildAttachmentVideoAsset(environmentId, {
+    id: video.attachmentId,
+    name,
+    mimeType: video.mimeType,
+  });
+  const assetUrl = useAssetUrlState(environmentId, asset.resource);
+  const refreshAssetUrl = useAssetUrlRefresh(environmentId, asset.resource);
+  const src = assetUrl._tag === "Success" ? assetUrl.url : null;
+  const actionsSource = { kind: "video" as const, name, src, asset };
+  return (
+    <MediaVideoPlayer
+      src={src}
+      sourceFailed={assetUrl._tag === "Failure"}
+      label={name}
+      preload="visible"
+      onOpen={() =>
+        onImageExpand({ images: [{ src, name, type: "video", actionsSource }], index: 0 })
+      }
+      className="block aspect-video w-72 max-w-full"
+      videoClassName="aspect-auto size-full rounded-lg border border-border/80"
+      stateClassName="aspect-auto min-h-full rounded-lg border border-border/80 bg-black text-white"
+      onRetry={refreshAssetUrl}
+      actionsSource={actionsSource}
+    />
   );
 }
 

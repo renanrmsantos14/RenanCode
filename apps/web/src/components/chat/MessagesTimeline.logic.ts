@@ -29,6 +29,7 @@ import {
   toolGroupAction,
   toolGroupSummaryKind,
   contextCompactionTokenCounts,
+  workEntriesSentVideos,
   workEntriesViewedImages,
   workEntrySendsImages,
   type ToolGroupSummaryKind,
@@ -36,6 +37,7 @@ import {
   liveThoughtLine,
   workEntryHiddenByToolCallVisibility,
 } from "@t3tools/client-runtime/work-log/presentation";
+import type { SentFileVideo } from "@t3tools/shared/toolOutput";
 import {
   deriveRevertTurnCountByUserMessageId,
   isStreamingMessageTextUpdate,
@@ -677,6 +679,7 @@ type MessagesTimelineRowContent =
       id: string;
       createdAt: string;
       images: ReadonlyArray<ViewedImage>;
+      videos: ReadonlyArray<SentFileVideo>;
     }
   | {
       kind: "turn-fold";
@@ -812,9 +815,10 @@ function viewedImagesRows(
   groupedEntries: ReadonlyArray<WorkLogEntry>,
 ): Array<Extract<MessagesTimelineRow, { kind: "viewed-images" }>> {
   const images = workEntriesViewedImages(groupedEntries);
-  return images.length === 0
+  const videos = workEntriesSentVideos(groupedEntries);
+  return images.length === 0 && videos.length === 0
     ? []
-    : [{ kind: "viewed-images", id: `${groupId}:viewed-images`, createdAt, images }];
+    : [{ kind: "viewed-images", id: `${groupId}:viewed-images`, createdAt, images, videos }];
 }
 
 export function resolveAssistantMessageCopyState({
@@ -2978,8 +2982,11 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
           (image, index) =>
             image.path === bv.images[index]?.path &&
             image.itemId === bv.images[index]?.itemId &&
+            image.index === bv.images[index]?.index &&
             image.pending === bv.images[index]?.pending,
-        )
+        ) &&
+        a.videos.length === bv.videos.length &&
+        a.videos.every((video, index) => video.attachmentId === bv.videos[index]?.attachmentId)
       );
     }
 
