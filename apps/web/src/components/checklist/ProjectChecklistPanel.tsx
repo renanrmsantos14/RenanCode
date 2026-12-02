@@ -32,7 +32,7 @@ import type {
   ProjectId,
 } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
-import { T, useGT } from "gt-react";
+import { T, useGT, plural, part } from "gt-react";
 import { EyeOffIcon, GripVerticalIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 
@@ -207,7 +207,7 @@ function ChecklistRow(props: {
             ref={setActivatorNodeRef}
             {...attributes}
             {...listeners}
-            aria-label={gt("Reorder {title}", { title: item.title })}
+            aria-label={gt`Reorder ${{ title: item.title }}`}
             className="flex h-5 w-4 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted-foreground/70 opacity-0 outline-none group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:cursor-grabbing"
           >
             <GripVerticalIcon className="size-3.5" />
@@ -216,14 +216,14 @@ function ChecklistRow(props: {
         <Checkbox
           checked={item.done}
           disabled={!context.canWrite}
-          aria-label={gt("Mark {title} as done", { title: item.title })}
+          aria-label={gt`Mark ${{ title: item.title }} as done`}
           onCheckedChange={(checked) => void context.update({ id: item.id, done: checked })}
         />
         <div className="min-w-0 flex-1 self-center py-0.5">
           {editing ? (
             <TitleEditor
               initialValue={item.title}
-              label={gt("Title")}
+              label={gt`Title`}
               onCancel={() => setEditing(false)}
               onCommit={async (title) => {
                 const ok = title === item.title || (await context.update({ id: item.id, title }));
@@ -265,7 +265,7 @@ function ChecklistRow(props: {
               <Button
                 variant="ghost"
                 size="icon-xs"
-                aria-label={gt("Add item to {title}", { title: item.title })}
+                aria-label={gt`Add item to ${{ title: item.title }}`}
                 onClick={() => context.startDraft(item.id)}
               >
                 <PlusIcon />
@@ -274,7 +274,7 @@ function ChecklistRow(props: {
             <Button
               variant="ghost"
               size="icon-xs"
-              aria-label={gt("Delete {title}", { title: item.title })}
+              aria-label={gt`Delete ${{ title: item.title }}`}
               onClick={() => context.requestDelete(item, props.childCount)}
             >
               <Trash2Icon />
@@ -329,8 +329,8 @@ function DraftRow(props: {
       <TitleEditor
         initialValue=""
         clearOnCommit
-        label={props.parentId === null ? gt("New module title") : gt("New item title")}
-        placeholder={props.parentId === null ? gt("Module title") : gt("Item title")}
+        label={props.parentId === null ? gt`New module title` : gt`New item title`}
+        placeholder={props.parentId === null ? gt`Module title` : gt`Item title`}
         onCancel={props.onClose}
         onCommit={(title) => props.context.update({ parentId: props.parentId, title })}
       />
@@ -465,7 +465,7 @@ export function ProjectChecklistView(props: {
     <div className="flex h-full min-h-0 flex-col" data-testid="project-checklist">
       <div className="flex flex-wrap items-center gap-0.5 border-b border-border px-1.5 py-1">
         <ToggleGroup
-          aria-label={gt("Filter")}
+          aria-label={gt`Filter`}
           value={[filter.kind]}
           onValueChange={(next) => {
             const kind = next[0];
@@ -492,8 +492,8 @@ export function ProjectChecklistView(props: {
         <Toggle
           size="xs"
           pressed={hideDone}
-          aria-label={gt("Hide completed")}
-          title={gt("Hide completed")}
+          aria-label={gt`Hide completed`}
+          title={gt`Hide completed`}
           onPressedChange={(pressed) => changePrefs({ filter, hideDone: pressed })}
         >
           <EyeOffIcon />
@@ -504,7 +504,7 @@ export function ProjectChecklistView(props: {
               nativeInput
               size="sm"
               type="date"
-              aria-label={gt("From")}
+              aria-label={gt`From`}
               value={filter.from ?? ""}
               onChange={(event) =>
                 changePrefs({
@@ -520,7 +520,7 @@ export function ProjectChecklistView(props: {
               nativeInput
               size="sm"
               type="date"
-              aria-label={gt("To")}
+              aria-label={gt`To`}
               value={filter.to ?? ""}
               onChange={(event) =>
                 changePrefs({
@@ -536,8 +536,8 @@ export function ProjectChecklistView(props: {
             className="ms-auto"
             size="icon-xs"
             variant="ghost"
-            aria-label={gt("Add module")}
-            title={gt("Add module")}
+            aria-label={gt`Add module`}
+            title={gt`Add module`}
             onClick={() => context.startDraft(null)}
           >
             <PlusIcon />
@@ -587,10 +587,7 @@ export function ProjectChecklistView(props: {
             <AlertDialogTitle>
               {pendingDelete === null
                 ? ""
-                : gt(
-                    "{count, plural, one {Delete {title} and {count} item?} other {Delete {title} and {count} items?}}",
-                    { title: pendingDelete.item.title, count: pendingDelete.childCount },
-                  )}
+                : gt`${plural({ count: pendingDelete.childCount }, { one: part`Delete ${{ title: pendingDelete.item.title }} and ${{ count: pendingDelete.childCount }} item?`, other: part`Delete ${{ title: pendingDelete.item.title }} and ${{ count: pendingDelete.childCount }} items?` })}`}
             </AlertDialogTitle>
             <AlertDialogDescription>
               <T>This cannot be undone.</T>

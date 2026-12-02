@@ -72,8 +72,8 @@ export function ClaudeUsageIndicator(props: {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={gt("Usage limits: {summary}", { summary })}
-      accessibilityHint={gt("Opens usage limits")}
+      accessibilityLabel={gt`Usage limits: ${{ summary }}`}
+      accessibilityHint={gt`Opens usage limits`}
       hitSlop={{ top: 8, bottom: 8 }}
       onPress={props.onPress}
       className="mb-1 min-w-0 flex-row items-center gap-1.5 self-start px-3 py-1 active:opacity-60"

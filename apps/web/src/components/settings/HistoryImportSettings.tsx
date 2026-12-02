@@ -1,7 +1,7 @@
 import { RegistryContext } from "@effect/atom-react";
 import type { AgentSessionProjectCandidate, EnvironmentId } from "@t3tools/contracts";
 import { AuthOrchestrationOperateScope, CommandId } from "@t3tools/contracts";
-import { T, useGT } from "gt-react";
+import { T, useGT, plural, part } from "gt-react";
 import { ChevronRightIcon } from "lucide-react";
 import { useContext, useState } from "react";
 
@@ -141,39 +141,29 @@ function HistoryImportBody({ environmentId }: { readonly environmentId: Environm
     }
     const problems = [
       skippedCount > 0
-        ? gt(
-            "{count, plural, one {{count} conversation skipped.} other {{count} conversations skipped.}} Run import again to continue.",
-            { count: skippedCount },
-          )
+        ? gt`${plural({ count: skippedCount }, { one: part`${{ count: skippedCount }} conversation skipped.`, other: part`${{ count: skippedCount }} conversations skipped.` })} Run import again to continue.`
         : "",
       failedProjects > 0
-        ? gt("{count, plural, one {{count} project failed.} other {{count} projects failed.}}", {
-            count: failedProjects,
-          })
+        ? gt`${plural({ count: failedProjects }, { one: part`${{ count: failedProjects }} project failed.`, other: part`${{ count: failedProjects }} projects failed.` })}`
         : "",
     ].filter(Boolean);
     toastManager.add({
       type: problems.length > 0 ? "warning" : "success",
-      title: gt(
-        "{count, plural, one {Imported {count} conversation} other {Imported {count} conversations}}",
-        { count: importedCount },
-      ),
+      title: gt`${plural({ count: importedCount }, { one: part`Imported ${{ count: importedCount }} conversation`, other: part`Imported ${{ count: importedCount }} conversations` })}`,
       ...(problems.length > 0 ? { description: problems.join(" ") } : {}),
     });
   };
 
   return (
     <SettingsPageContainer className="gap-8">
-      <SettingsSection title={gt("Import history")}>
+      <SettingsSection title={gt`Import history`}>
         <SettingsRow
-          title={gt("Conversations since")}
-          description={gt(
-            "Import Claude Code and Codex conversations last active on or after this date. Conversations already imported are kept.",
-          )}
+          title={gt`Conversations since`}
+          description={gt`Import Claude Code and Codex conversations last active on or after this date. Conversations already imported are kept.`}
           control={
             <Input
               type="date"
-              aria-label={gt("Conversations since")}
+              aria-label={gt`Conversations since`}
               className="w-40"
               value={sinceDate}
               max={today}
@@ -185,7 +175,7 @@ function HistoryImportBody({ environmentId }: { readonly environmentId: Environm
       </SettingsSection>
 
       <SettingsSection
-        title={gt("Projects")}
+        title={gt`Projects`}
         headerAction={
           <Button
             size="sm"
@@ -194,8 +184,8 @@ function HistoryImportBody({ environmentId }: { readonly environmentId: Environm
           >
             {isImporting ? <Spinner size="sm" /> : null}
             {selected.length > 0
-              ? gt("Import {count} selected", { count: selected.length })
-              : gt("Import", { $context: "verb, button" })}
+              ? gt`Import ${{ count: selected.length }} selected`
+              : gt({ context: "verb, button" })`Import`}
           </Button>
         }
       >
@@ -213,7 +203,7 @@ function HistoryImportBody({ environmentId }: { readonly environmentId: Environm
           ) : scan.error !== null ? (
             <div role="alert" className="flex items-center justify-between gap-3 px-2 text-sm">
               <span className="text-muted-foreground">
-                {gt("Could not check projects. {error}", { error: scan.error })}
+                {gt`Could not check projects. ${{ error: scan.error }}`}
               </span>
               <Button variant="ghost" size="sm" onClick={scan.refresh}>
                 <T>Retry</T>
@@ -288,7 +278,7 @@ function HistoryProjectRow({
     <div>
       <div className="flex items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-muted/40">
         <Checkbox
-          aria-label={gt("Import {project}", { project: candidate.title })}
+          aria-label={gt`Import ${{ project: candidate.title }}`}
           checked={checked}
           disabled={disabled}
           onCheckedChange={(next) => onCheckedChange(next === true)}
@@ -304,13 +294,8 @@ function HistoryProjectRow({
           <span className="min-w-0 truncate text-xs text-muted-foreground">{candidate.path}</span>
           <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
             {candidate.alreadyImported
-              ? gt(
-                  "{count, plural, one {In T3 · {count} conversation} other {In T3 · {count} conversations}}",
-                  { count: candidate.threadCount },
-                )
-              : gt("{count, plural, one {{count} conversation} other {{count} conversations}}", {
-                  count: candidate.threadCount,
-                })}
+              ? gt`${plural({ count: candidate.threadCount }, { one: part`In T3 · ${{ count: candidate.threadCount }} conversation`, other: part`In T3 · ${{ count: candidate.threadCount }} conversations` })}`
+              : gt`${plural({ count: candidate.threadCount }, { one: part`${{ count: candidate.threadCount }} conversation`, other: part`${{ count: candidate.threadCount }} conversations` })}`}
           </span>
         </button>
       </div>
@@ -359,7 +344,7 @@ function HistoryThreadList({
   if (listing.data === null) {
     return listing.error !== null ? (
       <p role="alert" className="py-1.5 pl-10 text-xs text-muted-foreground">
-        {gt("Could not list conversations. {error}", { error: listing.error })}
+        {gt`Could not list conversations. ${{ error: listing.error }}`}
       </p>
     ) : (
       <div className="flex items-center gap-2 py-1.5 pl-10 text-xs text-muted-foreground">
@@ -399,16 +384,10 @@ function HistoryThreadList({
       {alreadyImportedCount > 0 || skippedCount > 0 ? (
         <p className="px-2 py-1 text-xs text-muted-foreground" role="status">
           {alreadyImportedCount > 0
-            ? `${gt(
-                "{count, plural, one {{count} conversation already imported.} other {{count} conversations already imported.}}",
-                { count: alreadyImportedCount },
-              )} `
+            ? `${gt`${plural({ count: alreadyImportedCount }, { one: part`${{ count: alreadyImportedCount }} conversation already imported.`, other: part`${{ count: alreadyImportedCount }} conversations already imported.` })}`} `
             : ""}
           {skippedCount > 0
-            ? gt(
-                "{count, plural, one {{count} conversation not listed: unreadable or beyond this batch.} other {{count} conversations not listed: unreadable or beyond this batch.}}",
-                { count: skippedCount },
-              )
+            ? gt`${plural({ count: skippedCount }, { one: part`${{ count: skippedCount }} conversation not listed: unreadable or beyond this batch.`, other: part`${{ count: skippedCount }} conversations not listed: unreadable or beyond this batch.` })}`
             : ""}
         </p>
       ) : null}

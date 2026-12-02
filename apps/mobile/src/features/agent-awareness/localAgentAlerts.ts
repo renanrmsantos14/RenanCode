@@ -1,5 +1,5 @@
 import type { AgentAwarenessPhase, AgentAwarenessState } from "@t3tools/shared/agentAwareness";
-import { msg } from "gt-react-native";
+import { msg, plural, part, type Msg } from "gt-react-native";
 
 import { m, type MessageResolver } from "../../i18n/messages";
 import type { AgentActivityProps, AgentActivityRowProps } from "../../widgets/AgentActivity";
@@ -25,14 +25,14 @@ const ATTENTION_PHASES: ReadonlySet<AgentAwarenessPhase> = new Set([
 ]);
 const MAX_WIDGET_ROWS = 4;
 
-const STATUS_BY_PHASE: Record<AgentAwarenessPhase, string> = {
-  starting: msg("Connecting", { $context: "agent work status" }),
-  running: msg("Working", { $context: "agent work status" }),
-  waiting_for_approval: msg("Approval", { $context: "agent waits for an approval" }),
-  waiting_for_input: msg("Input", { $context: "agent waits for user input" }),
-  stale: msg("Waiting", { $context: "agent work status" }),
-  completed: msg("Done", { $context: "agent work status" }),
-  failed: msg("Failed", { $context: "agent work status" }),
+const STATUS_BY_PHASE: Record<AgentAwarenessPhase, string | Msg> = {
+  starting: msg({ context: "agent work status" })`Connecting`,
+  running: msg({ context: "agent work status" })`Working`,
+  waiting_for_approval: msg({ context: "agent waits for an approval" })`Approval`,
+  waiting_for_input: msg({ context: "agent waits for user input" })`Input`,
+  stale: msg({ context: "agent work status" })`Waiting`,
+  completed: msg({ context: "agent work status" })`Done`,
+  failed: msg({ context: "agent work status" })`Failed`,
 };
 
 export function agentPhaseKey(state: Pick<AgentAwarenessState, "environmentId" | "threadId">) {
@@ -103,10 +103,9 @@ export function localAgentActivityProps(
     subtitle:
       activeCount > 0
         ? resolve(
-            msg("{count, plural, one {{count} active} other {{count} active}}", {
-              count: activeCount,
-              $context: "number of agents working",
-            }),
+            msg({
+              context: "number of agents working",
+            })`${plural({ count: activeCount }, { one: part`${{ count: activeCount }} active`, other: part`${{ count: activeCount }} active` })}`,
           )
         : resolve(msg("No active agents")),
     activeCount,

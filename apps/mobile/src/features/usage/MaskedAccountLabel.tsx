@@ -27,7 +27,7 @@ export function MaskedAccountLabel(props: {
     <Pressable
       className="shrink active:opacity-60"
       accessibilityRole="button"
-      accessibilityLabel={revealed ? gt("Hide account label") : gt("Reveal account label")}
+      accessibilityLabel={revealed ? gt`Hide account label` : gt`Reveal account label`}
       onPress={() => setRevealed((current) => !current)}
     >
       <Text className={props.className} numberOfLines={1}>

@@ -146,7 +146,7 @@ function useThreadActionItems(input: {
         ? {
             environmentLabelOf: (thread: (typeof threads)[number]) =>
               isClaudeCloudThreadId(thread.id)
-                ? gt("Cloud")
+                ? gt`Cloud`
                 : (projectEnvironmentLocationById.get(thread.environmentId)?.label ?? null),
           }
         : {}),
@@ -173,9 +173,9 @@ function useThreadActionItems(input: {
             projectTitle={projectTitle ?? null}
             environmentLabel={
               isClaudeCloudThreadId(thread.id)
-                ? gt("Cloud")
+                ? gt`Cloud`
                 : (projectEnvironmentLocationById.get(thread.environmentId)?.label ??
-                  gt("Remote", { $context: "machine location" }))
+                  gt({ context: "machine location" })`Remote`)
             }
             branch={thread.branch}
             worktreePath={thread.worktreePath}

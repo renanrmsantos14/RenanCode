@@ -3,8 +3,7 @@ import {
   type OrchestrationV2ProviderMcpServer,
   type OrchestrationV2TurnItem,
 } from "@t3tools/contracts";
-import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import { mFallback, msg, type M, type Msg } from "gt-i18n";
 
 export type McpServerRequestItem = Extract<
   OrchestrationV2TurnItem,
@@ -19,7 +18,7 @@ export type McpServerRequestDisplay =
 const OUTCOME_LABELS = {
   enabled: msg("Turned on"),
   declined: msg("Kept off"),
-  cancelled: msg("Closed", { $context: "MCP server request outcome" }),
+  cancelled: msg({ context: "MCP server request outcome" })`Closed`,
 } as const;
 
 /**
@@ -29,7 +28,7 @@ const OUTCOME_LABELS = {
 export function mcpServerRequestDisplay(
   item: Pick<McpServerRequestItem, "mcpServerStatus">,
   visibility: "local" | "inherited" | "synthetic",
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): McpServerRequestDisplay {
   if (item.mcpServerStatus !== "pending") {
     return {
@@ -46,17 +45,17 @@ export function mcpServerRequestDisplay(
       };
 }
 
-const STATUS_NOTES: Partial<Record<OrchestrationV2ProviderMcpServer["status"], string>> = {
-  failed: msg("Failed", { $context: "MCP server status" }),
+const STATUS_NOTES: Partial<Record<OrchestrationV2ProviderMcpServer["status"], string | Msg>> = {
+  failed: msg({ context: "MCP server status" })`Failed`,
   "needs-auth": msg("Needs sign-in"),
-  pending: msg("Connecting", { $context: "MCP server status" }),
+  pending: msg({ context: "MCP server status" })`Connecting`,
 };
 
 /** The hint under a server's switch: why it is locked, pending, or unhealthy. */
 export function mcpServerNote(
   server: OrchestrationV2ProviderMcpServer,
   on: boolean,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string | undefined {
   if (server.alwaysOn) return resolve(msg("Always on in settings"));
   if (on !== (server.status !== "disabled")) return resolve(msg("Applies on next message"));

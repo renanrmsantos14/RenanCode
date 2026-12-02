@@ -319,7 +319,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
             density === "full" && !props.draftId && visible.checklist ? (
               <ThreadDetailsSection
                 headingId="thread-details-checklist-heading"
-                title={gt("Checklist")}
+                title={gt`Checklist`}
                 data-thread-checklist-panel
               >
                 <div className="-mx-2 max-h-[22rem] overflow-y-auto">

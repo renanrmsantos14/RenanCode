@@ -66,7 +66,7 @@ export function HtmlVariantStage(props: {
   }
   return (
     <div className="flex size-full items-center justify-center text-muted-foreground text-xs">
-      {gt("Loading...")}
+      {gt`Loading...`}
     </div>
   );
 }

@@ -272,7 +272,7 @@ export function ThreadHtmlRender(props: {
         {uri !== null && !failed ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={gt("Open {title}", { title })}
+            accessibilityLabel={gt`Open ${{ title }}`}
             hitSlop={8}
             className="h-7 w-7 items-center justify-center rounded-full border border-border/60 bg-card/80"
             onPress={() =>
@@ -308,7 +308,7 @@ export function ThreadHtmlRender(props: {
         ) : failed || asset._tag === "Failure" ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={gt("Reload {title}", { title })}
+            accessibilityLabel={gt`Reload ${{ title }}`}
             className="flex-1 items-center justify-center"
             onPress={() => {
               retried.current = false;
@@ -412,7 +412,7 @@ export function ThreadHtmlVariants(props: {
               key={variant.attachmentId}
               accessibilityRole={props.onFollow ? "radio" : "button"}
               accessibilityState={{ selected: index === active, checked: index === chosen }}
-              accessibilityLabel={gt("Show variant {letter}", { letter: htmlVariantLetter(index) })}
+              accessibilityLabel={gt`Show variant ${{ letter: htmlVariantLetter(index) }}`}
               hitSlop={4}
               className={`shrink-0 flex-row items-center gap-1.5 rounded-full border px-2.5 py-1 ${
                 index === active ? "border-foreground/40 bg-card" : "border-border/60"
@@ -453,8 +453,8 @@ export function ThreadHtmlVariants(props: {
           >
             <Text className="text-xs font-medium text-background">
               {chosen === null
-                ? gt("Choose", { $context: "button, picks the selected variant" })
-                : gt("Choose {letter}", { letter: htmlVariantLetter(chosen) })}
+                ? gt({ context: "button, picks the selected variant" })`Choose`
+                : gt`Choose ${{ letter: htmlVariantLetter(chosen) }}`}
             </Text>
           </Pressable>
         ) : null}

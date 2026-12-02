@@ -245,7 +245,7 @@ export function ClaudeUsageIndicator({
             size="xs"
             variant="ghost-muted"
             className="min-w-0 max-w-64 shrink overflow-hidden"
-            aria-label={gt("Usage limits: {summary}", { summary })}
+            aria-label={gt`Usage limits: ${{ summary }}`}
             title={summary}
           />
         }
