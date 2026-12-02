@@ -69,6 +69,9 @@ jobs:
           unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP/maestro-cli"
           echo "$RUNNER_TEMP/maestro-cli/maestro/bin" >> "$GITHUB_PATH"
 
+      - name: Build the APK
+        run: pnpm e2e:mobile:android --build-only
+
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS="static_node=kvm"' \
@@ -83,14 +86,14 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_7_pro
-          cores: 4
+          cores: 2
           ram-size: 4096M
           disable-animations: true
-          script: sh -c 'mkdir -p artifacts/mobile-e2e-android && exec pnpm e2e:mobile:android > artifacts/mobile-e2e-android/server.log 2>&1'
+          script: sh -c 'mkdir -p artifacts/mobile-e2e-android && exec pnpm e2e:mobile:android --skip-build > artifacts/mobile-e2e-android/run.log 2>&1'
 
       - name: Show the end of the run log
         if: always()
-        run: tail -n 120 artifacts/mobile-e2e-android/server.log || true
+        run: tail -n 120 artifacts/mobile-e2e-android/run.log || true
 
       - name: Upload artifacts
         if: always()

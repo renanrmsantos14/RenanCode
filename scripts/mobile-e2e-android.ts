@@ -4,6 +4,8 @@
  * emulator already booted: starts one fixture server with the free `Replay (dev)` provider,
  * builds the debug APK, serves it from Metro, then plays the Maestro flow while recording the screen.
  * Artifacts land in `artifacts/mobile-e2e-android/`; the exit code is the flow's.
+ * CI runs `--build-only` before booting the emulator and `--skip-build` inside it: building next to
+ * a running emulator starves its vCPUs on hosted runners and the emulator dies mid-build.
  */
 // @effect-diagnostics nodeBuiltinImport:off globalTimers:off globalDate:off - Host-side emulator automation uses Node subprocess and timing APIs directly.
 
@@ -38,6 +40,7 @@ const APK_PATH = NodePath.join(MOBILE_ROOT, "android/app/build/outputs/apk/debug
 const REMOTE_VIDEO_PATH = "/sdcard/fluxo.mp4";
 const REPLAY_AGENT_PATH = NodePath.join(REPO_ROOT, "apps/server/scripts/dev-replay-agent.ts");
 const DEV_REPLAY_INSTANCE_ID = "devReplay";
+const ARGS = new Set(NodeProcess.argv.slice(2));
 
 const ANDROID_SDK_ROOT = resolveAndroidSdkRoot(NodeProcess.env);
 const ADB = NodePath.join(ANDROID_SDK_ROOT, "platform-tools/adb");
@@ -195,7 +198,11 @@ async function runMaestro(pairingLink: string): Promise<number> {
 }
 
 async function main(): Promise<void> {
-  await NodeFSP.rm(OUTPUT_DIR, { recursive: true, force: true });
+  if (ARGS.has("--build-only")) {
+    log("Building the debug APK.");
+    await buildApk();
+    return;
+  }
   await NodeFSP.mkdir(OUTPUT_DIR, { recursive: true });
 
   const servers: NodeChildProcess.ChildProcess[] = [];
@@ -221,8 +228,10 @@ async function main(): Promise<void> {
       autoConnect: "1",
     })}`;
 
-    log("Building the debug APK.");
-    await buildApk();
+    if (!ARGS.has("--skip-build")) {
+      log("Building the debug APK.");
+      await buildApk();
+    }
 
     log("Starting Metro.");
     metro = startMetro(metroLogFd);
