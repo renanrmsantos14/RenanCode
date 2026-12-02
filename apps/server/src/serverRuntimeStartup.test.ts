@@ -14,6 +14,7 @@ import * as OtelEnvironment from "@t3tools/shared/otelEnvironment";
 import { HttpServer } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
 import * as Deferred from "effect/Deferred";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Exit from "effect/Exit";
@@ -379,3 +380,10 @@ it.effect("automatic pull only updates enabled, behind, clean default-branch che
     assert.deepStrictEqual(pulled, ["/inherited"]);
   }),
 );
+
+it("automatic pull waits at least five minutes between passes", () => {
+  const wait = (interval: Duration.Duration) =>
+    Duration.toMillis(ServerRuntimeStartup.autoPullInterval(interval));
+  assert.equal(wait(Duration.seconds(15)), Duration.toMillis(Duration.minutes(5)));
+  assert.equal(wait(Duration.minutes(10)), Duration.toMillis(Duration.minutes(10)));
+});

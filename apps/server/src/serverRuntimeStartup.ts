@@ -188,6 +188,14 @@ interface AutoBootstrapWelcomeTargets {
   readonly bootstrapThreadId?: ThreadId;
 }
 
+// A pass fetches every enabled project's remote; at the status refresh rate git never stops.
+const AUTO_PULL_MIN_INTERVAL = Duration.minutes(5);
+
+export const autoPullInterval = (fetchInterval: Duration.Duration) =>
+  Duration.isZero(fetchInterval)
+    ? DEFAULT_AUTOMATIC_GIT_FETCH_INTERVAL
+    : Duration.max(fetchInterval, AUTO_PULL_MIN_INTERVAL);
+
 export const autoPullProjects = Effect.fn("autoPullProjects")(function* (
   projects: ReadonlyArray<Pick<Project, "id" | "workspaceRoot" | "autoPull">>,
   settings = DEFAULT_SERVER_SETTINGS,
@@ -581,10 +589,11 @@ const make = Effect.fn("serverRuntimeStartup.make")(function* (options?: Startup
     // Status subscriptions only poll roots someone views, so unviewed roots are pulled here.
     const autoPullOnFetchInterval = Effect.gen(function* () {
       const interval = yield* automaticFetchInterval;
-      yield* Effect.sleep(
-        Duration.isZero(interval) ? DEFAULT_AUTOMATIC_GIT_FETCH_INTERVAL : interval,
-      );
-      if (!Duration.isZero(interval) && (yield* backgroundPolicy.shouldRunHostWork)) {
+      yield* Effect.sleep(autoPullInterval(interval));
+      if (
+        !Duration.isZero(yield* automaticFetchInterval) &&
+        (yield* backgroundPolicy.shouldRunHostWork)
+      ) {
         yield* autoPullEnabledProjects;
       }
     }).pipe(Effect.forever);
