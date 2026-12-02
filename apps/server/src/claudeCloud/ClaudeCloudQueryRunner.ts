@@ -14,8 +14,16 @@ import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { withInlineAttachmentNotices } from "@t3tools/provider-core/server/attachmentPrompt";
-import { MAX_TOOL_OUTPUT_IMAGES } from "@t3tools/shared/toolOutput";
+import {
+  MAX_SENT_FILE_VIDEOS,
+  MAX_TOOL_OUTPUT_IMAGES,
+  SENT_FILES_OUTPUT_KEY,
+  type SentFilesReference,
+} from "@t3tools/shared/toolOutput";
 
+import { resolveAttachmentRelativePath } from "../attachmentPaths.ts";
+import { createDeterministicAttachmentId } from "../attachmentStore.ts";
+import * as ServerConfig from "../config.ts";
 import {
   ClaudeAgentSdkQueryRunnerError,
   type ClaudeAgentSdkQueryRunnerShape,
@@ -104,9 +112,10 @@ export function isCanUseToolRequest(payload: unknown): payload is CloudControlRe
   );
 }
 
-export interface SentFileImage {
+export interface SentFile {
   readonly fileUuid: string;
   readonly mediaType: string;
+  readonly path: string;
 }
 
 const SendUserFileResult = Schema.Struct({
@@ -115,90 +124,189 @@ const SendUserFileResult = Schema.Struct({
       file_uuid: Schema.String,
       isImage: Schema.optional(Schema.Boolean),
       media_type: Schema.String,
+      path: Schema.optional(Schema.String),
       size: Schema.optional(Schema.Number),
     }),
   ),
 });
 const decodeSendUserFileResult = Schema.decodeUnknownOption(SendUserFileResult);
 
-/**
- * Images a SendUserFile result names; the cloud stores their bytes, not the tool result.
- * None when one cannot be shown, since the timeline pairs each image with its path by position.
- */
-export function sentFileImages(frame: SDKMessage): ReadonlyArray<SentFileImage> {
+const SENT_VIDEO_MAX_BYTES = 50 * 1024 * 1024;
+const SENT_VIDEO_EXTENSIONS: Record<string, string> = {
+  "video/webm": "webm",
+  "video/mp4": "mp4",
+  "video/quicktime": "mov",
+};
+
+function sentAttachments(frame: SDKMessage) {
   if (frame.type !== "user") return [];
   const result = decodeSendUserFileResult(frame.tool_use_result);
-  if (result._tag === "None") return [];
-  const images = result.value.attachments;
-  const showable =
-    images.length <= MAX_TOOL_OUTPUT_IMAGES &&
-    images.every(
-      (image) =>
-        image.isImage === true &&
-        isProviderSendTurnSupportedImageMimeType(image.media_type) &&
-        (image.size ?? 0) <= PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
-    );
-  return showable
-    ? images.map((image) => ({ fileUuid: image.file_uuid, mediaType: image.media_type }))
-    : [];
+  return result._tag === "None" ? [] : result.value.attachments;
 }
 
-/** Puts the sent images into the tool result, where the Read tool's images already show. */
-export function withSentFileImages(
+const sentFile = (attachment: ReturnType<typeof sentAttachments>[number]): SentFile => ({
+  fileUuid: attachment.file_uuid,
+  mediaType: attachment.media_type,
+  path: attachment.path?.trim() || attachment.file_uuid,
+});
+
+const videoMediaType = (mediaType: string) => (mediaType.split(";")[0] ?? "").trim().toLowerCase();
+
+/** Images a SendUserFile result names; the cloud stores their bytes, not the tool result. */
+export function sentFileImages(frame: SDKMessage): ReadonlyArray<SentFile> {
+  return sentAttachments(frame)
+    .filter(
+      (attachment) =>
+        attachment.isImage === true &&
+        isProviderSendTurnSupportedImageMimeType(attachment.media_type) &&
+        (attachment.size ?? 0) <= PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
+    )
+    .slice(0, MAX_TOOL_OUTPUT_IMAGES)
+    .map(sentFile);
+}
+
+/** Videos a SendUserFile result names; the server stores them as attachments, never inline. */
+export function sentFileVideos(frame: SDKMessage): ReadonlyArray<SentFile> {
+  return sentAttachments(frame)
+    .filter(
+      (attachment) =>
+        SENT_VIDEO_EXTENSIONS[videoMediaType(attachment.media_type)] !== undefined &&
+        (attachment.size ?? 0) <= SENT_VIDEO_MAX_BYTES,
+    )
+    .slice(0, MAX_SENT_FILE_VIDEOS)
+    .map((attachment) => ({
+      ...sentFile(attachment),
+      mediaType: videoMediaType(attachment.media_type),
+    }));
+}
+
+/**
+ * Puts the sent images into the tool result, where the Read tool's images already show, and
+ * records which path each image is and where each video was stored, since a send can mix kinds.
+ */
+export function withSentFiles(
   frame: SDKMessage,
-  images: ReadonlyArray<SentFileImage & { readonly base64: string }>,
+  images: ReadonlyArray<SentFile & { readonly base64: string }>,
+  videos: ReadonlyArray<SentFile & { readonly attachmentId: string }> = [],
 ): SDKMessage {
-  if (frame.type !== "user" || images.length === 0) return frame;
+  if (frame.type !== "user" || (images.length === 0 && videos.length === 0)) return frame;
   const content = frame.message.content;
-  if (typeof content === "string") return frame;
+  if (typeof content === "string" || typeof frame.tool_use_result !== "object") return frame;
   const blocks = images.map((image) => ({
     type: "image" as const,
     source: { type: "base64" as const, media_type: image.mediaType, data: image.base64 },
   }));
+  const sentFiles: SentFilesReference = {
+    imagePaths: images.map((image) => image.path),
+    videos: videos.map((video) => ({
+      path: video.path,
+      attachmentId: video.attachmentId,
+      mimeType: video.mediaType,
+    })),
+  };
   return {
     ...frame,
+    tool_use_result: { ...frame.tool_use_result, [SENT_FILES_OUTPUT_KEY]: sentFiles },
     message: {
       ...frame.message,
-      content: content.map((block) =>
-        block.type !== "tool_result"
-          ? block
-          : {
-              ...block,
-              content: [
-                ...(typeof block.content === "string"
-                  ? [{ type: "text" as const, text: block.content }]
-                  : (block.content ?? [])),
-                ...blocks,
-              ],
-            },
-      ),
+      content:
+        blocks.length === 0
+          ? content
+          : content.map((block) =>
+              block.type !== "tool_result"
+                ? block
+                : {
+                    ...block,
+                    content: [
+                      ...(typeof block.content === "string"
+                        ? [{ type: "text" as const, text: block.content }]
+                        : (block.content ?? [])),
+                      ...blocks,
+                    ],
+                  },
+            ),
     },
   } as SDKMessage;
 }
 
-// One failed download drops every preview (the tool result still names the files): the
-// timeline pairs each image with its path by position.
+export interface SentVideoStore {
+  readonly attachmentsDir: string;
+  readonly threadId: string;
+}
+
+// Keyed by the cloud file, so a later sync of the same call reuses the stored copy.
+const storeSentVideo = <E, R>(
+  fileBytes: (account: ClaudeAccountRef, fileUuid: string) => Effect.Effect<ArrayBuffer, E, R>,
+  account: ClaudeAccountRef,
+  store: SentVideoStore,
+  video: SentFile,
+) =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const extension = SENT_VIDEO_EXTENSIONS[video.mediaType];
+    const baseId = createDeterministicAttachmentId(
+      store.threadId,
+      `claude-cloud-file:${video.fileUuid}`,
+    );
+    const attachmentId = baseId === null ? null : `${baseId}-${extension}`;
+    const filePath =
+      attachmentId === null
+        ? null
+        : resolveAttachmentRelativePath({
+            attachmentsDir: store.attachmentsDir,
+            relativePath: `${attachmentId}.${extension}`,
+          });
+    if (attachmentId === null || filePath === null) {
+      return yield* Effect.fail("Cannot store a sent video for this thread" as const);
+    }
+    if (!(yield* fileSystem.exists(filePath))) {
+      const bytes = yield* fileBytes(account, video.fileUuid).pipe(
+        Effect.filterOrFail((bytes) => bytes.byteLength <= SENT_VIDEO_MAX_BYTES),
+      );
+      const partialPath = `${filePath}.${process.pid}-${Date.now()}.tmp`;
+      yield* fileSystem.makeDirectory(store.attachmentsDir, { recursive: true });
+      yield* fileSystem.writeFile(partialPath, new Uint8Array(bytes));
+      yield* fileSystem.rename(partialPath, filePath);
+    }
+    return { ...video, attachmentId };
+  });
+
+const warnSkipped = (fileUuid: string) => (cause: unknown) =>
+  Effect.logWarning("Could not download a Claude cloud sent file", { fileUuid, cause }).pipe(
+    Effect.as<Array<never>>([]),
+  );
+
+// A file that fails to download is left out; the others still show.
 export const downloadSentFiles = <E, R>(
   fileBytes: (account: ClaudeAccountRef, fileUuid: string) => Effect.Effect<ArrayBuffer, E, R>,
   account: ClaudeAccountRef,
   frame: SDKMessage,
+  videoStore: SentVideoStore,
 ) =>
-  Effect.forEach(
-    sentFileImages(frame),
-    (image) =>
-      fileBytes(account, image.fileUuid).pipe(
-        Effect.filterOrFail((bytes) => bytes.byteLength <= PROVIDER_SEND_TURN_MAX_IMAGE_BYTES),
-        Effect.map((bytes) => ({ ...image, base64: Buffer.from(bytes).toString("base64") })),
+  Effect.all(
+    [
+      Effect.forEach(
+        sentFileImages(frame),
+        (image) =>
+          fileBytes(account, image.fileUuid).pipe(
+            Effect.filterOrFail((bytes) => bytes.byteLength <= PROVIDER_SEND_TURN_MAX_IMAGE_BYTES),
+            Effect.map((bytes) => [{ ...image, base64: Buffer.from(bytes).toString("base64") }]),
+            Effect.catch(warnSkipped(image.fileUuid)),
+          ),
+        { concurrency: 4 },
       ),
-    { concurrency: 4 },
-  ).pipe(
-    Effect.map((images) => withSentFileImages(frame, images)),
-    Effect.catch((cause) =>
-      Effect.logWarning("Could not download a Claude cloud sent file", { cause }).pipe(
-        Effect.as(frame),
+      Effect.forEach(
+        sentFileVideos(frame),
+        (video) =>
+          storeSentVideo(fileBytes, account, videoStore, video).pipe(
+            Effect.map((stored) => [stored]),
+            Effect.catch(warnSkipped(video.fileUuid)),
+          ),
+        { concurrency: 2 },
       ),
-    ),
-  );
+    ],
+    { concurrency: 2 },
+  ).pipe(Effect.map(([images, videos]) => withSentFiles(frame, images.flat(), videos.flat())));
 
 /**
  * Runs Claude cloud threads through the regular Claude adapter: the cloud session stands in
@@ -256,8 +364,11 @@ export const makeClaudeCloudQueryRunner = Effect.fn("makeClaudeCloudQueryRunner"
     return events.reverse();
   });
 
-  const withDownloadedSentFiles = (frame: SDKMessage) =>
-    downloadSentFiles(http.fileBytes, account, frame);
+  const { attachmentsDir } = yield* ServerConfig.ServerConfig;
+  const withDownloadedSentFiles = (threadId: string, frame: SDKMessage) =>
+    downloadSentFiles(http.fileBytes, account, frame, { attachmentsDir, threadId }).pipe(
+      Effect.provideService(FileSystem.FileSystem, fileSystem),
+    );
 
   const postEvent = (sessionId: string, payload: unknown, operation: string) =>
     http.post(
@@ -324,7 +435,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("makeClaudeCloudQueryRunner"
           if (isCanUseToolRequest(event.payload)) {
             yield* Effect.forkDetach(answerPermission(event.payload));
           } else if (isClaudeSdkFrame(event.payload)) {
-            const frame = yield* withDownloadedSentFiles(event.payload);
+            const frame = yield* withDownloadedSentFiles(input.threadId, event.payload);
             yield* Queue.offer(messages, withNativeSessionId(frame, nativeSessionId));
           }
         }

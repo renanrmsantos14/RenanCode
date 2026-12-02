@@ -27,7 +27,12 @@ import {
   collectToolFilePaths,
   formatSearchToolLabel,
 } from "@t3tools/shared/toolActivity";
-import { toolOutputIndicatesFailure } from "@t3tools/shared/toolOutput";
+import {
+  SEND_USER_FILE_TOOL_NAME,
+  sentFilesFromToolItem,
+  toolOutputIndicatesFailure,
+  type SentFileVideo,
+} from "@t3tools/shared/toolOutput";
 
 import {
   summarizeT3ToolCalls,
@@ -533,20 +538,50 @@ function workEntrySentImages(entry: WorkLogPresentationEntry): ViewedImageRef[] 
   const item = entry.structuredPayload;
   if (
     item?.type !== "dynamic_tool" ||
-    item.toolName !== "SendUserFile" ||
+    item.toolName !== SEND_USER_FILE_TOOL_NAME ||
     item.outputHasImage !== true
   ) {
     return [];
   }
+  const sentFiles = sentFilesFromToolItem(item);
+  if (sentFiles !== undefined) {
+    return sentFiles.imagePaths.map((path, index) => ({ path, itemId: item.id, index }));
+  }
   const files = (item.input as { readonly files?: unknown } | null)?.files;
-  // The server adds previews only when every sent file is an image, in the order sent.
+  // Older items carry no image paths; their server added images only when every file was one.
   if (!Array.isArray(files) || !files.every((file) => typeof file === "string")) return [];
   return files.map((path, index) => ({ path, itemId: item.id, index }));
 }
 
-/** Images sent to the user are part of the answer, so a settled turn's fold keeps them out. */
+/** Videos a Claude cloud agent sent with SendUserFile, stored by the server as attachments. */
+export function workEntrySentVideos(entry: WorkLogPresentationEntry): ReadonlyArray<SentFileVideo> {
+  const item = entry.structuredPayload;
+  if (
+    item?.type !== "dynamic_tool" ||
+    entry.toolLifecycleStatus === "failed" ||
+    entry.toolLifecycleStatus === "inProgress"
+  ) {
+    return [];
+  }
+  return sentFilesFromToolItem(item)?.videos ?? [];
+}
+
+/** Distinct videos sent across a tool group, in sending order. */
+export function workEntriesSentVideos(
+  entries: ReadonlyArray<WorkLogPresentationEntry>,
+): SentFileVideo[] {
+  const videos = new Map<string, SentFileVideo>();
+  for (const entry of entries) {
+    for (const video of workEntrySentVideos(entry)) {
+      if (!videos.has(video.attachmentId)) videos.set(video.attachmentId, video);
+    }
+  }
+  return [...videos.values()];
+}
+
+/** Files sent to the user are part of the answer, so a settled turn's fold keeps them out. */
 export function workEntrySendsImages(entry: WorkLogPresentationEntry): boolean {
-  return workEntrySentImages(entry).length > 0;
+  return workEntrySentImages(entry).length > 0 || workEntrySentVideos(entry).length > 0;
 }
 
 /** The entry's viewed image, with the item id when its output holds the bytes. */

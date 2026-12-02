@@ -1,16 +1,21 @@
 import { describe, expect, it } from "@effect/vitest";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { ThreadId } from "@t3tools/contracts";
+import { SENT_FILES_OUTPUT_KEY, type SentFilesReference } from "@t3tools/shared/toolOutput";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 
 import type { ClaudeAgentSdkQueryRunnerShape } from "../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
 import {
+  downloadSentFiles,
   forCloudVm,
   isCanUseToolRequest,
   isClaudeSdkFrame,
   routeClaudeQueryRunner,
   sentFileImages,
+  sentFileVideos,
   withNativeSessionId,
-  withSentFileImages,
+  withSentFiles,
 } from "./ClaudeCloudQueryRunner.ts";
 
 describe("Claude cloud query runner", () => {
@@ -89,52 +94,95 @@ describe("Claude cloud query runner", () => {
     ]);
   });
 
-  it("adds the images a SendUserFile call sent to its tool result", () => {
-    const frame = {
+  const sendUserFileFrame = (attachments: ReadonlyArray<object>) =>
+    ({
       type: "user",
       parent_tool_use_id: null,
       session_id: "s",
       message: {
         role: "user",
-        content: [{ type: "tool_result", tool_use_id: "t1", content: "Sent 2 files" }],
+        content: [{ type: "tool_result", tool_use_id: "t1", content: "Sent 4 files" }],
       },
-      tool_use_result: {
-        attachments: [{ file_uuid: "f1", isImage: true, media_type: "image/png", size: 10 }],
-      },
-    } as unknown as Parameters<typeof sentFileImages>[0];
-    const withAlso = (attachment: object) =>
-      ({
-        ...frame,
-        tool_use_result: {
-          attachments: [
-            { file_uuid: "f1", isImage: true, media_type: "image/png", size: 10 },
-            attachment,
-          ],
-        },
-      }) as typeof frame;
+      tool_use_result: { attachments },
+    }) as unknown as Parameters<typeof sentFileImages>[0];
+  const mixedSend = sendUserFileFrame([
+    { file_uuid: "v1", path: "demo.webm", isImage: false, media_type: "video/webm", size: 656_000 },
+    { file_uuid: "i1", path: "a.png", isImage: true, media_type: "image/png", size: 10 },
+    { file_uuid: "i2", path: "b.png", isImage: true, media_type: "image/png", size: 10 },
+    { file_uuid: "i3", path: "c.png", isImage: true, media_type: "image/png", size: 10 },
+  ]);
+
+  it("keeps the images of a SendUserFile call that also sent a video", () => {
+    expect(sentFileImages(mixedSend)).toEqual([
+      { fileUuid: "i1", mediaType: "image/png", path: "a.png" },
+      { fileUuid: "i2", mediaType: "image/png", path: "b.png" },
+      { fileUuid: "i3", mediaType: "image/png", path: "c.png" },
+    ]);
+    expect(sentFileVideos(mixedSend)).toEqual([
+      { fileUuid: "v1", mediaType: "video/webm", path: "demo.webm" },
+    ]);
     expect(
-      sentFileImages(withAlso({ file_uuid: "f2", media_type: "image/png", size: 50_000_000 })),
-    ).toEqual([]);
-    expect(
-      sentFileImages(withAlso({ file_uuid: "f3", isImage: false, media_type: "text/plain" })),
-    ).toEqual([]);
-    const images = sentFileImages(frame);
-    expect(images).toEqual([{ fileUuid: "f1", mediaType: "image/png" }]);
-    const withImages = withSentFileImages(
-      frame,
-      images.map((image) => ({ ...image, base64: "iVBOR" })),
+      sentFileImages(
+        sendUserFileFrame([
+          { file_uuid: "big", isImage: true, media_type: "image/png", size: 50_000_000 },
+          { file_uuid: "i1", isImage: true, media_type: "image/png", size: 10 },
+        ]),
+      ).map((image) => image.fileUuid),
+    ).toEqual(["i1"]);
+  });
+
+  it("adds sent images to the tool result and records image paths and stored videos", () => {
+    const withFiles = withSentFiles(
+      mixedSend,
+      [{ fileUuid: "i2", mediaType: "image/png", path: "b.png", base64: "iVBOR" }],
+      [{ fileUuid: "v1", mediaType: "video/webm", path: "demo.webm", attachmentId: "t-1-webm" }],
     );
-    expect(withImages.type === "user" && withImages.message.content).toEqual([
+    expect(withFiles.type === "user" && withFiles.message.content).toEqual([
       {
         type: "tool_result",
         tool_use_id: "t1",
         content: [
-          { type: "text", text: "Sent 2 files" },
+          { type: "text", text: "Sent 4 files" },
           { type: "image", source: { type: "base64", media_type: "image/png", data: "iVBOR" } },
         ],
       },
     ]);
+    expect(withFiles.type === "user" && withFiles.tool_use_result).toMatchObject({
+      [SENT_FILES_OUTPUT_KEY]: {
+        imagePaths: ["b.png"],
+        videos: [{ path: "demo.webm", attachmentId: "t-1-webm", mimeType: "video/webm" }],
+      },
+    });
   });
+
+  it.effect("stores the sent video and skips only the image that fails to download", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const attachmentsDir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-sent-" });
+      const fileBytes = (
+        _account: unknown,
+        fileUuid: string,
+      ): Effect.Effect<ArrayBuffer, string> =>
+        fileUuid === "i2"
+          ? Effect.fail("unavailable")
+          : Effect.succeed(new TextEncoder().encode(fileUuid).buffer as ArrayBuffer);
+      const frame = yield* downloadSentFiles(fileBytes, {} as never, mixedSend, {
+        attachmentsDir,
+        threadId: "claude-cloud:cse_1",
+      });
+      const sent = frame.type === "user" ? frame.tool_use_result : undefined;
+      const { imagePaths, videos } = (sent as Record<string, SentFilesReference>)[
+        SENT_FILES_OUTPUT_KEY
+      ]!;
+      expect(imagePaths).toEqual(["a.png", "c.png"]);
+      expect(videos).toHaveLength(1);
+      expect(videos[0]).toMatchObject({ path: "demo.webm", mimeType: "video/webm" });
+      expect(videos[0]!.attachmentId).toMatch(/-webm$/);
+      expect(
+        yield* fileSystem.readFileString(`${attachmentsDir}/${videos[0]!.attachmentId}.webm`),
+      ).toBe("v1");
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
 
   it.effect("opens cloud threads on the cloud runner and others locally", () =>
     Effect.gen(function* () {

@@ -25,6 +25,24 @@ export const SEND_TO_USER_TOOL_NAME = "send_to_user";
 // 4,000 UTF-16 units stay inside MAX_PARSED_BYTES even as 3-byte characters.
 export const SEND_TO_USER_MAX_LENGTH = 4_000;
 
+/** A Claude cloud SendUserFile as the server kept it: each output image's path and stored videos. */
+export const SENT_FILES_OUTPUT_KEY = "t3SentFiles";
+export const SEND_USER_FILE_TOOL_NAME = "SendUserFile";
+export const MAX_SENT_FILE_VIDEOS = 4;
+const MAX_SENT_FILE_PATH_LENGTH = 512;
+
+export interface SentFileVideo {
+  readonly path: string;
+  readonly attachmentId: string;
+  readonly mimeType: string;
+}
+
+export interface SentFilesReference {
+  /** Path of each output image, in output order (the tool-output-image index). */
+  readonly imagePaths: ReadonlyArray<string>;
+  readonly videos: ReadonlyArray<SentFileVideo>;
+}
+
 const MAX_PARSED_BYTES = 16_384;
 const MAX_METADATA_BYTES = 8_192;
 const MAX_ID_LENGTH = 256;
@@ -67,6 +85,7 @@ interface CompactToolOutput {
   guides?: Array<{ outcome: "started" | "running" | "failed" }>;
   checks?: Array<{ rerun: boolean }>;
   sentMessage?: string;
+  [SENT_FILES_OUTPUT_KEY]?: SentFilesReference;
 }
 
 function readResult(value: unknown, budget: ResultReadBudget, depth = 0): ResultEnvelope {
@@ -137,6 +156,46 @@ function boundedId(value: unknown): string | undefined {
   return Array.from(value).join("");
 }
 
+function sentFilePath(value: unknown): string | undefined {
+  return typeof value === "string" &&
+    value.trim() !== "" &&
+    value.length <= MAX_SENT_FILE_PATH_LENGTH &&
+    !/[\r\n]/.test(value)
+    ? value
+    : undefined;
+}
+
+function readSentFiles(value: unknown): SentFilesReference | undefined {
+  if (!Predicate.isObject(value)) return undefined;
+  const { imagePaths, videos } = value;
+  if (
+    !Array.isArray(imagePaths) ||
+    imagePaths.length > MAX_TOOL_OUTPUT_IMAGES ||
+    !Array.isArray(videos) ||
+    videos.length > MAX_SENT_FILE_VIDEOS
+  ) {
+    return undefined;
+  }
+  const paths = imagePaths.map(sentFilePath);
+  const sentVideos = videos.map((video) => {
+    if (!Predicate.isObject(video)) return undefined;
+    const path = sentFilePath(video.path);
+    const attachmentId = boundedId(video.attachmentId);
+    const mimeType = video.mimeType;
+    return path !== undefined &&
+      attachmentId !== undefined &&
+      typeof mimeType === "string" &&
+      mimeType.length <= 100 &&
+      /^video\/[\w.+-]+$/.test(mimeType)
+      ? { path, attachmentId, mimeType }
+      : undefined;
+  });
+  return paths.every((path): path is string => path !== undefined) &&
+    sentVideos.every((video): video is SentFileVideo => video !== undefined)
+    ? { imagePaths: paths, videos: sentVideos }
+    : undefined;
+}
+
 // All or nothing: a partial list would make the summary report wrong counts.
 function readEntries<T>(
   value: unknown,
@@ -196,6 +255,10 @@ export function compactDynamicToolOutput(
       data.sentMessage.length <= SEND_TO_USER_MAX_LENGTH
     ) {
       output.sentMessage = data.sentMessage;
+    }
+    if (toolName === SEND_USER_FILE_TOOL_NAME) {
+      const sentFiles = readSentFiles(data[SENT_FILES_OUTPUT_KEY]);
+      if (sentFiles !== undefined) output[SENT_FILES_OUTPUT_KEY] = sentFiles;
     }
     const htmlRender = readHtmlRenderReference(data.htmlRender);
     if (htmlRender !== undefined) output.htmlRender = htmlRender;
@@ -259,6 +322,7 @@ export function compactDynamicToolOutput(
     output[MCP_APP_OUTPUT_KEY] = rest;
   }
   if (oversized()) delete output[MCP_APP_OUTPUT_KEY];
+  if (oversized()) delete output[SENT_FILES_OUTPUT_KEY];
   if (readsThread && output.thread && oversized()) {
     output.thread = { threadId: output.thread.threadId };
   }
@@ -337,6 +401,16 @@ export function previewRecordingIdFromToolItem(item: {
   };
   const result = readResult(item.output, budget);
   return result.failed || budget.exceeded ? undefined : boundedId(result.data?.id);
+}
+
+/** Accepts the wire's compact output as well as the stored one. */
+export function sentFilesFromToolItem(item: {
+  readonly toolName: string | null | undefined;
+  readonly output?: unknown;
+}): SentFilesReference | undefined {
+  return item.toolName === SEND_USER_FILE_TOOL_NAME
+    ? compactDynamicToolOutput(item.output, item.toolName)?.[SENT_FILES_OUTPUT_KEY]
+    : undefined;
 }
 
 /**

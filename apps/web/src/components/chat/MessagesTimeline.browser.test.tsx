@@ -2858,6 +2858,7 @@ describe("MessagesTimeline attachments", () => {
               path,
               pending: false,
             })),
+            videos: [],
           }}
         />
       </TimelineRowCtx>,
@@ -2896,6 +2897,7 @@ describe("MessagesTimeline attachments", () => {
               path,
               pending: false,
             })),
+            videos: [],
           }}
         />
       </TimelineRowCtx>,
@@ -2939,6 +2941,7 @@ describe("MessagesTimeline attachments", () => {
             id: "viewed",
             createdAt: CREATED_AT,
             images: [{ path: "/repo/later.png", pending }],
+            videos: [],
           }}
         />
       </TimelineRowCtx>

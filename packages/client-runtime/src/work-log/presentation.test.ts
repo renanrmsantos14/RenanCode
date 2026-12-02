@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { ThreadId, TurnItemId, type OrchestrationV2TurnItem } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
-import { compactT3McpToolOutput } from "@t3tools/shared/toolOutput";
+import { compactT3McpToolOutput, SENT_FILES_OUTPUT_KEY } from "@t3tools/shared/toolOutput";
 
 import {
   resolveViewedImageAsset,
@@ -13,6 +13,7 @@ import {
   type WorkLogPresentationEntry,
   workEntryIndicatesToolFailure,
   workEntryDisplayIndicatesToolFailure,
+  workEntriesSentVideos,
   workEntriesViewedImagePaths,
   workEntriesViewedImages,
   workEntryViewedImagePath,
@@ -291,6 +292,50 @@ describe("workEntriesViewedImages", () => {
       { path: "/tmp/prints/a.png", itemId: "send", index: 0, pending: false },
       { path: "/tmp/prints/b.jpg", itemId: "send", index: 1, pending: false },
     ]);
+  });
+
+  it("pairs a mixed send's images by the paths the server stored, and lists its video", () => {
+    const video = {
+      path: "/tmp/prints/demo.webm",
+      attachmentId: "claude-cloud-cse_1-3f2b8c1d-0000-4000-8000-000000000000-webm",
+      mimeType: "video/webm",
+    };
+    const entry: WorkLogPresentationEntry = {
+      id: "w1",
+      createdAt: "2026-01-01T00:00:00.000Z",
+      label: "SendUserFile",
+      tone: "tool",
+      itemType: "dynamic_tool",
+      toolLifecycleStatus: "completed",
+      structuredPayload: {
+        ...commandItem(),
+        id: TurnItemId.make("send"),
+        type: "dynamic_tool",
+        toolName: "SendUserFile",
+        input: {
+          files: [
+            "/tmp/prints/demo.webm",
+            "/tmp/prints/a.png",
+            "/tmp/prints/b.png",
+            "/tmp/prints/c.png",
+          ],
+        },
+        output: {
+          [SENT_FILES_OUTPUT_KEY]: {
+            imagePaths: ["/tmp/prints/a.png", "/tmp/prints/b.png", "/tmp/prints/c.png"],
+            videos: [video],
+          },
+        },
+        outputHasImage: true,
+      } as OrchestrationV2TurnItem,
+    };
+    expect(workEntriesViewedImages([entry])).toEqual([
+      { path: "/tmp/prints/a.png", itemId: "send", index: 0, pending: false },
+      { path: "/tmp/prints/b.png", itemId: "send", index: 1, pending: false },
+      { path: "/tmp/prints/c.png", itemId: "send", index: 2, pending: false },
+    ]);
+    expect(workEntriesSentVideos([entry, entry])).toEqual([video]);
+    expect(workEntriesSentVideos([{ ...entry, toolLifecycleStatus: "failed" }])).toEqual([]);
   });
 });
 
