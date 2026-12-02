@@ -138,7 +138,7 @@ describe("MockupViewer", () => {
     expect(document.querySelectorAll("iframe")).toHaveLength(1);
   });
 
-  it("ignores arrows typed in the composer and fills it on choose without sending", async () => {
+  it("ignores arrows typed in the composer, fills it on choose without sending, then closes", async () => {
     const onChoose = vi.fn();
     await using screen = await render(<Harness onChoose={onChoose} />);
     await userEvent.click(screen.getByRole("button", { name: "open" }));
@@ -153,6 +153,7 @@ describe("MockupViewer", () => {
     await expect
       .element(screen.getByRole("textbox", { name: "composer" }))
       .toHaveValue("I chose B (Airy): ");
+    await expect.element(screen.getByText("B · Airy")).not.toBeInTheDocument();
   });
 
   it("takes focus from the control that opened it so the arrows work", async () => {
