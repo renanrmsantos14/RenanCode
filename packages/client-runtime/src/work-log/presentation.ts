@@ -554,7 +554,7 @@ function workEntrySentImages(entry: WorkLogPresentationEntry): ViewedImageRef[] 
 }
 
 /** Videos a Claude cloud agent sent with SendUserFile, stored by the server as attachments. */
-export function workEntrySentVideos(entry: WorkLogPresentationEntry): ReadonlyArray<SentFileVideo> {
+function workEntrySentVideos(entry: WorkLogPresentationEntry): ReadonlyArray<SentFileVideo> {
   const item = entry.structuredPayload;
   if (
     item?.type !== "dynamic_tool" ||
