@@ -161,7 +161,7 @@ const deliver = (
 describe("gh-pr webhook route", () => {
   it.live("rereads the pull request a signed pull_request event names (A1)", () =>
     Effect.gen(function* () {
-      const refreshes: Refreshes = yield* Queue.unbounded();
+      const refreshes = yield* Queue.unbounded<PullRequestWatchReactor.PullRequestWatchRefresh>();
       const { handler, dispose } = makeHandler(refreshes);
       const response = yield* deliver(handler, {
         event: "pull_request",
@@ -177,7 +177,7 @@ describe("gh-pr webhook route", () => {
 
   it.live("rereads by head commit for a check_suite event (A2)", () =>
     Effect.gen(function* () {
-      const refreshes: Refreshes = yield* Queue.unbounded();
+      const refreshes = yield* Queue.unbounded<PullRequestWatchReactor.PullRequestWatchRefresh>();
       const { handler, dispose } = makeHandler(refreshes);
       const response = yield* deliver(handler, {
         event: "check_suite",
@@ -192,7 +192,7 @@ describe("gh-pr webhook route", () => {
 
   it.live("refuses a missing, wrong or malformed signature and a wrong token (A3)", () =>
     Effect.gen(function* () {
-      const refreshes: Refreshes = yield* Queue.unbounded();
+      const refreshes = yield* Queue.unbounded<PullRequestWatchReactor.PullRequestWatchRefresh>();
       const { handler, dispose } = makeHandler(refreshes);
       const payload = { repository, pull_request: { number: 7 } };
       const status = (input: Omit<Parameters<typeof deliver>[1], "event" | "payload">) =>
@@ -211,7 +211,7 @@ describe("gh-pr webhook route", () => {
 
   it.live("answers ping, ignores other events, and accepts any repository's events (A4)", () =>
     Effect.gen(function* () {
-      const refreshes: Refreshes = yield* Queue.unbounded();
+      const refreshes = yield* Queue.unbounded<PullRequestWatchReactor.PullRequestWatchRefresh>();
       const { handler, dispose } = makeHandler(refreshes);
       const ping = yield* deliver(handler, { event: "ping", payload: { zen: "ok" } });
       const push = yield* deliver(handler, { event: "push", payload: { repository } });
