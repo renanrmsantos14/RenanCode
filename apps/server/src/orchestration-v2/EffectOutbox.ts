@@ -402,6 +402,13 @@ export const layer: Layer.Layer<EffectOutboxV2, never, SqlClient.SqlClient> = La
                 AND active.effect_type NOT IN ('thread-title.generate', 'next-action-suggestion.generate')
               )
             )
+            -- A conversation-only rewind touches no files, and a capture that commits after it
+            -- finds its run rolled back and discards itself.
+            AND NOT (
+              candidate.effect_type = 'provider-thread.rollback'
+              AND COALESCE(json_extract(candidate.payload_json, '$.restoreFiles'), 1) = 0
+              AND active.effect_type = 'checkpoint.capture'
+            )
         )
         AND ${
           maxRunningTitleGenerations === undefined
