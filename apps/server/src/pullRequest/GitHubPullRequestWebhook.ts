@@ -139,10 +139,7 @@ const make = Effect.gen(function* () {
   const secret = hookSigningSecret(secrets);
 
   const withCrypto = <A>(effect: Effect.Effect<A, never, Digest.Digest | Mac.Mac>) =>
-    effect.pipe(
-      Effect.provideService(Digest.Digest, digest),
-      Effect.provideService(Mac.Mac, mac),
-    );
+    effect.pipe(Effect.provideService(Digest.Digest, digest), Effect.provideService(Mac.Mac, mac));
 
   const deliver: GitHubPullRequestWebhook["Service"]["deliver"] = Effect.fn(
     "GitHubPullRequestWebhook.deliver",

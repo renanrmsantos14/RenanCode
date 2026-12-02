@@ -80,9 +80,7 @@ export const make = Effect.gen(function* () {
       yield* run(
         path,
         hooks.flatMap((hook): ReadonlyArray<OwnHook> =>
-          hook.config.url?.endsWith(input.urlSuffix) === true
-            ? [{ id: hook.id }]
-            : [],
+          hook.config.url?.endsWith(input.urlSuffix) === true ? [{ id: hook.id }] : [],
         ),
       );
       return true;

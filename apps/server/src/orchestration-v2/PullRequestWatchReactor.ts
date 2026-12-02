@@ -1085,13 +1085,11 @@ export const make = Effect.gen(function* () {
         if (repositories.has(key)) continue;
         yield* sync(
           key,
-          webhooks
-            .remove(host, repository)
-            .pipe(
-              Effect.map((removed) => {
-                if (removed) hooked.delete(key);
-              }),
-            ),
+          webhooks.remove(host, repository).pipe(
+            Effect.map((removed) => {
+              if (removed) hooked.delete(key);
+            }),
+          ),
         );
       }
     });
