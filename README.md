@@ -1,6 +1,8 @@
-<h1 align="center">RenanCode</h1>
+<p align="center">
+  <img src="./.github/readme/renancode-banner.svg" width="100%" alt="RenanCode: todos os seus agentes de código numa interface só" />
+</p>
 
-<p align="center"><strong>Todos os seus agentes de código numa interface só. Na mesa, no navegador e no bolso.</strong></p>
+<p align="center"><strong>Na mesa, no navegador e no bolso.</strong></p>
 
 <p align="center">
   <a href="https://github.com/renanrmsantos14/RenanCode/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/renanrmsantos14/RenanCode?label=desktop&style=flat-square" /></a>
@@ -177,3 +179,7 @@ O fork acompanha o T3 Code de perto. As atualizações entram por PRs `chore: sy
 O RenanCode é um fork não oficial baseado no código-fonte do [T3 Code](https://github.com/pingdotgg/t3code), criado pela T3 Tools, Inc. Obrigado ao time do T3 Code por abrir o código.
 
 O código está sob a [licença MIT](./LICENSE). A licença cobre **apenas o código-fonte**. Os nomes T3 Code, T3 Connect e T3 Tools, além de logos, ícones e identidade visual, pertencem à T3 Tools, Inc. e não fazem parte deste projeto. Veja o [TRADEMARK.md](./TRADEMARK.md).
+
+<p align="center">
+  <img src="./.github/readme/renancode-logo.svg" width="48" height="48" alt="Logo do RenanCode" />
+</p>
