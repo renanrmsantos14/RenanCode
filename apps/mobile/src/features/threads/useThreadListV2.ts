@@ -86,10 +86,15 @@ export function useThreadListV2(input: {
   readonly snoozedShelfExpanded: boolean;
   readonly settledShelfExpanded: boolean;
   readonly selectedThreadKey: string | null;
+  /** Set when the list folds active threads into project folders. */
+  readonly projectFolders: LayoutInput["projectFolders"];
+  readonly collapsedProjectFolderKeys: ReadonlySet<string>;
 }) {
   // Rows hold resolved text, so two builds of an unchanged row compare equal; a language switch rebuilds them.
   const messages = useMessages();
   const { threads, workingShelfEnabled } = input;
+  // Folders split the active section, so a move would jump across folders.
+  const activeMovable = !workingShelfEnabled && input.projectFolders == null;
   const layoutTime = useMemo(
     () => threadListV2LayoutTime({ threads, now: input.now, searchQuery: input.searchQuery }),
     [threads, input.now, input.searchQuery],
@@ -124,7 +129,7 @@ export function useThreadListV2(input: {
       });
     return new Map([
       ...sectionAvailability("pinned"),
-      ...(workingShelfEnabled ? [] : sectionAvailability("active")),
+      ...(activeMovable ? sectionAvailability("active") : []),
     ]);
   }, [
     threads,
@@ -135,7 +140,7 @@ export function useThreadListV2(input: {
     input.settlementEnvironmentIds,
     input.snoozeEnvironmentIds,
     input.queuedThreadKeys,
-    workingShelfEnabled,
+    activeMovable,
   ]);
   // Older settled threads load in pages; the shelf lists them only as far as they are loaded.
   const scopes = useMemo(
@@ -176,6 +181,8 @@ export function useThreadListV2(input: {
         settledShelfExpanded: input.settledShelfExpanded,
         selectedThreadKey: input.selectedThreadKey,
         isListedSettled: isListed,
+        projectFolders: input.projectFolders,
+        collapsedProjectFolderKeys: input.collapsedProjectFolderKeys,
         unloadedSettledCount: unloadedCount(
           threads.filter(
             (thread) =>
@@ -210,6 +217,8 @@ export function useThreadListV2(input: {
       isListed,
       unloadedCount,
       scopes,
+      input.projectFolders,
+      input.collapsedProjectFolderKeys,
     ],
   );
   useOlderSettledShelfGrowth(olderSettledShelf, layout.listedSettledThreads);
@@ -246,6 +255,7 @@ export function useThreadListV2(input: {
         settledCount: layout.settledCount,
         settledShelfExpanded: input.settledShelfExpanded,
         settledShelfHeaderIndex: layout.settledShelfHeaderIndex,
+        projectFolderHeaders: layout.projectFolderHeaders,
         snoozeLabelNow: threadListMinute(input.now),
         snoozeEnvironmentIds: input.snoozeEnvironmentIds,
         queuedThreadKeys: input.queuedThreadKeys,
