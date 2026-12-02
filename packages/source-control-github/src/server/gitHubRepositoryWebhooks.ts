@@ -104,16 +104,14 @@ export const make = Effect.gen(function* () {
   });
 
   const deleteHook = (host: string, path: string, id: number) =>
-    Effect.catchTag(
-      api.rest({
+    api
+      .rest({
         host,
         operation: "deleteRepositoryWebhook",
         method: "DELETE",
         path: `${path}/${id}`,
-      }),
-      "GitHubApiNotFoundError",
-      () => Effect.void,
-    );
+      })
+      .pipe(Effect.catchTags({ GitHubApiNotFoundError: () => Effect.void }));
 
   const ensure: SourceControlRepositoryWebhooks["ensure"] = Effect.fn(
     "GitHubRepositoryWebhooks.ensure",

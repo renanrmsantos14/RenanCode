@@ -6247,9 +6247,9 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         worktreePath: null,
       });
       const watched = [
-        ["pingdotgg/t3code", 12],
-        ["pingdotgg/t3code", 13],
-        ["acme/widgets", 5],
+        ["watch-refresh/app", 7012],
+        ["watch-refresh/app", 7013],
+        ["watch-refresh/lib", 7005],
       ] as const;
       for (const [repository, number] of watched) {
         yield* orchestrator.dispatch({
@@ -6299,26 +6299,26 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       assert.deepEqual(
         [...reads],
         [
-          [12, 1],
-          [13, 1],
-          [5, 1],
+          [7012, 1],
+          [7013, 1],
+          [7005, 1],
         ],
       );
 
       status = "after";
-      const base = { host: "GitHub.com", repository: "PingDotGG/T3Code" };
-      assert.equal(yield* reactor.refresh({ ...base, numbers: [13] }), 1);
-      assert.deepEqual([reads.get(12), reads.get(13), reads.get(5)], [1, 2, 1]);
-      assert.equal(yield* reactor.refresh({ ...base, headSha: "head12" }), 1);
-      assert.deepEqual([reads.get(12), reads.get(13), reads.get(5)], [2, 2, 1]);
+      const base = { host: "GitHub.com", repository: "Watch-Refresh/App" };
+      assert.equal(yield* reactor.refresh({ ...base, numbers: [7013] }), 1);
+      assert.deepEqual([reads.get(7012), reads.get(7013), reads.get(7005)], [1, 2, 1]);
+      assert.equal(yield* reactor.refresh({ ...base, headSha: "head7012" }), 1);
+      assert.deepEqual([reads.get(7012), reads.get(7013), reads.get(7005)], [2, 2, 1]);
       // A head no watch knows, as when a push moved it, falls back to the whole repository.
       assert.equal(yield* reactor.refresh({ ...base, headSha: "unknown" }), 2);
       assert.equal(yield* reactor.refresh({ ...base, headSha: "unknown", numbers: [99] }), 0);
       assert.equal(yield* reactor.refresh({ ...base, numbers: [99] }), 0);
-      const elsewhere = { host: "github.com", repository: "other/repo", headSha: "head12" };
+      const elsewhere = { host: "github.com", repository: "other/repo", headSha: "head7012" };
       assert.equal(yield* reactor.refresh(elsewhere), 0);
       assert.equal(yield* reactor.refresh({ ...elsewhere, host: "gitlab.com" }), 0);
-      assert.equal(reads.get(5), 1);
+      assert.equal(reads.get(7005), 1);
     }),
   );
 
