@@ -198,11 +198,9 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
     return result._tag === "Success" ? resolveDefaultWorktreeBaseBranch(result.value.refs) : null;
   };
   /**
-   * Re-picks the machine for a send. A `detached` send carries its own prompt, so it keeps the
-   * draft's current machine instead of dropping when the user has left the draft meanwhile.
-   * Resolves false when the send must stop, else the machine it runs on and why. With
-   * `keepWhenOverloaded`, every machine being overloaded keeps the draft's machine so the cloud
-   * classifier can still take the task.
+   * A `detached` send keeps the draft's machine even if the user left the draft meanwhile.
+   * `keepWhenOverloaded` keeps it when every machine is overloaded, so the cloud can take the task.
+   * Resolves false when the send must stop.
    */
   const refreshBeforeSend = (options?: {
     readonly detached?: boolean;
