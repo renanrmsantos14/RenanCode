@@ -1,4 +1,3 @@
-import { pipe } from "effect/Function";
 import { changeRequestTermKind, type ChangeRequestTermKind } from "./pullRequest/changeRequestTerm";
 import {
   scopeProjectRef,
@@ -32,7 +31,6 @@ import {
   resolveThreadCurrentPullRequestLink,
   resolveThreadPullRequestChains,
   type ThreadPullRequestBadge,
-  visibleThreadPullRequests,
   threadPullRequestLinkDelivery,
 } from "@t3tools/client-runtime/thread-pull-requests";
 import { useRender } from "@base-ui/react/use-render";
@@ -530,7 +528,7 @@ function PullRequestBadge({
       text={presentation.text}
       side={side}
     >
-      {visibleThreadPullRequests(pullRequests).length > 0 ? (
+      {pullRequests.some((link) => link.source !== "stack-dismissed") ? (
         <ThreadPullRequestsMiniList
           environmentId={environmentId}
           projectId={projectId}
@@ -646,11 +644,7 @@ export function ThreadPullRequestsMiniList({
   onOpenPullRequest?: (event: MouseEvent<HTMLAnchorElement>, url: string) => void;
   onShowAll?: (() => void) | undefined;
 }) {
-  const lines = pipe(
-    visibleThreadPullRequests(pullRequests),
-    resolveThreadPullRequestChains,
-    pullRequestListLines,
-  );
+  const lines = pullRequestListLines(resolveThreadPullRequestChains(pullRequests));
   if (lines.length === 0) return null;
   return (
     <>

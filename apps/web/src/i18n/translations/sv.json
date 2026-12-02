@@ -13530,7 +13530,6 @@
   "035cb02ca1ae4952": "Alla arbetsflöden ({count})",
   "8eeb9cb07d7c59e1": "Typ av fråga",
   "e2131cbec8accfe3": "Alla typer",
-  "38705c4188d2be27": "Frågor efter typ",
   "1c635faa2fb45b8b": "Har inte körts än.",
   "e4d1316c85ed7066": "Inga frågor av den här typen väntar på dig.",
   "156ff7b625287a1e": "Dölj överhoppade",
@@ -13754,5 +13753,7 @@
   "15bddf21bd962125": "Cloud did not start; running on {machine}",
   "1972ee06aa0173ab": "Running on {machine}",
   "02055b50b3f08d80": "Send to cloud",
-  "c423bea5219921a3": "Started on {target}"
+  "c423bea5219921a3": "Started on {target}",
+  "e3588d60727537d6": "Det gick inte att flytta det köade meddelandet till stashen",
+  "4cc9772e657ae667": "Meddelandet ligger fortfarande i kön."
 }

@@ -13457,7 +13457,6 @@
   "035cb02ca1ae4952": "워크플로 {count}개 전체",
   "8eeb9cb07d7c59e1": "질문 유형",
   "e2131cbec8accfe3": "모든 유형",
-  "38705c4188d2be27": "종류별 질문",
   "1c635faa2fb45b8b": "아직 실행된 적이 없습니다.",
   "e4d1316c85ed7066": "이 유형의 질문이 없습니다.",
   "156ff7b625287a1e": "건너뛴 항목 숨기기",
@@ -13679,5 +13678,7 @@
   "15bddf21bd962125": "Cloud did not start; running on {machine}",
   "1972ee06aa0173ab": "Running on {machine}",
   "02055b50b3f08d80": "Send to cloud",
-  "c423bea5219921a3": "Started on {target}"
+  "c423bea5219921a3": "Started on {target}",
+  "e3588d60727537d6": "대기 중인 메시지를 스태시로 옮기지 못했습니다",
+  "4cc9772e657ae667": "메시지가 아직 대기열에 있습니다."
 }
