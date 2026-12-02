@@ -1,6 +1,5 @@
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as TestClock from "effect/testing/TestClock";
 
@@ -74,7 +73,7 @@ function fakeRest(input: { readonly hooks?: ReadonlyArray<Hook>; readonly refuse
         fingerprint: "app",
         source: "app" as const,
       }),
-    appCredential: () => Effect.succeed(Option.none()),
+    appCredential: () => Effect.succeedNone,
   });
   return { rest, hooks, calls };
 }
