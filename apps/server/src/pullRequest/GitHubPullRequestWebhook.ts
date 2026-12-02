@@ -129,7 +129,7 @@ export class GitHubPullRequestWebhook extends Context.Service<
   }
 >()("t3/pullRequest/GitHubPullRequestWebhook") {}
 
-export const make = Effect.gen(function* () {
+const make = Effect.gen(function* () {
   const secrets = yield* ServerSecretStore.ServerSecretStore;
   const reactor = yield* PullRequestWatchReactor.PullRequestWatchReactor;
   const digest = yield* Digest.Digest;

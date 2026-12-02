@@ -23,7 +23,7 @@ export class GitHubRepositoryWebhooks extends Context.Service<
   }
 >()("t3/pullRequest/GitHubRepositoryWebhooks") {}
 
-export const make = Effect.gen(function* () {
+const make = Effect.gen(function* () {
   const drivers = yield* SourceControlBuiltInDrivers.SourceControlDrivers;
   const secrets = yield* ServerSecretStore.ServerSecretStore;
   const readOrigin = yield* RelayHookOrigin.RelayHookOrigin;
