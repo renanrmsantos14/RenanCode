@@ -1064,7 +1064,7 @@ export const make = Effect.gen(function* () {
       const repositories = new Map(
         currentGroups.map((group) => {
           const { host, repository } = normalizeThreadPullRequestKey(group.targets[0]!.link);
-          return [`${host} ${repository}`, { host, repository }] as const;
+          return [`${host} ${repository}` as string, { host, repository }] as const;
         }),
       );
       // Hook calls run beside the sweep, one at a time per repository.

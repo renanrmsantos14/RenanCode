@@ -6271,7 +6271,10 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         Layer.mock(PullRequestService.PullRequestService)({
           detail: (input) =>
             Effect.sync(() => {
-              reads.set(input.number, (reads.get(input.number) ?? 0) + 1);
+              // The shared layer keeps other tests' watches, which the sweep reads too.
+              if (watched.some(([, number]) => number === input.number)) {
+                reads.set(input.number, (reads.get(input.number) ?? 0) + 1);
+              }
               return {
                 ...watchedPullRequestDetail({
                   projectId,
