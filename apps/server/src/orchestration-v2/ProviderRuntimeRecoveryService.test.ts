@@ -52,6 +52,14 @@ it.effect("expires orphaned runtime requests before command readiness", () => {
         status: "pending",
         responseCapability: { type: "message" },
       },
+      {
+        // The cloud still holds this ask, so a restart must not expire it.
+        id: RuntimeRequestId.make("claude-cloud:runtime-request:claude-cloud:session_a:req"),
+        nodeId: NodeId.make("claude-cloud:runtime-request:claude-cloud:session_a:req"),
+        kind: "user_input",
+        status: "pending",
+        responseCapability: { type: "claude_cloud" },
+      },
     ],
     providerSessions: [],
     providerThreads: [],

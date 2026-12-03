@@ -157,6 +157,7 @@ export const OrchestrationEffectRequestV2 = Schema.Union([
     reason: Schema.optional(Schema.String),
   }),
   Schema.Struct({ type: Schema.Literal("claude-cloud.archive") }),
+  Schema.Struct({ type: Schema.Literal("claude-cloud.respond"), requestId: RuntimeRequestId }),
 ]);
 export type OrchestrationEffectRequestV2 = typeof OrchestrationEffectRequestV2.Type;
 

@@ -763,6 +763,125 @@ describe("OrchestratorMcpService", () => {
     }),
   );
 
+  it.effect("reports a cloud child's pending ask as waiting without waking the parent", () =>
+    Effect.gen(function* () {
+      const parentThreadId = ThreadId.make("thread:mcp-cloud-parent");
+      const childThreadId = ThreadId.make("claude-cloud:session_mcp-cloud-child");
+      const taskId = NodeId.make("node:mcp-cloud-task");
+      let runStatus: "running" | "completed" = "running";
+      let pending: "claude_cloud" | null = "claude_cloud";
+      const parentProjection = () =>
+        ({
+          thread: { id: parentThreadId },
+          runs: [],
+          contextTransfers: [],
+          subagents: [
+            {
+              id: taskId,
+              threadId: parentThreadId,
+              origin: "app_owned",
+              childThreadId,
+              driver: "claudeAgent",
+              model: "claude-opus-5-5",
+              status: "running",
+              result: null,
+              completionDelivery: { state: "pending" },
+            },
+          ],
+        }) as unknown as OrchestrationV2ThreadProjection;
+      const childRun = () => ({
+        id: RunId.make("run:mcp-cloud-child"),
+        ordinal: 1,
+        status: runStatus,
+        delegatedTaskId: taskId,
+      });
+      const childProjection = () =>
+        ({
+          thread: {
+            id: childThreadId,
+            title: "Cloud child",
+            forkedFrom: { type: "node", nodeId: taskId },
+          },
+          runs: [childRun()],
+          contextTransfers: [],
+          messages: [],
+          subagents: [],
+          providerThreads: [],
+          providerTurns: [],
+          runtimeRequests:
+            pending === null
+              ? []
+              : [
+                  {
+                    kind: "user_input",
+                    status: "pending",
+                    responseCapability: { type: pending },
+                  },
+                ],
+          nodes: [],
+          turnItems: [],
+        }) as unknown as OrchestrationV2ThreadProjection;
+      const layerDependencies = Layer.mergeAll(
+        NodeServices.layer,
+        NodeCrypto.layer,
+        Layer.mock(ThreadManagementService.ThreadManagementService)({
+          getThreadRecords: (threadId) =>
+            Effect.succeed(threadId === parentThreadId ? parentProjection() : childProjection()),
+          getThreadShell: (threadId) => Effect.succeed(liveThreadShell(threadId)),
+          getProjectThreadRecords: () => Effect.succeed(childProjection()),
+          waitForThread: () =>
+            Effect.succeed({
+              threadId: childThreadId,
+              run: childRun() as unknown as OrchestrationV2ThreadProjection["runs"][number],
+              timedOut: runStatus === "running",
+            }),
+          dispatch: () => Effect.succeed({} as never),
+        }),
+        ServerSettings.layerTest(),
+        Layer.mock(ProviderRegistry.ProviderRegistry)({ getProviders: Effect.succeed([]) }),
+        Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({
+          list: () => Effect.succeed([]),
+        }),
+        Layer.mock(ProjectService.ProjectService)({ getById: () => Effect.succeedNone }),
+        Layer.mock(SecretRequests.SecretRequests)({}),
+        Layer.mock(RemoteDelegation.RemoteDelegation)({}),
+        Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
+      );
+      const scope: McpInvocationScope = {
+        environmentId: EnvironmentId.make("environment:mcp-cloud"),
+        requestNamespace: "provider-session:mcp-cloud",
+        thread: {
+          threadId: parentThreadId,
+          providerSessionId: "provider-session:mcp-cloud",
+          providerInstanceId: ProviderInstanceId.make("claudeAgent"),
+        },
+        client: undefined,
+        capabilities: new Set(["orchestration"]),
+        issuedAt: 1,
+      };
+
+      yield* Effect.gen(function* () {
+        const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+        // The cloud session asks outside any T3 run, so the run alone would read as done.
+        runStatus = "completed";
+        const asked = yield* service.waitForThread(scope, { threadId: childThreadId });
+        assert.equal(asked.status, "waiting");
+        assert.notProperty(asked, "next");
+
+        runStatus = "running";
+        const askingMidRun = yield* service.waitForThread(scope, { threadId: childThreadId });
+        assert.equal(askingMidRun.status, "waiting");
+        assert.notProperty(askingMidRun, "next");
+        assert.isTrue((yield* service.taskStatus(scope, taskId)).hasPendingQuestion);
+
+        pending = null;
+        const answered = yield* service.waitForThread(scope, { threadId: childThreadId });
+        assert.equal(answered.status, "running");
+        assert.equal(answered.next, ORCHESTRATOR_MCP_RUNNING_TASK_NEXT);
+      }).pipe(Effect.provide(layerOrchestratorService.pipe(Layer.provide(layerDependencies))));
+    }),
+  );
+
   it.effect("does not dispose delivery when a nonterminal task has no active child run", () =>
     Effect.gen(function* () {
       const parentThreadId = ThreadId.make("thread:mcp-cancel-parent");

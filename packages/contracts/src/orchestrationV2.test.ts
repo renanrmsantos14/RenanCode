@@ -5,6 +5,7 @@ import * as Schema from "effect/Schema";
 import {
   EnvironmentId,
   NodeId,
+  RuntimeRequestId,
   RunAttemptId,
   RunId,
   ScheduledTaskId,
@@ -21,6 +22,7 @@ import {
   OrchestrationV2ProviderThread,
   OrchestrationV2ProviderThreadJson,
   OrchestrationV2RpcSchemas,
+  OrchestrationV2RuntimeRequestJson,
   OrchestrationV2Subagent,
   OrchestrationV2ThreadShellJson,
   OrchestrationV2SubagentJson,
@@ -765,5 +767,52 @@ describe("withMessageSenderNote", () => {
     [{ createdBy: "agent", creationSource: "server" }, "Hi", "Hi"],
   ] as const)("labels %j's message %j for the provider", (message, text, expected) => {
     expect(withMessageSenderNote(message, text)).toBe(expected);
+  });
+});
+
+const decodeRuntimeRequestJson = Schema.decodeUnknownSync(OrchestrationV2RuntimeRequestJson);
+const encodeRuntimeRequestJson = Schema.encodeSync(OrchestrationV2RuntimeRequestJson);
+// What a client from before claude_cloud decodes the response capability with.
+const decodeOlderRuntimeRequest = Schema.decodeUnknownSync(
+  OrchestrationV2RuntimeRequestJson.mapFields((fields) => ({
+    ...fields,
+    responseCapability: Schema.Union([
+      Schema.Struct({ type: Schema.Literal("live") }),
+      Schema.Struct({ type: Schema.Literal("not_resumable"), reason: Schema.String }),
+    ]),
+  })),
+);
+
+describe("Claude cloud runtime requests", () => {
+  const request = (responseCapability: unknown) => ({
+    id: "claude-cloud:runtime-request:t:req-1",
+    nodeId: "claude-cloud:runtime-request:t:req-1",
+    providerTurnId: null,
+    nativeRequestRef: null,
+    kind: "user_input",
+    status: "pending",
+    responseCapability,
+    createdAt: "2026-12-03T10:00:00.000Z",
+    resolvedAt: null,
+  });
+
+  it("travels in a shape clients without claude_cloud still decode", () => {
+    const encoded = encodeRuntimeRequestJson(
+      decodeRuntimeRequestJson(request({ type: "claude_cloud" })),
+    );
+    expect(encoded.responseCapability).toEqual({
+      type: "not_resumable",
+      reason: "Answer it on claude.ai.",
+      claudeCloud: true,
+    });
+    // An older client ignores the marker and sees a card it cannot answer.
+    expect(decodeOlderRuntimeRequest(encoded).responseCapability.type).toBe("not_resumable");
+    const decoded = decodeRuntimeRequestJson(encoded);
+    expect(decoded.id).toBe(RuntimeRequestId.make("claude-cloud:runtime-request:t:req-1"));
+    expect(decoded.responseCapability).toEqual({ type: "claude_cloud" });
+    expect(
+      decodeRuntimeRequestJson(request({ type: "not_resumable", reason: "Restarted." }))
+        .responseCapability,
+    ).toEqual({ type: "not_resumable", reason: "Restarted." });
   });
 });

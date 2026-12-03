@@ -286,8 +286,10 @@ export const make = Effect.gen(function* () {
         }
         runs.push(run);
       }
+      // A cloud session's ask lives in claude.ai, not in this process, so a restart loses nothing.
       const pendingRequests = projection.runtimeRequests.filter(
-        (request) => request.status === "pending",
+        (request) =>
+          request.status === "pending" && request.responseCapability.type !== "claude_cloud",
       );
       const questionItems = new Map(
         (projection.turnItems ?? []).flatMap((item) =>

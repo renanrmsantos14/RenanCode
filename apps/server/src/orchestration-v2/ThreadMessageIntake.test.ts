@@ -205,6 +205,62 @@ it.effect("leaves an async answer's text alone so its files travel as message at
   }).pipe(Effect.provide(layerIntakeTest)),
 );
 
+it.effect("refuses files in an answer to a Claude cloud session and releases them", () =>
+  Effect.gen(function* () {
+    const config = yield* ServerConfig.ServerConfig;
+    const id = ChatAttachmentId.make(createPendingAttachmentId()!);
+    NodeFS.writeFileSync(
+      NodePath.join(config.attachmentsDir, `${id}.png`),
+      new Uint8Array([1, 2, 3]),
+    );
+    const requestId = RuntimeRequestId.make("request-cloud");
+    const captured: OrchestrationV2ServerCommand[] = [];
+    const result = yield* dispatchCommand({
+      type: "runtime-request.respond",
+      commandId: CommandId.make("answer-cloud"),
+      threadId: ThreadId.make("thread-cloud-answer"),
+      requestId,
+      answers: { q: "SQLite" },
+      attachmentsByQuestionId: {
+        q: [{ type: "image", id, name: "screen.png", mimeType: "image/png", sizeBytes: 3 }],
+      },
+    }).pipe(
+      Effect.provide(
+        Layer.mock(ThreadManagementService.ThreadManagementService)({
+          dispatch: layerFailingDispatchHandler(captured),
+          getThreadRecords: () =>
+            Effect.succeed({
+              runtimeRequests: [
+                {
+                  id: requestId,
+                  nodeId: null,
+                  providerTurnId: null,
+                  nativeRequestRef: null,
+                  kind: "user_input",
+                  status: "pending",
+                  responseCapability: { type: "claude_cloud" },
+                  createdAt: NOW,
+                  resolvedAt: null,
+                },
+              ],
+            } as unknown as Effect.Success<
+              ReturnType<ThreadManagementService.ThreadManagementServiceShape["getThreadRecords"]>
+            >),
+        }),
+      ),
+      Effect.result,
+    );
+    expect(result._tag).toBe("Failure");
+    expect(captured).toEqual([]);
+    expect(
+      NodeFS.readdirSync(config.attachmentsDir).filter((entry) =>
+        entry.startsWith("thread-cloud-answer-"),
+      ),
+    ).toEqual([]);
+    expect(NodeFS.existsSync(NodePath.join(config.attachmentsDir, `${id}.png`))).toBe(true);
+  }).pipe(Effect.provide(layerIntakeTest)),
+);
+
 it.effect("retains claimed copies when dispatch failure may have been accepted", () =>
   Effect.gen(function* () {
     const config = yield* ServerConfig.ServerConfig;

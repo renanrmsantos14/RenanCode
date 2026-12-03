@@ -12528,6 +12528,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         });
       }
       if (runtimeRequest.status !== "pending") {
+        // The cloud mirror closes asks answered on claude.ai; a card still open here races it.
+        if (runtimeRequest.responseCapability.type === "claude_cloud") return;
         return yield* new OrchestratorDispatchError({
           commandId: command.commandId,
           commandType: command.type,
@@ -12874,6 +12876,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         yield* dispatchMessage(answer, events, effects);
         return yield* recordSubagentFollowup(answer, events).pipe(mapDispatchError(answer));
       }
+      if (runtimeRequest.responseCapability.type === "claude_cloud") {
+        yield* Ref.update(effects, (existing) => [
+          ...existing,
+          claudeCloudEffect(command.commandId, command.threadId, {
+            type: "claude-cloud.respond",
+            requestId: command.requestId,
+          }),
+        ]);
+        return;
+      }
       if (providerSessionId === null) return;
       if (runtimeRequest.kind === "user_input" && resolvedNodeStatus === "completed") {
         const thread = yield* projectionStore
@@ -12926,15 +12938,52 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       .getThread(command.threadId)
       .pipe(mapDispatchError(command));
     if (thread.deletedAt !== null) return;
-    const node = (yield* projectionStore
+    const context = yield* projectionStore
       .getRuntimeResponseContext(command.threadId, command.requestId)
-      .pipe(mapDispatchError(command))).node;
-    if (node === undefined) return;
+      .pipe(mapDispatchError(command));
     const now = yield* DateTime.now;
-    yield* emit(
-      events,
-      command,
-    )({
+    const emitEvent = emit(events, command);
+    const request = context.request;
+    // A Claude cloud session is still waiting after a failed post, so its question reopens.
+    const reopen = request?.responseCapability.type === "claude_cloud";
+    if (reopen && request.status !== "pending") {
+      const { decision: _decision, feedback: _feedback, answers: _answers, ...open } = request;
+      yield* emitEvent({
+        type: "runtime-request.updated",
+        threadId: command.threadId,
+        nodeId: request.nodeId,
+        providerInstanceId: thread.providerInstanceId,
+        occurredAt: now,
+        payload: { ...open, status: "pending", resolvedAt: null },
+      });
+      const item = context.item;
+      if (item !== undefined) {
+        const reopened =
+          item.type === "user_input_request"
+            ? (({ questionAnswer: _questionAnswer, ...rest }) => rest)(item)
+            : item;
+        yield* emitEvent({
+          type: "turn-item.updated",
+          threadId: command.threadId,
+          nodeId: request.nodeId,
+          providerInstanceId: thread.providerInstanceId,
+          occurredAt: now,
+          payload: { ...reopened, status: "waiting", completedAt: null, updatedAt: now },
+        });
+      }
+    }
+    const node =
+      context.node ??
+      (reopen
+        ? {
+            id: request.nodeId,
+            runId: null,
+            providerThreadId: context.item?.providerThreadId ?? null,
+            providerTurnId: null,
+          }
+        : undefined);
+    if (node === undefined) return;
+    yield* emitEvent({
       type: "turn-item.updated",
       threadId: command.threadId,
       ...(node.runId === null ? {} : { runId: node.runId }),

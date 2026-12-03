@@ -392,6 +392,51 @@ describe("v2 thread shell lists", () => {
     registry.dispose();
   });
 
+  it("raises a parent's badge for a cloud child asking outside any T3 run", () => {
+    const { registry, threads, snapshotAtom } = makeHarness();
+    const local = {
+      ...v2ThreadShell,
+      id: ThreadId.make("local-child"),
+      creationSource: "mcp" as const,
+      status: "completed" as const,
+      activityRunStatus: null,
+      lineage: {
+        ...v2ThreadShell.lineage,
+        parentThreadId: v2ThreadShell.id,
+        relationshipToParent: "subagent" as const,
+      },
+    };
+    const cloud = { ...local, id: ThreadId.make("claude-cloud:session_child") };
+    const question = {
+      id: RuntimeRequestId.make("claude-cloud:runtime-request:claude-cloud:session_child:req-q"),
+      kind: "user_input" as const,
+      createdAt: v2Now,
+    };
+    const parent = threads.threadShellAtom({ environmentId, threadId: v2ThreadShell.id });
+    const disposeParent = registry.mount(parent);
+
+    // A local child with no live run has no one left to take the answer.
+    registry.set(snapshotAtom(environmentId), {
+      ...v2ShellSnapshot,
+      threads: [v2ThreadShell, { ...local, pendingRuntimeRequest: question }],
+    });
+    expect(registry.get(parent)?.pendingSubagentRequest).toBeNull();
+
+    registry.set(snapshotAtom(environmentId), {
+      ...v2ShellSnapshot,
+      threads: [v2ThreadShell, { ...cloud, pendingRuntimeRequest: question }],
+    });
+    expect(registry.get(parent)?.pendingSubagentRequest).toBe("user_input");
+
+    registry.set(snapshotAtom(environmentId), {
+      ...v2ShellSnapshot,
+      threads: [v2ThreadShell, cloud],
+    });
+    expect(registry.get(parent)?.pendingSubagentRequest).toBeNull();
+    disposeParent();
+    registry.dispose();
+  });
+
   it("brings a parent back from Working while a nested subagent waits for approval", () => {
     const { registry, threads, snapshotAtom } = makeHarness();
     const child = {

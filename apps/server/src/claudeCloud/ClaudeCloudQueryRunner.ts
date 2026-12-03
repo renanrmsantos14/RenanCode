@@ -71,6 +71,9 @@ interface CloudControlRequest {
     readonly input?: Record<string, unknown>;
     readonly tool_use_id?: string;
     readonly permission_suggestions?: unknown;
+    readonly title?: unknown;
+    readonly description?: unknown;
+    readonly decision_reason?: unknown;
   };
 }
 

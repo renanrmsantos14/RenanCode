@@ -8,8 +8,10 @@ import {
   DEFAULT_RUNTIME_MODE,
   EventId,
   MessageId,
+  NodeId,
   ProviderDriverKind,
   ProviderInstanceId,
+  RuntimeRequestId,
   ThreadId,
   TurnItemId,
   defaultInstanceIdForDriver,
@@ -17,7 +19,9 @@ import {
   type OrchestrationProjectShell,
   type OrchestrationV2AppThread,
   type OrchestrationV2DomainEvent,
+  type OrchestrationV2RuntimeRequest,
   type OrchestrationV2TurnItem,
+  type ProviderUserInputAnswers,
   type ProjectId,
   ClaudeCloudStartSessionError,
   type ClaudeCloudPlacementInput,
@@ -41,6 +45,8 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as HttpClientError from "effect/http/HttpClientError";
 import * as Path from "effect/Path";
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- the ask uuid is derived synchronously from a hash.
+import * as NodeCrypto from "node:crypto";
 
 import {
   type ClaudeNativeToolInput,
@@ -52,7 +58,11 @@ import {
   claudeToolTurnItem,
   claudeToolUseBlocksFromAssistantMessage,
   classifyClaudeNativeTool,
+  claudeSdkUserInputAnswers,
+  claudeUserInputQuestions,
   isClaudeToolResultError,
+  providerRequestKindFromClaudeTool,
+  summarizeClaudeToolRequest,
 } from "../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
 import * as ServerConfig from "../config.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
@@ -72,10 +82,11 @@ import {
   API_BASE,
   API_ROOT,
   ClaudeCloudSessionsError,
+  eventsBody,
   makeClaudeCloudHttp,
   type ClaudeAccountRef,
 } from "./ClaudeCloudHttp.ts";
-import { downloadSentFiles } from "./ClaudeCloudQueryRunner.ts";
+import { downloadSentFiles, isCanUseToolRequest } from "./ClaudeCloudQueryRunner.ts";
 
 const IDLE_INTERVAL = Duration.seconds(60);
 // Past this the task runs locally; the client classifies while the user types to stay ahead of it.
@@ -514,6 +525,7 @@ function messageEvents(
 }
 
 const CLOUD_TOOL_ITEM_MARKER = ":tool:";
+const CLOUD_REQUEST_ITEM_MARKER = ":request:";
 // Subagent and background-task tools have their own surfaces; the mirror leaves them out.
 const CLOUD_HIDDEN_TOOLS = new Set(["agent", "task", "taskstop", "sendmessage", "monitor"]);
 
@@ -589,7 +601,9 @@ function cloudToolResultIds(event: CloudEvent): ReadonlyArray<string> {
 }
 
 export function cloudToolItemSequence(itemId: string): number | null {
-  if (!itemId.includes(CLOUD_TOOL_ITEM_MARKER)) return null;
+  if (!itemId.includes(CLOUD_TOOL_ITEM_MARKER) && !itemId.includes(CLOUD_REQUEST_ITEM_MARKER)) {
+    return null;
+  }
   const sequence = Number(itemId.split(":").at(-1));
   return Number.isFinite(sequence) ? sequence : null;
 }
@@ -658,6 +672,482 @@ function toolEvents(
       payload: turnItem,
     },
   ];
+}
+
+type CloudPermissionResolution =
+  | {
+      readonly type: "allow" | "deny";
+      readonly updatedInput: unknown;
+      /** The answering event's uuid, which tells T3's own post from another client's. */
+      readonly uuid: string | null;
+      readonly sequence: string;
+      readonly at: string;
+    }
+  | {
+      // expired: a later state snapshot no longer lists the ask (worker restarted or gone).
+      readonly type: "tool_result" | "cancel" | "expired";
+      readonly sequence: string;
+      readonly at: string;
+    };
+
+export interface CloudPermissionRequest {
+  readonly sequence: string;
+  readonly requestId: string;
+  readonly toolName: string;
+  readonly toolUseId: string | null;
+  readonly input: Record<string, unknown>;
+  readonly summary: string | null;
+  readonly createdAt: string;
+  readonly resolution: CloudPermissionResolution | null;
+}
+
+function recordOf(value: unknown): Record<string, unknown> | undefined {
+  return typeof value === "object" && value !== null
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+/** The request ids a state `control_response` lists as still pending, or null when it is not one. */
+function pendingPermissionSnapshot(
+  response: Record<string, unknown> | undefined,
+): Set<string> | null {
+  const pending =
+    response?.pending_permission_requests ??
+    recordOf(response?.response)?.pending_permission_requests;
+  if (!Array.isArray(pending)) return null;
+  return new Set(
+    pending.flatMap((entry) => {
+      const id = typeof entry === "string" ? entry : recordOf(entry)?.request_id;
+      return typeof id === "string" ? [id] : [];
+    }),
+  );
+}
+
+/** The session's tool permission asks (`can_use_tool`), each with how it ended, if it has. */
+export function cloudPermissionRequests(
+  events: ReadonlyArray<CloudEvent>,
+): ReadonlyArray<CloudPermissionRequest> {
+  const requests = new Map<string, CloudPermissionRequest>();
+  const resolve = (requestId: string | undefined, resolution: CloudPermissionResolution) => {
+    const request = requestId === undefined ? undefined : requests.get(requestId);
+    if (request === undefined || request.resolution !== null) return;
+    requests.set(request.requestId, { ...request, resolution });
+  };
+  for (const event of events) {
+    const payload = recordOf(event.payload);
+    const sequence = String(event.sequence_num);
+    const at = event.created_at;
+    if (isCanUseToolRequest(payload)) {
+      const request = payload.request;
+      const summary = [request.title, request.description, request.decision_reason].find(
+        (value): value is string => typeof value === "string" && value.trim() !== "",
+      );
+      requests.set(payload.request_id, {
+        sequence,
+        requestId: payload.request_id,
+        toolName: request.tool_name ?? "",
+        toolUseId: typeof request.tool_use_id === "string" ? request.tool_use_id : null,
+        input: recordOf(request.input) ?? {},
+        summary: summary ?? null,
+        createdAt: at,
+        resolution: null,
+      });
+      continue;
+    }
+    if (payload?.type === "control_response") {
+      const response = recordOf(payload.response);
+      const inner = recordOf(response?.response);
+      const behavior = inner?.behavior;
+      if (
+        typeof response?.request_id === "string" &&
+        (behavior === "allow" || behavior === "deny")
+      ) {
+        resolve(response.request_id, {
+          type: behavior,
+          updatedInput: inner?.updatedInput,
+          uuid: typeof payload.uuid === "string" ? payload.uuid : null,
+          sequence,
+          at,
+        });
+        continue;
+      }
+      // A state snapshot answers nothing, but an earlier ask missing from it will never be answered.
+      const stillPending = pendingPermissionSnapshot(response);
+      if (stillPending === null) continue;
+      for (const request of requests.values()) {
+        if (!stillPending.has(request.requestId) && Number(request.sequence) < Number(sequence)) {
+          resolve(request.requestId, { type: "expired", sequence, at });
+        }
+      }
+      continue;
+    }
+    if (payload?.type === "control_cancel_request") {
+      resolve(typeof payload.request_id === "string" ? payload.request_id : undefined, {
+        type: "cancel",
+        sequence,
+        at,
+      });
+      continue;
+    }
+    for (const toolUseId of cloudToolResultIds(event)) {
+      for (const request of requests.values()) {
+        if (request.toolUseId === toolUseId) {
+          resolve(request.requestId, { type: "tool_result", sequence, at });
+        }
+      }
+    }
+  }
+  return [...requests.values()];
+}
+
+/**
+ * Tool calls still in progress whatever the worker status says: an ask still open, or one
+ * allowed whose result has not arrived and whose turn has not ended since. The session read at
+ * the start of a poll can lag the log, so an idle worker alone does not end an allowed call.
+ */
+export function cloudCallsAwaitingAsks(
+  events: ReadonlyArray<CloudEvent>,
+  requests: ReadonlyArray<CloudPermissionRequest>,
+): ReadonlySet<string> {
+  const lastTurnEnd = Math.max(
+    -Infinity,
+    ...events.flatMap((event) =>
+      recordOf(event.payload)?.type === "result" ? [Number(event.sequence_num)] : [],
+    ),
+  );
+  return new Set(
+    requests.flatMap((request) =>
+      request.toolUseId !== null &&
+      (request.resolution === null ||
+        (request.resolution.type === "allow" && lastTurnEnd < Number(request.resolution.sequence)))
+        ? [request.toolUseId]
+        : [],
+    ),
+  );
+}
+
+export function cloudRuntimeRequestId(threadId: ThreadId, requestId: string): RuntimeRequestId {
+  return RuntimeRequestId.make(`${EVENT_ID_PREFIX}:runtime-request:${threadId}:${requestId}`);
+}
+
+function cloudRequestItemId(threadId: ThreadId, request: CloudPermissionRequest): TurnItemId {
+  return TurnItemId.make(
+    `${EVENT_ID_PREFIX}:turn-item:${threadId}${CLOUD_REQUEST_ITEM_MARKER}${request.requestId}:${request.sequence}`,
+  );
+}
+
+function isCloudUserInputRequest(request: CloudPermissionRequest): boolean {
+  return classifyClaudeNativeTool(request.toolName).normalizedName === "askuserquestion";
+}
+
+/** The answers a `control_response` carried, keyed by question text like the native card's ids. */
+function cloudResolutionAnswers(
+  resolution: CloudPermissionResolution,
+): ProviderUserInputAnswers | undefined {
+  if (resolution.type !== "allow") return undefined;
+  const answers = recordOf(recordOf(resolution.updatedInput)?.answers);
+  if (answers === undefined) return undefined;
+  return Object.fromEntries(
+    Object.entries(answers).flatMap(([question, answer]) =>
+      typeof answer === "string" ? [[question, answer]] : [],
+    ),
+  );
+}
+
+/** A new ask becomes a pending request and its card; a known pending one is closed once it ends. */
+export function permissionRequestEvents(
+  threadId: ThreadId,
+  request: CloudPermissionRequest,
+  ordinal: number,
+  known: OrchestrationV2RuntimeRequest | undefined,
+  knownItem: OrchestrationV2TurnItem | undefined,
+): ReadonlyArray<OrchestrationV2DomainEvent> {
+  const id = cloudRuntimeRequestId(threadId, request.requestId);
+  const nodeId = NodeId.make(id);
+  const createdAt = DateTime.makeUnsafe(request.createdAt);
+  const userInput = isCloudUserInputRequest(request);
+  const key = `${threadId}:${request.requestId}`;
+  if (known === undefined) {
+    // Only an ask still open is worth a card; one already answered stays in the tool call.
+    if (request.resolution !== null) return [];
+    const nativeRef = {
+      driver: ProviderDriverKind.make("claudeAgent"),
+      nativeId: request.requestId,
+      strength: "strong" as const,
+    };
+    const toolInput = claudeNativeToolInputFromUnknown(request.input);
+    const command = request.input.command;
+    const prompt =
+      (typeof command === "string" && command.trim() !== "" ? command : undefined) ??
+      request.summary ??
+      summarizeClaudeToolRequest(request.toolName, toolInput);
+    const runtimeRequest: OrchestrationV2RuntimeRequest = {
+      id,
+      nodeId,
+      providerTurnId: null,
+      nativeRequestRef: nativeRef,
+      kind: userInput ? "user_input" : providerRequestKindFromClaudeTool(request.toolName),
+      status: "pending",
+      responseCapability: { type: "claude_cloud" },
+      createdAt,
+      resolvedAt: null,
+    };
+    const base = {
+      id: cloudRequestItemId(threadId, request),
+      threadId,
+      runId: null,
+      nodeId,
+      providerThreadId: null,
+      providerTurnId: null,
+      nativeItemRef: nativeRef,
+      parentItemId: null,
+      ordinal,
+      status: "waiting" as const,
+      title: null,
+      startedAt: createdAt,
+      completedAt: null,
+      updatedAt: createdAt,
+    };
+    const turnItem: OrchestrationV2TurnItem = userInput
+      ? {
+          ...base,
+          type: "user_input_request",
+          requestId: id,
+          questions: [...claudeUserInputQuestions(request.input)],
+        }
+      : {
+          ...base,
+          type: "approval_request",
+          requestId: id,
+          requestKind: providerRequestKindFromClaudeTool(request.toolName),
+          prompt,
+        };
+    return [
+      {
+        id: EventId.make(`${EVENT_ID_PREFIX}:runtime-request-event:${key}:pending`),
+        type: "runtime-request.updated",
+        threadId,
+        nodeId,
+        occurredAt: createdAt,
+        payload: runtimeRequest,
+      },
+      {
+        id: EventId.make(`${EVENT_ID_PREFIX}:turn-item-event:${key}:waiting`),
+        type: "turn-item.updated",
+        threadId,
+        nodeId,
+        occurredAt: createdAt,
+        payload: turnItem,
+      },
+    ];
+  }
+  const resolution = request.resolution;
+  // Answered here already, or still open: either way the cloud log has nothing new to apply.
+  if (resolution === null || known.status !== "pending") return [];
+  const answers = cloudResolutionAnswers(resolution);
+  const decision =
+    resolution.type === "allow"
+      ? userInput
+        ? undefined
+        : ("accept" as const)
+      : resolution.type === "deny"
+        ? userInput
+          ? ("cancel" as const)
+          : ("decline" as const)
+        : undefined;
+  return closedRequestEvents(threadId, request.requestId, known, knownItem, {
+    status:
+      resolution.type === "cancel"
+        ? "cancelled"
+        : resolution.type === "expired"
+          ? "expired"
+          : "resolved",
+    declined:
+      resolution.type === "deny" || resolution.type === "cancel" || resolution.type === "expired",
+    at: DateTime.makeUnsafe(resolution.at),
+    suffix: `${resolution.type}:${resolution.sequence}`,
+    ...(decision === undefined ? {} : { decision }),
+    ...(answers === undefined ? {} : { answers }),
+  });
+}
+
+function closedRequestEvents(
+  threadId: ThreadId,
+  nativeRequestId: string,
+  known: OrchestrationV2RuntimeRequest,
+  knownItem: OrchestrationV2TurnItem | undefined,
+  close: {
+    readonly status: "resolved" | "cancelled" | "expired";
+    readonly declined: boolean;
+    readonly at: DateTime.Utc;
+    readonly suffix: string;
+    readonly decision?: OrchestrationV2RuntimeRequest["decision"];
+    readonly answers?: ProviderUserInputAnswers;
+  },
+): ReadonlyArray<OrchestrationV2DomainEvent> {
+  const key = `${threadId}:${nativeRequestId}`;
+  const { at, answers } = close;
+  const resolved: OrchestrationV2RuntimeRequest = {
+    ...known,
+    status: close.status,
+    resolvedAt: at,
+    ...(close.decision === undefined ? {} : { decision: close.decision }),
+    ...(answers === undefined ? {} : { answers }),
+  };
+  return [
+    {
+      id: EventId.make(`${EVENT_ID_PREFIX}:runtime-request-event:${key}:${close.suffix}`),
+      type: "runtime-request.updated",
+      threadId,
+      nodeId: known.nodeId,
+      occurredAt: at,
+      payload: resolved,
+    },
+    ...(knownItem === undefined
+      ? []
+      : [
+          {
+            id: EventId.make(`${EVENT_ID_PREFIX}:turn-item-event:${key}:${close.suffix}`),
+            type: "turn-item.updated" as const,
+            threadId,
+            nodeId: known.nodeId,
+            occurredAt: at,
+            payload: {
+              ...knownItem,
+              ...(knownItem.type === "user_input_request" && answers !== undefined
+                ? {
+                    questionAnswer: {
+                      requestId: known.id,
+                      answers,
+                      attachmentsByQuestionId: {},
+                      questionTextById: Object.fromEntries(
+                        knownItem.questions.map((question) => [question.id, question.question]),
+                      ),
+                    },
+                  }
+                : {}),
+              status: close.declined ? ("cancelled" as const) : ("completed" as const),
+              completedAt: at,
+              updatedAt: at,
+            },
+          },
+        ]),
+  ];
+}
+
+/** An archived session answers nothing more, so its open asks expire with it. */
+export function archivedSessionRequestEvents(
+  threadId: ThreadId,
+  requests: ReadonlyArray<OrchestrationV2RuntimeRequest>,
+  items: ReadonlyArray<OrchestrationV2TurnItem>,
+  at: DateTime.Utc,
+): ReadonlyArray<OrchestrationV2DomainEvent> {
+  return requests.flatMap((request) => {
+    const nativeId = request.nativeRequestRef?.nativeId;
+    if (
+      request.status !== "pending" ||
+      request.responseCapability.type !== "claude_cloud" ||
+      nativeId == null
+    ) {
+      return [];
+    }
+    const item = items.find(
+      (candidate) =>
+        (candidate.type === "user_input_request" || candidate.type === "approval_request") &&
+        candidate.requestId === request.id,
+    );
+    return closedRequestEvents(threadId, nativeId, request, item, {
+      status: "expired",
+      declined: true,
+      at,
+      suffix: "archived",
+    });
+  });
+}
+
+/**
+ * Another client answered before T3's post: the cloud acted on that answer, so T3 swaps its own
+ * for it. Null when the log's resolution is T3's own post.
+ */
+export function foreignResolutionEvents(
+  threadId: ThreadId,
+  asked: CloudPermissionRequest,
+  known: OrchestrationV2RuntimeRequest,
+  knownItem: OrchestrationV2TurnItem | undefined,
+): ReadonlyArray<OrchestrationV2DomainEvent> | null {
+  const resolution = asked.resolution;
+  if (resolution === null) return null;
+  if ("uuid" in resolution && resolution.uuid === cloudResponseUuid(asked.requestId)) return null;
+  const { decision: _decision, feedback: _feedback, answers: _answers, ...open } = known;
+  const openItem =
+    knownItem?.type === "user_input_request"
+      ? (({ questionAnswer: _questionAnswer, ...rest }) => rest)(knownItem)
+      : knownItem;
+  return permissionRequestEvents(
+    threadId,
+    asked,
+    knownItem?.ordinal ?? 0,
+    { ...open, status: "pending", resolvedAt: null },
+    openItem,
+  );
+}
+
+/**
+ * An idle session whose log has not moved since the last sync has nothing new to mirror. Calls
+ * and asks still open then wait only on the cloud, and refetching their log every tick finds the
+ * same events: the first event after them moves `last_event_at`.
+ */
+export function cloudLogUnchanged(input: {
+  readonly sessionRunning: boolean;
+  readonly wasRunning: boolean;
+  readonly syncedEventAt: string | undefined;
+  readonly lastEventAt: string;
+}): boolean {
+  return !input.sessionRunning && !input.wasRunning && input.syncedEventAt === input.lastEventAt;
+}
+
+/** One uuid per ask, so a retried or racing answer is the same event to claude.ai. */
+export function cloudResponseUuid(requestId: string): string {
+  const hex = NodeCrypto.createHash("sha256").update(`t3-cloud-answer:${requestId}`).digest("hex");
+  const variant = ((Number.parseInt(hex[16] ?? "0", 16) & 0x3) | 0x8).toString(16);
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-5${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
+/** The `control_response` event the claude.ai app posts for an answered ask. */
+export function cloudPermissionResponse(
+  asked: CloudPermissionRequest,
+  answer: Pick<OrchestrationV2RuntimeRequest, "decision" | "answers">,
+): unknown {
+  const toolUseID = asked.toolUseId ?? asked.requestId;
+  const userInput = isCloudUserInputRequest(asked);
+  const declined = answer.decision === "decline" || answer.decision === "cancel";
+  const response =
+    !declined && userInput && answer.answers !== undefined
+      ? {
+          behavior: "allow",
+          toolUseID,
+          tool_name: asked.toolName,
+          updatedInput: {
+            questions: asked.input.questions,
+            answers: claudeSdkUserInputAnswers(answer.answers),
+          },
+        }
+      : !declined && !userInput
+        ? { behavior: "allow", toolUseID, tool_name: asked.toolName, updatedInput: asked.input }
+        : {
+            behavior: "deny",
+            toolUseID,
+            tool_name: asked.toolName,
+            message:
+              userInput || answer.decision === "cancel"
+                ? "User cancelled tool execution."
+                : "User declined tool execution.",
+          };
+  return {
+    uuid: cloudResponseUuid(asked.requestId),
+    type: "control_response",
+    response: { subtype: "success", request_id: asked.requestId, response },
+  };
 }
 
 function cloudThreadTitle(session: CloudSession): string {
@@ -808,7 +1298,7 @@ const make = Effect.gen(function* () {
   ) {
     const threadId = cloudThreadId(session.id);
     const existing = yield* Effect.option(
-      orchestrator.getThreadRecords(threadId, ["turnItems", "runs"]),
+      orchestrator.getThreadRecords(threadId, ["turnItems", "runs", "runtimeRequests"]),
     );
     const runs = Option.isSome(existing) ? existing.value.runs : [];
     // While T3 runs a turn here the Claude adapter streams it; the mirror would only duplicate it.
@@ -827,11 +1317,18 @@ const make = Effect.gen(function* () {
         ? existing.value.turnItems.map((item) => [String(item.id), item])
         : [],
     );
-    // A tool still running when last synced needs the events after its call, not only new ones.
+    const knownRequests = new Map(
+      Option.isSome(existing)
+        ? existing.value.runtimeRequests.map((request) => [String(request.id), request])
+        : [],
+    );
+    // A tool still running or an ask still waiting needs the events after it, not only new ones.
     const pendingToolSequence = Math.min(
       Infinity,
       ...[...knownItems.values()].flatMap((item) =>
-        item.status === "running" ? [cloudToolItemSequence(String(item.id)) ?? Infinity] : [],
+        item.status === "running" || item.status === "waiting"
+          ? [cloudToolItemSequence(String(item.id)) ?? Infinity]
+          : [],
       ),
     );
     const known = syncedSequence.get(session.id);
@@ -849,14 +1346,16 @@ const make = Effect.gen(function* () {
     const title = cloudThreadTitle(session);
     const unchanged =
       known !== undefined &&
-      !sessionRunning &&
       Option.isSome(existing) &&
       existing.value.thread.title === title &&
       (cloudSessionBranch(session) ?? existing.value.thread.branch) ===
         existing.value.thread.branch &&
-      (existing.value.thread.cloudWorkStartedAt != null) === sessionRunning &&
-      pendingToolSequence === Infinity &&
-      syncedEventAt.get(session.id) === (session.last_event_at ?? session.created_at);
+      cloudLogUnchanged({
+        sessionRunning,
+        wasRunning: existing.value.thread.cloudWorkStartedAt != null,
+        syncedEventAt: syncedEventAt.get(session.id),
+        lastEventAt: session.last_event_at ?? session.created_at,
+      });
     if (unchanged) return;
 
     // The CLI's teleport reads the branch from a single session; the list may leave it out.
@@ -885,13 +1384,22 @@ const make = Effect.gen(function* () {
         (message.uuid === null || !sentFromT3.has(message.uuid)) &&
         Date.parse(message.createdAt) > lastRunEndedAt,
     );
+    const permissionRequests = cloudPermissionRequests(events).filter(
+      (request) =>
+        knownRequests.has(String(cloudRuntimeRequestId(threadId, request.requestId))) ||
+        (Number(request.sequence) > afterSequence &&
+          Date.parse(request.createdAt) > lastRunEndedAt),
+    );
+    // A call waiting on an ask has not stopped, even while the cloud worker idles.
+    const awaitingAsks = cloudCallsAwaitingAsks(events, permissionRequests);
+    const callRunning = (call: CloudToolCall) => sessionRunning || awaitingAsks.has(call.toolUseId);
     const callsToWrite = (from: ReadonlyArray<CloudEvent>) =>
       cloudToolCalls(from).filter((call) => {
         const id = `${EVENT_ID_PREFIX}:turn-item:${threadId}${CLOUD_TOOL_ITEM_MARKER}${call.toolUseId}:${call.sequence}`;
         return cloudToolCallNeedsWrite(call, knownItems.get(id)?.status, {
           afterSequence,
           lastRunEndedAt,
-          sessionRunning,
+          sessionRunning: callRunning(call),
         });
       });
     const firstCalls = callsToWrite(events);
@@ -917,9 +1425,25 @@ const make = Effect.gen(function* () {
                 : Effect.succeed(event),
             ),
           );
+    const requestItems = [...knownItems.values()];
+    const requestWrites = permissionRequests.flatMap((request) => {
+      const known = knownRequests.get(String(cloudRuntimeRequestId(threadId, request.requestId)));
+      const needsWrite =
+        known === undefined
+          ? request.resolution === null
+          : request.resolution !== null && known.status === "pending";
+      if (!needsWrite) return [];
+      const knownItem = requestItems.find(
+        (item) =>
+          (item.type === "user_input_request" || item.type === "approval_request") &&
+          item.requestId === known?.id,
+      );
+      return [{ sequence: Number(request.sequence), request, known, knownItem }];
+    });
     const entries = [
       ...messages.map((message) => ({ sequence: Number(message.sequence), message })),
       ...toolCalls.map((call) => ({ sequence: Number(call.sequence), call })),
+      ...requestWrites,
     ].toSorted((left, right) => left.sequence - right.sequence);
     const lastSequence = Math.max(
       afterSequence,
@@ -1030,12 +1554,21 @@ const make = Effect.gen(function* () {
           if ("message" in entry) {
             return messageEvents(threadId, entry.message, ordinalBase + index + 1);
           }
+          if ("request" in entry) {
+            return permissionRequestEvents(
+              threadId,
+              entry.request,
+              entry.knownItem?.ordinal ?? ordinalBase + index + 1,
+              entry.known,
+              entry.knownItem,
+            );
+          }
           const id = `${EVENT_ID_PREFIX}:turn-item:${threadId}${CLOUD_TOOL_ITEM_MARKER}${entry.call.toolUseId}:${entry.call.sequence}`;
           return toolEvents(
             threadId,
             entry.call,
             knownItems.get(id)?.ordinal ?? ordinalBase + index + 1,
-            sessionRunning,
+            callRunning(entry.call),
           );
         }),
       ],
@@ -1052,8 +1585,19 @@ const make = Effect.gen(function* () {
     session: CloudSession,
   ) {
     const threadId = cloudThreadId(session.id);
-    const existing = yield* Effect.option(orchestrator.getThreadRecords(threadId, []));
-    if (Option.isNone(existing) || existing.value.thread.archivedAt !== null) return;
+    const existing = yield* Effect.option(
+      orchestrator.getThreadRecords(threadId, ["runtimeRequests", "turnItems"]),
+    );
+    if (Option.isNone(existing)) return;
+    // Checked even on a thread already archived: an ask left open there would wait forever.
+    const expired = archivedSessionRequestEvents(
+      threadId,
+      existing.value.runtimeRequests,
+      existing.value.turnItems,
+      yield* DateTime.now,
+    );
+    if (expired.length > 0) yield* eventSink.write({ events: expired });
+    if (existing.value.thread.archivedAt !== null) return;
     yield* orchestrator.dispatch({
       type: "thread.archive",
       commandId: CommandId.make(`server:claude-cloud-archive:${session.id}`),
@@ -1208,6 +1752,11 @@ const make = Effect.gen(function* () {
     return { sessionId, account };
   });
 
+  const isConflict = (error: ClaudeCloudSessionsError) =>
+    HttpClientError.isHttpClientError(error.cause) &&
+    error.cause.reason._tag === "StatusCodeError" &&
+    error.cause.reason.response.status === 409;
+
   const archive = Effect.fn("ClaudeCloudSessions.archive")(function* (threadId: ThreadId) {
     const { sessionId, account } = yield* resolveThreadSession(threadId);
     yield* post(
@@ -1217,14 +1766,54 @@ const make = Effect.gen(function* () {
       "archive",
     ).pipe(
       // 409: already archived, for example on claude.ai first.
-      Effect.catchIf(
-        (error) =>
-          HttpClientError.isHttpClientError(error.cause) &&
-          error.cause.reason._tag === "StatusCodeError" &&
-          error.cause.reason.response.status === 409,
-        () => Effect.void,
-      ),
+      Effect.catchIf(isConflict, () => Effect.void),
     );
+  });
+
+  /**
+   * Posts the answer to a mirrored ask. The request is already resolved in T3; reading the log
+   * first turns another client's answer (or a retry) into a no-op instead of a second post.
+   */
+  const respond = Effect.fn("ClaudeCloudSessions.respond")(function* (
+    threadId: ThreadId,
+    requestId: RuntimeRequestId,
+  ) {
+    const { sessionId, account } = yield* resolveThreadSession(threadId);
+    const records = yield* orchestrator
+      .getThreadRecords(threadId, ["runtimeRequests", "turnItems"])
+      .pipe(Effect.mapError(toCloudError("respond")));
+    const request = records.runtimeRequests.find((candidate) => candidate.id === requestId);
+    const nativeId = request?.nativeRequestRef?.nativeId;
+    if (request === undefined || nativeId == null) {
+      return yield* new ClaudeCloudSessionsError({ operation: "respond", cause: requestId });
+    }
+    const item = records.turnItems.find(
+      (candidate) =>
+        (candidate.type === "user_input_request" || candidate.type === "approval_request") &&
+        candidate.requestId === requestId,
+    );
+    const sequence = item === undefined ? null : cloudToolItemSequence(String(item.id));
+    const events = yield* listEventsAfter(account, sessionId, Math.max(0, (sequence ?? 1) - 1));
+    const asked = cloudPermissionRequests(events).find(
+      (candidate) => candidate.requestId === nativeId,
+    );
+    if (asked === undefined) {
+      return yield* new ClaudeCloudSessionsError({ operation: "respond", cause: nativeId });
+    }
+    if (asked.resolution !== null) {
+      // T3 marked its own answer before posting; the cloud acted on whichever came first.
+      const foreign = foreignResolutionEvents(threadId, asked, request, item);
+      if (foreign !== null && foreign.length > 0) {
+        yield* eventSink.write({ events: foreign }).pipe(Effect.mapError(toCloudError("respond")));
+      }
+      return;
+    }
+    yield* post(
+      account,
+      `${API_BASE}/${encodeURIComponent(sessionId)}/events`,
+      eventsBody(cloudPermissionResponse(asked, request)),
+      "respond",
+    ).pipe(Effect.catchIf(isConflict, () => Effect.void));
   });
 
   const startError = (
@@ -1422,7 +2011,7 @@ const make = Effect.gen(function* () {
     return { threadId };
   });
 
-  return { archive, start, suggestPlacement };
+  return { archive, respond, start, suggestPlacement };
 });
 
 /**
