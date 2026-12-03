@@ -190,7 +190,7 @@ const normalizeOptionText = (text: string) =>
     .replace(/\p{M}/gu, "")
     .replace(/\((?:recomendad[oa]|recommended)\)/giu, "")
     .toLowerCase()
-    .replace(/\s+/gu, " ")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 
 /**
