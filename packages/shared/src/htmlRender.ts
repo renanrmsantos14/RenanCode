@@ -162,6 +162,13 @@ export function readHtmlVariantReferences(
   return variants.length === value.length ? variants : undefined;
 }
 
+/** A picked variant: its position, its label and the localized sentence the composer gets. */
+export interface HtmlVariantChoice {
+  readonly index: number;
+  readonly label: string;
+  readonly text: string;
+}
+
 export const htmlVariantLetter = (index: number) => String.fromCharCode(65 + index);
 
 export const htmlVariantFollowUpText = (index: number, label: string) =>
@@ -170,6 +177,49 @@ export const htmlVariantFollowUpText = (index: number, label: string) =>
 /** `B (label): ` — the part every localized choice prefix ends with, so history can recognize it. */
 export const htmlVariantChoiceTag = (index: number, label: string) =>
   `${htmlVariantLetter(index)} (${label}): `;
+
+const OPTION_PREFIX =
+  /^\s*(?:op[çc][ãa]o|opci[óo]n|option|variante?|vers[ãa]o|versi[óo]n|version)\s+(?=[A-Z])/iu;
+const OPTION_LETTER = /^\s*([A-Z])(?=$|[\s).:·—–-])/u;
+const optionLetter = (label: string) => OPTION_LETTER.exec(label.replace(OPTION_PREFIX, ""))?.[1];
+const withoutOptionLetter = (label: string) =>
+  label.replace(OPTION_PREFIX, "").replace(OPTION_LETTER, "");
+const normalizeOptionText = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/\((?:recomendad[oa]|recommended)\)/giu, "")
+    .toLowerCase()
+    .replace(/\s+/gu, " ")
+    .trim();
+
+/**
+ * Which question option names this variant: its letter ("A", "Option A") first, else its label.
+ * Returns -1 unless exactly one option matches, so an unclear question is never answered for the user.
+ */
+export function matchHtmlVariantOption(
+  options: ReadonlyArray<{ readonly label: string }>,
+  index: number,
+  label: string,
+): number {
+  const letter = htmlVariantLetter(index);
+  const unique = (matches: ReadonlyArray<number>) => (matches.length === 1 ? matches[0]! : -1);
+  // A label opening with the article "A" is not lettering; only distinct letters on every option are.
+  const letters = options.map((option) => optionLetter(option.label));
+  if (letters.every(Boolean) && new Set(letters).size === letters.length) {
+    return letters.indexOf(letter);
+  }
+  const wanted = normalizeOptionText(label);
+  if (wanted === "") return -1;
+  return unique(
+    options.flatMap((option, at) => {
+      const text = normalizeOptionText(withoutOptionLetter(option.label));
+      // Whole words only, so "Sim" never matches a "Simples" variant.
+      const [short, long] = text.length <= wanted.length ? [text, wanted] : [wanted, text];
+      return short !== "" && ` ${long} `.includes(` ${short} `) ? [at] : [];
+    }),
+  );
+}
 
 const CHOICE_PREFIX_MAX_LENGTH = 40;
 // Up to four words before the tag ("Escolhi", "Continue with variant"), so a mention mid-sentence is not a choice.
@@ -239,6 +289,41 @@ const FIXED_COLORS = {
   },
 } as const;
 
+type Rgb = readonly [number, number, number];
+
+function parseHexColor(color: string): Rgb | undefined {
+  if (!/^#[0-9a-f]{6}$/iu.test(color)) return undefined;
+  const channel = (offset: number) => Number.parseInt(color.slice(offset, offset + 2), 16);
+  return [channel(1), channel(3), channel(5)];
+}
+
+function luminance(rgb: Rgb): number {
+  const [r, g, b] = rgb.map((value) => {
+    const scaled = value / 255;
+    return scaled <= 0.04045 ? scaled / 12.92 : ((scaled + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+}
+
+function contrastRatio(a: Rgb, b: Rgb): number {
+  const [first, second] = [luminance(a), luminance(b)];
+  return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+}
+
+/** Moves `color` toward white or black until lines drawn with it reach WCAG's 3:1 on `background`. */
+function graphicColorOn(color: string, background: string): string {
+  const ink = parseHexColor(color);
+  const paper = parseHexColor(background);
+  if (ink === undefined || paper === undefined || contrastRatio(ink, paper) >= 3) return color;
+  const target = contrastRatio([255, 255, 255], paper) >= contrastRatio([0, 0, 0], paper) ? 255 : 0;
+  let mixed = ink;
+  for (let step = 1; step <= 20 && contrastRatio(mixed, paper) < 3; step += 1) {
+    const toward = (value: number) => Math.round(value + ((target - value) * step) / 20);
+    mixed = [toward(ink[0]), toward(ink[1]), toward(ink[2])];
+  }
+  return `#${mixed.map((value) => value.toString(16).padStart(2, "0")).join("")}`;
+}
+
 /** Uses app tokens, except --accent is the brand color rather than a neutral hover surface. */
 export function htmlRenderTheme(
   colors: ThemeColors,
@@ -246,6 +331,7 @@ export function htmlRenderTheme(
   fonts: HtmlRenderFonts = HTML_RENDER_DEFAULT_FONTS,
 ): HtmlRenderTheme {
   const fixed = FIXED_COLORS[appearance];
+  const accent = graphicColorOn(colors.accent, colors.canvas);
   return {
     appearance,
     variables: {
@@ -264,7 +350,7 @@ export function htmlRenderTheme(
       "--ring": colors.focus,
       "--primary": colors.messageAction,
       "--primary-foreground": colors.messageActionForeground,
-      "--accent": colors.accent,
+      "--accent": accent,
       "--accent-foreground": colors.accentForeground,
       "--accent-surface": colors.accentSurface,
       "--accent-surface-foreground": colors.accentSurfaceForeground,
@@ -280,7 +366,7 @@ export function htmlRenderTheme(
       "--info-foreground": fixed.infoForeground,
       "--code-background": colors.codeBackground,
       "--code-foreground": colors.codeForeground,
-      "--chart-1": colors.accent,
+      "--chart-1": accent,
       ...Object.fromEntries(fixed.chart.map((color, index) => [`--chart-${index + 2}`, color])),
       "--radius": "0.625rem",
       "--font-sans": fonts.sans,

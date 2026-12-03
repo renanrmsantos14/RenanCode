@@ -270,7 +270,7 @@ describe("DesktopUpdates", () => {
     ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
   });
 
-  it.effect("checks shortly after startup and then every four hours", () => {
+  it.effect("checks shortly after startup, every hour, and after a wake", () => {
     const harness = makeHarness();
 
     return Effect.scoped(
@@ -281,10 +281,57 @@ describe("DesktopUpdates", () => {
         yield* TestClock.adjust("15 seconds");
         assert.equal(harness.checkCount(), 1);
 
-        yield* TestClock.adjust("3 hours");
+        yield* TestClock.adjust("59 minutes");
         assert.equal(harness.checkCount(), 1);
 
-        yield* TestClock.adjust("1 hour");
+        yield* TestClock.adjust("1 minute");
+        assert.equal(harness.checkCount(), 2);
+
+        harness.emit("resume");
+        yield* TestClock.adjust("15 seconds");
+        assert.equal(harness.checkCount(), 3);
+      }),
+    ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
+  });
+
+  it.effect("keeps an offered update and retries once when a poll fails", () => {
+    let online = true;
+    const harness = makeHarness({
+      checkForUpdates: Effect.suspend(() =>
+        online
+          ? Effect.void
+          : Effect.fail(
+              new ElectronUpdater.ElectronUpdaterCheckForUpdatesError({
+                channel: null,
+                cause: new Error("net::ERR_INTERNET_DISCONNECTED"),
+              }),
+            ),
+      ),
+    });
+
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const updates = yield* DesktopUpdates.DesktopUpdates;
+        yield* updates.configure;
+        harness.emit("update-available", {
+          version: "1.2.4",
+          releaseNotes: "## What's changed\n- fix: queued update",
+        });
+        yield* flushCallbacks;
+
+        online = false;
+        yield* TestClock.adjust("15 seconds");
+        assert.equal(harness.checkCount(), 1);
+        const state = yield* updates.getState;
+        assert.equal(state.status, "available");
+        assert.equal(state.availableVersion, "1.2.4");
+        assert.isNull(state.message);
+        assert.lengthOf(state.releaseNotes, 1);
+
+        online = true;
+        yield* TestClock.adjust("2 minutes");
+        assert.equal(harness.checkCount(), 2);
+        yield* TestClock.adjust("2 minutes");
         assert.equal(harness.checkCount(), 2);
       }),
     ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
@@ -395,6 +442,126 @@ describe("DesktopUpdates", () => {
     ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
   });
 
+  it.effect.each([
+    { failures: 1, status: "up-to-date", checks: 2, message: "net::ERR_TIMED_OUT" },
+    { failures: 2, status: "error", checks: 2, message: "net::ERR_TIMED_OUT" },
+    {
+      failures: 1,
+      status: "up-to-date",
+      checks: 2,
+      message:
+        "Unable to find latest version on GitHub (https://github.com/o/r/releases/latest): Error: net::ERR_CONNECTION_RESET\n    at x",
+    },
+  ] as const)(
+    "retries a check once after a network blip ($failures failures, $message)",
+    ({ failures, status, checks, message }) => {
+      let remainingFailures: number = failures;
+      const harness = makeHarness({
+        checkForUpdates: Effect.suspend(
+          (): Effect.Effect<void, ElectronUpdater.ElectronUpdaterCheckForUpdatesError> => {
+            if (remainingFailures === 0) {
+              return Effect.sync(() => harness.emit("update-not-available"));
+            }
+            remainingFailures -= 1;
+            return Effect.fail(
+              new ElectronUpdater.ElectronUpdaterCheckForUpdatesError({
+                channel: "latest",
+                cause: new Error(message),
+              }),
+            );
+          },
+        ),
+      });
+
+      return Effect.scoped(
+        Effect.gen(function* () {
+          const updates = yield* DesktopUpdates.DesktopUpdates;
+          yield* updates.configure;
+
+          const check = yield* updates.check("remote-update").pipe(Effect.forkScoped);
+          yield* TestClock.adjust("10 seconds");
+          yield* Fiber.join(check);
+
+          yield* flushCallbacks;
+          assert.equal(harness.checkCount(), checks);
+          assert.equal((yield* updates.getState).status, status);
+        }),
+      ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
+    },
+  );
+
+  it.effect("skips the network retry once the app started quitting", () => {
+    const harness = makeHarness({
+      checkForUpdates: Effect.fail(
+        new ElectronUpdater.ElectronUpdaterCheckForUpdatesError({
+          channel: "latest",
+          cause: new Error("net::ERR_TIMED_OUT"),
+        }),
+      ),
+    });
+
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const updates = yield* DesktopUpdates.DesktopUpdates;
+        const desktopState = yield* DesktopState.DesktopState;
+        yield* updates.configure;
+
+        const check = yield* updates.check("remote-update").pipe(Effect.forkScoped);
+        yield* flushCallbacks;
+        yield* Ref.set(desktopState.quitting, true);
+        yield* TestClock.adjust("10 seconds");
+        yield* Fiber.join(check);
+
+        assert.equal(harness.checkCount(), 1);
+      }),
+    ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
+  });
+
+  it.effect("logs an updater error event during a check as a warning", () => {
+    let failed = false;
+    const harness = makeHarness({
+      checkForUpdates: Effect.suspend(
+        (): Effect.Effect<void, ElectronUpdater.ElectronUpdaterCheckForUpdatesError> => {
+          if (failed) return Effect.sync(() => harness.emit("update-not-available"));
+          failed = true;
+          const cause = new Error("net::ERR_TIMED_OUT");
+          harness.emit("error", cause);
+          return Effect.fail(
+            new ElectronUpdater.ElectronUpdaterCheckForUpdatesError({ channel: "latest", cause }),
+          );
+        },
+      ),
+    });
+    const levels: Array<string> = [];
+    const logger = Logger.make(({ fiber, logLevel }) => {
+      const annotations = fiber.getRef(References.CurrentLogAnnotations);
+      if (annotations.errorTag === "DesktopUpdaterReportedError") levels.push(logLevel);
+    });
+
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const updates = yield* DesktopUpdates.DesktopUpdates;
+        yield* updates.configure;
+
+        const check = yield* updates.check("remote-update").pipe(Effect.forkScoped);
+        yield* TestClock.adjust("10 seconds");
+        yield* Fiber.join(check);
+        yield* flushCallbacks;
+
+        assert.deepEqual(levels, ["Warn"]);
+        assert.equal((yield* updates.getState).status, "up-to-date");
+      }),
+    ).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          TestClock.layer(),
+          harness.layer,
+          Logger.layer([logger], { mergeWithExisting: false }),
+        ),
+      ),
+    );
+  });
+
   it.effect("logs the redacted cause of a rejected update check", () => {
     const cause = Object.assign(
       new Error("request failed for https://user:secret@example.com/update?token=secret"),
@@ -421,6 +588,7 @@ describe("DesktopUpdates", () => {
         yield* updates.check("manual");
 
         const state = yield* updates.getState;
+        assert.equal(harness.checkCount(), 1);
         const loggedAnnotation = loggedAnnotations.at(-1);
         assert.isDefined(loggedAnnotation);
         assert.equal(loggedAnnotation.errorTag, "ElectronUpdaterCheckForUpdatesError");
@@ -1456,6 +1624,32 @@ describe("DesktopUpdates under a managed policy", () => {
         assert.equal((yield* updates.getState).status, "idle");
         assert.deepEqual(harness.feedUrls(), [
           { provider: "generic", url: "https://updates.example.com/t3code" },
+        ]);
+      }),
+    ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
+  });
+
+  it.effect("shows the mirror's notes for a release name without its version", () => {
+    const harness = makeHarness({
+      policy: managed({ feedUrl: "https://updates.example.com/t3code" }),
+    });
+
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const updates = yield* DesktopUpdates.DesktopUpdates;
+        yield* updates.configure;
+
+        harness.emit("update-available", {
+          version: "1.2.4",
+          releaseName: "December rollout",
+          releaseNotes: "- Fix startup",
+        });
+        yield* flushCallbacks;
+
+        const state = yield* updates.getState;
+        assert.equal(state.availableVersion, "1.2.4");
+        assert.deepEqual(state.releaseNotes, [
+          { version: "1.2.4", items: ["Fix startup"], totalItems: 1 },
         ]);
       }),
     ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));

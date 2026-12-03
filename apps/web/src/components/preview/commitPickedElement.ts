@@ -1,3 +1,4 @@
+import { msg } from "gt-react";
 import type {
   PreviewAnnotationPayload,
   PreviewAnnotationSubmissionResult,
@@ -7,6 +8,7 @@ import type {
 import { type ComposerImageAttachment, useComposerDraftStore } from "~/composerDraftStore";
 import { capturePreviewAnnotationScreenshot } from "~/lib/previewAnnotation";
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
+import { m } from "~/i18n/messages";
 
 import { readComposerImageBytes } from "../chat/composerAttachmentFiles";
 
@@ -17,12 +19,11 @@ import { readComposerImageBytes } from "../chat/composerAttachmentFiles";
 export async function commitPickedElement(input: {
   readonly threadRef: ScopedThreadRef;
   readonly result: PreviewAnnotationSubmissionResult;
-  readonly gt: (message: string) => string;
 }): Promise<{
   readonly annotation: PreviewAnnotationPayload;
   readonly image: ComposerImageAttachment | null;
 }> {
-  const { threadRef, gt } = input;
+  const { threadRef } = input;
   const { annotation: picked, screenshotFailed = false } = input.result;
   const capture = capturePreviewAnnotationScreenshot(picked);
   const cropDropped = screenshotFailed || capture.status === "failed";
@@ -48,8 +49,8 @@ export async function commitPickedElement(input: {
     toastManager.add(
       stackedThreadToast({
         type: "error",
-        title: gt("Could not capture the picked element"),
-        description: gt("The annotation was kept without the screenshot."),
+        title: m(msg`Could not capture the picked element`),
+        description: m(msg`The annotation was kept without the screenshot.`),
       }),
     );
   }

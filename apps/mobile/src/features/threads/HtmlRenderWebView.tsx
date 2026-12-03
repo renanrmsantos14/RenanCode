@@ -12,6 +12,7 @@ import {
   readHtmlRenderImageRequest,
   type HtmlRenderReference,
   type HtmlRenderTheme,
+  type HtmlVariantChoice,
   type HtmlVariantReference,
 } from "@t3tools/shared/htmlRender";
 import { T, useGT, useMessages, Var } from "gt-react-native";
@@ -56,7 +57,7 @@ export function htmlVariantsCollapsedRowHeight() {
   return VARIANTS_COLLAPSED_HEIGHT + ROW_BOTTOM_MARGIN;
 }
 
-function useHtmlRenderTheme() {
+export function useHtmlRenderTheme() {
   const { themeId, themeAppearance, themeVariables, systemColorsActive } =
     useAppearancePreferences();
   return mobileHtmlRenderTheme({
@@ -271,7 +272,7 @@ export function ThreadHtmlRender(props: {
         {uri !== null && !failed ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={gt("Open {title}", { title })}
+            accessibilityLabel={gt`Open ${{ title }}`}
             hitSlop={8}
             className="h-7 w-7 items-center justify-center rounded-full border border-border/60 bg-card/80"
             onPress={() =>
@@ -307,7 +308,7 @@ export function ThreadHtmlRender(props: {
         ) : failed || asset._tag === "Failure" ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={gt("Reload {title}", { title })}
+            accessibilityLabel={gt`Reload ${{ title }}`}
             className="flex-1 items-center justify-center"
             onPress={() => {
               retried.current = false;
@@ -338,7 +339,7 @@ export function ThreadHtmlVariants(props: {
   readonly choice: { readonly index: number; readonly note: string } | null;
   readonly expanded: boolean;
   readonly onToggleExpanded: () => void;
-  readonly onFollow?: (text: string) => void;
+  readonly onFollow?: (choice: HtmlVariantChoice) => void;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -411,7 +412,7 @@ export function ThreadHtmlVariants(props: {
               key={variant.attachmentId}
               accessibilityRole={props.onFollow ? "radio" : "button"}
               accessibilityState={{ selected: index === active, checked: index === chosen }}
-              accessibilityLabel={gt("Show variant {letter}", { letter: htmlVariantLetter(index) })}
+              accessibilityLabel={gt`Show variant ${{ letter: htmlVariantLetter(index) }}`}
               hitSlop={4}
               className={`shrink-0 flex-row items-center gap-1.5 rounded-full border px-2.5 py-1 ${
                 index === active ? "border-foreground/40 bg-card" : "border-border/60"
@@ -443,13 +444,17 @@ export function ThreadHtmlVariants(props: {
             className={`rounded-full bg-foreground px-3 py-1 ${chosenVariant === undefined ? "opacity-40" : ""}`}
             onPress={() => {
               if (chosen === null || chosenVariant === undefined) return;
-              props.onFollow?.(htmlVariantChoiceText(chosen, chosenVariant.label, m));
+              props.onFollow?.({
+                index: chosen,
+                label: chosenVariant.label,
+                text: htmlVariantChoiceText(chosen, chosenVariant.label, m),
+              });
             }}
           >
             <Text className="text-xs font-medium text-background">
               {chosen === null
-                ? gt("Choose", { $context: "button, picks the selected variant" })
-                : gt("Choose {letter}", { letter: htmlVariantLetter(chosen) })}
+                ? gt({ context: "button, picks the selected variant" })`Choose`
+                : gt`Choose ${{ letter: htmlVariantLetter(chosen) }}`}
             </Text>
           </Pressable>
         ) : null}

@@ -26,6 +26,7 @@ import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
+import * as Schema from "effect/Schema";
 import * as SqlError from "effect/sql/SqlError";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
@@ -117,6 +118,7 @@ function layerExecutorFor(input: {
       ProviderSessionManager.ProviderSessionManagerV2,
       ProviderSessionManager.ProviderSessionManagerV2.of({
         shutdown: Effect.void,
+        checkCompatible: () => Effect.void,
         open: () => Effect.die("unused open"),
         get: () => Effect.succeedNone,
         isLive: () => Effect.succeed(false),
@@ -237,6 +239,38 @@ it.effect.each([
     }).pipe(Effect.provide(layer));
     assert.deepEqual(yield* Ref.get(events), dispatched);
   }),
+);
+
+const decodeStoredEffectRequest = Schema.decodeEffect(
+  Schema.fromJsonString(EffectOutbox.OrchestrationEffectRequestV2),
+);
+
+it.effect.each(["design.cleanup", "work-modules.cleanup"] as const)(
+  "completes a persisted legacy %s row without doing anything",
+  (type) =>
+    Effect.gen(function* () {
+      const now = yield* DateTime.now;
+      const events = yield* Ref.make<ReadonlyArray<string>>([]);
+      const request = yield* decodeStoredEffectRequest(JSON.stringify({ type }));
+      assert.deepEqual(request, { type });
+      const layer = layerExecutorFor({
+        events,
+        threads: {
+          dispatch: (command) =>
+            Ref.update(events, (current) => [...current, command.type]).pipe(
+              Effect.as({ sequence: 1, storedEvents: [] }),
+            ),
+        },
+      });
+      const exit = yield* Effect.gen(function* () {
+        const executor = yield* EffectWorker.OrchestrationEffectExecutorV2;
+        return yield* Effect.exit(
+          executor.execute({ ...restartEffect(now, { type: "detach" }), request }),
+        );
+      }).pipe(Effect.provide(layer));
+      assert.isTrue(Exit.isSuccess(exit));
+      assert.deepEqual(yield* Ref.get(events), []);
+    }),
 );
 
 const lockedIndexMessage =

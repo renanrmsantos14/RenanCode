@@ -18,19 +18,26 @@ import {
   userInputDraftKey,
 } from "@t3tools/client-runtime/state/thread-requests";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
+import { matchHtmlVariantOption } from "@t3tools/shared/htmlRender";
 import { useRef, useState, type RefObject, type SetStateAction } from "react";
 import { useShallow } from "zustand/react/shallow";
 import {
+  type ComposerFileAttachment,
+  type ComposerImageAttachment,
   type ComposerThreadDraftState,
   type DraftId,
   useComposerDraftStore,
 } from "../../composerDraftStore";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import {
+  awaitAttachmentUploads,
   getUploadedAttachments,
   refreshExpiredAttachmentUploads,
+  startAttachmentUpload,
   useAttachmentUploadStore,
 } from "../../lib/attachmentUploadQueue";
+import { stripInlineContextReferences } from "../../lib/composerContextReferences";
+import { cloneComposerImageForRetry } from "../ChatView.logic";
 import { composerDraftContentChanged } from "./composerSend.logic";
 import {
   buildPendingUserInputAnswers,
@@ -681,6 +688,85 @@ export function usePendingThreadRequests(input: {
   };
   const onAdvanceActivePendingUserInputStable = useStableCallback(onAdvanceActivePendingUserInput);
 
+  /**
+   * Answers the side-panel question with what was sent from the composer. Images and files move
+   * into the answer, which advances once their uploads settle.
+   */
+  const onAnswerSidePanelQuestionFromComposer = (answer: {
+    readonly text: string;
+    readonly images: ReadonlyArray<ComposerImageAttachment>;
+    readonly files: ReadonlyArray<ComposerFileAttachment>;
+  }): "answered" | "choice-only" | "attachments-unsupported" | "no-question" => {
+    if (
+      !activeQuestionInSidePanel ||
+      !activePendingUserInput ||
+      !activeThreadId ||
+      activePendingUserInput.responseCapability === "not_resumable"
+    ) {
+      return "no-question";
+    }
+    const question = readPendingUserInputDraft(draftScope).activePendingProgress?.activeQuestion;
+    if (!question) return "no-question";
+    if (question.allowCustomAnswer === false) return "choice-only";
+    const attachments = [...answer.images, ...answer.files];
+    if (attachments.length > 0 && !supportsQuestionAttachments) return "attachments-unsupported";
+    const requestId = activePendingUserInput.requestId;
+    if (attachments.length > 0) {
+      const draftTarget = questionAttachmentDraftId(
+        environmentId,
+        activeThreadId,
+        requestId,
+        question.id,
+      );
+      const store = useComposerDraftStore.getState();
+      // Same ids keep the uploads the composer already started; the composer revokes its previews.
+      store.addImages(draftTarget, answer.images.map(cloneComposerImageForRetry));
+      store.addFiles(draftTarget, [...answer.files], { appendReference: false });
+      for (const attachment of attachments) {
+        startAttachmentUpload({ environmentId, image: attachment, draftTarget });
+      }
+    }
+    // A composer file also sits in the prompt as an inline link; it travels as an attachment instead.
+    const text = stripInlineContextReferences(answer.text).trim();
+    if (text) onChangeActivePendingUserInputCustomAnswer(question.id, text);
+    if (attachments.length === 0) {
+      onAdvanceActivePendingUserInput();
+      return "answered";
+    }
+    void awaitAttachmentUploads(attachments.map((attachment) => attachment.id)).then(() =>
+      advanceIfStillOn(requestId, question.id),
+    );
+    return "answered";
+  };
+  const advanceIfStillOn = useStableCallback((requestId: RuntimeRequestId, questionId: string) => {
+    if (activePendingUserInput?.requestId !== requestId) return;
+    const { activePendingProgress } = readPendingUserInputDraft(draftScope);
+    if (activePendingProgress?.activeQuestion?.id !== questionId) return;
+    onAdvanceActivePendingUserInput();
+  });
+  const onAnswerSidePanelQuestionFromComposerStable = useStableCallback(
+    onAnswerSidePanelQuestionFromComposer,
+  );
+
+  /** Answers the open question with a mockup variant when one option names it; false leaves it to the composer. */
+  const onChooseHtmlVariant = (index: number, label: string) => {
+    if (!activePendingUserInput || activePendingUserInput.responseCapability === "not_resumable") {
+      return false;
+    }
+    const { activePendingProgress } = readPendingUserInputDraft(draftScope);
+    const question = activePendingProgress?.activeQuestion;
+    if (!activePendingProgress || !question) return false;
+    const option = question.options[matchHtmlVariantOption(question.options, index, label)];
+    if (!option) return false;
+    const optionValue = option.value ?? option.label;
+    if (!activePendingProgress.selectedOptionValues.includes(optionValue)) {
+      onSelectActivePendingUserInputOption(question.id, optionValue);
+    }
+    if (!question.multiSelect) onAdvanceActivePendingUserInput();
+    return true;
+  };
+  const onChooseHtmlVariantStable = useStableCallback(onChooseHtmlVariant);
+
   const onPreviousActivePendingUserInputQuestion = () => {
     const { activePendingProgress } = readPendingUserInputDraft(draftScope);
     if (!activePendingProgress) {
@@ -707,5 +793,7 @@ export function usePendingThreadRequests(input: {
     onAdvanceActivePendingUserInput,
     onAdvanceActivePendingUserInputStable,
     onPreviousActivePendingUserInputQuestion: onPreviousActivePendingUserInputQuestionStable,
+    onChooseHtmlVariant: onChooseHtmlVariantStable,
+    onAnswerSidePanelQuestionFromComposer: onAnswerSidePanelQuestionFromComposerStable,
   };
 }

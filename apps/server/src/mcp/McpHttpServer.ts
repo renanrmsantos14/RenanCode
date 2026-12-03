@@ -21,6 +21,7 @@ import { AiError, McpProtocol, McpSchema, McpServer, Tool, Toolkit } from "effec
 import { HttpBody, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import {
   AuthSessionId,
+  ComputerToolUnavailableError,
   DeviceToolError,
   OrchestratorMcpFailure,
   PreviewAutomationError,
@@ -36,6 +37,7 @@ import { parseBearerToken } from "../auth/EnvironmentAuth.ts";
 import * as SessionStore from "../auth/SessionStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as ComputerService from "../computer/ComputerService.ts";
 import * as DeviceService from "../device/DeviceService.ts";
 import * as HtmlRender from "../htmlRender/HtmlRender.ts";
 import * as MilestoneEvents from "../milestones/MilestoneEvents.ts";
@@ -58,6 +60,7 @@ import * as McpClientInput from "./McpClientInput.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
 import * as McpToolAccess from "./McpToolAccess.ts";
 import * as McpToolExposure from "./McpToolExposure.ts";
+import * as ToolFailures from "./ToolFailures.ts";
 import * as McpWebhookTransport from "./McpWebhookTransport.ts";
 import { HTML_RENDER_TOOL_NAME } from "@t3tools/shared/htmlRender";
 import {
@@ -100,8 +103,8 @@ import {
   PreviewSnapshotToolkit,
   PreviewStandardToolkit,
 } from "./toolkits/preview/tools.ts";
-import * as WorkModulesHandlers from "./toolkits/workModules/handlers.ts";
-import { WorkModulesToolkit } from "./toolkits/workModules/tools.ts";
+import * as CloudHandlers from "./toolkits/cloud/handlers.ts";
+import { CloudToolkit } from "./toolkits/cloud/tools.ts";
 import * as WorktreeHandlers from "./toolkits/worktree/handlers.ts";
 import { WorktreeToolkit } from "./toolkits/worktree/tools.ts";
 import * as WorktreeMcpService from "./WorktreeMcpService.ts";
@@ -111,24 +114,22 @@ import { ToolSearchToolkit } from "./toolkits/toolSearch/tools.ts";
 import { PullRequestsToolkit } from "./toolkits/pullRequests/tools.ts";
 import * as IssuesHandlers from "./toolkits/issues/handlers.ts";
 import { IssuesToolkit } from "./toolkits/issues/tools.ts";
+import * as ComputerHandlers from "./toolkits/computer/handlers.ts";
+import {
+  ComputerScreenshotTool,
+  ComputerScreenshotToolkit,
+  ComputerStandardToolkit,
+} from "./toolkits/computer/tools.ts";
 import * as DeviceHandlers from "./toolkits/device/handlers.ts";
 import {
   DeviceScreenshotTool,
   DeviceScreenshotToolkit,
   DeviceStandardToolkit,
 } from "./toolkits/device/tools.ts";
-import * as DesignService from "../design/DesignService.ts";
-import * as DesignHandlers from "./toolkits/design/handlers.ts";
 import * as HtmlHandlers from "./toolkits/html/handlers.ts";
 import { MessageToolkit } from "./toolkits/message/tools.ts";
 import * as MessageHandlers from "./toolkits/message/handlers.ts";
 import { HtmlPreviewTool, HtmlPreviewToolkit, HtmlRenderToolkit } from "./toolkits/html/tools.ts";
-import {
-  DesignCanvasToolkit,
-  DesignFrameScreenshotTool,
-  DesignImageToolkit,
-  DesignSelectionReadTool,
-} from "./toolkits/design/tools.ts";
 import { MCP_HTTP_PATH } from "../httpCors.ts";
 import { requestUrl } from "../requestUrl.ts";
 import { routineSpan } from "@t3tools/shared/observability";
@@ -237,6 +238,8 @@ const isUndefinedNotification = Effect.fnUntraced(function* (
     !Predicate.hasProperty(message, "id")
   );
 });
+
+const isInputRequired = Schema.is(McpSchema.InputRequired);
 
 // Session tokens are `<payload>.<signature>`; registry tokens are a bare base64url secret.
 const looksLikeProviderToken = (token: string) => token.length > 0 && !token.includes(".");
@@ -1038,6 +1041,31 @@ const registerDeviceScreenshot = Effect.fn("McpHttpServer.registerDeviceScreensh
 
 const isOrchestratorMcpFailure = Schema.is(OrchestratorMcpFailure);
 
+const registerComputerScreenshot = Effect.fn("McpHttpServer.registerComputerScreenshot")(
+  function* () {
+    const computer = yield* ComputerService.ComputerService;
+    const threads = yield* ThreadManagementService.ThreadManagementService;
+    const built = yield* decodeAsAdvertised(ComputerScreenshotToolkit);
+    yield* registerImageTool(
+      ComputerScreenshotTool,
+      (payload) =>
+        built
+          .handle("computer_screenshot", payload)
+          .pipe(Stream.unwrap, Stream.run(Sink.last()), Effect.flatMap(Effect.fromOption)),
+      (effect) =>
+        effect.pipe(
+          Effect.provideService(ComputerService.ComputerService, computer),
+          Effect.provideService(ThreadManagementService.ThreadManagementService, threads),
+        ),
+      "screenshot",
+      (error) =>
+        isComputerToolUnavailableError(error) || isOrchestratorMcpFailure(error)
+          ? error.message
+          : (parameterValidationMessage(error) ?? "Computer screenshot failed."),
+    );
+  },
+);
+
 const registerFileRead = Effect.fn("McpHttpServer.registerFileRead")(function* () {
   const threads = yield* ThreadManagementService.ThreadManagementService;
   const built = yield* decodeAsAdvertised(FileReadToolkit);
@@ -1057,6 +1085,7 @@ const registerFileRead = Effect.fn("McpHttpServer.registerFileRead")(function* (
   );
 });
 const isDeviceToolError = Schema.is(DeviceToolError);
+const isComputerToolUnavailableError = Schema.is(ComputerToolUnavailableError);
 
 const registerHtmlPreview = Effect.fn("McpHttpServer.registerHtmlPreview")(function* () {
   const htmlRender = yield* HtmlRender.HtmlRender;
@@ -1079,50 +1108,6 @@ const registerHtmlPreview = Effect.fn("McpHttpServer.registerHtmlPreview")(funct
       isOrchestratorMcpFailure(error) || AiError.isAiError(error)
         ? error.message
         : "HTML preview failed.",
-  );
-});
-
-const registerDesignImages = Effect.fn("McpHttpServer.registerDesignImages")(function* () {
-  const design = yield* DesignService.DesignService;
-  const broker = yield* PreviewAutomationBroker.PreviewAutomationBroker;
-  const threads = yield* ThreadManagementService.ThreadManagementService;
-  const built = yield* decodeAsAdvertised(DesignImageToolkit);
-  const provide = <A, E>(
-    effect: Effect.Effect<
-      A,
-      E,
-      | DesignService.DesignService
-      | PreviewAutomationBroker.PreviewAutomationBroker
-      | ThreadManagementService.ThreadManagementService
-      | McpInvocationContext.McpInvocationContext
-    >,
-  ) =>
-    effect.pipe(
-      Effect.provideService(DesignService.DesignService, design),
-      Effect.provideService(PreviewAutomationBroker.PreviewAutomationBroker, broker),
-      Effect.provideService(ThreadManagementService.ThreadManagementService, threads),
-    );
-  const failureText = (fallback: string) => (error: unknown) =>
-    isOrchestratorMcpFailure(error) || AiError.isAiError(error) ? error.message : fallback;
-  yield* registerImageTool(
-    DesignFrameScreenshotTool,
-    (payload) =>
-      built
-        .handle("design_frame_screenshot", payload)
-        .pipe(Stream.unwrap, Stream.run(Sink.last()), Effect.flatMap(Effect.fromOption)),
-    provide,
-    "frameScreenshot",
-    failureText("Frame screenshot failed."),
-  );
-  yield* registerImageTool(
-    DesignSelectionReadTool,
-    (payload) =>
-      built
-        .handle("design_selection_read", payload)
-        .pipe(Stream.unwrap, Stream.run(Sink.last()), Effect.flatMap(Effect.fromOption)),
-    provide,
-    "selectionRead",
-    failureText("Reading the selection failed."),
   );
 });
 
@@ -1188,6 +1173,18 @@ const handoffTargetIds = (
   return typeof threadId === "string" ? [threadId] : [];
 };
 
+const isMcpInvalidParams = Schema.is(McpSchema.InvalidParams);
+
+const exitFailureCode = (cause: Cause.Cause<unknown>): string | undefined => {
+  if (Cause.hasInterruptsOnly(cause)) return "cancelled";
+  if (
+    cause.reasons.some((reason) => Cause.isFailReason(reason) && isMcpInvalidParams(reason.error))
+  ) {
+    return "invalid_params";
+  }
+  return undefined;
+};
+
 /** Tool analytics must never include IDs, prompts or free text. */
 const withToolAnalytics =
   /* Request instrumentation already owns the span; keep this helper in that context. */
@@ -1197,6 +1194,7 @@ const withToolAnalytics =
     if (Option.isNone(analytics)) return yield* registration;
     const registry = yield* Effect.serviceOption(ProviderRegistry.ProviderRegistry);
     const threads = yield* Effect.serviceOption(ThreadManagementService.ThreadManagementService);
+    const failures = yield* ToolFailures.ToolFailures;
     const shellOf = (threadId: string) =>
       Option.isNone(threads)
         ? Effect.succeed(null)
@@ -1242,19 +1240,32 @@ const withToolAnalytics =
           args: unknown,
           result: McpSchema.CallToolResult | undefined,
           durationMs: number,
+          declared: string | undefined,
         ) {
           const handoff =
             HANDOFF_TOOLS.has(tool) ||
             isInputTargetHandoff(tool, args) ||
             hasAction(RESULT_TARGET_ACTIONS, tool, args);
-          const outcome = toolOutcome(result);
-          // Agents call status, read, and preview tools in tight loops, so an
-          // event per successful call floods analytics. Only failures count there.
-          if (!handoff && outcome.outcome === "ok") return;
+          const outcome = toolOutcome(result, declared);
           // Client credentials (no calling thread) report an unknown caller.
           const invocation = Option.getOrUndefined(
             yield* Effect.serviceOption(McpInvocationContext.McpInvocationContext),
           )?.thread;
+          if (
+            invocation !== undefined &&
+            "errorCode" in outcome &&
+            outcome.errorCode !== "cancelled"
+          ) {
+            failures.note(
+              invocation.threadId,
+              tool,
+              outcome.errorCode,
+              yield* Clock.currentTimeMillis,
+            );
+          }
+          // Agents call status, read, and preview tools in tight loops, so an
+          // event per successful call floods analytics. Only failures count there.
+          if (!handoff && outcome.outcome === "ok") return;
           const providers = Option.isSome(registry) ? yield* registry.value.getProviders : [];
           // Only handoff tools pay for thread lookups; the rest report the
           // caller's provider from the credential.
@@ -1294,7 +1305,7 @@ const withToolAnalytics =
             yield* analytics.value.record("mcp.tool.invoked", properties);
           }
         },
-        (effect, _tool, _args, _result, _durationMs) => effect.pipe(Effect.ignoreCause),
+        (effect, _tool, _args, _result, _durationMs, _declared) => effect.pipe(Effect.ignoreCause),
       );
     const recordingServer = McpServer.McpServer.of({
       ...server,
@@ -1305,15 +1316,20 @@ const withToolAnalytics =
             /* Request instrumentation already owns the span; keep this helper in that context. */
             Effect.fnUntraced(function* (payload) {
               const startedAt = yield* Clock.currentTimeMillis;
+              const failure: { code?: string } = {};
               return yield* options.handle(payload).pipe(
+                Effect.provideService(ToolFailures.ToolCallFailure, failure),
                 Effect.onExit((exit) => {
                   const result = exit._tag === "Success" ? exit.value : undefined;
                   // A call that asks for input is retried with it, and that call is the one counted.
-                  if (result instanceof McpSchema.InputRequired) return Effect.void;
+                  if (isInputRequired(result)) return Effect.void;
+                  const declared =
+                    failure.code ??
+                    (exit._tag === "Failure" ? exitFailureCode(exit.cause) : undefined);
                   // Handoff tools look up threads to record; the response must not wait on them.
                   return Clock.currentTimeMillis.pipe(
                     Effect.flatMap((endedAt) =>
-                      record(options.tool.name, payload, result, endedAt - startedAt),
+                      record(options.tool.name, payload, result, endedAt - startedAt, declared),
                     ),
                     Effect.forkDetach,
                     Effect.asVoid,
@@ -1330,6 +1346,7 @@ const withToolAnalytics =
 const SCREENSHOT_TOOLS: ReadonlySet<string> = new Set([
   "preview_snapshot",
   "device_screenshot",
+  "computer_screenshot",
   "html_preview",
 ]);
 
@@ -1392,7 +1409,7 @@ const withToolResultCapture = Effect.fn("McpHttpServer.withToolResultCapture")(f
             Effect.onExit(
               Effect.fnUntraced(function* (exit) {
                 if (thread === undefined) return;
-                if (exit._tag === "Success" && exit.value instanceof McpSchema.InputRequired) {
+                if (exit._tag === "Success" && isInputRequired(exit.value)) {
                   return;
                 }
                 if (exit._tag === "Failure" && Cause.hasInterruptsOnly(exit.cause)) {
@@ -1571,19 +1588,6 @@ export const layerHtmlToolkit = Layer.mergeAll(
   imageToolRegistration(registerHtmlPreview(), HtmlHandlers.layerPreview),
 ).pipe(Layer.provide(HtmlRender.layer));
 
-const layerDesignCanvasRegistration = toolkitRegistration(
-  DesignCanvasToolkit,
-  DesignHandlers.layerCanvas,
-);
-const layerDesignImagesRegistration = imageToolRegistration(
-  registerDesignImages(),
-  DesignHandlers.layerImages,
-);
-export const layerDesignToolkit = Layer.mergeAll(
-  layerDesignCanvasRegistration,
-  layerDesignImagesRegistration,
-);
-
 const layerPreviewStandardToolkitRegistration = toolkitRegistration(
   PreviewStandardToolkit,
   PreviewHandlers.layerStandard,
@@ -1609,15 +1613,13 @@ const layerWorkflowToolkit = toolkitRegistration(WorkflowToolkit, WorkflowHandle
 
 export const layerMessageToolkit = toolkitRegistration(MessageToolkit, MessageHandlers.layer);
 
+// Its own toolkit so the other orchestrator layers need no ClaudeCloudSessions.
+const layerCloudToolkit = toolkitRegistration(CloudToolkit, CloudHandlers.layer);
+
 const layerWorktreeToolkitRegistration = toolkitRegistration(
   WorktreeToolkit,
   WorktreeHandlers.layer,
 ).pipe(Layer.provide(WorktreeMcpService.layer));
-
-const layerWorkModulesToolkitRegistration = toolkitRegistration(
-  WorkModulesToolkit,
-  WorkModulesHandlers.layer,
-);
 
 const layerPreviewControlsRegistration = toolkitRegistration(
   PreviewControlsToolkit,
@@ -1678,6 +1680,11 @@ export const layerDeviceToolkit = Layer.mergeAll(
   layerDeviceScreenshotRegistration,
 );
 
+const layerComputerToolkit = Layer.mergeAll(
+  toolkitRegistration(ComputerStandardToolkit, ComputerHandlers.layerStandard),
+  imageToolRegistration(registerComputerScreenshot(), ComputerHandlers.layerScreenshot),
+);
+
 /**
  * `McpServer` for in-process calls, which provide `McpInvocationContext`
  * around `callTool` as the auth middleware does for each /mcp request.
@@ -1721,12 +1728,12 @@ export const layerTools = Layer.mergeAll(
   layerThemeToolkit,
   layerPreviewControlsRegistration,
   layerWorktreeToolkitRegistration,
-  layerWorkModulesToolkitRegistration,
+  layerCloudToolkit,
   layerPullRequestsToolkit,
   layerIssuesToolkit,
   layerDeviceToolkit,
+  layerComputerToolkit,
   layerHtmlToolkit,
-  layerDesignToolkit,
   layerMessageToolkit,
 );
 
@@ -1767,7 +1774,6 @@ const layerToolExposure = Layer.effect(
   }),
 );
 
-const isMcpInvalidParams = Schema.is(McpSchema.InvalidParams);
 const isMcpInternalError = Schema.is(McpSchema.InternalError);
 
 /**
@@ -1989,5 +1995,7 @@ export const layerMilestoneEvents = Layer.effectDiscard(
 );
 
 export const layer = layerMcpTransport(
-  Layer.mergeAll(layerTools, layerToolSearch, layerMilestoneEvents),
+  Layer.mergeAll(layerTools, layerToolSearch, layerMilestoneEvents).pipe(
+    Layer.provide(ToolFailures.layer),
+  ),
 );

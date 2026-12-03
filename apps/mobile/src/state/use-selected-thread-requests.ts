@@ -48,10 +48,13 @@ import { Atom } from "effect/reactivity";
 import { environmentThreadDetails, threadEnvironment } from "./threads";
 import {
   buildPendingUserInputAnswers,
+  isPendingUserInputOptionSelected,
+  resolvePendingUserInputAnswer,
   setPendingUserInputCustomAnswer,
   togglePendingUserInputOptionSelection,
   type PendingUserInputDraftAnswer,
 } from "@t3tools/client-runtime/state/pending-user-input";
+import { matchHtmlVariantOption } from "@t3tools/shared/htmlRender";
 import { appAtomRegistry } from "./atom-registry";
 import { useSelectedThreadPendingRequests } from "./use-thread-detail";
 import { useThreadSelection } from "./use-thread-selection";
@@ -379,12 +382,13 @@ export function useSelectedThreadRequests() {
     return result;
   };
 
-  const onSubmitUserInput = async () => {
+  // Answers come in when a caller has just changed the drafts this render has not seen yet.
+  const onSubmitUserInput = async (answers = activePendingUserInputAnswers) => {
     if (
       !selectedThreadShell ||
       !activePendingUserInput ||
       activePendingUserInput.responseCapability === "not_resumable" ||
-      !activePendingUserInputAnswers ||
+      !answers ||
       !readEnvironmentScope(selectedThreadShell.environmentId, AuthOrchestrationOperateScope)
     ) {
       return;
@@ -442,7 +446,7 @@ export function useSelectedThreadRequests() {
       input: {
         threadId: selectedThreadShell.id,
         requestId: activePendingUserInput.requestId,
-        answers: activePendingUserInputAnswers,
+        answers,
         ...(attachmentsByQuestionId.size > 0
           ? { attachmentsByQuestionId: Object.fromEntries(attachmentsByQuestionId) }
           : {}),
@@ -504,6 +508,32 @@ export function useSelectedThreadRequests() {
     return result;
   };
 
+  /** Answers the first open question with a mockup variant when one option names it; false leaves it to the composer. */
+  const onChooseHtmlVariant = (index: number, label: string) => {
+    if (!activePendingUserInput || activePendingUserInput.responseCapability === "not_resumable") {
+      return false;
+    }
+    const { questions } = activePendingUserInput;
+    const question = questions.find(
+      (entry) =>
+        resolvePendingUserInputAnswer(entry, activePendingUserInputDrafts[entry.id]) === null,
+    );
+    const option = question?.options[matchHtmlVariantOption(question.options, index, label)];
+    if (!question || !option) return false;
+    const value = option.value ?? option.label;
+    const draft = activePendingUserInputDrafts[question.id];
+    const selected = isPendingUserInputOptionSelected(question, draft, value);
+    if (!selected) onSelectUserInputOption(activePendingUserInput.requestId, question, value);
+    const answers = buildPendingUserInputAnswers(questions, {
+      ...activePendingUserInputDrafts,
+      [question.id]: selected
+        ? (draft ?? {})
+        : togglePendingUserInputOptionSelection(question, draft, value),
+    });
+    if (answers && !question.multiSelect) void onSubmitUserInput(answers);
+    return true;
+  };
+
   return {
     activePendingApproval,
     activePendingApprovals,
@@ -517,5 +547,6 @@ export function useSelectedThreadRequests() {
     onChangeUserInputCustomAnswer,
     onSubmitUserInput,
     onDismissUserInput,
+    onChooseHtmlVariant,
   };
 }

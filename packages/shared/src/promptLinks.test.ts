@@ -51,7 +51,6 @@ describe("parseNewThreadLink", () => {
         repository: { owner: "pingdotgg", name: "t3code" },
         provider: "codex",
         model: "gpt-5",
-        moduleId: null,
       },
     });
     for (const repo of [
@@ -65,16 +64,6 @@ describe("parseNewThreadLink", () => {
         name: "Hello-World",
       });
     }
-  });
-
-  it("reads an optional work module and rejects a malformed one", () => {
-    const ok = parseNewThreadLink("?prompt=Go&module=work-module:abc-123");
-    expect(ok).toMatchObject({ ok: true, value: { kind: "new", moduleId: "work-module:abc-123" } });
-    expect(parseNewThreadLink("?prompt=Go")).toMatchObject({ ok: true, value: { moduleId: null } });
-    expect(parseNewThreadLink("?prompt=Go&module=%3Cscript%3E")).toEqual({
-      ok: false,
-      error: "This link names a work module RenanCode cannot read.",
-    });
   });
 
   it("reads a pull request link, whose prompt is optional", () => {
@@ -164,6 +153,10 @@ describe("link round trips", () => {
     expect(promptLinkAppPath("https://app.t3.codes/settings/general")).toBeNull();
     expect(promptLinkAppPath("https://evil.test/new?prompt=hi")).toBeNull();
     expect(promptLinkAppPath("t3code://app/index.html")).toBeNull();
+  });
+
+  it("normalizes a trailing slash on hosted new-thread prompt links", () => {
+    expect(promptLinkAppPath("https://app.t3.codes/new/?prompt=hi")).toBe("/new?prompt=hi");
   });
 
   it("maps links in browsers without URL.canParse, such as Safari before 17", () => {

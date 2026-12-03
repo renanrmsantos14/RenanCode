@@ -51,7 +51,7 @@ export function ComposerTaskPlan({
     steps.find((step) => step.status === "running") ??
     steps.find((step) => step.status === "pending");
   const stateLabel = (status: StepStatus) =>
-    status === "running" ? gt("in progress") : status === "completed" ? gt("done") : gt("pending");
+    status === "running" ? gt`in progress` : status === "completed" ? gt`done` : gt`pending`;
 
   return (
     <ComposerBanner.Attachment>
@@ -65,7 +65,7 @@ export function ComposerTaskPlan({
             <StepIcon status={current?.status ?? "completed"} live={live} />
           </ComposerBanner.Icon>
           <ComposerBanner.Content aria-live="polite">
-            <span className="truncate text-foreground">{current?.text ?? gt("Plan complete")}</span>
+            <span className="truncate text-foreground">{current?.text ?? gt`Plan complete`}</span>
           </ComposerBanner.Content>
           <ComposerBanner.Actions className="gap-2">
             <span className="text-muted-foreground tabular-nums">
@@ -88,17 +88,12 @@ export function ComposerTaskPlan({
         </ComposerBanner.Row>
         {expanded ? (
           <ComposerBanner.Scroll>
-            <ComposerBanner.Children render={<ol role="list" />} aria-label={gt("Task plan")}>
+            <ComposerBanner.Children render={<ol role="list" />} aria-label={gt`Task plan`}>
               {steps.map((step, index) => (
                 <ComposerBanner.Row
                   render={<li />}
                   key={step.id}
-                  aria-label={gt("Step {step} of {total}: {text}, {state}", {
-                    step: index + 1,
-                    total,
-                    text: step.text,
-                    state: stateLabel(step.status),
-                  })}
+                  aria-label={gt`Step ${{ step: index + 1 }} of ${{ total }}: ${{ text: step.text }}, ${{ state: stateLabel(step.status) }}`}
                 >
                   <ComposerBanner.Icon className="[&>svg]:size-3.5">
                     <StepIcon status={step.status} live={live} />

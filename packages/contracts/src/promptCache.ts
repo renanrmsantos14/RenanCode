@@ -18,14 +18,14 @@ export const CacheKeepWarmStatus = Schema.Struct({
 });
 export type CacheKeepWarmStatus = typeof CacheKeepWarmStatus.Type;
 
-export const ThreadHandoffInput = Schema.Struct({ threadId: ThreadId });
-export type ThreadHandoffInput = typeof ThreadHandoffInput.Type;
+export const ThreadSummaryHandoffInput = Schema.Struct({ threadId: ThreadId });
+export type ThreadSummaryHandoffInput = typeof ThreadSummaryHandoffInput.Type;
 
-export const ThreadHandoffResult = Schema.Struct({ threadId: ThreadId });
-export type ThreadHandoffResult = typeof ThreadHandoffResult.Type;
+export const ThreadSummaryHandoffResult = Schema.Struct({ threadId: ThreadId });
+export type ThreadSummaryHandoffResult = typeof ThreadSummaryHandoffResult.Type;
 
-export class ThreadHandoffError extends Schema.TaggedError<ThreadHandoffError>()(
-  "ThreadHandoffError",
+export class ThreadSummaryHandoffError extends Schema.TaggedError<ThreadSummaryHandoffError>()(
+  "ThreadSummaryHandoffError",
   { detail: TrimmedNonEmptyString },
 ) {
   override get message(): string {

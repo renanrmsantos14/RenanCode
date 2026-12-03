@@ -8,9 +8,18 @@ import { threadContextRecord } from "@t3tools/shared/composerContextReferences";
 import {
   approvalRedirectNotice,
   composerDraftContentChanged,
+  everyMachineOverloadedWarning,
+  keptMachineReason,
   loadBalancingSendWarning,
+  machineChoiceReason,
   multipleModelSendBlock,
+  placementReason,
+  placementRecordLabel,
+  preparingStageLabel,
   referencedThreadContexts,
+  resolveTaskPlacement,
+  signalPromise,
+  startedOnToastTitle,
 } from "./composerSend.logic";
 
 const local = EnvironmentId.make("local");
@@ -19,9 +28,18 @@ const localThread = threadContextRecord(scopeThreadRef(local, ThreadId.make("a")
 const remoteThread = threadContextRecord(scopeThreadRef(remote, ThreadId.make("b")), "Remote");
 
 it("detects draft edits during upload preparation without treating upload metadata as an edit", () => {
+  const image = {
+    type: "image" as const,
+    id: "image",
+    name: "a.png",
+    mimeType: "image/png",
+    sizeBytes: 1,
+    previewUrl: "blob:image",
+    file: new File(["before"], "a.png", { type: "image/png" }),
+  };
   const draft: ComposerThreadDraftState = {
     prompt: "before",
-    images: [],
+    images: [image],
     files: [
       {
         type: "file",
@@ -56,6 +74,13 @@ it("detects draft edits during upload preparation without treating upload metada
   expect(composerDraftContentChanged(draft, { ...draft, threadContexts: [localThread] })).toBe(
     true,
   );
+  expect(composerDraftContentChanged(draft, { ...draft, images: [{ ...image }] })).toBe(false);
+  expect(
+    composerDraftContentChanged(draft, {
+      ...draft,
+      images: [{ ...image, file: new File(["after"], "a.png", { type: "image/png" }) }],
+    }),
+  ).toBe(true);
 });
 
 describe("referencedThreadContexts", () => {
@@ -64,6 +89,16 @@ describe("referencedThreadContexts", () => {
     expect(
       referencedThreadContexts({ prompt, threadContexts: [localThread, remoteThread] }),
     ).toEqual([remoteThread]);
+  });
+});
+
+describe("everyMachineOverloadedWarning", () => {
+  it("explains why the task needed a machine when the classifier said so", () => {
+    expect(everyMachineOverloadedWarning("The task needs the local dev server")).toEqual({
+      title: "Every machine is overloaded",
+      description: "The task needs the local dev server",
+    });
+    expect(everyMachineOverloadedWarning(null)).toEqual({ title: "Every machine is overloaded" });
   });
 });
 
@@ -164,5 +199,102 @@ describe("approvalRedirectNotice", () => {
   it("stays quiet when the decline failed or the user left the thread", () => {
     expect(approvalRedirectNotice({ ...settled, declined: false })).toBeNull();
     expect(approvalRedirectNotice(settled)).toBeNull();
+  });
+});
+
+describe("automatic send stages", () => {
+  const cloudPlacement = {
+    placement: "cloud",
+    reason: "Long refactor",
+    pushRequired: true,
+  } as const;
+  const localPlacement = {
+    placement: "local",
+    reason: "Needs the checkout",
+    pushRequired: false,
+  } as const;
+
+  it("labels each stage and the machine behind the start", () => {
+    expect(preparingStageLabel({ stage: "machine", target: null }, null)).toBe("Choosing machine…");
+    expect(preparingStageLabel({ stage: "deciding", target: null }, null)).toBe(
+      "Deciding: this machine or cloud…",
+    );
+    expect(preparingStageLabel({ stage: "starting", target: "cloud" }, "Desk")).toBe(
+      "Starting in the cloud…",
+    );
+    expect(preparingStageLabel({ stage: "starting", target: "machine" }, "Desk")).toBe(
+      "Starting on Desk…",
+    );
+    expect(preparingStageLabel({ stage: "starting", target: "machine" }, null)).toBe(
+      "Starting on this machine…",
+    );
+  });
+
+  it("labels where a session ran, including a cloud that did not start", () => {
+    expect(placementRecordLabel({ placement: "cloud", cloudFailed: false }, "Desk")).toBe(
+      "Running in the cloud",
+    );
+    expect(placementRecordLabel({ placement: "machine", cloudFailed: false }, "Desk")).toBe(
+      "Running on Desk",
+    );
+    expect(placementRecordLabel({ placement: "machine", cloudFailed: true }, "Desk")).toBe(
+      "Cloud did not start; running on Desk",
+    );
+  });
+
+  it("names the machine or the cloud in the started toast", () => {
+    expect(startedOnToastTitle("machine", "Desk")).toBe("Started on Desk");
+    expect(startedOnToastTitle("cloud", "Desk")).toBe("Started on Claude cloud");
+  });
+
+  it("explains the machine choice", () => {
+    expect(machineChoiceReason({ eligibleCount: 1 })).toBe("only one machine available");
+    expect(machineChoiceReason({ eligibleCount: 3 })).toBe("least busy of 3");
+    expect(keptMachineReason()).toBe("kept the machine picked at send");
+  });
+
+  it("lets a forced cloud start beat the classifier", () => {
+    expect(resolveTaskPlacement({ forcedToCloud: true, classified: localPlacement })).toEqual({
+      target: "cloud",
+      forced: true,
+      pushBranch: false,
+    });
+    expect(resolveTaskPlacement({ forcedToCloud: false, classified: cloudPlacement })).toEqual({
+      target: "cloud",
+      forced: false,
+      pushBranch: true,
+    });
+    expect(resolveTaskPlacement({ forcedToCloud: false, classified: localPlacement })).toEqual({
+      target: "machine",
+    });
+    expect(resolveTaskPlacement({ forcedToCloud: false, classified: null })).toEqual({
+      target: "machine",
+    });
+  });
+
+  it("keeps the reason that belongs to where the session started", () => {
+    const base = { forced: false, classified: cloudPlacement, machineReason: "least busy of 2" };
+    expect(placementReason({ ...base, target: "cloud", cloudFailed: false })).toBe("Long refactor");
+    expect(
+      placementReason({ ...base, target: "cloud", forced: true, cloudFailed: false }),
+    ).toBeNull();
+    expect(placementReason({ ...base, target: "machine", cloudFailed: false })).toBe(
+      "least busy of 2",
+    );
+    expect(placementReason({ ...base, target: "machine", cloudFailed: true })).toBeNull();
+  });
+
+  it("resolves a signal promise only once it aborts", async () => {
+    const controller = new AbortController();
+    let settled = false;
+    const pending = signalPromise(controller.signal).then(() => {
+      settled = true;
+    });
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    controller.abort();
+    await pending;
+    expect(settled).toBe(true);
+    await signalPromise(controller.signal);
   });
 });

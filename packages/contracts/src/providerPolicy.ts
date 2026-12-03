@@ -4,6 +4,7 @@ import {
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
 } from "./chatAttachment.ts";
 import * as Schema from "effect/Schema";
+import * as SchemaTransformation from "effect/SchemaTransformation";
 
 import { TrimmedNonEmptyString } from "./baseSchemas.ts";
 
@@ -42,17 +43,25 @@ const RUNTIME_MODE_RANK: Record<RuntimeMode, number> = {
 export const isRuntimeModeAbove = (mode: RuntimeMode, ceiling: RuntimeMode | undefined): boolean =>
   ceiling !== undefined && RUNTIME_MODE_RANK[mode] > RUNTIME_MODE_RANK[ceiling];
 
-/** `design` is RenanCode's own: the provider runs its default mode and the turn asks for sketches. */
-export const ProviderInteractionMode = Schema.Literals(["default", "plan", "design"]);
+export const ProviderInteractionModeValue = Schema.Literals(["default", "plan"]);
+
+/** Threads and tasks saved while RenanCode had a Design mode still hold "design"; it reads as default. */
+const LegacyDesignInteractionMode = Schema.Literal("design").pipe(
+  Schema.decodeTo(
+    ProviderInteractionModeValue,
+    SchemaTransformation.transform<typeof ProviderInteractionModeValue.Type, "design">({
+      decode: () => "default",
+      encode: () => "design",
+    }),
+  ),
+);
+
+export const ProviderInteractionMode = Schema.Union([
+  ProviderInteractionModeValue,
+  LegacyDesignInteractionMode,
+]);
 export type ProviderInteractionMode = typeof ProviderInteractionMode.Type;
 export const DEFAULT_PROVIDER_INTERACTION_MODE: ProviderInteractionMode = "default";
-
-/** What a provider's own plan/default switch receives. */
-export const ProviderNativeInteractionMode = Schema.Literals(["default", "plan"]);
-export type ProviderNativeInteractionMode = typeof ProviderNativeInteractionMode.Type;
-export const nativeInteractionMode = (
-  mode: ProviderInteractionMode,
-): ProviderNativeInteractionMode => (mode === "plan" ? "plan" : "default");
 
 export const ProviderRequestKind = Schema.Literals([
   "command",

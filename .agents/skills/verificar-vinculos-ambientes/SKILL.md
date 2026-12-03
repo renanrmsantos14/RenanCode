@@ -15,7 +15,7 @@ description: "Verifica a renovação automática de vínculos entre ambientes (p
 
 - Em `apps/server`: `vp test run src/auth/EnvironmentAuth.test.ts src/peer/PeerLinks.test.ts src/mcp`.
 - Esperado: limiar (renova na janela, não antes); recusa grava `last_error`; peer offline não muda nada; escopo e teto de runtime preservados; remoto sem `linkRenewal` não é chamado; `invalid_grant` depois de origem + 180 dias; antiga revogada só após a confirmação.
-- Antes do PR: `vp run check:changed` (Node 26.12.1).
+- Antes do merge: CI do PR verde (`ci_logs`); não rode `vp run check:changed` local.
 
 ## Roteiro manual (dois ambientes, opcional)
 

@@ -14,7 +14,6 @@ import {
   applyPreviewServerSnapshot,
   beginPreviewSessionClose,
   cancelPreviewSessionClose,
-  markDesignFrameTab,
   previewStateAtom,
   readThreadPreviewState,
   reconcilePreviewServerSessions,
@@ -183,6 +182,7 @@ describe("previewStateStore (single-tab)", () => {
       audioMuted: false,
       audible: false,
       controller: "none" as const,
+      viewerSize: null,
       favicon: {
         dataUrl: "data:image/png;base64,AA==",
         pageUrl: "https://example.com",
@@ -196,6 +196,14 @@ describe("previewStateStore (single-tab)", () => {
 
     applyPreviewDesktopState(ref, snapshot.tabId, overlay);
     applyPreviewDesktopState(ref, snapshot.tabId, { ...overlay, favicon: { ...overlay.favicon } });
+    applyPreviewDesktopState(ref, snapshot.tabId, {
+      ...overlay,
+      viewerSize: { width: 1200, height: 900 },
+    });
+    applyPreviewDesktopState(ref, snapshot.tabId, {
+      ...overlay,
+      viewerSize: { width: 1200, height: 900 },
+    });
     const loaded = {
       ...overlay,
       navStatus: { _tag: "Success" as const, url: "https://example.com/", title: "Example" },
@@ -211,7 +219,7 @@ describe("previewStateStore (single-tab)", () => {
     });
     unsubscribe();
 
-    expect(updateCount).toBe(3);
+    expect(updateCount).toBe(4);
   });
 
   it("retains multiple tabs and switches active desktop state", () => {
@@ -231,6 +239,7 @@ describe("previewStateStore (single-tab)", () => {
       audioMuted: false,
       audible: false,
       controller: "none",
+      viewerSize: null,
       favicon: null,
     });
     setActivePreviewTab(ref, first.tabId);
@@ -239,19 +248,6 @@ describe("previewStateStore (single-tab)", () => {
     expect(Object.keys(state.sessions)).toEqual([first.tabId, second.tabId]);
     expect(state.snapshot?.tabId).toBe(first.tabId);
     expect(state.desktopOverlay?.canGoBack).toBe(true);
-  });
-
-  it("keeps the user's tab active while a Design Frame's page opens and closes", () => {
-    const browser = makeSnapshot();
-    const frame = { ...makeSnapshot(), tabId: "tab_frame", updatedAt: "2026-01-03T00:00:00.000Z" };
-    applyPreviewServerSnapshot(ref, browser);
-    markDesignFrameTab(frame.tabId, true);
-    applyPreviewServerSnapshot(ref, frame);
-    expect(readThreadPreviewState(ref).activeTabId).toBe(browser.tabId);
-
-    beginPreviewSessionClose(ref, browser.tabId);
-    expect(readThreadPreviewState(ref).activeTabId).toBe(frame.tabId);
-    markDesignFrameTab(frame.tabId, false);
   });
 
   it("reconciles an authoritative session list without focusing a background tab", () => {
@@ -274,6 +270,7 @@ describe("previewStateStore (single-tab)", () => {
       audioMuted: false,
       audible: false,
       controller: "none",
+      viewerSize: null,
       favicon: null,
     });
 
@@ -406,6 +403,7 @@ describe("previewStateStore (single-tab)", () => {
       audioMuted: false,
       audible: false,
       controller: "none",
+      viewerSize: null,
       favicon: null,
     });
     const restarted = makeSnapshot({

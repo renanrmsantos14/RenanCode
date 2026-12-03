@@ -9,6 +9,7 @@ import {
   htmlVariantsFromToolItem,
   mcpAppFromToolItem,
   previewRecordingIdFromToolItem,
+  sentFilesFromToolItem,
 } from "@t3tools/shared/toolOutput";
 
 import {
@@ -137,32 +138,18 @@ export function threadHtmlRenderAttachmentIds(
   const segment = toSafeThreadAttachmentSegment(threadId);
   if (segment === null) return [];
   return Array.from(items).flatMap((item) => {
-    const attachmentIds = htmlVariantsFromToolItem(item)?.map(
-      (variant) => variant.attachmentId,
-    ) ?? [
-      htmlRenderFromToolItem(item)?.attachmentId ??
-        mcpAppFromToolItem(item)?.attachmentId ??
-        previewRecordingIdFromToolItem(item),
-    ];
+    const sentVideoIds = sentFilesFromToolItem(item)?.videos.map((video) => video.attachmentId);
+    const attachmentIds = htmlVariantsFromToolItem(item)?.map((variant) => variant.attachmentId) ??
+      sentVideoIds ?? [
+        htmlRenderFromToolItem(item)?.attachmentId ??
+          mcpAppFromToolItem(item)?.attachmentId ??
+          previewRecordingIdFromToolItem(item),
+      ];
     return attachmentIds.filter(
       (attachmentId): attachmentId is string =>
         attachmentId !== undefined && parseThreadSegmentFromAttachmentId(attachmentId) === segment,
     );
   });
-}
-
-/** Only this project's sketch files qualify, so a tool output cannot point a guest at another project's. */
-export function projectDesignSketchAttachmentId(
-  projectId: string,
-  attachmentId: string | null | undefined,
-) {
-  const segment = toSafeThreadAttachmentSegment(`design-${projectId}`);
-  return segment !== null &&
-    attachmentId !== null &&
-    attachmentId !== undefined &&
-    parseThreadSegmentFromAttachmentId(attachmentId) === segment
-    ? attachmentId
-    : undefined;
 }
 
 export function attachmentRelativePath(attachment: ChatAttachment): string | null {

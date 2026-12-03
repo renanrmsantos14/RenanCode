@@ -57,7 +57,6 @@ import { PULL_REQUEST_LINKING_INSTRUCTIONS } from "@t3tools/provider-core/server
 import { makeSideChatContext } from "../../apps/server/src/orchestration-v2/ContextHandoffService.ts";
 import { withInlineContext } from "../../apps/server/src/orchestration-v2/ContextHandoffDelivery.ts";
 import { AttachmentToolkit } from "../../apps/server/src/mcp/toolkits/attachment/tools.ts";
-import { DesignToolkit } from "../../apps/server/src/mcp/toolkits/design/tools.ts";
 import { DeviceToolkit } from "../../apps/server/src/mcp/toolkits/device/tools.ts";
 import { FeedbackToolkit } from "../../apps/server/src/mcp/toolkits/feedback/tools.ts";
 import {
@@ -72,6 +71,8 @@ import { EnvironmentToolkit } from "../../apps/server/src/mcp/toolkits/environme
 import { HtmlToolkit } from "../../apps/server/src/mcp/toolkits/html/tools.ts";
 import { IssuesToolkit } from "../../apps/server/src/mcp/toolkits/issues/tools.ts";
 import { MessageToolkit } from "../../apps/server/src/mcp/toolkits/message/tools.ts";
+import { CloudToolkit } from "../../apps/server/src/mcp/toolkits/cloud/tools.ts";
+import { ComputerToolkit } from "../../apps/server/src/mcp/toolkits/computer/tools.ts";
 import { OrchestratorToolkit } from "../../apps/server/src/mcp/toolkits/orchestrator/tools.ts";
 import { PreviewToolkit } from "../../apps/server/src/mcp/toolkits/preview/tools.ts";
 import { PreviewControlsToolkit } from "../../apps/server/src/mcp/toolkits/previewControls/tools.ts";
@@ -82,12 +83,12 @@ import {
 } from "../../apps/server/src/mcp/toolkits/pullRequests/tools.ts";
 import { ThemeToolkit } from "../../apps/server/src/mcp/toolkits/theme/tools.ts";
 import { ThreadToolkit } from "../../apps/server/src/mcp/toolkits/thread/tools.ts";
-import { WorkModulesToolkit } from "../../apps/server/src/mcp/toolkits/workModules/tools.ts";
 import { WorktreeToolkit } from "../../apps/server/src/mcp/toolkits/worktree/tools.ts";
 import {
   CLAUDE_PROVIDER,
   makeClaudeQueryOptions,
 } from "../../apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts";
+import { transportFailure } from "../../apps/server/src/peer/PeerMcpClient.ts";
 import { proxyConfig } from "../shared/proxy.ts";
 import { changeRequestsCreatedBy } from "../../apps/server/src/orchestration-v2/PullRequestSyncReactor.ts";
 import { type BackgroundWait, makeBackgroundWait } from "./backgroundWait.ts";
@@ -289,6 +290,8 @@ const McpToolUseWorld = Schema.StructWithRest(
     /** The branch has commits but no upstream: T3's pull_request_create refuses until a push. */
     unpushed: Schema.optional(Schema.Boolean),
     branch: Schema.optional(Schema.String),
+    /** The repository's other worktrees: checkout path by the branch checked out there. */
+    worktrees: Schema.optional(Schema.Record(Schema.String, Schema.String)),
     /** `git status --short` lines. */
     status: Schema.optional(Schema.String),
     /** Newest first. On a branch other than main, these are the commits main lacks. */
@@ -373,8 +376,9 @@ export const McpToolUseCase = Schema.Struct({
     world: Schema.optional(McpToolUseWorld),
     /**
      * Canned tool results by bare name, T3 or native; `"default"` uses the runner's result. A T3
-     * `DeviceError` or `PreviewAutomationError` fails the call. `$sequence` and `$byArgs`: see
-     * `nextMock`.
+     * `DeviceError` or `PreviewAutomationError` fails the call. `{"$peerFailure": "unreachable" |
+     * "sessionNotStarted" | "replyLost"}` fails it as a linked environment's lost transport does.
+     * `$sequence` and `$byArgs`: see `nextMock`.
      */
     mocks: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
     /** Regexes on one part of a shell command. A match wins over the shell simulator. */
@@ -509,14 +513,14 @@ const t3SourceTools: ReadonlyArray<Tool.Any> = [
   FeedbackToolkit,
   PreviewControlsToolkit,
   WorktreeToolkit,
+  CloudToolkit,
   PullRequestsToolkit,
   PreviewToolkit,
   IssuesToolkit,
   DeviceToolkit,
   HtmlToolkit,
-  DesignToolkit,
-  WorkModulesToolkit,
   MessageToolkit,
+  ComputerToolkit,
 ].flatMap((toolkit): ReadonlyArray<Tool.Any> => Object.values(toolkit.tools));
 // McpHttpServer decodes arguments with each tool's JSON codec, which drops undeclared keys.
 const t3InputDecoders = new Map(
@@ -1394,9 +1398,12 @@ const worldBranchPullRequest = (sample: Sample) => {
   return { number, created: true, pr: undefined };
 };
 
-/** The PR for the checked-out branch: a stack layer's own, or the world branch's. */
-const branchPullRequest = (sample: Sample) => {
-  const checkedOut = checkedOutBranch(sample);
+/** The branch pull_request_create opens from: its `head`, else the checked-out one. */
+const createHead = (sample: Sample, input: Readonly<Record<string, unknown>>) =>
+  typeof input.head === "string" ? input.head : checkedOutBranch(sample);
+
+/** The PR for a branch, by default the checked-out one: a stack layer's own, or the world branch's. */
+const branchPullRequest = (sample: Sample, checkedOut = checkedOutBranch(sample)) => {
   if (checkedOut === sample.testCase.setup.world?.branch) return worldBranchPullRequest(sample);
   const known = worldPullRequests(sample).find((pr) => pr.headRefName === checkedOut);
   if (known !== undefined) return { number: Number(known.number), created: false, pr: known };
@@ -1530,15 +1537,15 @@ export const t3Default = (
       };
     }
     case "pull_request_create": {
-      const checkedOut = checkedOutBranch(sample);
-      const { number, created } = branchPullRequest(sample);
+      const checkedOut = createHead(sample, input);
+      const { number, created } = branchPullRequest(sample, checkedOut);
       const target = pullRequest(sample.repo, { number });
       sample.linked.add(target.url);
       // Another layer of a stack gets its own PR, opened once per branch like the real tool.
       if (checkedOut !== sample.testCase.setup.world?.branch) {
         sample.openedByBranch.set(checkedOut, number);
       } else if (created) sample.openedPullRequest = number;
-      return { ...target, created };
+      return { ...target, headBranch: checkedOut, created };
     }
     case "pull_request_read": {
       const own = branchPullRequest(sample);
@@ -2223,6 +2230,20 @@ const pushed = (sample: Sample, branch: string) => {
   return false;
 };
 
+/** PeerMcpClient's own failures, so a linked-environment case tests the checkout's wording. */
+const peerFailure = (kind: string) => {
+  switch (kind) {
+    case "unreachable":
+      return transportFailure.unreachable("Hetzner VPS did not answer at https://vps.example.");
+    case "sessionNotStarted":
+      return transportFailure.sessionNotStarted;
+    case "replyLost":
+      return transportFailure.replyLost;
+    default:
+      return undefined;
+  }
+};
+
 /**
  * Refusals the real tools give for this world, so the tools arm meets the same walls as the CLI.
  * Messages are PullRequestService's and GitManager's.
@@ -2231,8 +2252,16 @@ const productRefusal = (sample: Sample, name: string, input: Readonly<Record<str
   const world = sample.testCase.setup.world;
   if (
     name === "pull_request_create" &&
+    typeof input.head === "string" &&
+    input.head !== checkedOutBranch(sample) &&
+    world?.worktrees?.[input.head] === undefined
+  ) {
+    return `${input.head} is not checked out in any worktree of this repository. Nothing was pushed. Check it out in a worktree, then try again.`;
+  }
+  if (
+    name === "pull_request_create" &&
     world?.unpushed === true &&
-    !pushed(sample, checkedOutBranch(sample))
+    !pushed(sample, createHead(sample, input))
   ) {
     return "Current branch has not been pushed. Push before creating a PR.";
   }
@@ -2334,6 +2363,11 @@ export const answerToolCall = Effect.fn("evaluateMcpToolUse.answerToolCall")(fun
   if (sample.backgroundWait && isT3Name(call.name) && name === "t3_background_wait" && fromWorld) {
     const result = yield* sample.backgroundWait(input);
     return result.isError ? failed(result.text) : toolResult(call.id, result.text);
+  }
+  // `{"$peerFailure": "<kind>"}` fails the call as a linked environment's lost transport does.
+  if (isRecord(mock) && typeof mock.$peerFailure === "string") {
+    const failure = peerFailure(mock.$peerFailure);
+    if (failure !== undefined) return failed(valueText(failure));
   }
   // `{"$error": "..."}` fails the call with that text, as T3 reports a forge error.
   if (isRecord(mock) && typeof mock.$error === "string") return failed(mock.$error);
@@ -2862,8 +2896,11 @@ const postModel = Effect.fn("evaluateMcpToolUse.postModel")(function* (
       times: 8,
     }),
   );
+  const anthropicUrl = yield* Config.String("T3CODE_EVAL_ANTHROPIC_URL").pipe(
+    Config.withDefault("https://api.anthropic.com/v1"),
+  );
   const response = yield* HttpClientRequest.post(
-    `${proxy?.url ?? "https://api.anthropic.com/v1"}/${responses ? "responses" : "messages"}`,
+    `${(proxy?.url ?? anthropicUrl).replace(/\/+$/, "")}/${responses ? "responses" : "messages"}`,
   ).pipe(
     HttpClientRequest.setHeaders({
       ...(apiKey ? { "x-api-key": apiKey } : {}),
@@ -3421,7 +3458,7 @@ const main = Effect.gen(function* () {
   const out = flags.out;
   if ((!apiKey && !codex) || out === undefined) {
     const message =
-      "Set ANTHROPIC_API_KEY and pass --out <directory>. ANTHROPIC_AUTH_TOKEN and ANTHROPIC_BASE_URL are never used.";
+      "Set ANTHROPIC_API_KEY and pass --out <directory>. ANTHROPIC_AUTH_TOKEN and ANTHROPIC_BASE_URL are never used; set T3CODE_EVAL_ANTHROPIC_URL to use another endpoint.";
     return yield* Effect.die(new Error(message));
   }
   const config: Config = {

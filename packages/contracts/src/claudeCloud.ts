@@ -12,6 +12,8 @@ export const ClaudeCloudStartSessionInput = Schema.Struct({
   providerInstanceId: Schema.optional(ProviderInstanceId),
   /** Push the branch's local commits first instead of failing with `branch-not-pushed`. */
   pushBranch: Schema.optional(Schema.Boolean),
+  /** The task starts a fresh worktree from this branch as GitHub has it; the cloud clones it instead of the project root's branch. */
+  remoteBaseBranch: Schema.optional(TrimmedNonEmptyString),
 });
 export type ClaudeCloudStartSessionInput = typeof ClaudeCloudStartSessionInput.Type;
 
@@ -20,6 +22,8 @@ export const ClaudeCloudPlacementInput = Schema.Struct({
   text: TrimmedNonEmptyString,
   /** The task opens a fresh worktree from this branch, leaving the project root's uncommitted files behind. */
   worktreeBaseBranch: Schema.optional(TrimmedNonEmptyString),
+  /** The fresh worktree starts from this branch as GitHub has it, so the project root's state does not matter. */
+  remoteBaseBranch: Schema.optional(TrimmedNonEmptyString),
 });
 export type ClaudeCloudPlacementInput = typeof ClaudeCloudPlacementInput.Type;
 

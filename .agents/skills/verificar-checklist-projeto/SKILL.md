@@ -17,7 +17,7 @@ description: "Verifica a aba Checklist do painel direito: módulos e itens por p
 - `apps/server`: `vp test run src/projectChecklist src/persistence/Migrations/112_ProjectChecklist.test.ts src/auth/RpcAuthorization.test.ts`.
 - `packages/client-runtime`: `vp test run src/projectChecklist.test.ts`.
 - `apps/web`: `vp test run --project browser src/components/checklist` (marcar item sem marcar localmente; atrasado visível e vermelho em "Mês atual").
-- Tipos: `vp run typecheck` em `packages/contracts`, `packages/client-runtime`, `apps/server`, `apps/web`; `vp run i18n:check` na raiz.
+- Tipos e i18n: no CI do PR (`ci_logs`); não rode `vp run typecheck` nem `check:changed` local.
 
 ## Roteiro manual (app real, ambiente isolado)
 

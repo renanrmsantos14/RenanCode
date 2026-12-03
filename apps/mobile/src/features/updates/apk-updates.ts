@@ -50,9 +50,9 @@ export async function runApkUpdateCheck({
     onStateChange?.("ready");
     Dialog.confirm({
       title: m(msg("Update available")),
-      message: m(msg("Version {version} is ready to install.", { version: release.version })),
+      message: m(msg`Version ${{ version: release.version }} is ready to install.`),
       cancelText: m(msg("Later")),
-      confirmText: m(msg("Update", { $context: "verb, installs the app update" })),
+      confirmText: m(msg({ context: "verb, installs the app update" })`Update`),
       onCancel: () => {
         postponedVersionCode = release.versionCode;
         onStateChange?.("idle");

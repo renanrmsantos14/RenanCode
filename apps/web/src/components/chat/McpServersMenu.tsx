@@ -39,8 +39,8 @@ export function McpServersMenu(props: {
     const note = mcpServerNote(server, on, m);
     const pinned = props.pinnedServers.includes(server.name);
     const pinLabel = pinned
-      ? gt("Unpin {server}", { server: server.name })
-      : gt("Pin {server}", { server: server.name });
+      ? gt`Unpin ${{ server: server.name }}`
+      : gt`Pin ${{ server: server.name }}`;
     return (
       <MenuCheckboxItem
         key={server.name}
@@ -90,7 +90,7 @@ export function McpServersMenu(props: {
             size="icon-sm"
             variant="ghost-muted"
             className="size-7"
-            aria-label={gt("MCP servers, {count} on", { count: onCount })}
+            aria-label={gt`MCP servers, ${{ count: onCount }} on`}
           >
             <PlugIcon aria-hidden="true" className={onCount > 0 ? "text-foreground" : undefined} />
           </Button>

@@ -19,14 +19,6 @@ export function HtmlRenderDialog(props: {
   readonly src: string;
   readonly htmlRender: HtmlRenderReference;
   readonly threadRef?: ScopedThreadRef | undefined;
-  /** Switches between sibling pages, such as the variations of one design. */
-  readonly tabs?:
-    | ReadonlyArray<{
-        readonly label: string;
-        readonly active: boolean;
-        readonly onSelect: () => void;
-      }>
-    | undefined;
   readonly onClose: () => void;
 }) {
   const gt = useGT();
@@ -56,12 +48,12 @@ export function HtmlRenderDialog(props: {
         className="row-start-1"
         initialFocus={closeButtonRef}
       >
-        <DialogTitle className="sr-only">{gt("Expanded {title} preview", { title })}</DialogTitle>
+        <DialogTitle className="sr-only">{gt`Expanded ${{ title }} preview`}</DialogTitle>
         {/* 1144px is the widest the server measures a page; pages are written for the reply column and stretch badly beyond it. */}
         <div className="relative w-[min(92vw,1176px)]">
           <Button
             ref={closeButtonRef}
-            aria-label={gt("Close")}
+            aria-label={gt`Close`}
             size="icon-xs"
             variant="media-close"
             className="absolute right-0 -top-10 z-20"
@@ -90,26 +82,10 @@ export function HtmlRenderDialog(props: {
             </div>
           </div>
           <div className="mt-2 flex min-w-0 items-center justify-center gap-3 text-xs text-white/80">
-            {props.tabs?.length ? (
-              <div className="flex shrink-0 items-center gap-1">
-                {props.tabs.map((tab) => (
-                  <Button
-                    key={tab.label}
-                    aria-label={gt("Show {variant}", { variant: tab.label })}
-                    aria-pressed={tab.active}
-                    size="icon-sm"
-                    variant="overlay"
-                    onClick={tab.onSelect}
-                  >
-                    {tab.label}
-                  </Button>
-                ))}
-              </div>
-            ) : null}
             <span className="truncate">{title}</span>
             <div className="flex shrink-0 items-center gap-1">
               <Button
-                aria-label={gt("Zoom out")}
+                aria-label={gt`Zoom out`}
                 size="icon-sm"
                 variant="overlay"
                 disabled={zoom === 0.5}
@@ -118,7 +94,7 @@ export function HtmlRenderDialog(props: {
                 <MinusIcon />
               </Button>
               <Button
-                aria-label={gt("Reset zoom")}
+                aria-label={gt`Reset zoom`}
                 size="sm"
                 variant="overlay"
                 onClick={() => setZoom(1)}
@@ -126,7 +102,7 @@ export function HtmlRenderDialog(props: {
                 {Math.round(zoom * 100)}%
               </Button>
               <Button
-                aria-label={gt("Zoom in")}
+                aria-label={gt`Zoom in`}
                 size="icon-sm"
                 variant="overlay"
                 disabled={zoom === 2}

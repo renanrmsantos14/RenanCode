@@ -43,7 +43,7 @@ export function SubagentModelSettings() {
   const mixed = useScopedSettingsMixed(["subagentModel"]);
   const isProjectScope = scope.kind === "project" || scope.kind === "checkout";
   const current = policy ?? EMPTY_POLICY;
-  const mixedLabel = gt("Mixed", { $context: "values differ across targets" });
+  const mixedLabel = gt({ context: "values differ across targets" })`Mixed`;
 
   const save = (next: SubagentModelPolicy) =>
     updateSettings({
@@ -68,15 +68,13 @@ export function SubagentModelSettings() {
         {...searchableSetting("subagent-model")}
         description={
           isProjectScope
-            ? gt("Model Claude subagents use in this project when the agent does not pick one.")
-            : gt(
-                "Model Claude subagents use when the agent does not pick one. Projects can override it.",
-              )
+            ? gt`Model Claude subagents use in this project when the agent does not pick one.`
+            : gt`Model Claude subagents use when the agent does not pick one. Projects can override it.`
         }
         resetAction={
           policy !== null ? (
             <SettingResetButton
-              ariaLabel={gt("Reset subagent model to default")}
+              ariaLabel={gt`Reset subagent model to default`}
               onClick={() => updateSettings({ subagentModel: null })}
             />
           ) : null
@@ -89,20 +87,20 @@ export function SubagentModelSettings() {
               else if (isAlias(value)) save({ ...current, model: value });
             }}
           >
-            <SelectTrigger size="sm" aria-label={gt("Subagent model")}>
+            <SelectTrigger size="sm" aria-label={gt`Subagent model`}>
               <SelectValue>
                 {(value: string | null) =>
                   isAlias(value)
                     ? MODEL_LABELS[value]
                     : value === INHERIT
-                      ? gt("Claude decides", { $context: "subagent model left to Claude Code" })
+                      ? gt({ context: "subagent model left to Claude Code" })`Claude decides`
                       : mixedLabel
                 }
               </SelectValue>
             </SelectTrigger>
             <SelectPopup align="end" alignItemWithTrigger={false}>
               <SelectItem value={INHERIT}>
-                {gt("Claude decides", { $context: "subagent model left to Claude Code" })}
+                {gt({ context: "subagent model left to Claude Code" })`Claude decides`}
               </SelectItem>
               {modelItems}
             </SelectPopup>
@@ -114,9 +112,7 @@ export function SubagentModelSettings() {
         settingKeys={["subagentModel"]}
         mixed={mixed}
         {...searchableSetting("subagent-usage-model")}
-        description={gt(
-          "Each weekday after the weekly reset adds 20% to the goal, reaching 100% by the fifth. Subagents switch to another model once this much of today's 20% is used (15% on Wednesday switches at 55%). Applies from the next turn.",
-        )}
+        description={gt`Each weekday after the weekly reset adds 20% to the goal, reaching 100% by the fifth. Subagents switch to another model once this much of today's 20% is used (15% on Wednesday switches at 55%). Applies from the next turn.`}
         control={
           <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
             <Select
@@ -137,24 +133,24 @@ export function SubagentModelSettings() {
                   });
               }}
             >
-              <SelectTrigger size="sm" aria-label={gt("Daily usage budget for subagents")}>
+              <SelectTrigger size="sm" aria-label={gt`Daily usage budget for subagents`}>
                 <SelectValue>
                   {(value: string | null) =>
                     value === OFF
-                      ? gt("Off", { $context: "usage-based subagent model disabled" })
+                      ? gt({ context: "usage-based subagent model disabled" })`Off`
                       : value === null
                         ? mixedLabel
-                        : gt("After {percent}% of today", { percent: value })
+                        : gt`After ${{ percent: value }}% of today`
                   }
                 </SelectValue>
               </SelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
                 <SelectItem value={OFF}>
-                  {gt("Off", { $context: "usage-based subagent model disabled" })}
+                  {gt({ context: "usage-based subagent model disabled" })`Off`}
                 </SelectItem>
                 {DAILY_BUDGETS.map((percent) => (
                   <SelectItem key={percent} value={String(percent)}>
-                    {gt("After {percent}% of today", { percent })}
+                    {gt`After ${{ percent }}% of today`}
                   </SelectItem>
                 ))}
               </SelectPopup>
@@ -166,7 +162,7 @@ export function SubagentModelSettings() {
                   if (isAlias(value)) save({ ...current, usageModel: value });
                 }}
               >
-                <SelectTrigger size="sm" aria-label={gt("Subagent model near the usage limit")}>
+                <SelectTrigger size="sm" aria-label={gt`Subagent model near the usage limit`}>
                   <SelectValue>
                     {(value: string | null) => (isAlias(value) ? MODEL_LABELS[value] : null)}
                   </SelectValue>

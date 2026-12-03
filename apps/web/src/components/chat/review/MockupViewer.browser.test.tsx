@@ -1,3 +1,4 @@
+import type { HtmlVariantChoice } from "@t3tools/shared/htmlRender";
 import { use, useState } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -22,7 +23,7 @@ const variants = ["Dense", "Airy", "Bold", "Calm", "Loud", "Quiet"].map((label, 
   label,
 }));
 
-function Harness(props: { readonly onChoose?: (text: string) => boolean }) {
+function Harness(props: { readonly onChoose?: (choice: HtmlVariantChoice) => boolean }) {
   const viewer = useMockupViewer({ scope: "thread-a" });
   const [composer, setComposer] = useState("");
   return (
@@ -38,9 +39,9 @@ function Harness(props: { readonly onChoose?: (text: string) => boolean }) {
       {viewer.active ? (
         <MockupViewer
           viewer={viewer}
-          onChoose={(text) => {
-            props.onChoose?.(text);
-            setComposer(text);
+          onChoose={(choice) => {
+            props.onChoose?.(choice);
+            setComposer(choice.text);
             return true;
           }}
           renderPage={(variant) => <iframe title={variant.label} sandbox="" />}
@@ -137,7 +138,7 @@ describe("MockupViewer", () => {
     expect(document.querySelectorAll("iframe")).toHaveLength(1);
   });
 
-  it("ignores arrows typed in the composer and fills it on choose without sending", async () => {
+  it("ignores arrows typed in the composer, fills it on choose without sending, then closes", async () => {
     const onChoose = vi.fn();
     await using screen = await render(<Harness onChoose={onChoose} />);
     await userEvent.click(screen.getByRole("button", { name: "open" }));
@@ -148,10 +149,11 @@ describe("MockupViewer", () => {
     (document.activeElement as HTMLElement).blur();
     await userEvent.keyboard("{ArrowRight}");
     await userEvent.click(screen.getByRole("button", { name: "Choose B" }));
-    expect(onChoose).toHaveBeenCalledWith("I chose B (Airy): ");
+    expect(onChoose).toHaveBeenCalledWith({ index: 1, label: "Airy", text: "I chose B (Airy): " });
     await expect
       .element(screen.getByRole("textbox", { name: "composer" }))
       .toHaveValue("I chose B (Airy): ");
+    await expect.element(screen.getByText("B · Airy")).not.toBeInTheDocument();
   });
 
   it("takes focus from the control that opened it so the arrows work", async () => {

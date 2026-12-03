@@ -187,14 +187,14 @@ function ReviewStageImage({
       <ExpandedMediaFailure>
         <p>
           {original
-            ? gt("This image could not be loaded.")
-            : gt("Image unavailable. The file may have been moved or deleted.")}
+            ? gt`This image could not be loaded.`
+            : gt`Image unavailable. The file may have been moved or deleted.`}
         </p>
         {original ? <OpenMediaLink originalUrl={original} /> : null}
       </ExpandedMediaFailure>
     );
   }
-  if (url === null) return <p className="text-sm text-white/60">{gt("Loading image...")}</p>;
+  if (url === null) return <p className="text-sm text-white/60">{gt`Loading image...`}</p>;
   return (
     <ZoomableImage
       ref={zoomRef}
@@ -260,10 +260,10 @@ function ReviewStage({
     : actions;
   const details = item.source ? snapShotAccessibilityDetails(item.source) : undefined;
   const contentsLabel = showContents
-    ? gt("Show screenshot")
+    ? gt`Show screenshot`
     : details?.format === "json"
-      ? gt("Show accessibility JSON")
-      : gt("Show extracted text");
+      ? gt`Show accessibility JSON`
+      : gt`Show extracted text`;
 
   return (
     <>
@@ -337,7 +337,7 @@ function ReviewStage({
               render={
                 <Button
                   ref={editButtonRef}
-                  aria-label={gt("Draw on image")}
+                  aria-label={gt`Draw on image`}
                   aria-pressed={edit.editing}
                   disabled={showContents || edit.status.saving}
                   onClick={edit.onToggle}
@@ -345,7 +345,7 @@ function ReviewStage({
                   variant={edit.editing ? "default" : "overlay"}
                 />
               }
-              label={gt("Draw on image")}
+              label={gt`Draw on image`}
             >
               <PencilIcon className="size-3" aria-hidden="true" />
             </SharedTooltipTrigger>
@@ -414,7 +414,7 @@ function ReviewThumbnail({
     <button
       type="button"
       disabled={disabled}
-      aria-label={gt("Show media {position} of {total}", { position, total })}
+      aria-label={gt`Show media ${{ position }} of ${{ total }}`}
       aria-current={current ? "true" : undefined}
       onClick={onSelect}
       className={cn(
@@ -566,12 +566,12 @@ export function ReviewViewer({
   const thumbStart = Math.max(0, index - THUMBNAIL_WINDOW);
   const thumbnails = images.slice(thumbStart, index + THUMBNAIL_WINDOW + 1);
   const ChatToggleIcon = review.chatHidden ? PanelRightOpenIcon : PanelRightCloseIcon;
-  const chatToggleLabel = review.chatHidden ? gt("Show chat") : gt("Hide chat");
+  const chatToggleLabel = review.chatHidden ? gt`Show chat` : gt`Hide chat`;
 
   return (
     <section
       ref={attachSection}
-      aria-label={gt("Media review")}
+      aria-label={gt`Media review`}
       className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-black text-white"
     >
       <div
@@ -586,12 +586,12 @@ export function ReviewViewer({
           type="button"
           size="sm"
           variant="media-close"
-          aria-label={editing ? gt("Cancel drawing") : gt("Close media review")}
+          aria-label={editing ? gt`Cancel drawing` : gt`Close media review`}
           data-review-close=""
           onClick={editing ? cancelEdit : review.close}
         >
           <XIcon aria-hidden="true" />
-          {editing ? gt("Cancel drawing") : <T>Close</T>}
+          {editing ? gt`Cancel drawing` : <T>Close</T>}
         </Button>
         <p className="min-w-0 flex-1 truncate text-center text-xs text-white/80">
           <span aria-live="polite" aria-atomic="true">
@@ -628,7 +628,7 @@ export function ReviewViewer({
               size="icon"
               variant="media-navigation"
               className="left-1"
-              aria-label={gt("Previous media")}
+              aria-label={gt`Previous media`}
               disabled={navigationLocked}
               onClick={() => navigate(() => gallery.step(-1))}
             >
@@ -639,7 +639,7 @@ export function ReviewViewer({
               size="icon"
               variant="media-navigation"
               className="right-1"
-              aria-label={gt("Next media")}
+              aria-label={gt`Next media`}
               disabled={navigationLocked}
               onClick={() => navigate(() => gallery.step(1))}
             >

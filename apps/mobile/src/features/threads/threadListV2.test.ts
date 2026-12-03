@@ -29,6 +29,7 @@ import {
 import type { MenuAction } from "@react-native-menu/menu";
 import { describe, expect, it, vi } from "vite-plus/test";
 
+import { m } from "../../i18n/messages";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import { makeRawThreadShell, makeThreadShellFixture } from "../../test-fixtures";
 import { threadJumpTarget } from "../keyboard/threadKeyboardShortcuts";
@@ -40,6 +41,7 @@ import {
   resolveThreadListV2SnoozeMenuSelection,
   resolveThreadListV2SwipeActions,
   resolveThreadListV2SnoozePresets,
+  resolveThreadListV2SnoozePresetsByEnvironment,
   resolveThreadListV2RowStatus,
   resolveThreadListV2Status,
   resolveThreadListV2WokeAt,
@@ -102,6 +104,23 @@ describe("resolveThreadListV2SnoozePresets", () => {
     );
     // The evening preset is gone by 19:15; a reading from 10:00 would still offer it.
     expect(presets.map((preset) => preset.id)).not.toContain("at:today:18:00");
+  });
+});
+
+describe("resolveThreadListV2SnoozePresetsByEnvironment", () => {
+  it("shares default presets and keeps custom settings and wake times per environment", () => {
+    const otherDefault = EnvironmentId.make("environment-2");
+    const custom = EnvironmentId.make("environment-3");
+    const settings = new Map([
+      [environmentId, undefined],
+      [otherDefault, undefined],
+      [custom, [{ kind: "after", minutes: 360 }] as const],
+    ]);
+
+    const presets = resolveThreadListV2SnoozePresetsByEnvironment(settings, NOW, m, "en");
+    expect(presets.get(environmentId)).toBe(presets.get(otherDefault));
+    expect(presets.get(custom)?.map(({ id }) => id)).toEqual(["after:360", "indefinite"]);
+    expect(presets.get(custom)?.[0]?.snoozedUntil).toBe("2026-06-02T06:00:00.000Z");
   });
 });
 
@@ -1998,5 +2017,92 @@ describe("queued messages keep a settled thread active", () => {
       ["settled", "slim"],
     ]);
     expect(layout.settledCount).toBe(1);
+  });
+});
+
+describe("project folders", () => {
+  const alpha = ProjectId.make("alpha");
+  const beta = ProjectId.make("beta");
+  const projectFolders = [
+    { key: "alpha", title: "Alpha", projectRefs: [{ environmentId, projectId: alpha }] },
+    { key: "beta", title: "Beta", projectRefs: [{ environmentId, projectId: beta }] },
+  ];
+  const threads = [
+    makeThread({ id: ThreadId.make("pinned"), title: "pinned", projectId: alpha, pinnedAt: NOW }),
+    makeThread({ id: ThreadId.make("b1"), title: "b1", projectId: beta, activeOrderKey: "a0" }),
+    makeThread({ id: ThreadId.make("a1"), title: "a1", projectId: alpha, activeOrderKey: "a1" }),
+    makeThread({ id: ThreadId.make("b2"), title: "b2", projectId: beta, activeOrderKey: "a2" }),
+    makeThread({
+      id: ThreadId.make("unfiled"),
+      title: "unfiled",
+      projectId: ProjectId.make("gone"),
+    }),
+    makeThread({
+      id: ThreadId.make("settled"),
+      title: "settled",
+      projectId: alpha,
+      settledOverride: "settled",
+      settledAt: NOW,
+    }),
+  ];
+  const listIds = (layout: ReturnType<typeof buildThreadListV2Items>) =>
+    buildThreadListV2ListItems({
+      items: layout.items,
+      pendingTasks: [],
+      settledCount: layout.settledCount,
+      settledShelfHeaderIndex: layout.settledShelfHeaderIndex,
+      projectFolderHeaders: layout.projectFolderHeaders,
+    }).map((item) =>
+      item.type === "v2-thread"
+        ? item.item.thread.id
+        : item.type === "v2-project-folder"
+          ? `folder:${item.title}:${item.count}:${item.expanded ? "open" : "closed"}`
+          : item.type,
+    );
+
+  it("folds active threads under their project, pinned above and settled below", () => {
+    const layout = buildThreadListV2Items({
+      threads,
+      environmentId: null,
+      searchQuery: "",
+      now: NOW,
+      projectFolders,
+    });
+    const ids = listIds(layout);
+    expect(ids.slice(0, 2)).toEqual(["pinned", "unfiled"]);
+    expect(ids.slice(-2)).toEqual(["v2-settled-shelf", "settled"]);
+    const folders = ids.filter((id) => id.startsWith("folder:"));
+    expect([...folders].sort()).toEqual(["folder:Alpha:1:open", "folder:Beta:2:open"]);
+    const betaAt = ids.indexOf("folder:Beta:2:open");
+    expect(ids.slice(betaAt + 1, betaAt + 3).sort()).toEqual(["b1", "b2"]);
+    expect(ids[ids.indexOf("folder:Alpha:1:open") + 1]).toBe("a1");
+  });
+
+  it("hides a closed folder's threads except the open one", () => {
+    const closed = buildThreadListV2Items({
+      threads,
+      environmentId: null,
+      searchQuery: "",
+      now: NOW,
+      projectFolders,
+      collapsedProjectFolderKeys: new Set(["beta", "alpha"]),
+      selectedThreadKey: `${environmentId}:b2`,
+    });
+    const ids = listIds(closed);
+    expect(ids).toContain("folder:Alpha:1:closed");
+    expect(ids).not.toContain("a1");
+    expect(ids).not.toContain("b1");
+    expect(ids[ids.indexOf("folder:Beta:2:closed") + 1]).toBe("b2");
+  });
+
+  it("lists search results without folders", () => {
+    const layout = buildThreadListV2Items({
+      threads,
+      environmentId: null,
+      searchQuery: "b1",
+      now: NOW,
+      projectFolders,
+    });
+    expect(layout.projectFolderHeaders).toEqual([]);
   });
 });

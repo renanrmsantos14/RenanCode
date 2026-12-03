@@ -91,7 +91,7 @@ export function McpServerRequestCard(props: {
       <View className="flex-row gap-2">
         <View className="flex-1">
           <Button
-            label={gt("Not now")}
+            label={gt`Not now`}
             tone="secondary"
             fullWidth
             disabled={answering}
@@ -100,7 +100,7 @@ export function McpServerRequestCard(props: {
         </View>
         <View className="flex-1">
           <Button
-            label={gt("Turn on")}
+            label={gt`Turn on`}
             tone="primary"
             fullWidth
             disabled={answering}

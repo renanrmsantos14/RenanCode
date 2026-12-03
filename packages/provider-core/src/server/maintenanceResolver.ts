@@ -1071,6 +1071,21 @@ export const resolvePackageManagedProviderMaintenance = Effect.fn(
   if (npmPrefix) {
     npmProviderPackageNames.add(packageName);
     const services = yield* Effect.context<ProviderMaintenanceResolverServices>();
+    const lookupLatestVersion = resolveNpmGlobalLatestVersion(
+      packageName,
+      npmPrefix,
+      context.env,
+    ).pipe(Effect.provideContext(services));
+    // A root-owned prefix (e.g. `sudo npm i -g` into /usr/local) fails the unelevated install with EACCES.
+    if (!(yield* isNpmGlobalPackageDirWritable(context, npmPrefix, packageName))) {
+      return makeManualOnlyProviderMaintenanceCapabilities({
+        provider: definition.provider,
+        packageName,
+        installPath: context.realCommandPath,
+        manualCommand: `sudo npm install -g --prefix ${npmPrefix} ${packageName}@latest`,
+        lookupLatestVersion,
+      });
+    }
     // npm 12 requires script approval to install native binaries; older npm only warns about the flag.
     const capabilities = makeProviderMaintenanceCapabilities({
       provider: definition.provider,
@@ -1089,9 +1104,7 @@ export const resolvePackageManagedProviderMaintenance = Effect.fn(
       // Inside min-release-age `@latest` installs an older release than the
       // registry's tag, so only npm's own answer is worth advertising.
       latestVersion: null,
-      lookupLatestVersion: resolveNpmGlobalLatestVersion(packageName, npmPrefix, context.env).pipe(
-        Effect.provideContext(services),
-      ),
+      lookupLatestVersion,
     });
     return {
       ...capabilities,
@@ -1253,6 +1266,26 @@ const isVoltaPackageInstall = Effect.fn("isVoltaPackageInstall")(function* (
   );
 });
 
+const isNpmGlobalPackageDirWritable = Effect.fn("isNpmGlobalPackageDirWritable")(function* (
+  context: ProviderMaintenanceResolutionContext,
+  npmPrefix: string,
+  packageName: string,
+) {
+  if (context.platform === "win32") {
+    return true;
+  }
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  // npm renames the old package dir aside, so its parent must be writable.
+  const parent = path.dirname(
+    path.join(npmPrefix, "lib", "node_modules", ...packageName.split("/")),
+  );
+  return yield* fileSystem.access(parent, { writable: true }).pipe(
+    Effect.as(true),
+    Effect.orElseSucceed(() => false),
+  );
+});
+
 const resolveNpmGlobalPrefix = Effect.fn("resolveNpmGlobalPrefix")(function* (
   context: ProviderMaintenanceResolutionContext,
   packageName: string,
@@ -1266,18 +1299,27 @@ const resolveNpmGlobalPrefix = Effect.fn("resolveNpmGlobalPrefix")(function* (
   }
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const shimDir = path.dirname(context.resolvedCommandPath);
-  const manifestPath = path.join(
-    shimDir,
-    "node_modules",
-    ...packageName.split("/"),
-    "package.json",
-  );
+  const exists = (file: string) => fileSystem.exists(file).pipe(Effect.orElseSucceed(() => false));
+  const hasManifest = (prefix: string) =>
+    exists(path.join(prefix, "node_modules", ...packageName.split("/"), "package.json"));
   // Windows npm shims sit beside node_modules; POSIX project checkouts can mimic this layout.
-  const hasManifest = yield* fileSystem
-    .exists(manifestPath)
-    .pipe(Effect.orElseSucceed(() => false));
-  return hasManifest ? shimDir : null;
+  const shimDir = path.dirname(context.resolvedCommandPath);
+  if (yield* hasManifest(shimDir)) {
+    return shimDir;
+  }
+  // A native binary sits below `<prefix>\node_modules\<pkg>\`. Only a global install also has
+  // npm's root shim; a project dependency keeps its shims in node_modules\.bin.
+  const packageIndex = context.realCommandPath
+    .replaceAll("\\", "/")
+    .toLowerCase()
+    .indexOf(`/node_modules/${packageName.toLowerCase()}/`);
+  if (packageIndex <= 0) {
+    return null;
+  }
+  const prefix = context.realCommandPath.slice(0, packageIndex);
+  const commandName = path.parse(context.realCommandPath).name;
+  const hasRootShim = yield* exists(path.join(prefix, `${commandName}.cmd`));
+  return hasRootShim && (yield* hasManifest(prefix)) ? prefix : null;
 });
 
 export function makePackageManagedProviderMaintenanceResolver(
@@ -1464,7 +1506,7 @@ function deriveVersionAdvisory(input: {
     return {
       status: "behind_latest",
       message:
-        input.capabilities.update === null
+        input.capabilities.update === null && !input.capabilities.managedUpdate
           ? manualUpdateMessage(input.latestVersion, input.capabilities.installPath)
           : PROVIDER_UPDATE_ACTION_TOAST_MESSAGE,
     };
@@ -1496,7 +1538,7 @@ export function createProviderVersionAdvisory(input: {
       resolveLatestProviderUpdateAction(capabilities, latestVersion)?.command ??
       capabilities.manualCommand ??
       null,
-    canUpdate: capabilities.update !== null,
+    canUpdate: capabilities.update !== null || capabilities.managedUpdate !== undefined,
     canInstallVersion: makeTargetedProviderUpdateAction(capabilities, "0.0.0") !== null,
     checkedAt: input.checkedAt ?? null,
     message: advisory.message,
@@ -1542,13 +1584,20 @@ export function latestProviderVersionCacheKeys(
 
 export const resolveLatestProviderVersion = Effect.fn("resolveLatestProviderVersion")(function* (
   maintenanceCapabilities: ProviderMaintenanceCapabilities,
+  options?: { readonly fallbackToStale?: boolean },
 ) {
   const latestVersions = yield* ProviderLatestVersions.ProviderLatestVersions;
   const installerKey = installerLatestVersionKey(maintenanceCapabilities);
+  const canFallBackToNpm =
+    maintenanceCapabilities.latestVersion === undefined &&
+    maintenanceCapabilities.packageName !== null;
   if (installerKey && maintenanceCapabilities.lookupLatestVersion) {
     const installable = yield* latestVersions.cached(
       installerKey,
       maintenanceCapabilities.lookupLatestVersion,
+      // When npm is a live fallback (such as bun without npm CLI on PATH), null means
+      // "fall through to npm" rather than "reuse a stale installer answer".
+      { fallbackToStale: options?.fallbackToStale === true && !canFallBackToNpm },
     );
     if (installable !== null) return installable;
   }
@@ -1560,7 +1609,18 @@ export const resolveLatestProviderVersion = Effect.fn("resolveLatestProviderVers
     return null;
   }
 
-  return yield* latestVersions.cached(packageName, fetchNpmLatestVersion(packageName));
+  const npmLatest = yield* latestVersions.cached(packageName, fetchNpmLatestVersion(packageName));
+  if (npmLatest !== null) return npmLatest;
+  // When both live lookups fail, prefer installer history over stale npm history so an older
+  // npm fallback entry cannot mask a newer known installer version.
+  if (options?.fallbackToStale === true) {
+    if (installerKey) {
+      const staleInstallable = yield* latestVersions.lastKnown(installerKey);
+      if (staleInstallable !== null) return staleInstallable;
+    }
+    return yield* latestVersions.lastKnown(packageName);
+  }
+  return null;
 });
 
 export const invalidateLatestProviderVersion = Effect.fn("invalidateLatestProviderVersion")(
@@ -1580,7 +1640,8 @@ export const enrichProviderSnapshotWithVersionAdvisory = Effect.fn(
   snapshot: ServerProvider,
   maintenanceCapabilities?: ProviderMaintenanceCapabilities,
   options?: {
-    readonly enableProviderUpdateChecks: boolean | undefined;
+    readonly enableProviderUpdateChecks?: boolean | undefined;
+    readonly fallbackToStale?: boolean | undefined;
   },
 ) {
   const capabilities =
@@ -1604,7 +1665,9 @@ export const enrichProviderSnapshotWithVersionAdvisory = Effect.fn(
     };
   }
 
-  const latestVersion = yield* resolveLatestProviderVersion(capabilities);
+  const latestVersion = yield* resolveLatestProviderVersion(capabilities, {
+    fallbackToStale: options?.fallbackToStale !== false,
+  });
   return {
     ...snapshot,
     versionAdvisory: createProviderVersionAdvisory({

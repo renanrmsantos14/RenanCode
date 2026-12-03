@@ -189,6 +189,10 @@ export interface Preferences {
   readonly workingShelfEnabled?: boolean;
   /** The kind of question the Workflows tab's Needs you list was last narrowed to. */
   readonly workflowQuestionKind?: string;
+  /** Local counterpart of the web `loadBalancingEnabled` setting; unset means off. */
+  readonly loadBalancingEnabled?: boolean;
+  /** Per machine weight, 0 to 100; a machine without an entry weighs 50. */
+  readonly loadBalancingWeights?: Readonly<Record<string, number>>;
   readonly useLastProjectForNewThreads?: boolean;
   readonly lastThreadProject?: typeof ThreadProject.Type;
   readonly modelFavorites?: ReadonlyArray<{
@@ -198,6 +202,11 @@ export interface Preferences {
   readonly threadListSettledShelfExpanded?: boolean;
   readonly threadListSnoozedShelfExpanded?: boolean;
   readonly threadListWorkingShelfExpanded?: boolean;
+  /** Local counterpart of the web `boringSidebarEnabled` setting; unset means off. */
+  readonly threadListProjectFoldersEnabled?: boolean;
+  readonly threadListCollapsedProjectFolders?: ReadonlyArray<string>;
+  /** One-line rows with only the title and time or status; unset means off. */
+  readonly threadListSimpleRows?: boolean;
   readonly threadListFilters?: ThreadListFilters;
   readonly pullRequestListFilters?: PullRequestListPreferences;
   readonly workspaceSelections?: WorkspaceSelections;
@@ -288,12 +297,17 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     threadRowLayout?: Readonly<Record<string, ReadonlyArray<string>>>;
     workingShelfEnabled?: boolean;
     workflowQuestionKind?: string;
+    loadBalancingEnabled?: boolean;
+    loadBalancingWeights?: Readonly<Record<string, number>>;
     useLastProjectForNewThreads?: boolean;
     lastThreadProject?: typeof ThreadProject.Type;
     modelFavorites?: Preferences["modelFavorites"];
     threadListSettledShelfExpanded?: boolean;
     threadListSnoozedShelfExpanded?: boolean;
     threadListWorkingShelfExpanded?: boolean;
+    threadListProjectFoldersEnabled?: boolean;
+    threadListCollapsedProjectFolders?: ReadonlyArray<string>;
+    threadListSimpleRows?: boolean;
     threadListFilters?: ThreadListFilters;
     pullRequestListFilters?: PullRequestListPreferences;
     workspaceSelections?: WorkspaceSelections;
@@ -455,6 +469,20 @@ function sanitizePreferences(parsed: Preferences): Preferences {
       ),
     );
   }
+  if (typeof parsed.loadBalancingEnabled === "boolean") {
+    preferences.loadBalancingEnabled = parsed.loadBalancingEnabled;
+  }
+  if (typeof parsed.loadBalancingWeights === "object" && parsed.loadBalancingWeights !== null) {
+    preferences.loadBalancingWeights = Object.fromEntries(
+      Object.entries(parsed.loadBalancingWeights).filter(
+        (entry): entry is [string, number] =>
+          typeof entry[1] === "number" &&
+          Number.isFinite(entry[1]) &&
+          entry[1] >= 0 &&
+          entry[1] <= 100,
+      ),
+    );
+  }
   if (typeof parsed.workingShelfEnabled === "boolean") {
     preferences.workingShelfEnabled = parsed.workingShelfEnabled;
   }
@@ -486,6 +514,17 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   }
   if (typeof parsed.threadListWorkingShelfExpanded === "boolean") {
     preferences.threadListWorkingShelfExpanded = parsed.threadListWorkingShelfExpanded;
+  }
+  if (typeof parsed.threadListProjectFoldersEnabled === "boolean") {
+    preferences.threadListProjectFoldersEnabled = parsed.threadListProjectFoldersEnabled;
+  }
+  if (typeof parsed.threadListSimpleRows === "boolean") {
+    preferences.threadListSimpleRows = parsed.threadListSimpleRows;
+  }
+  if (Array.isArray(parsed.threadListCollapsedProjectFolders)) {
+    preferences.threadListCollapsedProjectFolders = parsed.threadListCollapsedProjectFolders.filter(
+      (key): key is string => typeof key === "string",
+    );
   }
   if (isThreadListFilters(parsed.threadListFilters)) {
     preferences.threadListFilters = parsed.threadListFilters;

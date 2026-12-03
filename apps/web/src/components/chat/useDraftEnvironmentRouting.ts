@@ -9,7 +9,6 @@ import {
   type EnvironmentId,
   type ProviderDriverKind,
   ProviderInstanceId,
-  resolveProjectProviderInstanceEnabled,
   type ScopedProjectRef,
   type ThreadContextRecord,
 } from "@t3tools/contracts";
@@ -18,6 +17,7 @@ import {
   scopeProjectRef,
   scopeThreadRef,
 } from "@t3tools/client-runtime/environment";
+import { loadBalancingCandidateEnvironments } from "@t3tools/client-runtime/load-balancing";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -40,7 +40,11 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import type { DraftSessionState } from "../../composerDraftStore";
 import { draftWorktreeBaseBranch, isAutoRoutedDraft } from "./taskRouting";
 import { useTaskCloudPlacement } from "./useTaskCloudPlacement";
-import { loadBalancingSendWarning } from "./composerSend.logic";
+import {
+  keptMachineReason,
+  loadBalancingSendWarning,
+  machineChoiceReason,
+} from "./composerSend.logic";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { retargetDraftWorkspace } from "../../lib/retargetDraftWorkspace";
 import { trackPendingWorkspaceDefault } from "../../lib/draftWorkspaceDefaults";
@@ -137,37 +141,25 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
   const { openScratchProject } = useScratchProject();
   const needsLoadBalancing = automaticEnvironment && !draftThread?.loadBalancedEnvironmentId;
   const loadBalancingCandidates = automaticEnvironment
-    ? logicalProjectEnvironments
-        .filter((candidate) => {
-          const environment = environmentById.get(candidate.environmentId);
+    ? loadBalancingCandidateEnvironments({
+        candidates: logicalProjectEnvironments,
+        environmentState: (environmentId) => {
+          const environment = environmentById.get(environmentId);
           return (
-            environment?.connection.phase === "connected" &&
-            (loadBalancingSettings.loadBalancingWeights[candidate.environmentId] ?? 50) > 0 &&
-            referencedThreadContexts.every(
-              (record) => record.environmentId === candidate.environmentId,
-            ) &&
-            providersByEnvironment
-              .get(candidate.environmentId)
-              ?.some(
-                (provider) =>
-                  (activeProviderInstanceId === null ||
-                    provider.instanceId === activeProviderInstanceId) &&
-                  provider.driver === selectedProvider &&
-                  (environment.serverConfig?.settings
-                    ? resolveProjectProviderInstanceEnabled(
-                        environment.serverConfig.settings,
-                        candidate.projectId,
-                        provider.instanceId,
-                      )
-                    : provider.enabled) &&
-                  provider.installed &&
-                  provider.status !== "error" &&
-                  provider.auth.status !== "unauthenticated" &&
-                  provider.availability !== "unavailable",
-              )
+            environment && {
+              connected: environment.connection.phase === "connected",
+              settings: environment.serverConfig?.settings ?? null,
+            }
           );
-        })
-        .map((candidate) => candidate.environmentId)
+        },
+        weights: loadBalancingSettings.loadBalancingWeights,
+        referencedContextEnvironmentIds: referencedThreadContexts.map(
+          (record) => record.environmentId,
+        ),
+        providersByEnvironment,
+        activeProviderInstanceId,
+        selectedDriver: selectedProvider,
+      })
     : [];
   const loadBalancing = useLoadBalancedEnvironment(
     needsLoadBalancing ? loadBalancingCandidates : [],
@@ -193,7 +185,14 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
         const matching = await readRefs(
           {
             environmentId,
-            input: { cwd, query: branch.slice(0, 256), cursor, includeMatchingRemoteRefs: true },
+            input: {
+              cwd,
+              query: branch.slice(0, 256),
+              cursor,
+              includeMatchingRemoteRefs: true,
+              // Only a refresh confirms a base created outside T3 Code since the last listing.
+              refresh: cursor === undefined,
+            },
           },
           call,
         );
@@ -205,11 +204,22 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
     const result = await readRefs({ environmentId, input: { cwd, limit: 2 } }, call);
     return result._tag === "Success" ? resolveDefaultWorktreeBaseBranch(result.value.refs) : null;
   };
-  const refreshBeforeSend = () => {
+  /**
+   * A `detached` send keeps the draft's machine even if the user left the draft meanwhile.
+   * `keepWhenOverloaded` keeps it when every machine is overloaded, so the cloud can take the task.
+   * Resolves false when the send must stop.
+   */
+  const refreshBeforeSend = (options?: {
+    readonly detached?: boolean;
+    readonly signal?: AbortSignal;
+    readonly keepWhenOverloaded?: boolean;
+  }) => {
     if (
       !automaticEnvironment ||
       !draftId ||
-      !draftThread?.loadBalancedEnvironmentId ||
+      !draftThread ||
+      // Overloaded from the start, the draft never got a machine; cloud routing still must know.
+      (!draftThread.loadBalancedEnvironmentId && !options?.keepWhenOverloaded) ||
       draftThread.promotedTo ||
       composerHasAttachments
     )
@@ -244,13 +254,29 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
           loadBalancingSettings.loadBalancingWeights &&
         current.loadBalancingCandidates.join("\n") === loadBalancingCandidates.join("\n") &&
         draftMatches &&
-        useComposerDraftStore.getState().getComposerDraft(draftId) === composerDraft
+        (options?.detached ||
+          useComposerDraftStore.getState().getComposerDraft(draftId) === composerDraft)
         ? current
         : null;
     };
-    return loadBalancing.refreshSelection(loadBalancingCandidates).then(async (environmentId) => {
+    const keepWhenLeft = () =>
+      options?.detached && mountedRoutingScope.current !== scope
+        ? { environmentId: originalDraft.environmentId, reason: keptMachineReason() }
+        : false;
+    return loadBalancing.refreshSelection(loadBalancingCandidates).then(async (choice) => {
+      if (options?.signal?.aborted) return false;
       const current = readCurrentRouting();
-      if (!current) return false;
+      if (!current) return keepWhenLeft();
+      if (choice === "overloaded" && options?.keepWhenOverloaded) {
+        return {
+          environmentId: originalDraft.environmentId,
+          reason: null,
+          everyMachineOverloaded: true,
+        };
+      }
+      if (!draftThread.loadBalancedEnvironmentId) return null;
+      const picked = choice === "overloaded" ? null : choice;
+      const environmentId = picked?.environmentId ?? null;
       const target = current.input.logicalProjectEnvironments.find(
         (candidate) => candidate.environmentId === environmentId,
       );
@@ -275,13 +301,14 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
           : moved
             ? null
             : originalDraft.branch;
+      if (options?.signal?.aborted) return false;
       if (
         !readCurrentRouting()?.input.logicalProjectEnvironments.some(
           (candidate) =>
             candidate.environmentId === environmentId && candidate.projectId === target.projectId,
         )
       )
-        return false;
+        return keepWhenLeft();
 
       carryFanoutSelections(originalDraft, target.environmentId);
       // The send must read the target project's composer and provider context after retargeting.
@@ -294,7 +321,10 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
           branch,
         }),
       );
-      return true;
+      return {
+        environmentId: target.environmentId,
+        reason: machineChoiceReason({ eligibleCount: picked?.eligibleCount ?? 1 }),
+      };
     });
   };
   const environmentChangeScope = `${draftId ?? ""}:${activeProjectKey ?? ""}`;
@@ -409,12 +439,12 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
   const onAutoEnvironmentStable = useStableCallback(onAutoEnvironment);
   const balanceLabel = automaticEnvironment
     ? draftThread?.loadBalancedEnvironmentId
-      ? gt("Auto balance")
+      ? gt`Auto balance`
       : loadBalancing.pending
-        ? gt("Checking machines…")
+        ? gt`Checking machines…`
         : loadBalancing.failed
-          ? gt("Auto balance unavailable")
-          : gt("Auto balance")
+          ? gt`Auto balance unavailable`
+          : gt`Auto balance`
     : undefined;
 
   const onEnvironmentChange = (nextEnvironmentId: EnvironmentId) => {
@@ -589,8 +619,8 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
       toastManager.add({
         type: "warning",
         id: "claude-cloud-attachments",
-        title: gt("Cloud sessions take text only"),
-        description: gt("Remove attachments before sending this to a Claude cloud session."),
+        title: gt`Cloud sessions take text only`,
+        description: gt`Remove attachments before sending this to a Claude cloud session.`,
       });
       return;
     }
@@ -618,12 +648,14 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
     !composerHasAttachments &&
     !composerNeedsMachine &&
     referencedThreadContexts.length === 0;
+  const worktreeBaseBranch = draftThread ? draftWorktreeBaseBranch(draftThread) : null;
   const taskPlacement = useTaskCloudPlacement({
     active: taskRoutingActive,
     environmentId: draftThread?.environmentId ?? null,
     projectId: draftThread?.projectId ?? null,
     draftId,
-    worktreeBaseBranch: draftThread ? draftWorktreeBaseBranch(draftThread) : null,
+    worktreeBaseBranch,
+    remoteBaseBranch: draftThread?.startFromOrigin ? worktreeBaseBranch : null,
   });
 
   const taskRoutedToCloud = taskPlacement.placement?.placement === "cloud";
@@ -639,6 +671,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
     taskRoutedToCloud,
     taskPlacement: taskPlacement.placement,
     classifyTaskPlacement: taskPlacement.classify,
+    readTaskPlacementTarget: taskPlacement.readTarget,
     onClaudeCloudStable: claudeCloudAvailable ? onClaudeCloudStable : undefined,
     needsLoadBalancing,
     loadBalancing,

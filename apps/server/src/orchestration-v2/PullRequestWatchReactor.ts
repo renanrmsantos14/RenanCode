@@ -41,6 +41,7 @@ import {
   type ProviderChangeRequestWatchFingerprint,
   PullRequestProviderError,
 } from "@t3tools/source-control-core/server/PullRequestProvider";
+import * as GitHubRepositoryWebhooks from "../pullRequest/GitHubRepositoryWebhooks.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as Orchestrator from "./Orchestrator.ts";
@@ -56,6 +57,8 @@ import {
 
 /** Checks take minutes; faster sweeps waste the account's shared host quota. */
 const SWEEP_MINUTES = 2;
+const HOOK_RECHECK_MS = 60 * 60 * 1000;
+const REPOSITORY_REREAD_MS = 30 * 1000;
 const READ_FAILURE_LIMIT = 8;
 /** Group reads in flight at once, inside the host's own request limit. */
 const GROUP_READS = 4;
@@ -133,6 +136,7 @@ type WatchEndReason =
   | "unreadable"
   | "comment-limit"
   | "settled"
+  | "moved"
   | "subagent"
   | "stopped";
 
@@ -234,11 +238,22 @@ function watchesEqual(left: ThreadPullRequestWatch, right: ThreadPullRequestWatc
   );
 }
 
+export interface PullRequestWatchRefresh {
+  readonly host: string;
+  readonly repository: string;
+  /** Pull requests the event names. */
+  readonly numbers?: ReadonlyArray<number>;
+  /** The head commit of a check event; unknown to every watch, it rereads the repository's. */
+  readonly headSha?: string;
+}
+
 export class PullRequestWatchReactor extends Context.Service<
   PullRequestWatchReactor,
   {
     readonly start: () => Effect.Effect<void, never, Scope.Scope>;
     readonly sweep: Effect.Effect<void>;
+    /** Rereads the watched pull requests a host webhook named; returns how many it reread. */
+    readonly refresh: (input: PullRequestWatchRefresh) => Effect.Effect<number>;
   }
 >()("t3/orchestration-v2/PullRequestWatchReactor") {}
 
@@ -248,6 +263,9 @@ export const make = Effect.gen(function* () {
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const pullRequests = yield* PullRequestService.PullRequestService;
   const random = yield* SecureRandom.SecureRandom;
+  const webhooks = Option.getOrUndefined(
+    yield* Effect.serviceOption(GitHubRepositoryWebhooks.GitHubRepositoryWebhooks),
+  );
   const bootedAt = yield* Clock.currentTimeMillis;
   const lives = new Map<string, WatchLife>();
 
@@ -579,11 +597,13 @@ export const make = Effect.gen(function* () {
 
   // A merged snapshot still gets one read, so the wake can name the merge commit.
   const endsWithoutRead = ({ thread }: WatchTarget): WatchEndReason | undefined =>
-    thread.settledOverride === "settled" || thread.settledAt !== null
-      ? "settled"
-      : thread.lineage.relationshipToParent === "subagent"
-        ? "subagent"
-        : undefined;
+    thread.handoff?.state === "departed"
+      ? "moved"
+      : thread.settledOverride === "settled" || thread.settledAt !== null
+        ? "settled"
+        : thread.lineage.relationshipToParent === "subagent"
+          ? "subagent"
+          : undefined;
 
   const eachTarget = <E>(
     group: WatchGroup,
@@ -807,6 +827,8 @@ export const make = Effect.gen(function* () {
         ending.push([target, reason]);
         continue;
       }
+      // The watch must survive a failed handoff, but it cannot wake the source during the move.
+      if (target.thread.handoff?.state === "departing") continue;
       // Group by project because checkout access differs; one failure must not end another project's watches.
       const key = `${target.thread.projectId} ${threadPullRequestKeyOf(target.link)}`;
       byPullRequest.set(key, [...(byPullRequest.get(key) ?? []), target]);
@@ -890,6 +912,61 @@ export const make = Effect.gen(function* () {
       Effect.withSpan("PullRequestWatchReactor.readOnChange"),
     );
 
+  // Webhooks arrive in bursts, one per check run: each pull request is reread once per burst,
+  // and a head commit no watch knows yet rereads its repository at most every 30 seconds.
+  const queued = new Set<string>();
+  const repositoryRereadAt = new Map<string, number>();
+  let draining = false;
+  const drain = Effect.gen(function* () {
+    for (let next = queued.values().next(); !next.done; next = queued.values().next()) {
+      queued.delete(next.value);
+      yield* readOnChange(next.value);
+    }
+  }).pipe(
+    Effect.ensuring(
+      Effect.sync(() => {
+        draining = false;
+      }),
+    ),
+  );
+
+  const refresh: PullRequestWatchReactor["Service"]["refresh"] = Effect.fn(
+    "PullRequestWatchReactor.refresh",
+  )(function* (input) {
+    const host = input.host.trim().toLowerCase();
+    const repository = input.repository.trim().toLowerCase();
+    const numbers = new Set(input.numbers ?? []);
+    const inRepository = currentGroups.filter((group) => {
+      const key = normalizeThreadPullRequestKey(group.targets[0]!.link);
+      return key.host === host && key.repository === repository;
+    });
+    let matched = inRepository.filter(
+      (group) =>
+        numbers.has(group.targets[0]!.link.number) ||
+        (input.headSha !== undefined &&
+          // The sweep's groups predate its reads, so the head comes from the latest read.
+          group.targets.some(
+            (target) =>
+              (lives.get(lifeKey(target))?.headSha ?? target.watch.headSha) === input.headSha,
+          )),
+    );
+    if (matched.length === 0 && input.headSha !== undefined && numbers.size === 0) {
+      const now = yield* Clock.currentTimeMillis;
+      const key = `${host} ${repository}`;
+      if (now - (repositoryRereadAt.get(key) ?? Number.NEGATIVE_INFINITY) < REPOSITORY_REREAD_MS) {
+        return 0;
+      }
+      if (inRepository.length > 0) repositoryRereadAt.set(key, now);
+      matched = inRepository;
+    }
+    for (const group of matched) queued.add(pullRequestOf(group));
+    if (matched.length > 0 && !draining) {
+      draining = true;
+      yield* drain;
+    }
+    return matched.length;
+  });
+
   // A full read, since an unchanged fingerprint or snapshot would otherwise skip the detail.
   const readThreadWatches = (threadId: ThreadId) =>
     projections.getThreadsWithPullRequests(threadId).pipe(
@@ -961,6 +1038,13 @@ export const make = Effect.gen(function* () {
     );
     // One feed per pull request: the host keeps one subscription per pull request and account.
     const feeds = yield* FiberMap.make<string>();
+    // Repositories whose webhook points here, by when that last succeeded. A failed call is
+    // retried on the next sweep; an hourly recheck follows a Connect URL that changed.
+    const hookSyncs = yield* FiberMap.make<string>();
+    const hooked = new Map<
+      string,
+      { readonly host: string; readonly repository: string; readonly ensuredAt: number }
+    >();
     const follow = Effect.gen(function* () {
       const wanted = new Map(currentGroups.map((group) => [pullRequestOf(group), group]));
       const stale = Array.from(feeds, ([pullRequest]) => pullRequest).filter(
@@ -976,6 +1060,39 @@ export const make = Effect.gen(function* () {
             // A review sends an event per comment; those landing during a read make one more.
             Stream.buffer({ capacity: 1, strategy: "sliding" }),
             Stream.runForEach(() => readOnChange(pullRequest)),
+          ),
+        );
+      }
+      if (webhooks === undefined) return;
+      const now = yield* Clock.currentTimeMillis;
+      const repositories = new Map(
+        currentGroups.map((group) => {
+          const { host, repository } = normalizeThreadPullRequestKey(group.targets[0]!.link);
+          return [`${host} ${repository}` as string, { host, repository }] as const;
+        }),
+      );
+      // Hook calls run beside the sweep, one at a time per repository.
+      const sync = (key: string, call: Effect.Effect<void>) =>
+        FiberMap.run(hookSyncs, key, { onlyIfMissing: true })(call).pipe(Effect.asVoid);
+      for (const [key, { host, repository }] of repositories) {
+        const ensuredAt = hooked.get(key)?.ensuredAt;
+        if (ensuredAt !== undefined && now - ensuredAt < HOOK_RECHECK_MS) continue;
+        yield* sync(
+          key,
+          Effect.gen(function* () {
+            if (!(yield* webhooks.ensure(host, repository))) return;
+            hooked.set(key, { host, repository, ensuredAt: yield* Clock.currentTimeMillis });
+          }),
+        );
+      }
+      for (const [key, { host, repository }] of hooked) {
+        if (repositories.has(key)) continue;
+        yield* sync(
+          key,
+          webhooks.remove(host, repository).pipe(
+            Effect.map((removed) => {
+              if (removed) hooked.delete(key);
+            }),
           ),
         );
       }
@@ -1002,7 +1119,7 @@ export const make = Effect.gen(function* () {
     );
   });
 
-  return { start, sweep } satisfies PullRequestWatchReactor["Service"];
+  return { start, sweep, refresh } satisfies PullRequestWatchReactor["Service"];
 });
 
 export const layer = Layer.effect(PullRequestWatchReactor, make);

@@ -4,6 +4,8 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 import {
+  isClaudeCloudThreadId,
+  ORCHESTRATION_V2_WS_METHODS,
   WS_METHODS,
   type EnvironmentId,
   type OrchestrationV2ShellSnapshot,
@@ -14,8 +16,13 @@ import {
   createOptimisticRuntimeResponses,
   createOptimisticThreadLifecycle,
 } from "./threadLifecycle.ts";
-import type { EnvironmentShellStatus } from "./shell.ts";
+import {
+  type EnvironmentShellState,
+  type EnvironmentShellStatus,
+  shellCommandHistoryInvalidated,
+} from "./shell.ts";
 import type { EnvironmentThreadState } from "./threadState.ts";
+import { createClaudeCloudSettleRepair } from "./claudeCloudSettleRepair.ts";
 import { createThreadTriageOutbox } from "./threadTriageOutbox.ts";
 import * as DateTime from "effect/DateTime";
 
@@ -74,6 +81,7 @@ import {
   unsettleThread,
   unsnoozeThread,
   updateThreadMetadata,
+  withCommandDispatch,
   visitThread,
   watchThreadPullRequest,
 } from "../operations/commands.ts";
@@ -86,6 +94,8 @@ export type LoadEarlierThreadHistoryInput = {
   readonly threadId: ThreadId;
   readonly throughEntryId?: string;
   readonly workAnchorId?: string;
+  readonly detach?: boolean;
+  readonly gapSeamItemId?: string;
 };
 
 function applySettle(
@@ -136,10 +146,15 @@ export function createThreadEnvironmentAtoms<R, E, StateError>(
   snapshotAtom: (environmentId: EnvironmentId) => Atom.Atom<OrchestrationV2ShellSnapshot | null>,
   /** Offline settle and snooze are sent once this reports a synchronized shell. */
   shellStatusAtom: (environmentId: EnvironmentId) => Atom.Atom<EnvironmentShellStatus>,
+  commandHistoryAtom: (
+    environmentId: EnvironmentId,
+  ) => Atom.Atom<EnvironmentShellState["commandHistory"]>,
   threadStateAtom: (
     environmentId: EnvironmentId,
     threadId: ThreadId,
   ) => Atom.Atom<AsyncResult.AsyncResult<EnvironmentThreadState, StateError>>,
+  /** Saved environments; settling a Claude cloud session reaches each one's copy. */
+  environmentIdsAtom?: Atom.Atom<ReadonlyArray<EnvironmentId>>,
 ) {
   const scheduler = createAtomCommandScheduler();
   const concurrency = {
@@ -162,6 +177,12 @@ export function createThreadEnvironmentAtoms<R, E, StateError>(
       input.threadId,
       input.throughEntryId,
       input.workAnchorId,
+      input.detach === undefined && input.gapSeamItemId === undefined
+        ? undefined
+        : {
+            ...(input.detach === undefined ? {} : { detach: input.detach }),
+            ...(input.gapSeamItemId === undefined ? {} : { gapSeamItemId: input.gapSeamItemId }),
+          },
     );
   });
 
@@ -247,10 +268,18 @@ export function createThreadEnvironmentAtoms<R, E, StateError>(
     input: { readonly threadId: ThreadId; readonly server: string; readonly noticeAt: number },
   ) =>
     mcpNoticeSignedInFamily(JSON.stringify([mcpSignInKey(environmentId, input), input.noticeAt]));
+  const withShellReceipt =
+    <I, A, E, R2>(execute: (input: I) => Effect.Effect<A, E, R2>) =>
+    (input: I, registry: AtomRegistry.AtomRegistry, environmentId: EnvironmentId) =>
+      withCommandDispatch(execute(input), (session) => ({
+        session,
+        history: registry.get(commandHistoryAtom(environmentId)),
+      }));
+
   const sent = {
     armTitleRegeneration: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:regenerate-title",
-      execute: armTitleRegeneration,
+      execute: withShellReceipt(armTitleRegeneration),
       scheduler,
       concurrency,
     }),
@@ -293,61 +322,61 @@ export function createThreadEnvironmentAtoms<R, E, StateError>(
     }),
     settle: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:settle",
-      execute: settleThread,
+      execute: withShellReceipt(settleThread),
       scheduler,
       concurrency,
     }),
     unsettle: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:unsettle",
-      execute: unsettleThread,
+      execute: withShellReceipt(unsettleThread),
       scheduler,
       concurrency,
     }),
     snooze: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:snooze",
-      execute: snoozeThread,
+      execute: withShellReceipt(snoozeThread),
       scheduler,
       concurrency,
     }),
     unsnooze: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:unsnooze",
-      execute: unsnoozeThread,
+      execute: withShellReceipt(unsnoozeThread),
       scheduler,
       concurrency,
     }),
     pin: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:pin",
-      execute: pinThread,
+      execute: withShellReceipt(pinThread),
       scheduler,
       concurrency,
     }),
     unpin: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:unpin",
-      execute: unpinThread,
+      execute: withShellReceipt(unpinThread),
       scheduler,
       concurrency,
     }),
     reorderPin: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:reorder-pin",
-      execute: reorderPinnedThread,
+      execute: withShellReceipt(reorderPinnedThread),
       scheduler,
       concurrency,
     }),
     setAutoSettle: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:set-auto-settle",
-      execute: setThreadAutoSettle,
+      execute: withShellReceipt(setThreadAutoSettle),
       scheduler,
       concurrency,
     }),
     setTesting: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:set-testing",
-      execute: setThreadTesting,
+      execute: withShellReceipt(setThreadTesting),
       scheduler,
       concurrency,
     }),
     reorderActive: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:reorder-active",
-      execute: reorderActiveThread,
+      execute: withShellReceipt(reorderActiveThread),
       scheduler,
       concurrency,
     }),
@@ -389,8 +418,10 @@ export function createThreadEnvironmentAtoms<R, E, StateError>(
     }),
     setModelSelection: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:set-model-selection",
-      execute: (input: UpdateThreadMetadataInput & { readonly modelSelection: ModelSelection }) =>
-        updateThreadMetadata(input),
+      execute: withShellReceipt(
+        (input: UpdateThreadMetadataInput & { readonly modelSelection: ModelSelection }) =>
+          updateThreadMetadata(input),
+      ),
       scheduler,
       concurrency,
     }),
@@ -610,6 +641,10 @@ export function createThreadEnvironmentAtoms<R, E, StateError>(
     pin: rowAction(sent.pin),
     unpin: rowAction(sent.unpin),
   };
+  const readFamily = createEnvironmentRpcCommand(runtime, {
+    label: "environment-data:commands:thread:read-family",
+    tag: ORCHESTRATION_V2_WS_METHODS.getThreadFamily,
+  });
   const triage = createThreadTriageOutbox({
     runtime,
     sourceSnapshotAtom: snapshotAtom,
@@ -625,8 +660,9 @@ export function createThreadEnvironmentAtoms<R, E, StateError>(
             environmentId,
             input: { threadId, commandId, snoozedUntil: action.snoozedUntil },
           }),
+    readFamily,
   });
-  const optimistic = createOptimisticThreadLifecycle(triage.snapshotAtom);
+  const optimistic = createOptimisticThreadLifecycle(triage.snapshotAtom, commandHistoryAtom);
   const settle = optimistic.wrap(commands.settle, (thread, _input, now, accepted) =>
     applySettle(thread, now, accepted),
   );
@@ -650,24 +686,109 @@ export function createThreadEnvironmentAtoms<R, E, StateError>(
       target: { readonly environmentId: EnvironmentId; readonly input: { threadId: ThreadId } },
     ) =>
       commands.armTitleRegeneration.run(registry, target).pipe(
-        Effect.flatMap((armed) =>
+        Effect.flatMap(({ dispatched, value }) =>
           waitForTitleRegenerationOutcome(
             registry,
             {
               snapshot: snapshotAtom(target.environmentId),
               disconnected: disconnectedAtom(target.environmentId),
+              historyInvalidated: Atom.make((get) =>
+                shellCommandHistoryInvalidated(
+                  dispatched,
+                  get(commandHistoryAtom(target.environmentId)),
+                ),
+              ),
             },
-            { threadId: target.input.threadId, ...armed },
+            { threadId: target.input.threadId, ...value },
           ),
         ),
       ),
   };
+  // Every environment on the same Claude account mirrors a cloud session under the same id, each
+  // with its own triage. Acting on one copy acts on all, or another device or a restart lists an
+  // untouched copy again. An offline copy goes through the triage outbox like any other.
+  const acrossCloudCopies = <I extends { readonly threadId: ThreadId }, A, CE>(
+    command: AtomCommand<{ readonly environmentId: EnvironmentId; readonly input: I }, A, CE>,
+  ): typeof command => ({
+    label: command.label,
+    run: (registry, target) => {
+      const { threadId } = target.input;
+      if (environmentIdsAtom === undefined || !isClaudeCloudThreadId(threadId)) {
+        return command.run(registry, target);
+      }
+      const copies = registry
+        .get(environmentIdsAtom)
+        .filter(
+          (environmentId) =>
+            environmentId !== target.environmentId &&
+            registry
+              .get(snapshotAtom(environmentId))
+              ?.threads.some((thread) => thread.id === threadId) === true,
+        );
+      // Each environment allocates its own command id; the outbox tells entries apart by it.
+      const { commandId: _commandId, ...shared } = target.input as I & { commandId?: unknown };
+      return command
+        .run(registry, target)
+        .pipe(
+          Effect.tap(() =>
+            Effect.forEach(
+              copies,
+              (environmentId) =>
+                command.run(registry, { environmentId, input: shared as I }).pipe(Effect.ignore),
+              { concurrency: "unbounded", discard: true },
+            ).pipe(Effect.forkDetach),
+          ),
+        );
+    },
+  });
+  // The fan-out above reaches only the copies listed when the user acts; this covers the rest.
+  const cloudSettleRepairAtom =
+    environmentIdsAtom === undefined
+      ? undefined
+      : createClaudeCloudSettleRepair({
+          runtime,
+          environmentIdsAtom,
+          snapshotAtom,
+          shellStatusAtom,
+          settle: commands.settle,
+          readFamily,
+        });
+  const repairedSnapshotAtom = Atom.family((environmentId: EnvironmentId) =>
+    Atom.make((get) => {
+      if (cloudSettleRepairAtom !== undefined) get.mount(cloudSettleRepairAtom);
+      return get(optimistic.snapshotAtom(environmentId));
+    }),
+  );
+  const unsettle = triage.cancelQueued(
+    optimistic.wrap(commands.unsettle, (thread, input, now) => ({
+      ...thread,
+      settledOverride: input.reason === "user" ? "active" : null,
+      settledAt: null,
+      unsettledAt:
+        thread.settledOverride === "active"
+          ? (thread.unsettledAt ?? null)
+          : input.restoreUnsettledAt === undefined
+            ? now
+            : input.restoreUnsettledAt === null
+              ? null
+              : DateTime.makeUnsafe(input.restoreUnsettledAt),
+    })),
+    "settle",
+  );
+  const unsnooze = triage.cancelQueued(
+    optimistic.wrap(commands.unsnooze, (thread) => ({
+      ...thread,
+      snoozedUntil: null,
+      snoozedAt: null,
+    })),
+    "snooze",
+  );
   return {
     ...commands,
     regenerateTitle,
     rowActionsAtom,
     mcpSignedInAtom,
-    snapshotAtom: optimistic.snapshotAtom,
+    snapshotAtom: repairedSnapshotAtom,
     threadStateAtom: responses.stateAtom,
     respondToApproval: responses.wrap(commands.respondToApproval, (input) => ({
       decision: input.decision,
@@ -680,41 +801,23 @@ export function createThreadEnvironmentAtoms<R, E, StateError>(
     pendingThreadIdsAtom: optimistic.pendingThreadIdsAtom,
     pendingSyncAtom: triage.pendingSyncAtom,
     // Queued inside the optimistic update, so it stays shown until the queued entry replaces it.
-    settle: optimistic.wrap(
-      triage.queueWhenOffline(commands.settle, () => ({ type: "settle" as const })),
-      (thread, _input, now, accepted) => applySettle(thread, now, accepted),
+    settle: acrossCloudCopies(
+      optimistic.wrap(
+        triage.queueWhenOffline(commands.settle, () => ({ type: "settle" as const })),
+        (thread, _input, now, accepted) => applySettle(thread, now, accepted),
+      ),
     ),
-    unsettle: triage.cancelQueued(
-      optimistic.wrap(commands.unsettle, (thread, input, now) => ({
-        ...thread,
-        settledOverride: input.reason === "user" ? "active" : null,
-        settledAt: null,
-        unsettledAt:
-          thread.settledOverride === "active"
-            ? (thread.unsettledAt ?? null)
-            : input.restoreUnsettledAt === undefined
-              ? now
-              : input.restoreUnsettledAt === null
-                ? null
-                : DateTime.makeUnsafe(input.restoreUnsettledAt),
-      })),
-      "settle",
+    unsettle: acrossCloudCopies(unsettle),
+    snooze: acrossCloudCopies(
+      optimistic.wrap(
+        triage.queueWhenOffline(commands.snooze, (input) => ({
+          type: "snooze" as const,
+          snoozedUntil: input.snoozedUntil,
+        })),
+        (thread, input, now, accepted) => applySnooze(thread, input.snoozedUntil, now, accepted),
+      ),
     ),
-    snooze: optimistic.wrap(
-      triage.queueWhenOffline(commands.snooze, (input) => ({
-        type: "snooze" as const,
-        snoozedUntil: input.snoozedUntil,
-      })),
-      (thread, input, now, accepted) => applySnooze(thread, input.snoozedUntil, now, accepted),
-    ),
-    unsnooze: triage.cancelQueued(
-      optimistic.wrap(commands.unsnooze, (thread) => ({
-        ...thread,
-        snoozedUntil: null,
-        snoozedAt: null,
-      })),
-      "snooze",
-    ),
+    unsnooze: acrossCloudCopies(unsnooze),
     setTesting: optimistic.wrap(commands.setTesting, (thread, input, now) =>
       input.testing
         ? {

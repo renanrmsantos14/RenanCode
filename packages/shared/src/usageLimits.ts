@@ -51,6 +51,18 @@ export function exhaustedUsageWindow(
       const auto = exhausted.find((window) => window.id === "autoPercentUsed");
       return /^(auto|default|grok|composer)/.test(model) ? auto && api : api;
     }
+    case "antigravity": {
+      // `agy usage` meters Gemini and Claude/GPT ("3p-") models in separate buckets.
+      const family = model.match(/^(gemini|claude|gpt)-/)?.[1];
+      return exhausted.find((window) => {
+        const pool = window.id.match(/^(gemini|3p)-/)?.[1];
+        return (
+          pool === undefined ||
+          family === undefined ||
+          (pool === "gemini") === (family === "gemini")
+        );
+      });
+    }
     case "codex": {
       // Seat-based plans spend credits only past their plan windows, so the credit cap blocks only plans without them.
       const hasPlanWindows = windows.some(
@@ -1332,6 +1344,18 @@ export function claudeWeeklyReading(
   return { used, goal: account.goal, over: account.goal !== null && used > account.goal };
 }
 
+/** The window closest to running out, so one number in the composer stands for the whole account. */
+export function tightestLimitWindow(
+  windows: readonly ServerProviderUsageWindow[],
+): { readonly window: ServerProviderUsageWindow; readonly used: number } | null {
+  let tightest: { readonly window: ServerProviderUsageWindow; readonly used: number } | null = null;
+  for (const window of windows) {
+    const used = usedPercent(window);
+    if (!tightest || used > tightest.used) tightest = { window, used };
+  }
+  return tightest;
+}
+
 /** "Used 36% · today's goal 60%" for the account's weekly window; model windows have no goal. */
 export function claudeGoalSummary(
   window: ServerProviderUsageWindow,
@@ -1476,6 +1500,14 @@ export function formatGoalZoneInstant(
   if (day === dayFormat.format(now)) return `today ${time}`;
   if (day === dayFormat.format(now + DAY)) return `tomorrow ${time}`;
   return `${weekdayFormat.format(ms)} ${time}`;
+}
+
+/** Driver plus display name, never the e-mail: it labels a meter visible over the shoulder. */
+export function limitMeterLabel(account: LimitAccount, driverLabel: string): string {
+  const name = account.displayName?.trim();
+  return name && name.toLowerCase() !== driverLabel.toLowerCase()
+    ? `${driverLabel} · ${name}`
+    : driverLabel;
 }
 
 /** The account owner's name or email when it differs from the driver label (case-insensitive). */

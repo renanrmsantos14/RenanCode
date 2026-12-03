@@ -17,6 +17,7 @@ import {
   deriveTimelineEntriesFromVisibleTurnItemsWithState,
   workEntryDisplayIndicatesToolFailure,
   type TimelineEntry,
+  type WorkLogEntry,
 } from "../../session-logic";
 import {
   makeStreamingTimelineFixture,
@@ -28,6 +29,7 @@ import { KEEP_WARM_PING_TEXT } from "@t3tools/shared/promptCache";
 import { describe, expect, it } from "vite-plus/test";
 import { MessageId, RunId } from "@t3tools/contracts";
 import {
+  childThreadTargetId,
   computeStableMessagesTimelineRows,
   deriveMessagesTimelineRows,
   timelineTurnFoldRunIdsByEntryId,
@@ -3770,6 +3772,105 @@ describe("v2 run and attempt history", () => {
           workEntryDisplayLabel(stoppedRow.groupedEntries[0]!, undefined)),
     ).toBe("sleep 90 && echo slept");
   });
+
+  it.each([false, true])(
+    "folds a stopped turn once a newer turn has run after it (stop requested first: %s)",
+    (requestedFirst) => {
+      const time = (second: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, second)).toISOString();
+      const work = (id: string, runId: string, second: number) => ({
+        id,
+        kind: "work" as const,
+        createdAt: time(second),
+        entry: {
+          id,
+          createdAt: time(second),
+          runId: runId as never,
+          label: "Ran command",
+          tone: "tool" as const,
+        },
+      });
+      const message = (
+        id: string,
+        role: "user" | "assistant",
+        runId: string | null,
+        second: number,
+      ) => ({
+        id,
+        kind: "message" as const,
+        createdAt: time(second),
+        message: {
+          id: id as never,
+          role,
+          text: id,
+          runId: runId as never,
+          createdAt: time(second),
+          updatedAt: time(second),
+          streaming: false,
+        },
+      });
+      const interrupt = (
+        type: "run_interrupt_request" | "run_interrupt_result",
+        second: number,
+      ) => ({
+        id: type,
+        kind: "event" as const,
+        createdAt: time(second),
+        projectedItem: {
+          position: 0,
+          visibility: "local" as const,
+          sourceThreadId: "thread-1" as never,
+          sourceItemId: `item-${type}` as never,
+          item: {
+            id: `item-${type}`,
+            threadId: "thread-1",
+            runId: "turn-1",
+            nodeId: null,
+            providerThreadId: null,
+            providerTurnId: null,
+            nativeItemRef: null,
+            parentItemId: null,
+            ordinal: 0,
+            status: "completed",
+            title: null,
+            startedAt: null,
+            completedAt: null,
+            updatedAt: {},
+            type,
+            message: "Stopped",
+          },
+        } as never,
+      });
+      const rows = deriveMessagesTimelineRows({
+        timelineEntries: [
+          message("prompt-1", "user", null, 0),
+          ...(requestedFirst ? [interrupt("run_interrupt_request", 1)] : []),
+          work("stopped-work-1", "turn-1", 2),
+          work("stopped-work-2", "turn-1", 4),
+          interrupt("run_interrupt_result", 5),
+          message("prompt-2", "user", null, 10),
+          work("next-work", "turn-2", 12),
+          message("next-reply", "assistant", "turn-2", 14),
+        ],
+        latestRun: {
+          runId: "turn-2" as never,
+          status: "completed",
+          startedAt: time(10),
+          completedAt: time(14),
+        },
+        isWorking: false,
+        turnDiffSummaries: [],
+        supportsConversationRollback: false,
+      });
+
+      const foldedRunIds = rows.flatMap((row) => (row.kind === "turn-fold" ? [row.runId] : []));
+      expect(foldedRunIds).toContain("turn-2");
+      expect(foldedRunIds).toContain("turn-1");
+      expect(rows.some((row) => row.id === "stopped-work-1")).toBe(false);
+      expect(rows.find((row) => row.id === "turn-fold:turn-1")).toMatchObject({
+        label: "You stopped after 4s",
+      });
+    },
+  );
 });
 
 it("shows a lone read relative to the workspace", () => {
@@ -4746,6 +4847,33 @@ it("keeps the working header in place across worktree setup handoff", () => {
   });
   expect(asyncRows.map((row) => row.kind)).toEqual(["message", "working", "thinking"]);
 
+  const endedTurnRows = deriveMessagesTimelineRows({
+    timelineEntries: [userEntry],
+    latestRun: { ...liveTurn, status: "completed", completedAt: "2026-01-01T00:00:20Z" },
+    isWorking: false,
+    activeTurnStartedAt: null,
+    turnDiffSummaries: [],
+    supportsConversationRollback: false,
+    worktreeSetup: asyncSnapshot,
+  });
+  expect(endedTurnRows.map((row) => row.kind)).toEqual(["message", "worktree-setup"]);
+  expect(endedTurnRows[1]).toMatchObject({ snapshot: asyncSnapshot, embedded: true });
+
+  const zenAnsweredRows = deriveMessagesTimelineRows({
+    timelineEntries: [
+      userEntry,
+      { ...assistantEntry, message: { ...assistantEntry.message, streaming: false } },
+    ],
+    latestRun: { ...liveTurn, turnEnded: true },
+    isWorking: true,
+    activeTurnStartedAt: "2026-01-01T00:00:00Z",
+    turnDiffSummaries: [],
+    supportsConversationRollback: false,
+    toolCallVisibility: "zen",
+    worktreeSetup: asyncSnapshot,
+  });
+  expect(zenAnsweredRows.map((row) => row.kind)).toEqual(["message", "worktree-setup", "message"]);
+
   const handoffRows = deriveMessagesTimelineRows({
     timelineEntries: [userEntry],
     isWorking: true,
@@ -4784,6 +4912,60 @@ it("keeps the working header in place across worktree setup handoff", () => {
     },
   });
   expect(finishedRows.map((row) => row.kind)).toEqual(["message", "working", "thinking"]);
+
+  const followUpEntry = {
+    ...userEntry,
+    id: "follow-up-entry",
+    createdAt: "2026-01-01T00:01:00Z",
+    message: { ...userEntry.message, id: "user-2" as never, createdAt: "2026-01-01T00:01:00Z" },
+  } as const;
+  const followUpReply = {
+    ...assistantEntry,
+    id: "reply-2",
+    createdAt: "2026-01-01T00:01:20Z",
+    message: {
+      ...assistantEntry.message,
+      id: "assistant-2" as never,
+      runId: "turn-2" as never,
+      createdAt: "2026-01-01T00:01:20Z",
+      streaming: false,
+    },
+  } as const;
+  const settledSetupRows = (endedAt: string) =>
+    deriveMessagesTimelineRows({
+      timelineEntries: [userEntry, assistantEntry, followUpEntry, followUpReply],
+      latestRun: {
+        runId: "turn-2" as never,
+        status: "completed",
+        startedAt: "2026-01-01T00:01:10Z",
+        completedAt: "2026-01-01T00:01:30Z",
+      },
+      isWorking: false,
+      turnDiffSummaries: [],
+      supportsConversationRollback: false,
+      worktreeSetup: {
+        ...snapshot,
+        phase: "done",
+        endedAt,
+        stages: [{ ...stage("setup-script", "done"), status: "failed" }, stage("agent", "done")],
+      },
+    }).flatMap((row): string[] =>
+      row.kind === "message" ? [row.message.id] : row.kind === "worktree-setup" ? [row.kind] : [],
+    );
+  expect(settledSetupRows("2026-01-01T00:02:00Z")).toEqual([
+    "user-1",
+    "assistant-1",
+    "user-2",
+    "assistant-2",
+    "worktree-setup",
+  ]);
+  expect(settledSetupRows("2026-01-01T00:00:40Z")).toEqual([
+    "user-1",
+    "worktree-setup",
+    "assistant-1",
+    "user-2",
+    "assistant-2",
+  ]);
 });
 
 describe("failed turn transcript", () => {
@@ -5371,6 +5553,30 @@ describe("isTimelineMinimapTurnVisible", () => {
     expect(isTimelineMinimapTurnVisible(500, undefined, 200, 210)).toBe(false);
     expect(isTimelineMinimapTurnVisible(10, 500, 500, 510)).toBe(false);
     expect(isTimelineMinimapTurnVisible(10, 500, null, null)).toBe(false);
+  });
+});
+
+describe("childThreadTargetId", () => {
+  const call = (toolName: string, input: unknown, output: unknown) =>
+    ({
+      structuredPayload: { type: "dynamic_tool", toolName, input, output },
+    }) as unknown as Pick<WorkLogEntry, "structuredPayload">;
+
+  it("links the worker a launch, send or wait call acted on", () => {
+    expect(childThreadTargetId(call("t3-code.t3_thread_launch", {}, { threadId: "child-1" }))).toBe(
+      "child-1",
+    );
+    expect(childThreadTargetId(call("t3-code.t3_thread_send", { threadId: "child-2" }, {}))).toBe(
+      "child-2",
+    );
+    expect(childThreadTargetId(call("t3-code.t3_thread_wait", { threadId: "child-3" }, null))).toBe(
+      "child-3",
+    );
+  });
+
+  it("ignores reads and calls without a thread", () => {
+    expect(childThreadTargetId(call("t3-code.t3_thread_read", { threadId: "x" }, {}))).toBe(null);
+    expect(childThreadTargetId(call("t3-code.t3_thread_launch", {}, { error: "nope" }))).toBe(null);
   });
 });
 

@@ -1,5 +1,5 @@
 import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 import { resolveT3McpToolDefinition, type T3McpToolPresentation } from "./t3McpToolPresentation.ts";
 
@@ -16,6 +16,7 @@ const DISPLAY_NAMES: ReadonlyMap<string, string> = new Map([
   ["Read a review guide", msg("Read a review guide")],
   ["Read a pull request", msg("Read a pull request")],
   ["List pull requests", msg("List pull requests")],
+  ["Search pull requests", msg("Search pull requests")],
   ["Open a pull request", msg("Open a pull request")],
   ["Update a pull request", msg("Update a pull request")],
   ["Respond on a pull request", msg("Respond on a pull request")],
@@ -75,6 +76,12 @@ const DISPLAY_NAMES: ReadonlyMap<string, string> = new Map([
   ["Open a device in the Device panel", msg("Open a device in the Device panel")],
   ["Take a screenshot of the device", msg("Take a screenshot of the device")],
   ["Close a device", msg("Close a device")],
+  ["Take a screenshot of the screen", msg("Take a screenshot of the screen")],
+  ["Click on the screen", msg("Click on the screen")],
+  ["Type text on the screen", msg("Type text on the screen")],
+  ["Press a key on the screen", msg("Press a key on the screen")],
+  ["Scroll the screen", msg("Scroll the screen")],
+  ["Read the pointer position", msg("Read the pointer position")],
   ["Run a scheduled task", msg("Run a scheduled task")],
   ["Manage queued messages", msg("Manage queued messages")],
   ["Handle pending questions", msg("Handle pending questions")],
@@ -125,7 +132,7 @@ const DISPLAY_NAMES: ReadonlyMap<string, string> = new Map([
 export function resolveT3McpToolPresentation(
   toolName: string | null | undefined,
   input?: unknown,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): T3McpToolPresentation | null {
   const definition = resolveT3McpToolDefinition(toolName, input);
   if (definition === null) return null;

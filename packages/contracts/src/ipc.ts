@@ -633,6 +633,8 @@ export interface DesktopPreviewTabState {
   controller: "human" | "agent" | "none";
   /** A screenshot or stream of the guest is pending, so the client keeps it painting while hidden. */
   capturing: boolean;
+  /** A streamed viewer's panel size, which a fill tab takes while no desktop window shows it. */
+  viewerSize: { readonly width: number; readonly height: number } | null;
   favicon?: DesktopPreviewFavicon;
   updatedAt: string;
 }
@@ -786,15 +788,6 @@ export const DesktopPreviewScreenshotArtifactSchema: Schema.Codec<DesktopPreview
     sizeBytes: Schema.Int,
     createdAt: Schema.String,
   });
-
-/** A small PNG of the page as it looks now, kept in memory: a Frame print is not a user artifact. */
-export interface DesktopPreviewSnapshot {
-  pngBase64: string;
-}
-
-export const DesktopPreviewSnapshotSchema: Schema.Codec<DesktopPreviewSnapshot> = Schema.Struct({
-  pngBase64: Schema.String,
-});
 
 export interface PickedElementStackFrame {
   functionName: string | null;
@@ -1091,6 +1084,11 @@ export const DesktopPreviewAnnotationSendEnabledInputSchema = Schema.Struct({
 
 export const DesktopPreviewArtifactInputSchema = Schema.Struct({
   path: Schema.String.check(Schema.isTrimmed()).check(Schema.isNonEmpty()),
+});
+
+export const DesktopPreviewReadArtifactInputSchema = Schema.Struct({
+  artifactId: Schema.String.check(Schema.isTrimmed()).check(Schema.isNonEmpty()),
+  maxBytes: Schema.Int.check(Schema.isGreaterThan(0)),
 });
 
 export const DesktopPreviewRecordingSaveInputSchema = Schema.Struct({
@@ -1423,11 +1421,10 @@ export interface DesktopPreviewBridge {
   captureScreenshot: (
     tabId: string,
   ) => Promise<DesktopPreviewScreenshotArtifact | PreviewCaptureFailureEncoded>;
-  captureSnapshot: (
-    tabId: string,
-  ) => Promise<DesktopPreviewSnapshot | PreviewCaptureFailureEncoded>;
   revealArtifact: (path: string) => Promise<void>;
   copyArtifactToClipboard: (path: string) => Promise<void>;
+  /** Reads a capture this app saved, by its artifact id; rejects files over `maxBytes`. */
+  readArtifact: (artifactId: string, maxBytes: number) => Promise<Uint8Array>;
   pictureInPicture: {
     open: (tabId: string) => Promise<void>;
     close: (tabId: string) => Promise<void>;

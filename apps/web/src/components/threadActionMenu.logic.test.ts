@@ -71,24 +71,26 @@ describe("buildThreadActionMenuItems", () => {
 
   it("offers continuing elsewhere only when the machine is offline, even for read-only clients", () => {
     const ids = (state: ThreadActionMenuState) =>
-      buildThreadActionMenuItems(state).filter((item) => item.id === "continue-elsewhere");
+      buildThreadActionMenuItems(state).filter((item) => item.id === "continue-offline");
     expect(ids(baseState)).toEqual([]);
-    const [item] = ids({ ...baseState, canOperate: false, canContinueElsewhere: true });
+    const [item] = ids({ ...baseState, canOperate: false, canContinueOffline: true });
     expect(item?.disabled).toBeUndefined();
     expect(item?.label).toBe("Continue on another machine");
-    expect(ids({ ...baseState, canContinueElsewhere: true, hasContinuation: true })[0]?.label).toBe(
+    expect(ids({ ...baseState, canContinueOffline: true, hasContinuation: true })[0]?.label).toBe(
       "Open continued thread",
     );
   });
 
-  it("disables archive and turning into a project while the thread is running", () => {
+  it("disables archive, moving and turning into a project while the thread is running", () => {
     const items = buildThreadActionMenuItems({
       ...baseState,
       isRunning: true,
       canTurnIntoProject: true,
+      canContinueElsewhere: true,
     });
     expect(items.find((item) => item.id === "archive")?.disabled).toBe(true);
     expect(items.find((item) => item.id === "turn-into-project")?.disabled).toBe(true);
+    expect(items.find((item) => item.id === "continue-elsewhere")?.disabled).toBe(true);
   });
 
   it.each([

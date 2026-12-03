@@ -1,5 +1,10 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import { chooseLoadBalancedEnvironment } from "@t3tools/client-runtime/load-balancing";
+import {
+  chooseLoadBalancedEnvironment,
+  chooseLoadBalancedEnvironmentWithReason,
+  DEFAULT_LOAD_BALANCING_WEIGHT,
+  isHostOverloaded,
+} from "@t3tools/client-runtime/load-balancing";
 import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
@@ -21,6 +26,7 @@ const hostResourcesAtom = Atom.family((environmentIdsKey: string) =>
       return {
         environmentId,
         resources: result._tag === "Success" ? result.value : null,
+        pressure: get(serverEnvironment.configValueAtom(environmentId))?.hostPressure ?? null,
         receivedAt: result._tag === "Success" ? result.timestamp : 0,
         pending: result._tag === "Initial" || result.waiting,
         failed: result._tag === "Failure",
@@ -62,19 +68,31 @@ export function useLoadBalancedEnvironment(
         return {
           environmentId,
           resources: result._tag === "Success" ? result.value : null,
+          pressure:
+            registry.get(serverEnvironment.configValueAtom(environmentId))?.hostPressure ?? null,
           receivedAt: Date.now(),
-          weight: weights[environmentId] ?? 50,
+          weight: weights[environmentId] ?? DEFAULT_LOAD_BALANCING_WEIGHT,
         };
       }),
     );
-    return chooseLoadBalancedEnvironment(candidates, Date.now()) as EnvironmentId | null;
+    const choice = chooseLoadBalancedEnvironmentWithReason(candidates, Date.now());
+    if (choice) {
+      return {
+        environmentId: choice.environmentId as EnvironmentId,
+        eligibleCount: choice.eligibleCount,
+      };
+    }
+    return candidates.length > 0 &&
+      candidates.every((candidate) => isHostOverloaded(candidate.pressure))
+      ? ("overloaded" as const)
+      : null;
   };
   const { evaluatedAt, resources } = useAtomValue(hostResourcesAtom(environmentIds.join("\n")));
   const pending = resources.some((resource) => resource.pending);
   const environmentId = chooseLoadBalancedEnvironment(
     resources.map((resource) => ({
       ...resource,
-      weight: weights[resource.environmentId] ?? 50,
+      weight: weights[resource.environmentId] ?? DEFAULT_LOAD_BALANCING_WEIGHT,
     })),
     evaluatedAt,
   ) as EnvironmentId | null;

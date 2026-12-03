@@ -1,4 +1,5 @@
 import {
+  type HtmlVariantChoice,
   type HtmlVariantReference,
   htmlVariantChoiceTag,
   htmlVariantLetter,
@@ -45,8 +46,8 @@ export function MockupViewer({
   readonly covered?: boolean;
   /** Draws the open option as a live page that fills its box. */
   readonly renderPage: (variant: HtmlVariantReference, index: number) => ReactNode;
-  /** Puts the choice in the composer without sending it; unset, the viewer has no choose button. */
-  readonly onChoose?: ((text: string) => boolean) | undefined;
+  /** Puts the choice in the composer without sending it, then the viewer closes; unset, it has no choose button. */
+  readonly onChoose?: ((choice: HtmlVariantChoice) => boolean) | undefined;
 }) {
   const gt = useGT();
   const { variants, index } = viewer;
@@ -89,13 +90,13 @@ export function MockupViewer({
   if (!variant) return null;
   const letter = htmlVariantLetter(index);
   const ChatToggleIcon = viewer.chatHidden ? PanelRightOpenIcon : PanelRightCloseIcon;
-  const chatToggleLabel = viewer.chatHidden ? gt("Show chat") : gt("Hide chat");
+  const chatToggleLabel = viewer.chatHidden ? gt`Show chat` : gt`Hide chat`;
 
   return (
     <section
       ref={focusOnMount}
       tabIndex={-1}
-      aria-label={gt("Mockup viewer")}
+      aria-label={gt`Mockup viewer`}
       className={cn(
         "relative flex outline-none min-h-0 min-w-0 flex-1 flex-col bg-muted/40 text-foreground",
         covered && "hidden",
@@ -112,7 +113,7 @@ export function MockupViewer({
           type="button"
           size="sm"
           variant="outline"
-          aria-label={gt("Close mockup viewer")}
+          aria-label={gt`Close mockup viewer`}
           onClick={viewer.close}
         >
           <XIcon aria-hidden="true" />
@@ -120,7 +121,7 @@ export function MockupViewer({
         </Button>
         <div
           role="group"
-          aria-label={gt("Options")}
+          aria-label={gt`Options`}
           className="flex max-w-full min-w-0 gap-1 overflow-x-auto max-md:order-last max-md:basis-full md:max-w-[45%]"
         >
           {variants.map((option, optionIndex) => (
@@ -131,7 +132,7 @@ export function MockupViewer({
               variant={optionIndex === index ? "default" : "outline"}
               className="shrink-0"
               title={option.label}
-              aria-label={gt("Show {variant}", { variant: option.label })}
+              aria-label={gt`Show ${{ variant: option.label }}`}
               aria-current={optionIndex === index ? "true" : undefined}
               ref={optionIndex === index ? keepInView : undefined}
               onClick={() => viewer.goTo(optionIndex)}
@@ -152,13 +153,15 @@ export function MockupViewer({
             size="sm"
             onClick={() => {
               const tag = htmlVariantChoiceTag(index, variant.label).trimEnd();
-              const inserted = onChoose(`${gt("I chose {choice}", { choice: tag })} `);
-              // A hidden chat column keeps the composer unfocusable, so the choice would land unseen.
-              if (inserted && viewer.chatHidden) viewer.toggleChat();
-              if (inserted && viewer.narrow) viewer.setSheet("half");
+              const inserted = onChoose({
+                index,
+                label: variant.label,
+                text: `${gt`I chose ${{ choice: tag }}`} `,
+              });
+              if (inserted) viewer.close();
             }}
           >
-            {gt("Choose {letter}", { letter })}
+            {gt`Choose ${{ letter }}`}
           </Button>
         ) : null}
         {viewer.narrow ? null : (
@@ -185,7 +188,7 @@ export function MockupViewer({
       </div>
       <div
         role="group"
-        aria-label={gt("Option thumbnails")}
+        aria-label={gt`Option thumbnails`}
         className="flex shrink-0 gap-1.5 overflow-x-auto px-3 pb-3 max-md:pb-20"
       >
         {variants.map((option, optionIndex) => (

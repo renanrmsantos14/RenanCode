@@ -5,12 +5,6 @@ import {
 import * as Predicate from "effect/Predicate";
 
 import {
-  DESIGN_SKETCH_TOOL_NAME,
-  readDesignSketchReference,
-  readDesignSketchReferences,
-  type DesignSketchReference,
-} from "./design.ts";
-import {
   HTML_RENDER_TOOL_NAME,
   HTML_VARIANTS_TOOL_NAME,
   readHtmlRenderReference,
@@ -30,6 +24,24 @@ import { taskPlanItemsFromValue, UPDATE_PLAN_TOOL_NAME, type TaskPlanItem } from
 export const SEND_TO_USER_TOOL_NAME = "send_to_user";
 // 4,000 UTF-16 units stay inside MAX_PARSED_BYTES even as 3-byte characters.
 export const SEND_TO_USER_MAX_LENGTH = 4_000;
+
+/** A Claude cloud SendUserFile as the server kept it: each output image's path and stored videos. */
+export const SENT_FILES_OUTPUT_KEY = "t3SentFiles";
+export const SEND_USER_FILE_TOOL_NAME = "SendUserFile";
+export const MAX_SENT_FILE_VIDEOS = 4;
+const MAX_SENT_FILE_PATH_LENGTH = 512;
+
+export interface SentFileVideo {
+  readonly path: string;
+  readonly attachmentId: string;
+  readonly mimeType: string;
+}
+
+export interface SentFilesReference {
+  /** Path of each output image, in output order (the tool-output-image index). */
+  readonly imagePaths: ReadonlyArray<string>;
+  readonly videos: ReadonlyArray<SentFileVideo>;
+}
 
 const MAX_PARSED_BYTES = 16_384;
 const MAX_METADATA_BYTES = 8_192;
@@ -63,10 +75,8 @@ interface CompactToolOutput {
   status?: "rolled_back";
   htmlRender?: HtmlRenderReference;
   htmlRenders?: ReadonlyArray<HtmlVariantReference>;
-  designSketch?: DesignSketchReference;
-  designSketches?: ReadonlyArray<DesignSketchReference>;
   [MCP_APP_OUTPUT_KEY]?: McpAppReference;
-  thread?: { threadId: string };
+  thread?: { threadId: string; title?: string; link?: string };
   threads?: Array<{ threadId?: string; status?: "rolled_back" }>;
   linkedCount?: number;
   unlinkedCount?: number;
@@ -75,6 +85,7 @@ interface CompactToolOutput {
   guides?: Array<{ outcome: "started" | "running" | "failed" }>;
   checks?: Array<{ rerun: boolean }>;
   sentMessage?: string;
+  [SENT_FILES_OUTPUT_KEY]?: SentFilesReference;
 }
 
 function readResult(value: unknown, budget: ResultReadBudget, depth = 0): ResultEnvelope {
@@ -145,6 +156,46 @@ function boundedId(value: unknown): string | undefined {
   return Array.from(value).join("");
 }
 
+function sentFilePath(value: unknown): string | undefined {
+  return typeof value === "string" &&
+    value.trim() !== "" &&
+    value.length <= MAX_SENT_FILE_PATH_LENGTH &&
+    !/[\r\n]/.test(value)
+    ? value
+    : undefined;
+}
+
+function readSentFiles(value: unknown): SentFilesReference | undefined {
+  if (!Predicate.isObject(value)) return undefined;
+  const { imagePaths, videos } = value;
+  if (
+    !Array.isArray(imagePaths) ||
+    imagePaths.length > MAX_TOOL_OUTPUT_IMAGES ||
+    !Array.isArray(videos) ||
+    videos.length > MAX_SENT_FILE_VIDEOS
+  ) {
+    return undefined;
+  }
+  const paths = imagePaths.map(sentFilePath);
+  const sentVideos = videos.map((video) => {
+    if (!Predicate.isObject(video)) return undefined;
+    const path = sentFilePath(video.path);
+    const attachmentId = boundedId(video.attachmentId);
+    const mimeType = video.mimeType;
+    return path !== undefined &&
+      attachmentId !== undefined &&
+      typeof mimeType === "string" &&
+      mimeType.length <= 100 &&
+      /^video\/[\w.+-]+$/.test(mimeType)
+      ? { path, attachmentId, mimeType }
+      : undefined;
+  });
+  return paths.every((path): path is string => path !== undefined) &&
+    sentVideos.every((video): video is SentFileVideo => video !== undefined)
+    ? { imagePaths: paths, videos: sentVideos }
+    : undefined;
+}
+
 // All or nothing: a partial list would make the summary report wrong counts.
 function readEntries<T>(
   value: unknown,
@@ -160,9 +211,14 @@ function readEntries<T>(
   return entries;
 }
 
-export function compactDynamicToolOutput(value: unknown): CompactToolOutput | undefined {
+export function compactDynamicToolOutput(
+  value: unknown,
+  toolName?: string | null,
+): CompactToolOutput | undefined {
+  const readsThread = resolveT3McpToolId(toolName) === "t3_thread_read";
   const budget: ResultReadBudget = {
-    remainingBytes: MAX_PARSED_BYTES,
+    // Thread-read pages can exceed the generic envelope budget before JSON escaping.
+    remainingBytes: readsThread ? 128 * 1024 : MAX_PARSED_BYTES,
     remainingNodes: MAX_ENVELOPE_NODES,
     exceeded: false,
   };
@@ -200,20 +256,28 @@ export function compactDynamicToolOutput(value: unknown): CompactToolOutput | un
     ) {
       output.sentMessage = data.sentMessage;
     }
+    if (toolName === SEND_USER_FILE_TOOL_NAME) {
+      const sentFiles = readSentFiles(data[SENT_FILES_OUTPUT_KEY]);
+      if (sentFiles !== undefined) output[SENT_FILES_OUTPUT_KEY] = sentFiles;
+    }
     const htmlRender = readHtmlRenderReference(data.htmlRender);
     if (htmlRender !== undefined) output.htmlRender = htmlRender;
     const htmlRenders = readHtmlVariantReferences(data.htmlRenders);
     if (htmlRenders !== undefined) output.htmlRenders = htmlRenders;
-    const designSketch = readDesignSketchReference(data.designSketch);
-    if (designSketch !== undefined) output.designSketch = designSketch;
-    const designSketches = readDesignSketchReferences(data.designSketches);
-    if (designSketches !== undefined) output.designSketches = designSketches;
     const mcpApp = readMcpAppReference(data[MCP_APP_OUTPUT_KEY]);
     if (mcpApp !== undefined) output[MCP_APP_OUTPUT_KEY] = mcpApp;
-    const nestedThreadId = Predicate.isObject(data.thread)
-      ? boundedId(data.thread.threadId)
-      : undefined;
-    if (nestedThreadId !== undefined) output.thread = { threadId: nestedThreadId };
+    const thread = Predicate.isObject(data.thread) ? data.thread : undefined;
+    const nestedThreadId = boundedId(thread?.threadId);
+    if (nestedThreadId !== undefined) {
+      output.thread = { threadId: nestedThreadId };
+      if (readsThread && !result.failed && thread !== undefined) {
+        const title = typeof thread.title === "string" ? thread.title.trim() : "";
+        if (title.length > 0 && title.length <= 1024) output.thread.title = title;
+        if (typeof thread.link === "string" && thread.link.length <= 2048) {
+          output.thread.link = thread.link;
+        }
+      }
+    }
 
     if (Array.isArray(data.threads)) {
       let complete = data.threads.length <= MAX_THREADS;
@@ -258,6 +322,10 @@ export function compactDynamicToolOutput(value: unknown): CompactToolOutput | un
     output[MCP_APP_OUTPUT_KEY] = rest;
   }
   if (oversized()) delete output[MCP_APP_OUTPUT_KEY];
+  if (oversized()) delete output[SENT_FILES_OUTPUT_KEY];
+  if (readsThread && output.thread && oversized()) {
+    output.thread = { threadId: output.thread.threadId };
+  }
   return Object.keys(output).length === 0 ? undefined : output;
 }
 
@@ -285,21 +353,6 @@ export function htmlVariantsFromToolItem(item: {
   if (resolveT3McpToolId(item.toolName) !== HTML_VARIANTS_TOOL_NAME) return undefined;
   const output = compactDynamicToolOutput(item.output);
   return output?.isError ? undefined : output?.htmlRenders;
-}
-
-/** The sketches a `design_sketch` or `html_variants` call saved to the thread's Design canvas. */
-export function designSketchesFromToolItem(item: {
-  readonly toolName: string | null | undefined;
-  readonly output?: unknown;
-}): ReadonlyArray<DesignSketchReference> | undefined {
-  const toolId = resolveT3McpToolId(item.toolName);
-  if (toolId !== DESIGN_SKETCH_TOOL_NAME && toolId !== HTML_VARIANTS_TOOL_NAME) return undefined;
-  const output = compactDynamicToolOutput(item.output);
-  if (output === undefined || output.isError) return undefined;
-  if (toolId === DESIGN_SKETCH_TOOL_NAME) {
-    return output.designSketch === undefined ? undefined : [output.designSketch];
-  }
-  return output.designSketches;
 }
 
 /** The text `send_to_user` showed the user, which clients render as the agent's own words. */
@@ -350,6 +403,16 @@ export function previewRecordingIdFromToolItem(item: {
   return result.failed || budget.exceeded ? undefined : boundedId(result.data?.id);
 }
 
+/** Accepts the wire's compact output as well as the stored one. */
+export function sentFilesFromToolItem(item: {
+  readonly toolName: string | null | undefined;
+  readonly output?: unknown;
+}): SentFilesReference | undefined {
+  return item.toolName === SEND_USER_FILE_TOOL_NAME
+    ? compactDynamicToolOutput(item.output, item.toolName)?.[SENT_FILES_OUTPUT_KEY]
+    : undefined;
+}
+
 /**
  * Compact structured result a T3 MCP tool carries on its turn item.
  * Preserves every metadata field clients, summaries, and attachment retention read.
@@ -360,7 +423,7 @@ export function compactT3McpToolOutput(
 ): Record<string, unknown> | undefined {
   const resolved = resolveT3McpToolId(toolName);
   if (resolved === null) return undefined;
-  const compact = compactDynamicToolOutput(value);
+  const compact = compactDynamicToolOutput(value, resolved);
   if (resolved === "preview_recording_stop" && !compact?.isError) {
     const recordingId = previewRecordingIdFromToolItem({ toolName: resolved, output: value });
     if (recordingId !== undefined) {

@@ -16,16 +16,20 @@ import { getClientSettings } from "../../hooks/useSettings";
 import {
   browserMiniPlayerSource,
   type PreviewMiniPlayerSource,
+  previewMiniPlayerSourceKey,
   usePreviewMiniPlayerStore,
 } from "../../previewMiniPlayerStore";
 import {
-  isDesignFrameTab,
   previewNavStatus,
   previewStateAtom,
   previewThreadRefsAtom,
   type ThreadPreviewState,
 } from "../../previewStateStore";
-import { useRightPanelStore } from "../../rightPanelStore";
+import {
+  type RightPanelSurface,
+  selectActiveRightPanelSurface,
+  useRightPanelStore,
+} from "../../rightPanelStore";
 import { RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY } from "../../rightPanelLayout";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { deviceEnvironment } from "../../state/device";
@@ -65,10 +69,7 @@ export function revealServerTabs(
  */
 export function followPreviewSessions(threadRef: ScopedThreadRef, state: ThreadPreviewState): void {
   if (readEnvironmentSupportsServerBrowser(threadRef.environmentId) && !state.listLoaded) return;
-  // A Design Frame's page is no browser tab, even when its session event lands before the Frame is marked.
-  const sessions = Object.values(state.sessions).filter(
-    (session) => !isDesignFrameTab(session.tabId),
-  );
+  const sessions = Object.values(state.sessions);
   useRightPanelStore.getState().reconcileBrowserSurfaces(
     threadRef,
     sessions.map((session) => session.tabId),
@@ -227,6 +228,30 @@ export function floatBrowserSurface(
   const snapshot = state.sessions[tabId] ?? null;
   if (previewNavStatus(snapshot, state.desktopByTabId[tabId] ?? null)._tag === "Idle") return;
   usePreviewMiniPlayerStore.getState().open(threadRef, browserMiniPlayerSource(tabId));
+}
+
+/** The floating source a panel tab would become: its browser or device, if it has one. */
+export function panelSurfaceMiniPlayerSource(
+  surface: RightPanelSurface | null,
+): PreviewMiniPlayerSource | null {
+  if (surface?.kind === "preview" && surface.resourceId) {
+    return browserMiniPlayerSource(surface.resourceId);
+  }
+  if (surface?.kind === "device" && surface.target) return { kind: "device", ...surface.target };
+  return null;
+}
+
+/** Ends the float of a browser or device once the open panel shows it again. */
+export function dockFloatingPreviewInPanel(threadRef: ScopedThreadRef): void {
+  const miniPlayer = usePreviewMiniPlayerStore.getState();
+  const floating = miniPlayer.byThreadKey[scopedThreadKey(threadRef)]?.source;
+  if (!floating) return;
+  const docked = panelSurfaceMiniPlayerSource(
+    selectActiveRightPanelSurface(useRightPanelStore.getState().byThreadKey, threadRef),
+  );
+  if (docked && previewMiniPlayerSourceKey(docked) === previewMiniPlayerSourceKey(floating)) {
+    miniPlayer.close(threadRef);
+  }
 }
 
 /** Floats a panel's browser or device as the panel closes, when Auto-show floating preview is on. */

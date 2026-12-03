@@ -65,7 +65,6 @@ const isClosedViewEntry = (entry: unknown): entry is ClosedViewEntry => {
     case "files":
     case "pull-requests":
     case "checklist":
-    case "design":
     case "questions":
       return surface.id === surface.kind;
     case "preview":
@@ -113,6 +112,12 @@ const isClosedViewEntry = (entry: unknown): entry is ClosedViewEntry => {
         (surface.environmentId === undefined || typeof surface.environmentId === "string") &&
         (surface.host === undefined || typeof surface.host === "string") &&
         (surface.url === undefined || typeof surface.url === "string")
+      );
+    case "workflow-run":
+      return (
+        typeof surface.environmentId === "string" &&
+        typeof surface.runId === "string" &&
+        typeof surface.title === "string"
       );
     default:
       return false;

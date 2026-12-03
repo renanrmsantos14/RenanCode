@@ -201,6 +201,14 @@ describe("omitIdleSubagentShells", () => {
     ]);
   });
 
+  it("keeps an idle Claude cloud session started by an agent", () => {
+    const threads = [row("root", null), row("claude-cloud:s1", "root"), row("idle", "root")];
+    expect(omitIdleSubagentShells(threads).map((thread) => thread.id)).toEqual([
+      "root",
+      "claude-cloud:s1",
+    ]);
+  });
+
   it("still filters the transcript events of omitted children for a subscriber that opts in", () => {
     const threads = [row("root", null), row("idle", "root")];
     const omitted = activeShellRowsForSubscriber(threads, true);

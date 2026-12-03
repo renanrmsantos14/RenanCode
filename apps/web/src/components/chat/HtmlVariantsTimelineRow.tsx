@@ -3,9 +3,9 @@ import {
   htmlVariantChoiceTag,
   htmlVariantLetter,
   htmlVariantsFrameHeight,
+  type HtmlVariantChoice,
   type HtmlVariantReference,
 } from "@t3tools/shared/htmlRender";
-import type { DesignSketchReference } from "@t3tools/shared/design";
 import { RadioGroup } from "@base-ui/react/radio-group";
 import { T, useGT, Var } from "gt-react";
 import { Maximize2Icon } from "lucide-react";
@@ -16,7 +16,6 @@ import { cn } from "~/lib/utils";
 
 import { Button } from "../ui/button";
 import { Radio } from "../ui/radio-group";
-import { useDesignSketchOpener } from "../design/DesignSketchTimelineRow";
 import { HtmlRenderFrame } from "./HtmlRenderFrame";
 import { TimelineRowCtx, type TimelineRow } from "./timelineRowContext";
 
@@ -29,7 +28,7 @@ export function HtmlVariantsGrid(props: {
     index: number,
     minHeight: number,
   ) => ReactNode;
-  readonly onFollow?: ((text: string) => boolean) | undefined;
+  readonly onFollow?: ((choice: HtmlVariantChoice) => boolean) | undefined;
   /** Opens one option in the live viewer; unset, the cell has no open button. */
   readonly onOpen?: ((index: number) => void) | undefined;
 }) {
@@ -56,7 +55,7 @@ export function HtmlVariantsGrid(props: {
           {props.variants.map((variant, index) => (
             <Button
               key={variant.attachmentId}
-              aria-label={gt("Show {variant}", { variant: variant.label })}
+              aria-label={gt`Show ${{ variant: variant.label }}`}
               className="shrink-0"
               size="xs"
               variant="outline"
@@ -72,7 +71,7 @@ export function HtmlVariantsGrid(props: {
       )}
       <RadioGroup
         ref={scrollerRef}
-        aria-label={gt("Variants")}
+        aria-label={gt`Variants`}
         value={chosen === null ? "" : String(chosen)}
         onValueChange={(value) => setChosen(Number(value))}
         className={cn(
@@ -106,7 +105,7 @@ export function HtmlVariantsGrid(props: {
               </label>
               {onOpen ? (
                 <Button
-                  aria-label={gt("Open {variant}", { variant: variant.label })}
+                  aria-label={gt`Open ${{ variant: variant.label }}`}
                   size="icon-xs"
                   variant="ghost"
                   onClick={() => onOpen(index)}
@@ -127,12 +126,16 @@ export function HtmlVariantsGrid(props: {
             onClick={() => {
               if (chosen === null || chosenVariant === undefined) return;
               const tag = htmlVariantChoiceTag(chosen, chosenVariant.label).trimEnd();
-              props.onFollow?.(`${gt("I chose {choice}", { choice: tag })} `);
+              props.onFollow?.({
+                index: chosen,
+                label: chosenVariant.label,
+                text: `${gt`I chose ${{ choice: tag }}`} `,
+              });
             }}
           >
             {chosen === null
-              ? gt("Choose", { $context: "button, picks the selected variant" })
-              : gt("Choose {letter}", { letter: htmlVariantLetter(chosen) })}
+              ? gt({ context: "button, picks the selected variant" })`Choose`
+              : gt`Choose ${{ letter: htmlVariantLetter(chosen) }}`}
           </Button>
         </div>
       ) : null}
@@ -163,8 +166,6 @@ export function HtmlVariantsTimelineRow({
       />
     );
   const chosen = row.choice === null ? undefined : row.htmlVariants[row.choice.index];
-  // The guest page draws its own variants and has no Design section to open.
-  const designSketches = ctx.renderHtmlVariant === undefined ? row.designSketches : null;
   if (row.choice !== null && chosen !== undefined && !showAll) {
     return (
       <div className="min-w-0 px-1">
@@ -186,29 +187,12 @@ export function HtmlVariantsTimelineRow({
         onOpen={openVariant}
         renderVariant={renderFrame}
       />
-      {row.choice !== null || designSketches !== null ? (
-        <div className="flex gap-1">
-          {row.choice !== null ? (
-            <Button size="xs" variant="ghost" onClick={() => setShowAll(false)}>
-              <T>Collapse</T>
-            </Button>
-          ) : null}
-          {designSketches !== null ? <OpenInDesignButton sketches={designSketches} /> : null}
-        </div>
+      {row.choice !== null ? (
+        <Button className="self-start" size="xs" variant="ghost" onClick={() => setShowAll(false)}>
+          <T>Collapse</T>
+        </Button>
       ) : null}
     </div>
-  );
-}
-
-function OpenInDesignButton(props: { readonly sketches: ReadonlyArray<DesignSketchReference> }) {
-  const { open, viewer } = useDesignSketchOpener(props.sketches);
-  return (
-    <>
-      <Button size="xs" variant="ghost" onClick={() => void open(0)}>
-        <T>Open in Design</T>
-      </Button>
-      {viewer}
-    </>
   );
 }
 

@@ -34,7 +34,6 @@ const PreviewPanel = lazy(() =>
   import("../preview/PreviewPanel").then((module) => ({ default: module.PreviewPanel })),
 );
 const DiffPanel = lazy(() => import("../DiffPanel"));
-const DesignSurface = lazy(() => import("../design/DesignSurface"));
 const DevicePanel = lazy(() =>
   import("../device/DevicePanel").then((module) => ({ default: module.DevicePanel })),
 );
@@ -134,8 +133,8 @@ export function RightPanelSurfaceContent(props: {
       if (!pullRequest.supported) {
         return (
           <PullRequestsUnavailableState
-            title={gt("Pull requests unavailable")}
-            error={gt("Update this environment's RenanCode server to browse pull requests.")}
+            title={gt`Pull requests unavailable`}
+            error={gt`Update this environment's RenanCode server to browse pull requests.`}
           />
         );
       }
@@ -192,8 +191,8 @@ export function RightPanelSurfaceContent(props: {
       if (!props.issuesSupported) {
         return (
           <PullRequestsUnavailableState
-            title={gt("Issues unavailable")}
-            error={gt("Update this environment's T3 Code server to browse issues.")}
+            title={gt`Issues unavailable`}
+            error={gt`Update this environment's T3 Code server to browse issues.`}
           />
         );
       }
@@ -244,12 +243,6 @@ export function RightPanelSurfaceContent(props: {
       );
     case "questions":
       return props.questions;
-    case "design":
-      return (
-        <Suspense fallback={null}>
-          <DesignSurface environmentId={props.environmentId} threadRef={threadRef} />
-        </Suspense>
-      );
     case "thread":
       // Not lazy: revealing a suspended tiptap editor tears down its view and crashes the composer.
       return (

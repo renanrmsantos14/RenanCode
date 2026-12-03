@@ -53,9 +53,9 @@ export function QuestionsSidePanel(props: {
           <EmptyMedia variant="icon">
             <MessageCircleQuestion />
           </EmptyMedia>
-          <EmptyTitle>{gt("No questions here")}</EmptyTitle>
+          <EmptyTitle>{gt`No questions here`}</EmptyTitle>
           <EmptyDescription>
-            {gt("Questions from the agent show up here when they open in the side panel.")}
+            {gt`Questions from the agent show up here when they open in the side panel.`}
           </EmptyDescription>
         </EmptyHeader>
       </Empty>
@@ -97,8 +97,8 @@ export function QuestionsSidePanel(props: {
           key={`${activePendingUserInput.requestId}:${activeQuestion.id}`}
           value={activePendingProgress.customAnswer}
           disabled={locked}
-          placeholder={gt("Type your own answer, or leave this blank to use the selected option")}
-          aria-label={gt("Your own answer")}
+          placeholder={gt`Type your own answer, or leave this blank to use the selected option`}
+          aria-label={gt`Your own answer`}
           data-pending-user-input-custom-answer
           onChange={(event) => props.onChangeCustomAnswer(activeQuestion.id, event.target.value)}
           onKeyDown={(event) => {
@@ -111,7 +111,7 @@ export function QuestionsSidePanel(props: {
       <div className="flex items-center justify-end gap-2">
         {activePendingQuestionIndex > 0 ? (
           <Button variant="ghost" size="sm" disabled={locked} onClick={props.onPrevious}>
-            {gt("Back", { $context: "button that goes to the previous question" })}
+            {gt({ context: "button that goes to the previous question" })`Back`}
           </Button>
         ) : null}
         <Button size="sm" disabled={!canAdvance} onClick={props.onAdvance}>

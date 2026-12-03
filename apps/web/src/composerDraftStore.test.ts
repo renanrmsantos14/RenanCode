@@ -28,7 +28,6 @@ import {
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   RunId,
   ThreadId,
-  WorkModuleId,
   type OrchestrationV2ThreadShell,
   type OrchestrationV2ShellSnapshot,
   type ModelSelection,
@@ -89,6 +88,12 @@ import {
   markPromotedDraftThreadByRef,
   resolveDraftPromotionNavigationTarget,
   restoreFailedDraftThread,
+  beginPreparingDraft,
+  cancelPreparingDraft,
+  clearPreparingDraft,
+  forcePreparingDraftToCloud,
+  recordPlacement,
+  updatePreparingDraft,
   subscribeDraftThreadPromotion,
   type ComposerFileAttachment,
   type ComposerImageAttachment,
@@ -181,6 +186,8 @@ function resetComposerDraftStore() {
     logicalProjectDraftThreadKeyByLogicalProjectKey: {},
     backgroundSubmissionThreadKeys: {},
     promotedDraftRedirects: {},
+    preparingDrafts: {},
+    placementRecordsByThreadKey: {},
     stickyModelSelectionByProvider: {},
     stickyOptionsByModelByProvider: {},
     stickyActiveProvider: null,
@@ -646,6 +653,31 @@ describe("composerDraftStore terminal contexts", () => {
 
     const draft = draftFor(threadId, TEST_ENVIRONMENT_ID);
     expect(draft?.terminalContexts.map((context) => context.id)).toEqual(["ctx-1"]);
+  });
+
+  it("keeps two selections of the same terminal rows that hold different text", () => {
+    const first = makeTerminalContext({
+      id: "ctx-1",
+      lineStart: 7,
+      lineEnd: 7,
+      text: "error: foo",
+    });
+    const second = makeTerminalContext({
+      id: "ctx-2",
+      lineStart: 7,
+      lineEnd: 7,
+      text: "hint: bar",
+    });
+
+    const store = useComposerDraftStore.getState();
+    expect(store.insertTerminalContext(threadRef, "", first, 0)).toBe(true);
+    expect(store.insertTerminalContext(threadRef, "", second, 1)).toBe(true);
+
+    const draft = draftFor(threadId, TEST_ENVIRONMENT_ID);
+    expect(draft?.terminalContexts.map((context) => context.text)).toEqual([
+      "error: foo",
+      "hint: bar",
+    ]);
   });
 
   it("inserts terminal contexts at the requested inline prompt position", () => {
@@ -1168,6 +1200,88 @@ describe("composerDraftStore project draft thread mapping", () => {
     expect(useComposerDraftStore.getState().getDraftSession(draftId)).toBeNull();
   });
 
+  describe("preparing drafts", () => {
+    const preparing = {
+      stage: "machine",
+      prompt: "Fix the send flow",
+      target: null,
+      machineEnvironmentId: TEST_ENVIRONMENT_ID,
+      machineReason: null,
+    } as const;
+
+    it("is skipped by new-thread lookups until the flag clears", () => {
+      const store = useComposerDraftStore.getState();
+      store.setProjectDraftThreadId(projectRef, draftId, { threadId });
+      beginPreparingDraft(draftId, preparing);
+      expect(useComposerDraftStore.getState().getDraftSessionByProjectRef(projectRef)).toBeNull();
+      expect(useComposerDraftStore.getState().getDraftThreadByProjectRef(projectRef)).toBeNull();
+      clearPreparingDraft(draftId);
+      expect(
+        useComposerDraftStore.getState().getDraftSessionByProjectRef(projectRef)?.draftId,
+      ).toBe(draftId);
+    });
+
+    it("cancels before the start and leaves the prompt in the composer", () => {
+      const store = useComposerDraftStore.getState();
+      store.setProjectDraftThreadId(projectRef, draftId, { threadId });
+      store.setPrompt(draftId, "keep this text");
+      const { signal } = beginPreparingDraft(draftId, preparing);
+      cancelPreparingDraft(draftId);
+      expect(signal.aborted).toBe(true);
+      expect(useComposerDraftStore.getState().preparingDrafts[draftId]).toBeUndefined();
+      expect(draftByKey(draftId)?.prompt).toBe("keep this text");
+    });
+
+    it("ignores cancel and force-cloud once the session is starting", () => {
+      const store = useComposerDraftStore.getState();
+      store.setProjectDraftThreadId(projectRef, draftId, { threadId });
+      const { signal, forceCloudSignal } = beginPreparingDraft(draftId, preparing);
+      updatePreparingDraft(draftId, { stage: "starting", target: "machine" });
+      cancelPreparingDraft(draftId);
+      forcePreparingDraftToCloud(draftId);
+      expect(signal.aborted).toBe(false);
+      expect(forceCloudSignal.aborted).toBe(false);
+      expect(useComposerDraftStore.getState().preparingDrafts[draftId]?.stage).toBe("starting");
+    });
+
+    it("signals force-cloud while choosing without clearing the flag", () => {
+      const { signal, forceCloudSignal } = beginPreparingDraft(draftId, preparing);
+      forcePreparingDraftToCloud(draftId);
+      expect(forceCloudSignal.aborted).toBe(true);
+      expect(signal.aborted).toBe(false);
+      expect(useComposerDraftStore.getState().preparingDrafts[draftId]).toBeDefined();
+    });
+
+    it("is cleared when a failed send restores the draft", () => {
+      const store = useComposerDraftStore.getState();
+      store.setProjectDraftThreadId(projectRef, draftId, { threadId });
+      const sentDraft = useComposerDraftStore.getState().getDraftSession(draftId)!;
+      beginPreparingDraft(draftId, { ...preparing, stage: "starting", target: "machine" });
+      restoreFailedDraftThread(draftId, sentDraft, threadId);
+      expect(useComposerDraftStore.getState().preparingDrafts[draftId]).toBeUndefined();
+    });
+
+    it("promotes to a cloud thread and leaves a redirect for the draft route", () => {
+      const store = useComposerDraftStore.getState();
+      store.setProjectDraftThreadId(projectRef, draftId, { threadId });
+      beginPreparingDraft(draftId, { ...preparing, stage: "starting", target: "cloud" });
+      const cloudRef = scopeThreadRef(TEST_ENVIRONMENT_ID, ThreadId.make("cloud-thread"));
+      recordPlacement(cloudRef, {
+        placement: "cloud",
+        environmentId: TEST_ENVIRONMENT_ID,
+        reason: "long task",
+        cloudFailed: false,
+      });
+      store.markDraftThreadPromoting(draftId, cloudRef);
+      store.finalizePromotedDraftThread(draftId);
+      const state = useComposerDraftStore.getState();
+      expect(state.getDraftSession(draftId)).toBeNull();
+      expect(state.getPromotedDraftRedirect(draftId)).toEqual(cloudRef);
+      expect(state.preparingDrafts[draftId]).toBeUndefined();
+      expect(state.placementRecordsByThreadKey[scopedThreadKey(cloudRef)]?.placement).toBe("cloud");
+    });
+  });
+
   it("restores a failed draft without changing the fresh draft", () => {
     const store = useComposerDraftStore.getState();
     store.setProjectDraftThreadId(projectRef, draftId, { threadId });
@@ -1349,25 +1463,6 @@ describe("composerDraftStore project draft thread mapping", () => {
       loadBalancedEnvironmentId: null,
     });
     expect(store.getComposerDraft(draftId)?.prompt).toBe("keep this prompt");
-  });
-
-  it("keeps a draft's work module through context changes and a reload, but not across projects", () => {
-    const store = useComposerDraftStore.getState();
-    const moduleId = WorkModuleId.make("work-module-a");
-    store.setProjectDraftThreadId(projectRef, draftId, { threadId });
-    store.setDraftWorkModule(draftId, moduleId);
-    store.setDraftThreadContext(draftId, { branch: "feature/module" });
-    store.setProjectDraftThreadId(projectRef, draftId, { threadId });
-    const merge = useComposerDraftStore.persist.getOptions().merge!;
-    const hydrated = merge(
-      JSON.parse(
-        JSON.stringify(partializeComposerDraftStoreState(useComposerDraftStore.getState())),
-      ),
-      useComposerDraftStore.getInitialState(),
-    );
-    expect(hydrated.draftThreadsByThreadKey[draftId]?.workModuleId).toBe(moduleId);
-    store.setDraftThreadContext(draftId, { projectRef: otherProjectRef });
-    expect(store.getDraftThread(draftId)?.workModuleId).toBeUndefined();
   });
 });
 
@@ -2738,8 +2833,14 @@ describe("composerDraftStore attachment references", () => {
       uploadedAttachmentId: "p",
       uploadEnvironmentId: TEST_ENVIRONMENT_ID,
     };
-    expect(store.addFiles(threadRef, [file])).toEqual(["file-1"]);
-    expect(store.addFiles(threadRef, [{ ...file, id: "file-2" }])).toEqual([]);
+    expect(store.addFiles(threadRef, [file])).toEqual({
+      addedIds: ["file-1"],
+      committedIds: ["file-1"],
+    });
+    expect(store.addFiles(threadRef, [{ ...file, id: "file-2" }])).toEqual({
+      addedIds: [],
+      committedIds: [],
+    });
     const image = makeImage({ id: "img-1", previewUrl: "blob:img-1", name: "shot.png" });
     expect(store.addImages(threadRef, [image])).toEqual(["img-1"]);
     expect(
@@ -2784,7 +2885,7 @@ describe("composerDraftStore attachment references", () => {
         file: null,
       },
     ]);
-    const acceptedIds = store.addFiles(threadRef, [
+    const added = store.addFiles(threadRef, [
       {
         type: "file",
         id: "fresh-1",
@@ -2795,7 +2896,7 @@ describe("composerDraftStore attachment references", () => {
       },
     ]);
     const draft = draftFor(threadId, TEST_ENVIRONMENT_ID);
-    expect(acceptedIds).toEqual([]);
+    expect(added).toEqual({ addedIds: [], committedIds: ["fresh-1"] });
     expect(draft?.files.map((file) => file.id)).toEqual(["fresh-1"]);
     expect(draft?.prompt).toBe("see [notes.txt](t3-context://v1/file/file_fresh-1) ok");
   });

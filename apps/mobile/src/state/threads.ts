@@ -23,7 +23,7 @@ import {
   pendingThreadCreationOutcomesAtom,
   selectThreadCreationDetail,
 } from "./pending-thread-creation";
-import { connectedEnvironmentIdsAtom } from "./presentation";
+import { connectedEnvironmentIdsAtom, environmentIdsAtom } from "./presentation";
 import { serverEnvironment } from "./server";
 import { environmentShell } from "./shell";
 import { environmentPresentations } from "./presentation";
@@ -42,7 +42,9 @@ export const threadEnvironment = createThreadEnvironmentAtoms(
   connectionAtomRuntime,
   threadFamilies.snapshotAtom,
   environmentShell.statusAtom,
+  environmentShell.commandHistoryAtom,
   environmentThreads.stateAtom,
+  environmentIdsAtom,
 );
 export const environmentThreadDetails = createEnvironmentThreadDetailAtoms(
   threadEnvironment.threadStateAtom,
@@ -72,12 +74,12 @@ const steadyNavigationThreadShellsPerEnvironmentAtom = createEnvironmentThreadSh
   hiddenThreadTagsAtom: serverEnvironment.hiddenThreadTagsAtom,
 }).navigationThreadShellsAtom;
 // A copy on a disconnected environment cannot be sent to, so a connected one wins a tie.
-export const steadyNavigationThreadShellsAtom = Atom.make((get) =>
-  dedupeClaudeCloudThreads(
-    get(steadyNavigationThreadShellsPerEnvironmentAtom),
-    new Set(get(connectedEnvironmentIdsAtom)),
-  ),
-).pipe(Atom.withLabel("steady-navigation-thread-shells-deduped"));
+export const steadyNavigationThreadShellsAtom = Atom.make((get) => {
+  const connected = new Set(get(connectedEnvironmentIdsAtom));
+  return dedupeClaudeCloudThreads(get(steadyNavigationThreadShellsPerEnvironmentAtom), connected, {
+    connected,
+  });
+}).pipe(Atom.withLabel("steady-navigation-thread-shells-deduped"));
 /** Which environment's copy of a cloud session is listed; streaming ticks leave it unchanged. */
 export const listedCloudSessionEnvironmentAtom = Atom.family((threadId: ThreadId | null) =>
   Atom.make((get) =>

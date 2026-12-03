@@ -64,6 +64,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.claudeCloudStartSession]: AuthOrchestrationOperateScope,
   // Runs a billed classification turn on the text generation model.
   [WS_METHODS.claudeCloudSuggestPlacement]: AuthOrchestrationOperateScope,
+  [WS_METHODS.threadsMoveWorkspace]: AuthOrchestrationOperateScope,
   [WS_METHODS.sourceControlCloneRepository]: AuthSourceControlWriteScope,
   [WS_METHODS.sourceControlPublishRepository]: AuthSourceControlWriteScope,
   [WS_METHODS.sourceControlStar]: AuthSourceControlWriteScope,
@@ -96,22 +97,6 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.projectChecklistUpsert]: AuthOrchestrationOperateScope,
   [WS_METHODS.projectChecklistMove]: AuthOrchestrationOperateScope,
   [WS_METHODS.projectChecklistDelete]: AuthOrchestrationOperateScope,
-  [WS_METHODS.designMoveNodes]: AuthOrchestrationOperateScope,
-  [WS_METHODS.designSetViewport]: AuthOrchestrationOperateScope,
-  [WS_METHODS.designRemoveNode]: AuthOrchestrationOperateScope,
-  [WS_METHODS.designSetNodeZ]: AuthOrchestrationOperateScope,
-  [WS_METHODS.designPlaceSketch]: AuthOrchestrationOperateScope,
-  [WS_METHODS.designAddFrame]: AuthOrchestrationOperateScope,
-  [WS_METHODS.designUpdateFrame]: AuthOrchestrationOperateScope,
-  [WS_METHODS.designSetFrameSnapshot]: AuthOrchestrationOperateScope,
-  [WS_METHODS.designReportLiveFrame]: AuthOrchestrationOperateScope,
-  [WS_METHODS.designSetSelection]: AuthOrchestrationOperateScope,
-  [WS_METHODS.workModulesUpsert]: AuthOrchestrationOperateScope,
-  [WS_METHODS.workModulesMove]: AuthOrchestrationOperateScope,
-  [WS_METHODS.workModulesDelete]: AuthOrchestrationOperateScope,
-  [WS_METHODS.workModulesLinkThread]: AuthOrchestrationOperateScope,
-  [WS_METHODS.workModulesUnlinkThread]: AuthOrchestrationOperateScope,
-  [WS_METHODS.workModulesConfirmSuggestion]: AuthOrchestrationOperateScope,
   [ORCHESTRATION_V2_WS_METHODS.stopWorkflow]: AuthOrchestrationOperateScope,
   // An answer, a resume and a cancel each decide what a run's agents do next.
   [WS_METHODS.workflowsAnswer]: AuthOrchestrationOperateScope,
@@ -130,6 +115,10 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.peerLinksAnswerRequest]: AuthAccessWriteScope,
   [WS_METHODS.peerLinksPairClient]: AuthAccessWriteScope,
   [WS_METHODS.peerLinksPairLink]: AuthAccessWriteScope,
+  // Moving a thread ends its work here and starts it on the linked environment.
+  [WS_METHODS.threadHandoffStart]: AuthOrchestrationOperateScope,
+  [WS_METHODS.threadHandoffCancel]: AuthOrchestrationOperateScope,
+  [WS_METHODS.threadHandoffAdopt]: AuthOrchestrationOperateScope,
   // Send stores and sends a report from a thread's turn: the bar of running that thread.
   [WS_METHODS.agentFeedbackAnswerRequest]: AuthOrchestrationOperateScope,
 } as const;

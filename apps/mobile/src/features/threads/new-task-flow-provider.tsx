@@ -2,17 +2,20 @@ import { ActiveNewTaskContext } from "../../state/active-new-task";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { msg, useMessages } from "gt-react-native";
 import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
+import { subscribeAppActive } from "../../lib/appState";
 import { useNowMinuteMs } from "../../lib/clock";
 import { m, type MessageResolver } from "../../i18n/messages";
 import * as Dialog from "../../components/ui/Dialog";
-import React, { useRef, useState } from "react";
+import React, { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import type {
   EnvironmentId,
   ModelSelection,
+  ProjectId,
   ProviderOptionSelection,
   RuntimeMode,
   ServerProvider,
+  ThreadContextRecord,
 } from "@t3tools/contracts";
 import {
   CommandId,
@@ -25,6 +28,8 @@ import { threadContextsOutsideEnvironment } from "@t3tools/shared/composerContex
 import { isTriagePrompt, replaceTriagePlaybookLink } from "@t3tools/shared/triagePrompt";
 import * as Arr from "effect/Array";
 import { pipe } from "effect/Function";
+import { AsyncResult } from "effect/reactivity";
+import { loadBalancingCandidateEnvironments } from "@t3tools/client-runtime/load-balancing";
 
 import { useProjects, useServerConfigs, useThreadShells } from "../../state/entities";
 import type { TurnCommandMetadata } from "../../lib/commandMetadata";
@@ -119,8 +124,18 @@ import {
   type WorktreeRepositorySelection,
 } from "@t3tools/client-runtime/state/thread-repositories";
 import { useConnectionsReady, useWorkspaceEnvironments } from "../../state/workspace";
+import { mobilePreferencesAtom } from "../../state/preferences";
+import { useLoadBalancedEnvironment } from "../../state/use-load-balanced-environment";
+import {
+  newTaskAutoEnvironmentOffered,
+  type NewTaskEnvironmentSelection,
+  resolveNewTaskEnvironmentSelection,
+} from "./new-task-environment-routing";
 
 type WorkspaceMode = "local" | "worktree";
+
+const NO_LOAD_BALANCING_WEIGHTS: Readonly<Record<string, number>> = {};
+const NO_LOAD_BALANCING_CANDIDATES: readonly EnvironmentId[] = [];
 
 export function branchBadgeLabel(
   input: {
@@ -130,16 +145,16 @@ export function branchBadgeLabel(
   resolve: MessageResolver = m,
 ): string | null {
   if (input.branch.current) {
-    return resolve(msg("current", { $context: "branch badge, the checked-out branch" }));
+    return resolve(msg({ context: "branch badge, the checked-out branch" })`current`);
   }
   if (input.branch.worktreePath && input.branch.worktreePath !== input.project?.workspaceRoot) {
-    return resolve(msg("worktree", { $context: "branch badge, checked out in another worktree" }));
+    return resolve(msg({ context: "branch badge, checked out in another worktree" })`worktree`);
   }
   if (input.branch.isRemote) {
-    return resolve(msg("remote", { $context: "branch badge, a remote-tracking branch" }));
+    return resolve(msg({ context: "branch badge, a remote-tracking branch" })`remote`);
   }
   if (input.branch.isDefault) {
-    return resolve(msg("default", { $context: "branch badge, the repository default branch" }));
+    return resolve(msg({ context: "branch badge, the repository default branch" })`default`);
   }
   return null;
 }
@@ -157,6 +172,7 @@ type NewTaskFlowContextValue = {
   readonly tracksGitRepositories: boolean;
   /** The project's tracked Git folders; null while they load. */
   readonly worktreeRepositoryChoices: ReadonlyArray<WorktreeRepositoryChoice> | null;
+  readonly refreshWorktreeRepositoryChoices: () => void;
   readonly worktreeRepositorySelection: WorktreeRepositorySelection;
   readonly setWorktreeRepositories: (repositoryPaths: ReadonlyArray<string>) => void;
   readonly canChooseWorkspace: boolean;
@@ -205,6 +221,25 @@ type NewTaskFlowContextValue = {
   } | null;
   readonly selectEnvironment: (environmentId: EnvironmentId) => void;
   readonly switchEnvironment: (environmentId: EnvironmentId) => Promise<boolean>;
+  readonly environmentSelection: NewTaskEnvironmentSelection;
+  readonly autoEnvironmentOffered: boolean;
+  /** The draft's machine can start Claude cloud sessions. */
+  readonly claudeCloudAvailable: boolean;
+  /** Automatic may send the task to a Claude cloud session. */
+  readonly taskRoutingOffered: boolean;
+  /** Automatic would balance the task across machines. */
+  readonly autoBalancingOffered: boolean;
+  /** Set while Automatic balances the task across machines. */
+  readonly loadBalancing: {
+    readonly resolved: boolean;
+    readonly pending: boolean;
+    readonly failed: boolean;
+  } | null;
+  readonly chooseAutomatic: () => void;
+  /** Re-checks machine resources before sending; "moved" retargets the draft to a less busy machine. */
+  readonly refreshLoadBalancedEnvironment: () => Promise<"ready" | "moved" | "unavailable">;
+  /** False when the draft cannot go to a cloud session as it is. */
+  readonly chooseClaudeCloud: () => boolean;
   readonly switchingToEnvironmentId: EnvironmentId | null;
   readonly setSelectedModelKey: (
     key: string | null,
@@ -400,8 +435,11 @@ export function NewTaskFlowProvider(
   });
   const knownIsGitRepo = projectGitStatus.data?.isRepo ?? projectBranches.data?.isRepo ?? null;
   const isGitRepo = knownIsGitRepo ?? true;
-  const { choices: worktreeRepositoryChoices, tracksGitRepositories } =
-    useWorktreeRepositoryChoices(props.active === false ? null : selectedProject);
+  const {
+    choices: worktreeRepositoryChoices,
+    tracksGitRepositories,
+    refresh: refreshWorktreeRepositoryChoices,
+  } = useWorktreeRepositoryChoices(props.active === false ? null : selectedProject);
   const projectSettings = projectDefaults.projectSettings;
   const canChooseWorkspace = !isScratchDraft;
   const defaultWorkspaceMode: WorkspaceMode = projectDefaults.defaultWorkspaceMode;
@@ -527,9 +565,10 @@ export function NewTaskFlowProvider(
     if (!option) {
       return;
     }
-    const selection = withRememberedModelOptions(
-      options ? { ...option.selection, options } : option.selection,
-    );
+    const selection = options
+      ? { ...option.selection, options }
+      : withRememberedModelOptions(option.selection);
+    rememberModelOptions(selection.instanceId, selection.model, selection.options ?? []);
     updateComposerDraftSettings(selectedProjectDraftKey, { modelSelection: selection });
     setStickyComposerModelSelection(selection);
   };
@@ -572,6 +611,7 @@ export function NewTaskFlowProvider(
     }
     return appendComposerDraftAttachments(selectedProjectDraftKey, nextAttachments, {
       appendReference: true,
+      skipImageReferencesWithoutText: true,
       insertion,
     });
   };
@@ -609,7 +649,10 @@ export function NewTaskFlowProvider(
     });
   };
 
-  const selectEnvironment = (environmentId: EnvironmentId) => {
+  const selectEnvironment = (
+    environmentId: EnvironmentId,
+    routing: Partial<NewTaskFlowState> = {},
+  ) => {
     const match = resolveEnvironmentProjectMatch(
       projects.filter((project) => project.environmentId === environmentId),
       selectedProject,
@@ -623,6 +666,7 @@ export function NewTaskFlowProvider(
         : readFlow().draftKey,
       environmentId,
       projectKey: match ? scopedProjectKey(match.environmentId, match.id) : null,
+      ...routing,
     });
   };
 
@@ -633,6 +677,7 @@ export function NewTaskFlowProvider(
   );
   const latestSwitchRef = useRef<object | null>(null);
   const switchEnvironment = async (environmentId: EnvironmentId): Promise<boolean> => {
+    updateFlow({ environmentSelection: "machine", loadBalancedEnvironmentId: null });
     if (environmentId === selectedEnvironmentId) {
       latestSwitchRef.current = null;
       setSwitchingToEnvironmentId(null);
@@ -871,6 +916,10 @@ export function NewTaskFlowProvider(
     ? workspaceFolderName(selectedProject.workspaceRoot)
     : null;
   const selectedProjectTitle = selectedProject?.title ?? null;
+  const repositoryProjects: Array<{
+    readonly environmentId: EnvironmentId;
+    readonly projectId: ProjectId;
+  }> = [];
   const environments = (() => {
     if (isScratchDraft) {
       return scratchEnvironments.map((environment) => ({
@@ -911,6 +960,7 @@ export function NewTaskFlowProvider(
         continue;
       }
       seen.add(project.environmentId);
+      repositoryProjects.push({ environmentId: project.environmentId, projectId: project.id });
       result.push({
         environmentId: project.environmentId,
         environmentLabel: environment.environmentLabel,
@@ -918,6 +968,58 @@ export function NewTaskFlowProvider(
     }
     return result;
   })();
+
+  const {
+    claudeCloudAvailable,
+    taskRoutingOffered,
+    autoBalancingOffered,
+    autoEnvironmentOffered,
+    environmentSelection,
+    loadBalancing,
+    refreshLoadBalancedEnvironment,
+  } = useNewTaskEnvironmentRouting({
+    active: props.active !== false,
+    isScratchDraft,
+    machineCount: environments.length,
+    repositoryProjects,
+    draftEnvironmentId: selectedProject?.environmentId ?? null,
+    serverConfigs,
+    connectedEnvironments,
+    storedSelection: flowState.environmentSelection,
+    storedLoadBalancedEnvironmentId: flowState.loadBalancedEnvironmentId,
+    referencedContextEnvironmentIds: (selectedProjectDraft.context?.records ?? [])
+      .filter(
+        (record): record is ThreadContextRecord => record.kind === "thread" && "threadId" in record,
+      )
+      .map((record) => record.environmentId),
+    activeProviderInstanceId: selectedModel?.instanceId ?? null,
+    selectedDriver: selectedProviderStatus?.driver ?? null,
+    selectEnvironment,
+  });
+
+  const chooseAutomatic = () =>
+    updateFlow({ environmentSelection: "automatic", loadBalancedEnvironmentId: null });
+  const chooseClaudeCloud = () => {
+    if (attachments.length > 0) {
+      Dialog.alert(
+        m(msg("Cloud sessions take text only")),
+        m(msg("Remove attachments before sending this to a Claude cloud session.")),
+      );
+      return false;
+    }
+    updateFlow({ environmentSelection: "claude-cloud", loadBalancedEnvironmentId: null });
+    return true;
+  };
+
+  const offersNoRepositoryChoice =
+    workspaceMode === "worktree" && worktreeRepositoryChoices?.length === 0;
+  const refreshRepositoryChoices = useEffectEvent(refreshWorktreeRepositoryChoices);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a hidden repository picker has nothing to press; re-read the folders when it is offered or the app returns, as a repository may have had its first commit since
+  useEffect(() => {
+    if (!offersNoRepositoryChoice) return;
+    refreshRepositoryChoices();
+    return subscribeAppActive(() => refreshRepositoryChoices());
+  }, [offersNoRepositoryChoice]);
 
   const value = {
     activeNewTask,
@@ -930,6 +1032,7 @@ export function NewTaskFlowProvider(
     isGitRepoKnown: knownIsGitRepo !== null,
     tracksGitRepositories,
     worktreeRepositoryChoices,
+    refreshWorktreeRepositoryChoices,
     worktreeRepositorySelection,
     setWorktreeRepositories,
     canChooseWorkspace,
@@ -967,6 +1070,15 @@ export function NewTaskFlowProvider(
     selectEnvironment,
     switchEnvironment,
     switchingToEnvironmentId,
+    environmentSelection,
+    autoEnvironmentOffered,
+    claudeCloudAvailable,
+    taskRoutingOffered,
+    autoBalancingOffered,
+    loadBalancing,
+    chooseAutomatic,
+    refreshLoadBalancedEnvironment,
+    chooseClaudeCloud,
     setSelectedModelKey,
     setWorkspaceMode,
     selectBranch,
@@ -996,6 +1108,132 @@ export function NewTaskFlowProvider(
       <NewTaskFlowContext.Provider value={value}>{props.children}</NewTaskFlowContext.Provider>
     </ActiveNewTaskContext>
   );
+}
+
+// Inline in NewTaskFlowProvider, React Compiler stopped memoizing its model options and machine list.
+function useNewTaskEnvironmentRouting(input: {
+  readonly active: boolean;
+  readonly isScratchDraft: boolean;
+  readonly machineCount: number;
+  readonly repositoryProjects: ReadonlyArray<{
+    readonly environmentId: EnvironmentId;
+    readonly projectId: ProjectId;
+  }>;
+  readonly draftEnvironmentId: EnvironmentId | null;
+  readonly serverConfigs: ReturnType<typeof useServerConfigs>;
+  readonly connectedEnvironments: ReturnType<
+    typeof useRemoteConnectionStatus
+  >["connectedEnvironments"];
+  readonly storedSelection: NewTaskFlowState["environmentSelection"];
+  readonly storedLoadBalancedEnvironmentId: EnvironmentId | null;
+  readonly referencedContextEnvironmentIds: ReadonlyArray<string>;
+  readonly activeProviderInstanceId: ServerProvider["instanceId"] | null;
+  readonly selectedDriver: ServerProvider["driver"] | null;
+  readonly selectEnvironment: (
+    environmentId: EnvironmentId,
+    routing: Partial<NewTaskFlowState>,
+  ) => void;
+}) {
+  const { serverConfigs, selectEnvironment } = input;
+  const preferencesResult = useAtomValue(mobilePreferencesAtom);
+  const preferences = AsyncResult.isSuccess(preferencesResult)
+    ? preferencesResult.value
+    : undefined;
+  const loadBalancingEnabled = preferences?.loadBalancingEnabled === true;
+  const loadBalancingWeights = preferences?.loadBalancingWeights ?? NO_LOAD_BALANCING_WEIGHTS;
+  // The draft's machine starts a cloud session with its own Claude login, so it must opt in.
+  const routingSettings =
+    input.draftEnvironmentId !== null
+      ? serverConfigs.get(input.draftEnvironmentId)?.settings
+      : undefined;
+  const claudeCloudAvailable = routingSettings?.claudeCloudSessionsEnabled === true;
+  const taskRoutingOffered =
+    claudeCloudAvailable && routingSettings?.claudeCloudAutoRouting === true;
+  const canAutoBalance = !input.isScratchDraft && input.machineCount > 1;
+  const autoBalancingOffered = canAutoBalance && loadBalancingEnabled;
+  const autoEnvironmentOffered = newTaskAutoEnvironmentOffered({
+    machineCount: input.machineCount,
+    isScratch: input.isScratchDraft,
+    loadBalancingEnabled,
+    taskRoutingOffered,
+  });
+  const environmentSelection = resolveNewTaskEnvironmentSelection({
+    stored: input.storedSelection,
+    autoOffered: autoEnvironmentOffered,
+    claudeCloudAvailable,
+  });
+  const balancing = environmentSelection === "automatic" && autoBalancingOffered;
+  const loadBalancedEnvironmentId = balancing ? input.storedLoadBalancedEnvironmentId : null;
+  const needsLoadBalancing = balancing && loadBalancedEnvironmentId === null && input.active;
+  const selectedDriver = input.selectedDriver;
+  const loadBalancingCandidates =
+    balancing && selectedDriver !== null
+      ? loadBalancingCandidateEnvironments({
+          candidates: input.repositoryProjects,
+          environmentState: (environmentId) => ({
+            connected: input.connectedEnvironments.some(
+              (environment) =>
+                environment.environmentId === environmentId &&
+                environment.connectionState === "connected",
+            ),
+            settings: serverConfigs.get(environmentId)?.settings ?? null,
+          }),
+          weights: loadBalancingWeights,
+          referencedContextEnvironmentIds: input.referencedContextEnvironmentIds,
+          providersByEnvironment: new Map(
+            Array.from(serverConfigs, ([environmentId, config]) => [
+              environmentId,
+              config.providers,
+            ]),
+          ),
+          activeProviderInstanceId: input.activeProviderInstanceId,
+          selectedDriver,
+        })
+      : [];
+  const loadBalanced = useLoadBalancedEnvironment(
+    needsLoadBalancing ? loadBalancingCandidates : NO_LOAD_BALANCING_CANDIDATES,
+    loadBalancingWeights,
+  );
+  const applyLoadBalancedEnvironment = useEffectEvent((environmentId: EnvironmentId) =>
+    selectEnvironment(environmentId, {
+      environmentSelection: "automatic",
+      loadBalancedEnvironmentId: environmentId,
+    }),
+  );
+  const balancedEnvironmentId = needsLoadBalancing ? loadBalanced.environmentId : null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- moves the draft to the machine picked from polled host resources
+  useEffect(() => {
+    if (balancedEnvironmentId !== null) applyLoadBalancedEnvironment(balancedEnvironmentId);
+  }, [balancedEnvironmentId]);
+
+  const refreshLoadBalancedEnvironment = async () => {
+    if (loadBalancedEnvironmentId === null) return "ready" as const;
+    // The pick may be stale: resources move, and the provider may have changed since.
+    const environmentId = await loadBalanced.refreshSelection(loadBalancingCandidates);
+    if (environmentId === null) return "unavailable" as const;
+    if (environmentId === loadBalancedEnvironmentId) return "ready" as const;
+    selectEnvironment(environmentId, {
+      environmentSelection: "automatic",
+      loadBalancedEnvironmentId: environmentId,
+    });
+    return "moved" as const;
+  };
+
+  return {
+    claudeCloudAvailable,
+    taskRoutingOffered,
+    autoBalancingOffered,
+    autoEnvironmentOffered,
+    environmentSelection,
+    loadBalancing: balancing
+      ? {
+          resolved: loadBalancedEnvironmentId !== null,
+          pending: needsLoadBalancing && loadBalanced.pending,
+          failed: needsLoadBalancing && loadBalanced.failed,
+        }
+      : null,
+    refreshLoadBalancedEnvironment,
+  };
 }
 
 export function useNewTaskFlow() {

@@ -27,7 +27,7 @@ export default function MermaidViewer(props: { readonly text: string }) {
     <div className="scrollbar-gutter-both min-h-0 flex-1 overflow-auto p-6 [&_*]:animate-none!">
       <MermaidDiagram
         source={props.text}
-        onExpand={(src) => openMedia({ images: [{ src, name: gt("Mermaid diagram") }], index: 0 })}
+        onExpand={(src) => openMedia({ images: [{ src, name: gt`Mermaid diagram` }], index: 0 })}
       />
     </div>
   );

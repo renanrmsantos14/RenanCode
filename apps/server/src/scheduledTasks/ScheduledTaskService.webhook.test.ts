@@ -30,6 +30,7 @@ import * as ThreadManagementService from "../orchestration-v2/ThreadManagementSe
 import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as RelayHookOrigin from "../relay/RelayHookOrigin.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as ScheduledTaskService from "./ScheduledTaskService.ts";
 import { renderWebhookPrompt } from "./webhookTemplate.ts";
@@ -253,7 +254,7 @@ const withService = <A, E>(
         },
       }),
       Layer.succeed(
-        ScheduledTaskService.ScheduledTaskWebhookOrigin,
+        RelayHookOrigin.RelayHookOrigin,
         Effect.succeed({ relayHookBaseUrl: options.relayHookBaseUrl ?? null }),
       ),
       ManagedPolicy.layerTest(options.policy),
@@ -348,14 +349,14 @@ it.effect("a relay-delivered webhook keeps the run it starts off the relay trace
 it("builds the relay hook URL from the managed tunnel's key, never the environment id", () => {
   const relayUrl = "https://relay.example.com/";
   assert.equal(
-    ScheduledTaskService.relayHookBaseUrl({
+    RelayHookOrigin.relayHookBaseUrl({
       relayUrl,
       tunnelName: "t3coderelay-managedendpoint-dev-julius-0123456789abcdef",
     }),
     "https://relay.example.com/v1/hooks/0123456789abcdef",
   );
   for (const tunnelName of [undefined, "t3coderelay-managedendpoint", "x-0123456789ABCDEF"]) {
-    assert.isNull(ScheduledTaskService.relayHookBaseUrl({ relayUrl, tunnelName }));
+    assert.isNull(RelayHookOrigin.relayHookBaseUrl({ relayUrl, tunnelName }));
   }
 });
 

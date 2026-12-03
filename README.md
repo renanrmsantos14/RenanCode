@@ -1,121 +1,185 @@
 <p align="center">
-  <a href="https://t3.codes">
-    <img src="./assets/prod/t3-black-web-icon-192x192.png" width="80" height="80" alt="T3 Code logo" />
-  </a>
+  <img src="./.github/readme/renancode-banner.svg" width="100%" alt="RenanCode: todos os seus agentes de código numa interface só" />
 </p>
 
-<h1 align="center">T3 Code</h1>
-
-<p align="center">The open-source control plane for coding agents.</p>
+<p align="center"><strong>Na mesa, no navegador e no bolso.</strong></p>
 
 <p align="center">
-  <a href="https://t3.codes/download"><strong>Download</strong></a> ·
-  <a href="https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824">iOS</a> ·
-  <a href="https://play.google.com/store/apps/details?id=com.t3tools.t3code">Android</a> ·
-  <a href="https://app.t3.codes">Web</a> ·
-  <a href="./docs/README.md">Docs</a> ·
-  <a href="https://discord.gg/jn4EGJjrvv">Discord</a>
+  <a href="https://github.com/renanrmsantos14/RenanCode/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/renanrmsantos14/RenanCode?label=desktop&style=flat-square" /></a>
+  <a href="https://github.com/renanrmsantos14/RenanCode/releases?q=android"><img alt="Android" src="https://img.shields.io/badge/android-APK-3DDC84?style=flat-square&logo=android&logoColor=white" /></a>
+  <a href="./LICENSE"><img alt="Licença MIT" src="https://img.shields.io/badge/licen%C3%A7a-MIT-blue?style=flat-square" /></a>
+  <img alt="Node 26" src="https://img.shields.io/badge/node-26-339933?style=flat-square&logo=node.js&logoColor=white" />
 </p>
 
 <p align="center">
-  <a href="https://t3.codes">
-    <img src="./.github/readme/hero.webp" width="100%" alt="T3 Code on desktop with a finished Claude thread, next to the phone app asking to approve a command from Codex" />
-  </a>
+  <a href="#instalação"><strong>Instalar</strong></a> ·
+  <a href="#o-que-o-renancode-tem-a-mais">Diferenciais</a> ·
+  <a href="#como-funciona">Arquitetura</a> ·
+  <a href="#desenvolvimento">Desenvolver</a> ·
+  <a href="./docs/README.md">Docs</a>
 </p>
 
-T3 Code runs the coding agents on your machine and gives them one fast interface. Start a thread at your desk, then approve the next step from your phone.
+> [!NOTE]
+> O RenanCode é um **fork não oficial** baseado no código-fonte do [T3 Code](https://github.com/pingdotgg/t3code). Não tem afiliação, endosso nem manutenção da T3 Tools, Inc. Veja [Créditos e marcas](#créditos-e-marcas).
 
-It works with Claude Code, Codex, Cursor, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code, fx, and any [ACP](./docs/user/providers-acp.md) agent. If an agent is set up on your computer, T3 Code can control it.
+---
 
-## What you get
+O RenanCode roda os agentes de código que já estão na sua máquina e dá a eles uma interface rápida. Você começa uma thread no computador, aprova o próximo comando pelo celular e manda a tarefa pesada para uma sessão na nuvem sem sair do chat.
 
-- **Your subscriptions.** T3 Code does not resell tokens. It drives the agents you are already signed in to.
-- **Every agent in one place.** Change models in the middle of a thread. Let Claude hand a task to Codex.
-- **Desktop, web, and phone.** One server, and every client shows the same threads. There are apps for iOS and Android.
-- **Remote ready.** Run agents on any machine. Connect over your local network, Tailscale, or [T3 Connect](./docs/user/remote-access.md).
-- **Git built in.** Each thread can work in its own worktree. Review the diff, then commit, push, and open a pull request with one button.
-- **Fast.** Performance is a feature here. We measure it, and we treat a dropped frame as a bug.
-- **Open.** Source code is MIT licensed. If you don't like something, fork it under your own branding (see [Trademarks and forks](#trademarks-and-forks)).
+Funciona com **Claude Code, Codex, Cursor, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code, fx** e qualquer agente [ACP](./docs/user/providers-acp.md). Se o agente está instalado e logado, o RenanCode controla.
 
-## Install
+## Por que usar
 
-### Desktop app
+|                                  |                                                                                             |
+| -------------------------------- | ------------------------------------------------------------------------------------------- |
+| 💳 **Suas assinaturas**          | Nada de revenda de tokens. Ele usa os agentes em que você já está logado.                   |
+| 🔀 **Todos os agentes juntos**   | Troque de modelo no meio da thread. Deixe o Claude passar uma tarefa para o Codex.          |
+| 🖥️📱 **Desktop, web e celular**  | Um servidor, e todos os clientes veem as mesmas threads.                                    |
+| 🌐 **Pronto para acesso remoto** | Rede local, Tailscale ou túnel. Os agentes rodam em qualquer máquina.                       |
+| 🌿 **Git embutido**              | Cada thread pode ter seu worktree. Revise o diff, faça commit, push e abra o PR num clique. |
+| ⚡ **Rápido**                    | Desempenho é requisito. Frame perdido é bug.                                                |
 
-[Download T3 Code](https://t3.codes/download) for macOS, Windows, or Linux. You can also use a package manager:
+## O que o RenanCode tem a mais
 
-| Platform       | Command                                                              |
-| -------------- | -------------------------------------------------------------------- |
-| macOS          | `brew install --cask t3-code`                                        |
-| Windows        | `winget install T3Tools.T3Code` or `scoop install extras/t3code`     |
-| Arch Linux     | `yay -S t3code-bin`                                                  |
-| Nix            | `nix profile add github:NixOS/nixpkgs/nixos-unstable#t3code`         |
-| Debian, Ubuntu | `.deb` from [Releases](https://github.com/pingdotgg/t3code/releases) |
+Tudo do upstream continua aqui, sincronizado com frequência. Em cima disso:
 
-### Command line
+### ☁️ Claude cloud integrado
 
-This installs the `t3` command. Run `t3` to start the server and open the web app.
+- **Sessões Claude cloud direto do composer.** A thread mostra _Working_ e _Done_ como uma thread local, com link para abrir a sessão no navegador.
+- **Roteamento automático.** No modo _Automático_, um classificador decide se a tarefa roda na sua máquina ou na nuvem. Tarefas que dependem de algo local ficam local.
+- **Clone de repositórios extras** e balanceamento de carga entre sessões, configurados em _Labs_ (também no celular).
+
+### 🖱️ Computer use
+
+Ferramentas MCP `computer_*` deixam o agente ver e controlar a tela do host, inclusive no **Windows com vários monitores**. Uma faixa no chat avisa quando o agente está no controle, e dá para desligar em _Configurações › Devices_.
+
+### 📊 Controle de custo e uso
+
+- **Medidor de limites** no composer (ex.: `Claude 39/60`), com meta diária por dia útil e detalhe em `/usage-limits`.
+- **Recibo de desperdício** sob cada resposta: aponta leitura repetida de arquivo, saída grande sem filtro e modelo caro usado em busca simples.
+
+### 🖼️ Revisão visual
+
+- **Modo revisão:** clique numa imagem ou vídeo do chat e ele abre grande, com o chat ao lado. Setas navegam pela thread, dá para desenhar por cima e responder sem sair.
+- **Comparar e decidir (`html_variants`):** o agente mostra de 2 a 26 variações de HTML ou mockup lado a lado e você escolhe uma.
+
+### 🧭 Fluxo de trabalho
+
+- **Checklist por projeto** no painel direito: módulos, itens, prazos, filtros por mês e atrasados em vermelho.
+- **Caixa de decisões:** perguntas e aprovações de todas as threads num lugar só. As perguntas também podem ir para o painel lateral.
+- **Plano da tarefa** preso acima do composer, atualizado pelo próprio agente.
+- **Fila de mensagens reordenável** (arrastar, teclado) no web e no celular.
+- **Sugestão de próxima mensagem:** aperte `Tab` para aceitar.
+- **MCP sob demanda:** a thread começa sem servidores MCP e você liga só os que precisa.
+
+### 📦 Distribuição própria
+
+- **Instalador Windows e AppImage Linux** gerados a cada push na `main`, com atualização automática.
+- **APK Android** que se atualiza sozinho a partir dos releases do fork.
+
+## Instalação
+
+### Desktop
+
+Baixe o último release em **[Releases](https://github.com/renanrmsantos14/RenanCode/releases/latest)**:
+
+| Plataforma  | Arquivo      | Observação                                                                                             |
+| ----------- | ------------ | ------------------------------------------------------------------------------------------------------ |
+| Windows x64 | `*.exe`      | Instalador não assinado: no aviso do SmartScreen, clique em _Mais informações › Executar assim mesmo_. |
+| Linux x64   | `*.AppImage` | `chmod +x ./*.AppImage` e execute o arquivo.                                                           |
+| macOS       | —            | Ainda sem build do fork. Rode [a partir do código](#desenvolvimento).                                  |
+
+O app avisa e instala sozinho quando sai uma versão nova.
+
+### Android
+
+Baixe o APK mais recente nos [releases `android-v*`](https://github.com/renanrmsantos14/RenanCode/releases?q=android) e instale. As próximas versões chegam pelo próprio app. Para conectar ao computador, siga [acesso remoto](./docs/user/remote-access.md).
+
+### Logue num agente
+
+O RenanCode precisa de pelo menos um agente instalado e logado. Por exemplo:
 
 ```bash
-curl -fsSL https://t3.codes/install.sh | sh
+# Claude Code
+claude auth login
+
+# Codex CLI
+codex login
 ```
 
-On Windows, in PowerShell:
+[Configuração de providers](./docs/user/install.md#providers) tem o passo a passo de cada um.
 
-```powershell
-irm https://t3.codes/install.ps1 | iex
+## Como funciona
+
+```mermaid
+flowchart LR
+  subgraph Clientes
+    D[Desktop<br/>Electron]
+    W[Web]
+    M[Celular<br/>React Native]
+  end
+
+  subgraph Host["Sua máquina"]
+    S[Servidor Node<br/>WebSocket + orquestração]
+    A1[Claude Code]
+    A2[Codex]
+    A3[Cursor, OpenCode,<br/>Grok, ACP…]
+    G[(Git worktrees)]
+  end
+
+  C[Claude cloud]
+
+  D & W & M <-->|WebSocket<br/>local, Tailscale ou túnel| S
+  S --> A1 & A2 & A3
+  S --> G
+  S -.->|roteamento automático| C
 ```
 
-To try it once without an install, run `npx t3@latest`.
+- **`apps/server`**: servidor WebSocket com orquestração por eventos, adapters de cada provider e checkpoints.
+- **`apps/web`**: UI em React/Vite. **`apps/desktop`** empacota a web com o servidor. **`apps/mobile`** é o app React Native.
+- **`packages/contracts`**: contratos do protocolo, compartilhados por servidor e clientes.
+- **`packages/client-runtime`**: conexão e estado compartilhados entre web e celular.
 
-### Phone
+A [visão geral da arquitetura](./docs/internals/01_architecture.md) entra nos detalhes.
 
-Get the app from the [App Store](https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824) or [Google Play](https://play.google.com/store/apps/details?id=com.t3tools.t3code). Then follow [remote access](./docs/user/remote-access.md) to connect it to your computer.
+## Desenvolvimento
 
-### Sign in to an agent
+Pré-requisitos: **Node 26** e [Vite+](https://vite.plus) (`vp`).
 
-T3 Code needs one agent that is installed and signed in. For example, install [Claude Code](https://claude.com/product/claude-code) and run `claude auth login`, or install [Codex CLI](https://developers.openai.com/codex/cli) and run `codex login`.
+```bash
+git clone https://github.com/renanrmsantos14/RenanCode.git
+cd RenanCode
+vp i          # instala as dependências
+vp run dev    # servidor + web
+```
 
-[Provider setup](./docs/user/install.md#providers) has the steps for each agent. [Install T3 Code](./docs/user/install.md) covers nightly builds, AppImage, WSL, and NixOS.
+Outros alvos: `vp run dev:desktop` (Electron), `vp run dev:server`, `vp run dev:web`. O celular está em [`apps/mobile/README.md`](./apps/mobile/README.md).
 
-## "Wait, what are you selling me?"
+`vp run dev` registra o provider **Replay (dev)**, que reproduz transcrições gravadas sem gastar tokens. Use-o para testar a UI.
 
-Nothing. We built T3 Code because we wanted the best possible development experience with agents. We were inspired by existing solutions like the Codex desktop app, Conductor, Claude Desktop and Cursor Glass, but none met our bar.
+O [runbook de desenvolvimento](./docs/operations/00_development.md) cobre portas, dados de teste, builds de desktop e o compartilhamento via `--share`. Quem usa agentes no repositório deve ler o [`AGENTS.md`](./AGENTS.md) antes.
 
-We wanted something performant, remote-ready, and truly open. If we ever go the wrong direction, we want you to have everything you need to fork the source code and build the tool that you want, under your own name and branding.
+### Sincronização com o upstream
 
-## Documentation
+O fork acompanha o T3 Code de perto. As atualizações entram por PRs `chore: sync upstream <versão>`, e as mudanças próprias do fork ficam em commits separados para facilitar o merge.
 
-- [Install and first run](./docs/user/install.md)
-- [Remote access from a phone or another machine](./docs/user/remote-access.md)
-- [Permission modes](./docs/user/permission-modes.md)
-- [Source control](./docs/user/source-control.md)
-- [Connect outside agents over MCP](./docs/user/outside-agents.md)
-- [FAQ](./docs/user/faq.md)
+## Documentação
 
-[All docs](./docs/README.md) has the full list.
+- [Instalação e primeiro uso](./docs/user/install.md)
+- [Acesso remoto pelo celular ou outra máquina](./docs/user/remote-access.md)
+- [Modos de permissão](./docs/user/permission-modes.md)
+- [Controle de versão](./docs/user/source-control.md)
+- [Agentes externos via MCP](./docs/user/outside-agents.md)
+- [Perguntas frequentes](./docs/user/faq.md)
 
-## Contributing
+[Todas as docs](./docs/README.md). Boa parte delas vem do upstream e ainda cita o nome original.
 
-We have limited review capacity. Small, focused fixes are the most likely to be merged. Features need an approved discussion first.
+## Créditos e marcas
 
-- Read [CONTRIBUTING.md](./CONTRIBUTING.md) before you report a bug or open a pull request.
-- Put feature requests in [Ideas](https://github.com/pingdotgg/t3code/discussions/categories/ideas).
-- Build from source with the [development runbook](./docs/operations/00_development.md#first-checkout). The [architecture overview](./docs/internals/01_architecture.md) explains how it works.
-- Get help in [Discord](https://discord.gg/jn4EGJjrvv).
+O RenanCode é um fork não oficial baseado no código-fonte do [T3 Code](https://github.com/pingdotgg/t3code), criado pela T3 Tools, Inc. Obrigado ao time do T3 Code por abrir o código.
 
-## License
+O código está sob a [licença MIT](./LICENSE). A licença cobre **apenas o código-fonte**. Os nomes T3 Code, T3 Connect e T3 Tools, além de logos, ícones e identidade visual, pertencem à T3 Tools, Inc. e não fazem parte deste projeto. Veja o [TRADEMARK.md](./TRADEMARK.md).
 
-The source code in this repository is licensed under the [MIT License](./LICENSE).
-
-## Trademarks and forks
-
-The MIT license applies **only to the source code**. It does not grant any rights to T3 Tools, Inc.'s trademarks, branding, or trade dress, including the **T3 Code** name, wordmark, logos, and application icons.
-
-If you fork, redistribute, or build on T3 Code's source code:
-
-- **Use your own branding.** Replace the T3 Code name, wordmark, logos, and application icons in any public fork, redistributed build, website, package, or app store listing.
-- **Be explicitly clear that your project is unofficial.** Do not use the T3 Code name, wordmark, logo, or branding in your own projects without making it unmistakably clear that your project is unofficial and not affiliated with or endorsed by T3 Tools, Inc.
-
-Using our name, wordmark, logo, or branding in a way that suggests official status or affiliation is trademark infringement and unlawful. **Any project indicating or implying that it is an official version of T3 Code when it is not will be pursued to the full extent of the law.**
-
-See [TRADEMARK.md](./TRADEMARK.md) for the full trademark and branding policy.
+<p align="center">
+  <img src="./.github/readme/renancode-logo.png" width="64" height="64" alt="Logo do RenanCode" />
+</p>

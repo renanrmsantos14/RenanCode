@@ -30,7 +30,6 @@ import {
   type ScopedThreadRef,
   ThreadId,
   SnapShotSource,
-  WorkModuleId,
 } from "@t3tools/contracts";
 import {
   parseScopedProjectKey,
@@ -105,8 +104,6 @@ import {
   toKindScopedComposerContextId,
 } from "@t3tools/shared/composerContextReferences";
 import { UnifiedSettings } from "@t3tools/contracts/settings";
-
-const isInteractionMode = Schema.is(ProviderInteractionMode);
 
 const isElementContextDetails = Schema.is(ElementContextDetails);
 import { ReviewCommentContextSchema, type ReviewCommentContext } from "./reviewCommentContext";
@@ -420,7 +417,6 @@ const PersistedDraftThreadState = Schema.Struct({
   worktreePath: Schema.NullOr(Schema.String),
   envMode: DraftThreadEnvModeSchema,
   startFromOrigin: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  workModuleId: Schema.optionalKey(Schema.String),
   workspaceExplicit: Schema.optionalKey(Schema.Boolean),
   checkoutPullRequest: Schema.optionalKey(
     Schema.Struct({ url: Schema.String, branch: Schema.String }),
@@ -525,7 +521,6 @@ export interface DraftSessionState {
   worktreePath: string | null;
   envMode: DraftThreadEnvMode;
   startFromOrigin: boolean;
-  workModuleId?: WorkModuleId;
   /** The user chose the workspace; without it a draft moving machine takes the new project's default. */
   workspaceExplicit?: true;
   /** Linked to the thread when the draft is sent on this branch. */
@@ -564,6 +559,24 @@ interface ProjectDraftSession extends DraftSessionState {
 
 export type ComposerThreadTarget = ScopedThreadRef | DraftId;
 
+/** A draft sent in automatic mode, between the send and the session starting. In memory only. */
+export interface PreparingDraft {
+  readonly stage: "machine" | "deciding" | "starting";
+  readonly prompt: string;
+  readonly target: "machine" | "cloud" | null;
+  readonly machineEnvironmentId: EnvironmentId | null;
+  readonly machineReason: string | null;
+  readonly cloudFailed?: boolean;
+}
+
+/** Where an automatically placed session started and why. In memory only. */
+export interface PlacementRecord {
+  readonly placement: "machine" | "cloud";
+  readonly environmentId: EnvironmentId;
+  readonly reason: string | null;
+  readonly cloudFailed: boolean;
+}
+
 interface ComposerDraftStoreState {
   draftsByThreadKey: Record<string, ComposerThreadDraftState>;
   draftThreadsByThreadKey: Record<string, DraftThreadState>;
@@ -574,6 +587,9 @@ interface ComposerDraftStoreState {
    * "Open draft" toast) after the draft is gone. In memory only, one small entry per sent draft.
    */
   promotedDraftRedirects: Record<string, ScopedThreadRef>;
+  /** Automatic sends still choosing or starting; "new thread" lookups never reuse these drafts. */
+  preparingDrafts: Record<string, PreparingDraft>;
+  placementRecordsByThreadKey: Record<string, PlacementRecord>;
   rewindingThreadKeys: ReadonlySet<string>;
   stickyModelSelectionByProvider: Partial<Record<ProviderInstanceId, ModelSelection>>;
   stickyOptionsByModelByProvider: Partial<
@@ -647,7 +663,6 @@ interface ComposerDraftStoreState {
       worktreeRepositories?: ReadonlyArray<string> | null;
     },
   ) => void;
-  setDraftWorkModule: (threadRef: ComposerThreadTarget, moduleId: WorkModuleId | null) => void;
   clearProjectDraftThreadId: (projectRef: ScopedProjectRef) => void;
   clearProjectDraftThreadById: (
     projectRef: ScopedProjectRef,
@@ -701,12 +716,12 @@ interface ComposerDraftStoreState {
   removeImage: (threadRef: ComposerThreadTarget, imageId: string) => void;
   /** Swaps an image's bytes in place, keeping its id so references and position hold. */
   replaceImageFile: (threadRef: ComposerThreadTarget, imageId: string, file: File) => boolean;
-  /** Returns the ids of files appended; a re-pick that replaces a marker is not listed. */
+  /** `addedIds` lists appended files; `committedIds` also lists re-picks that replaced a marker. */
   addFiles: (
     threadRef: ComposerThreadTarget,
     files: ComposerFileAttachment[],
     options?: { allowDuplicates?: boolean; appendReference?: boolean },
-  ) => string[];
+  ) => { addedIds: string[]; committedIds: string[] };
   removeFile: (threadRef: ComposerThreadTarget, fileId: string) => void;
   setFileUpload: (
     threadRef: ComposerThreadTarget,
@@ -990,8 +1005,8 @@ export function composerFileMatchesReattachMarker(
   );
 }
 
-function terminalContextDedupKey(context: TerminalContextDraft): string {
-  return `${context.terminalId}\u0000${context.lineStart}\u0000${context.lineEnd}`;
+export function terminalContextDedupKey(context: TerminalContextDraft): string {
+  return `${context.terminalId}\u0000${context.lineStart}\u0000${context.lineEnd}\u0000${normalizeTerminalContextText(context.text)}`;
 }
 
 function normalizeTerminalContextForThread(
@@ -1805,9 +1820,6 @@ function createDraftThreadState(
     envMode:
       options?.envMode ?? (nextWorktreePath ? "worktree" : (existingThread?.envMode ?? "local")),
     startFromOrigin: nextStartFromOrigin,
-    ...(existingThread?.workModuleId !== undefined && !projectChanged
-      ? { workModuleId: existingThread.workModuleId }
-      : {}),
     ...((options?.workspaceExplicit ?? existingThread?.workspaceExplicit)
       ? { workspaceExplicit: true as const }
       : {}),
@@ -1880,6 +1892,12 @@ function draftThreadsEqual(left: DraftThreadState | undefined, right: DraftThrea
     worktreeRepositoriesEqual(left.worktreeRepositories, right.worktreeRepositories) &&
     scopedThreadRefsEqual(left.promotedTo, right.promotedTo)
   );
+}
+
+function withoutKey<Value>(record: Record<string, Value>, key: string): Record<string, Value> {
+  if (!(key in record)) return record;
+  const { [key]: _removed, ...rest } = record;
+  return rest;
 }
 
 function removeDraftThreadReferences(
@@ -2031,9 +2049,11 @@ function normalizePersistedDraftThreads(
         runtimeMode: isRuntimeMode(candidateDraftThread.runtimeMode)
           ? candidateDraftThread.runtimeMode
           : DEFAULT_RUNTIME_MODE,
-        interactionMode: isInteractionMode(candidateDraftThread.interactionMode)
-          ? candidateDraftThread.interactionMode
-          : DEFAULT_INTERACTION_MODE,
+        interactionMode:
+          candidateDraftThread.interactionMode === "plan" ||
+          candidateDraftThread.interactionMode === "default"
+            ? candidateDraftThread.interactionMode
+            : DEFAULT_INTERACTION_MODE,
         branch: typeof branch === "string" ? branch : null,
         worktreePath: normalizedWorktreePath,
         envMode: normalizeDraftThreadEnvMode(candidateDraftThread.envMode, normalizedWorktreePath),
@@ -2050,10 +2070,6 @@ function normalizePersistedDraftThreads(
           : candidateDraftThread.loadBalancedEnvironmentId === null
             ? { loadBalancedEnvironmentId: null }
             : {}),
-        ...(typeof candidateDraftThread.workModuleId === "string" &&
-        candidateDraftThread.workModuleId.length > 0
-          ? { workModuleId: candidateDraftThread.workModuleId }
-          : {}),
         ...(checkoutPullRequest ? { checkoutPullRequest } : {}),
         ...(Array.isArray(candidateDraftThread.worktreeRepositories)
           ? {
@@ -2231,9 +2247,10 @@ function normalizePersistedDraftsByThreadId(
     const runtimeMode = isRuntimeMode(draftCandidate.runtimeMode)
       ? draftCandidate.runtimeMode
       : null;
-    const interactionMode = isInteractionMode(draftCandidate.interactionMode)
-      ? draftCandidate.interactionMode
-      : null;
+    const interactionMode =
+      draftCandidate.interactionMode === "plan" || draftCandidate.interactionMode === "default"
+        ? draftCandidate.interactionMode
+        : null;
     const contextIds = new Map<string, string>();
     for (const [kind, entries] of [
       ["image", attachments],
@@ -2842,9 +2859,6 @@ function toHydratedDraftThreadState(
             persistedDraftThread.loadBalancedEnvironmentId as EnvironmentId | null,
         }
       : {}),
-    ...(persistedDraftThread.workModuleId
-      ? { workModuleId: WorkModuleId.make(persistedDraftThread.workModuleId) }
-      : {}),
     ...(persistedDraftThread.checkoutPullRequest
       ? { checkoutPullRequest: persistedDraftThread.checkoutPullRequest }
       : {}),
@@ -2871,6 +2885,8 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
         logicalProjectDraftThreadKeyByLogicalProjectKey: {},
         backgroundSubmissionThreadKeys: {},
         promotedDraftRedirects: {},
+        preparingDrafts: {},
+        placementRecordsByThreadKey: {},
         rewindingThreadKeys: new Set<string>(),
         stickyModelSelectionByProvider: {},
         stickyOptionsByModelByProvider: {},
@@ -2887,7 +2903,11 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
             return null;
           }
           const draftThread = get().draftThreadsByThreadKey[draftId];
-          if (!draftThread || isDraftThreadPromoting(draftThread)) {
+          if (
+            !draftThread ||
+            isDraftThreadPromoting(draftThread) ||
+            get().preparingDrafts[draftId]
+          ) {
             return null;
           }
           return toProjectDraftSession(DraftId.make(draftId), draftThread);
@@ -2901,7 +2921,11 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
             state.logicalProjectDraftThreadKeyByLogicalProjectKey,
           )) {
             const draftThread = state.draftThreadsByThreadKey[draftId];
-            if (!draftThread || isDraftThreadPromoting(draftThread)) {
+            if (
+              !draftThread ||
+              isDraftThreadPromoting(draftThread) ||
+              state.preparingDrafts[draftId]
+            ) {
               continue;
             }
             if (
@@ -2912,7 +2936,7 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
             }
           }
           for (const [draftId, draftThread] of Object.entries(state.draftThreadsByThreadKey)) {
-            if (isDraftThreadPromoting(draftThread)) {
+            if (isDraftThreadPromoting(draftThread) || state.preparingDrafts[draftId]) {
               continue;
             }
             if (
@@ -3144,9 +3168,6 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
               envMode:
                 options.envMode ?? (nextWorktreePath ? "worktree" : (existing.envMode ?? "local")),
               startFromOrigin: nextStartFromOrigin,
-              ...(existing.workModuleId !== undefined && !projectChanged
-                ? { workModuleId: existing.workModuleId }
-                : {}),
               ...((options.workspaceExplicit ?? existing.workspaceExplicit)
                 ? { workspaceExplicit: true as const }
                 : {}),
@@ -3184,21 +3205,6 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
               draftThreadsByThreadKey: {
                 ...state.draftThreadsByThreadKey,
                 [threadKey]: nextDraftThread,
-              },
-            };
-          });
-        },
-        setDraftWorkModule: (threadRef, moduleId) => {
-          const threadKey = resolveComposerDraftKey(get(), threadRef) ?? "";
-          if (threadKey.length === 0) return;
-          set((state) => {
-            const existing = state.draftThreadsByThreadKey[threadKey];
-            if (existing === undefined) return state;
-            const { workModuleId: _previous, ...rest } = existing;
-            return {
-              draftThreadsByThreadKey: {
-                ...state.draftThreadsByThreadKey,
-                [threadKey]: moduleId === null ? rest : { ...rest, workModuleId: moduleId },
               },
             };
           });
@@ -3282,6 +3288,7 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
             }
             return {
               ...removeDraftThreadReferences(state, threadKey, existing.promotedTo),
+              preparingDrafts: withoutKey(state.preparingDrafts, threadKey),
               promotedDraftRedirects: {
                 ...state.promotedDraftRedirects,
                 [threadKey]: existing.promotedTo,
@@ -3628,7 +3635,8 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
           if (threadKey.length === 0) {
             return;
           }
-          const nextInteractionMode = isInteractionMode(interactionMode) ? interactionMode : null;
+          const nextInteractionMode =
+            interactionMode === "plan" || interactionMode === "default" ? interactionMode : null;
           set((state) => {
             const existing = state.draftsByThreadKey[threadKey];
             if (!existing && nextInteractionMode === null) {
@@ -3799,9 +3807,10 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
         addFiles: (threadRef, files, options) => {
           const threadKey = resolveComposerDraftKey(get(), threadRef) ?? "";
           if (threadKey.length === 0 || files.length === 0) {
-            return [];
+            return { addedIds: [], committedIds: [] };
           }
           let acceptedIds: string[] = [];
+          let committedIds: string[] = [];
           set((state) => {
             const existing = state.draftsByThreadKey[threadKey] ?? createEmptyThreadDraft();
             const knownIds = new Set(existing.files.map((file) => file.id));
@@ -3846,6 +3855,8 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
               return state;
             }
             acceptedIds = accepted.map((file) => file.id);
+            const committed = new Set([...accepted, ...replacements.values()]);
+            committedIds = files.filter((file) => committed.has(file)).map((file) => file.id);
             const retained = existing.files.map((file) => replacements.get(file.id) ?? file);
             const prompt =
               replacements.size === 0
@@ -3875,7 +3886,7 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
               },
             };
           });
-          return acceptedIds;
+          return { addedIds: acceptedIds, committedIds };
         },
         removeFile: (threadRef, fileId) => {
           const threadKey = resolveComposerDraftKey(get(), threadRef) ?? "";
@@ -4885,6 +4896,7 @@ export function restoreFailedDraftThread(
   draftThread: DraftThreadState,
   threadId: ThreadId,
 ): void {
+  preparingControls.delete(draftId);
   useComposerDraftStore.setState((state) => ({
     draftThreadsByThreadKey: {
       ...state.draftThreadsByThreadKey,
@@ -4894,6 +4906,73 @@ export function restoreFailedDraftThread(
         ...(threadId !== draftThread.threadId ? { createdAt: new Date().toISOString() } : {}),
         promotedTo: null,
       },
+    },
+    preparingDrafts: withoutKey(state.preparingDrafts, draftId),
+  }));
+}
+
+interface PreparingControl {
+  readonly cancel: AbortController;
+  readonly forceCloud: AbortController;
+}
+
+const preparingControls = new Map<DraftId, PreparingControl>();
+
+/** Marks the draft as preparing; the signals are the pipeline's cancel and "send to cloud" switches. */
+export function beginPreparingDraft(draftId: DraftId, initial: PreparingDraft) {
+  preparingControls.get(draftId)?.cancel.abort();
+  const control = { cancel: new AbortController(), forceCloud: new AbortController() };
+  preparingControls.set(draftId, control);
+  useComposerDraftStore.setState((state) => ({
+    preparingDrafts: { ...state.preparingDrafts, [draftId]: initial },
+  }));
+  return { signal: control.cancel.signal, forceCloudSignal: control.forceCloud.signal };
+}
+
+export function updatePreparingDraft(draftId: DraftId, patch: Partial<PreparingDraft>): void {
+  useComposerDraftStore.setState((state) => {
+    const current = state.preparingDrafts[draftId];
+    return current
+      ? { preparingDrafts: { ...state.preparingDrafts, [draftId]: { ...current, ...patch } } }
+      : state;
+  });
+}
+
+/** Drops the flag when the pipeline ends; the controls stay valid only while the flag is set. */
+export function clearPreparingDraft(draftId: DraftId): void {
+  preparingControls.delete(draftId);
+  useComposerDraftStore.setState((state) =>
+    state.preparingDrafts[draftId]
+      ? { preparingDrafts: withoutKey(state.preparingDrafts, draftId) }
+      : state,
+  );
+}
+
+function readCancellableControl(draftId: DraftId) {
+  const stage = useComposerDraftStore.getState().preparingDrafts[draftId]?.stage;
+  return stage === "machine" || stage === "deciding"
+    ? (preparingControls.get(draftId) ?? null)
+    : null;
+}
+
+/** Stops a send that has not started its session yet; the text never left the composer. */
+export function cancelPreparingDraft(draftId: DraftId): void {
+  const control = readCancellableControl(draftId);
+  if (!control) return;
+  control.cancel.abort();
+  clearPreparingDraft(draftId);
+}
+
+/** Skips the machine and placement choice and starts the session in the cloud. */
+export function forcePreparingDraftToCloud(draftId: DraftId): void {
+  readCancellableControl(draftId)?.forceCloud.abort();
+}
+
+export function recordPlacement(threadRef: ScopedThreadRef, record: PlacementRecord): void {
+  useComposerDraftStore.setState((state) => ({
+    placementRecordsByThreadKey: {
+      ...state.placementRecordsByThreadKey,
+      [scopedThreadKey(threadRef)]: record,
     },
   }));
 }

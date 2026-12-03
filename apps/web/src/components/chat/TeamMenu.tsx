@@ -26,7 +26,7 @@ export function TeamMenu(props: {
   const gt = useGT();
   const menuProps = useComposerMenuProps();
   const active = props.teamId === null ? undefined : props.teams[props.teamId];
-  const label = active === undefined ? gt("No team") : active.name;
+  const label = active === undefined ? gt`No team` : active.name;
 
   return (
     <Menu>
@@ -36,8 +36,8 @@ export function TeamMenu(props: {
             size="icon-sm"
             variant="ghost-muted"
             className="size-7"
-            aria-label={`${gt("Team")}: ${label}`}
-            title={`${gt("Team")}: ${label}`}
+            aria-label={`${gt`Team`}: ${label}`}
+            title={`${gt`Team`}: ${label}`}
           >
             <UsersIcon aria-hidden="true" className={active ? "text-foreground" : undefined} />
           </Button>
@@ -45,7 +45,7 @@ export function TeamMenu(props: {
       />
       <MenuPopup {...menuProps} side="top" align="end">
         <MenuGroup>
-          <MenuGroupLabel>{gt("Team")}</MenuGroupLabel>
+          <MenuGroupLabel>{gt`Team`}</MenuGroupLabel>
           <MenuRadioGroup
             value={active === undefined ? NO_TEAM : props.teamId}
             onValueChange={(value: string) =>
@@ -53,7 +53,7 @@ export function TeamMenu(props: {
             }
           >
             <MenuRadioItem value={NO_TEAM} disabled={props.disabled}>
-              {gt("No team")}
+              {gt`No team`}
             </MenuRadioItem>
             {Object.entries(props.teams).map(([id, team]) => (
               <MenuRadioItem key={id} value={id} disabled={props.disabled}>

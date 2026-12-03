@@ -253,6 +253,43 @@ it("leaves the composer draft alone while the question is answered in the side p
   useQuestionPlacementOverrides.setState({}, true);
 });
 
+it("answers the side-panel question with text sent from the composer", async () => {
+  using _timers = fakeTimers();
+  const environmentId = EnvironmentId.make("composer-answer-environment");
+  const probe = (questionPlacement: QuestionPlacement) => (
+    <PendingRequestsProbe
+      environmentId={environmentId}
+      projection={questionProjection(threadRef.threadId)}
+      questionPlacement={questionPlacement}
+    />
+  );
+  await using screen = await render(probe("composer"));
+  const answer = { text: "swap that emoji", images: [], files: [] };
+  expect(requests.onAnswerSidePanelQuestionFromComposer(answer)).toBe("no-question");
+
+  await screen.rerender(probe("side"));
+  let outcome = "";
+  await act(() => {
+    outcome = requests.onAnswerSidePanelQuestionFromComposer(answer);
+  });
+  expect(outcome).toBe("answered");
+  expect(requests).toMatchObject({
+    activePendingQuestionIndex: 1,
+    activePendingDraftAnswers: { "question-0": { customAnswer: "swap that emoji" } },
+  });
+
+  // A composer file leaves an inline link in the prompt, which must not become answer text.
+  await act(() => {
+    requests.onAnswerSidePanelQuestionFromComposer({
+      ...answer,
+      text: "keep this [nota.txt](t3-context://v1/file/file_1) ",
+    });
+  });
+  expect(requests.activePendingDraftAnswers["question-1"]).toMatchObject({
+    customAnswer: "keep this",
+  });
+});
+
 function QuestionPositionProbe(props: ProbeProps) {
   const state = useProbeRequests(props);
   return (
@@ -367,4 +404,32 @@ it("selecting an option waits for Enter or the composer submit before advancing"
   await screen.rerender(panel({ "question-0": { selectedOptionValues: ["Incremental"] } }));
   await userEvent.keyboard("{Enter}");
   expect(onAdvance).toHaveBeenCalledOnce();
+});
+
+it("answers the open question when a chosen mockup variant names one of its options", async () => {
+  using _timers = fakeTimers();
+  const environmentId = EnvironmentId.make("variant-choice-environment");
+  await using _screen = await render(
+    <PendingRequestsProbe
+      environmentId={environmentId}
+      projection={questionProjection(threadRef.threadId)}
+      questionPlacement="side"
+    />,
+  );
+
+  let answered = false;
+  await act(() => {
+    answered = requests.onChooseHtmlVariant(1, "Big bang");
+  });
+  expect(answered).toBe(false);
+  expect(requests.activePendingQuestionIndex).toBe(0);
+
+  await act(() => {
+    answered = requests.onChooseHtmlVariant(0, "Incremental");
+  });
+  expect(answered).toBe(true);
+  expect(requests).toMatchObject({
+    activePendingQuestionIndex: 1,
+    activePendingDraftAnswers: { "question-0": { selectedOptionValues: ["Incremental"] } },
+  });
 });

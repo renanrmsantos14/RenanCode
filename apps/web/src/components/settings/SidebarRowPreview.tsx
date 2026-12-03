@@ -129,7 +129,7 @@ export function SidebarRowPreview() {
     );
   }
   return (
-    <ul className="flex flex-col gap-1 p-2" aria-label={gt("Folder row preview")}>
+    <ul className="flex flex-col gap-1 p-2" aria-label={gt`Folder row preview`}>
       {PREVIEW_CASES.map((preview, index) => {
         const source = recent[index % recent.length]!;
         const thread = previewThread(source, index, preview);
@@ -181,7 +181,6 @@ export function SidebarRowPreview() {
                 onUnsettle={NOOP}
                 onUnsnooze={NOOP}
                 onSnooze={NOOP}
-                onPin={NOOP}
                 onUnpin={NOOP}
                 onAcknowledgeWoke={NOOP}
               />

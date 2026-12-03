@@ -23,6 +23,7 @@ import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/prefer
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ListChoiceRow as SettingsChoiceRow } from "../../components/ui/ListChoiceRow";
+import { ClaudeCloudSection, LoadBalancingSection } from "./LabsCloudSections";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { SettingsScreen } from "./components/SettingsScreen";
@@ -39,7 +40,7 @@ export function SettingsLabsRouteScreen() {
   const insets = useSafeAreaInsets();
 
   return (
-    <SettingsScreen title={gt("Labs")}>
+    <SettingsScreen title={gt`Labs`}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
@@ -48,23 +49,21 @@ export function SettingsLabsRouteScreen() {
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         <MachineBetaSection
-          title={gt("Linked environments")}
+          title={gt`Linked environments`}
           icon="link"
           capability="peerLinks"
           setting="linkedEnvironmentsEnabled"
-          description={gt(
-            "Let agents on a machine work on your other machines, and theirs on it. Turn it on for each machine. While off, nothing new starts over a link; running tasks finish.",
-          )}
+          description={gt`Let agents on a machine work on your other machines, and theirs on it. Turn it on for each machine. While off, nothing new starts over a link; running tasks finish.`}
         />
         <MachineBetaSection
-          title={gt("Fast worktree checkout")}
+          title={gt`Fast worktree checkout`}
           icon="bolt.circle"
           capability="fastWorktreeCheckout"
           setting="fastWorktreeCheckout"
-          description={gt(
-            "On a Mac, clone new worktrees from a checkout cached in the T3 home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
-          )}
+          description={gt`On a Mac, clone new worktrees from a checkout cached in the T3 home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.`}
         />
+        <ClaudeCloudSection />
+        <LoadBalancingSection />
         <AgentFeedbackSection />
       </ScrollView>
     </SettingsScreen>
@@ -136,40 +135,36 @@ export function AutoSettleSettingsRows(props: {
   return (
     <View className="gap-6">
       {!projectSelected ? (
-        <SettingsSection title={gt("Usage limits")}>
+        <SettingsSection title={gt`Usage limits`}>
           <SettingsSwitchRow
             icon="clock"
-            label={gt("Resume after usage limits")}
-            subtitle={gt(
-              "Automatically resume threads when their usage limits reset. You can cancel auto-resume in each thread.",
-            )}
+            label={gt`Resume after usage limits`}
+            subtitle={gt`Automatically resume threads when their usage limits reset. You can cancel auto-resume in each thread.`}
             value={uniformMobileSetting(displayTargets, "autoResumeLimitedThreads")}
             disabled={disabledFor("autoResumeLimitedThreads")}
             onValueChange={(value) => writeToAll({ autoResumeLimitedThreads: value })}
           />
           <SettingsSwitchRow
             icon="clock"
-            label={gt("Snooze until limits reset")}
-            subtitle={gt(
-              "Snooze threads until their usage limits reset. Enable auto-resume to continue the agent after the reset.",
-            )}
+            label={gt`Snooze until limits reset`}
+            subtitle={gt`Snooze threads until their usage limits reset. Enable auto-resume to continue the agent after the reset.`}
             value={uniformMobileSetting(displayTargets, "snoozeLimitedThreads")}
             disabled={disabledFor("snoozeLimitedThreads")}
             onValueChange={(value) => writeToAll({ snoozeLimitedThreads: value })}
           />
         </SettingsSection>
       ) : null}
-      <SettingsSection title={gt("Auto-settle")}>
+      <SettingsSection title={gt`Auto-settle`}>
         <SettingsSwitchRow
           icon="arrow.triangle.branch"
-          label={gt("Auto-settle merged threads")}
+          label={gt`Auto-settle merged threads`}
           value={referenceSettings.sidebarAutoSettleOnMerge}
           disabled={disabledFor("sidebarAutoSettleOnMerge")}
           onValueChange={(value) => writeToAll({ sidebarAutoSettleOnMerge: value })}
         />
         <SettingsSwitchRow
           icon="clock"
-          label={gt("Auto-settle inactive threads")}
+          label={gt`Auto-settle inactive threads`}
           value={afterDays !== null}
           disabled={disabledFor("sidebarAutoSettleAfterDays")}
           onValueChange={(value) =>
@@ -191,7 +186,7 @@ export function AutoSettleSettingsRows(props: {
         ) : null}
       </SettingsSection>
       {!props.pending && mismatches.length > 0 ? (
-        <SettingsSection title={gt("Across environments")}>
+        <SettingsSection title={gt`Across environments`}>
           <View className="gap-3 p-4">
             <Text className="text-base text-foreground">
               <T>Auto-settle defaults differ</T>
@@ -200,7 +195,7 @@ export function AutoSettleSettingsRows(props: {
               {mismatches.map((mismatch) => mismatch.label).join(", ")}
             </Text>
             <Button
-              label={gt("Apply auto-settle defaults")}
+              label={gt`Apply auto-settle defaults`}
               tone="secondary"
               disabled={disabledFor("sidebarAutoSettleOnMerge", "sidebarAutoSettleAfterDays")}
               onPress={() => writeToAll(autoSettlePatch)}
@@ -216,21 +211,50 @@ export function WorkingSectionSettings() {
   const gt = useGT();
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const preferences = useAtomValue(mobilePreferencesAtom);
-  const workingShelfEnabled =
-    AsyncResult.isSuccess(preferences) && preferences.value.workingShelfEnabled !== false;
+  const loaded = AsyncResult.isSuccess(preferences);
+  const workingShelfEnabled = loaded && preferences.value.workingShelfEnabled !== false;
+  const projectFoldersEnabled =
+    loaded && preferences.value.threadListProjectFoldersEnabled === true;
+  const simpleRows = loaded && preferences.value.threadListSimpleRows === true;
 
   return (
     <View className="gap-3">
-      <SettingsSection title={gt("Sidebar")}>
+      <SettingsSection title={gt`Sidebar`}>
+        <SettingsSwitchRow
+          icon="folder"
+          label={gt`Group by project`}
+          value={projectFoldersEnabled}
+          onValueChange={(value) => {
+            void savePreferences({ threadListProjectFoldersEnabled: value });
+          }}
+        />
+        <SettingsSwitchRow
+          icon="line.3.horizontal"
+          label={gt`Simple rows`}
+          value={simpleRows}
+          onValueChange={(value) => {
+            void savePreferences({ threadListSimpleRows: value });
+          }}
+        />
         <SettingsSwitchRow
           icon="bolt.circle"
-          label={gt("Working section")}
-          value={workingShelfEnabled}
+          label={gt`Working section`}
+          value={workingShelfEnabled && !projectFoldersEnabled}
+          disabled={projectFoldersEnabled}
           onValueChange={(value) => {
             void savePreferences({ workingShelfEnabled: value });
           }}
         />
       </SettingsSection>
+      <Text className="px-2 text-sm text-foreground-muted">
+        <T>
+          Group by project folds active threads into a folder per project. Pinned threads stay on
+          top, and Snoozed and Settled stay below the folders. Folders replace the Working section.
+        </T>
+      </Text>
+      <Text className="px-2 text-sm text-foreground-muted">
+        <T>Simple rows show only the title and the time or status, on one line.</T>
+      </Text>
       <Text className="px-2 text-sm text-foreground-muted">
         <T>
           Fold working and monitoring threads into a Working section. They return to the top of the
@@ -250,11 +274,11 @@ export function NewThreadSettingsSection() {
     AsyncResult.isSuccess(preferences) && preferences.value.useLastProjectForNewThreads !== false;
 
   return (
-    <SettingsSection title={gt("New threads")}>
+    <SettingsSection title={gt`New threads`}>
       <SettingsSwitchRow
         icon="square.and.pencil"
-        label={gt("Use last project")}
-        subtitle={gt("Start new threads in the last project you used on this device.")}
+        label={gt`Use last project`}
+        subtitle={gt`Start new threads in the last project you used on this device.`}
         value={useLastProject}
         onValueChange={(value) => {
           void savePreferences({ useLastProjectForNewThreads: value });
@@ -311,11 +335,11 @@ function AgentFeedbackSection() {
             key={environment.environmentId}
             title={
               supported.length === 1
-                ? gt("Beta: Agent feedback")
-                : gt("Beta: Agent feedback · {label}", { label: environment.label })
+                ? gt`Beta: Agent feedback`
+                : gt`Beta: Agent feedback · ${{ label: environment.label }}`
             }
             {...(managed
-              ? { footer: gt("Managed by {organization}.", { organization: policy?.organization }) }
+              ? { footer: gt`Managed by ${{ organization: policy?.organization }}.` }
               : {})}
           >
             {AGENT_FEEDBACK_CHOICES.map((choice, index) => (
@@ -377,7 +401,7 @@ function MachineBetaSection({
   if (supported.length === 0) return null;
   return (
     <View className="gap-3">
-      <SettingsSection title={gt("Beta: {feature}", { feature: title })}>
+      <SettingsSection title={gt`Beta: ${{ feature: title }}`}>
         {supported.map((environment) => {
           const policy = environment.serverConfig?.managedPolicy;
           const managed = isManagedSettingPath(policy, setting);
@@ -388,9 +412,7 @@ function MachineBetaSection({
               label={environment.label}
               {...(managed
                 ? {
-                    subtitle: gt("Managed by {organization}.", {
-                      organization: policy?.organization,
-                    }),
+                    subtitle: gt`Managed by ${{ organization: policy?.organization }}.`,
                   }
                 : {})}
               value={environment.serverConfig?.settings[setting] === true}

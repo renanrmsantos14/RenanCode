@@ -29,6 +29,7 @@ import {
   PeerLinkRemoveResult,
   PeerLinkRequestAnswerInput,
   PeerLinkRequestError,
+  ThreadHandoffError,
   PeerLinkSummary,
   PeerLinkThreadHistoryInput,
   PeerLinkThreadInput,
@@ -46,7 +47,15 @@ import * as Schema from "effect/Schema";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as RpcMiddleware from "effect/rpc/RpcMiddleware";
-import { IsoDateTime, NonNegativeInt, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import {
+  EnvironmentId,
+  IsoDateTime,
+  NonNegativeInt,
+  ProjectId,
+  ThreadId,
+  TrimmedNonEmptyString,
+  TurnItemId,
+} from "./baseSchemas.ts";
 import { SecretSourceCheckResult } from "./settingsSecretValue.ts";
 import { SecretReference } from "./secretReference.ts";
 import {
@@ -238,9 +247,9 @@ import {
   CacheKeepWarmStatus,
   EstimateInputCostInput,
   EstimateInputCostResult,
-  ThreadHandoffError,
-  ThreadHandoffInput,
-  ThreadHandoffResult,
+  ThreadSummaryHandoffError,
+  ThreadSummaryHandoffInput,
+  ThreadSummaryHandoffResult,
 } from "./promptCache.ts";
 import {
   ClaudeCloudPlacementInput,
@@ -314,6 +323,7 @@ import {
   OrchestrationV2GetThreadProjectionError,
   OrchestrationV2RpcSchemas,
   OrchestrationV2ThreadHistoryPage,
+  OrchestrationV2ThreadHandoff,
   OrchestrationV2ThreadLaunchError,
 } from "./orchestrationV2.ts";
 import {
@@ -356,6 +366,7 @@ import {
 import {
   DiscoveredLocalServerList,
   ConfiguredLocalServerUrls,
+  HtmlPreviewTheme,
   PreviewCloseInput,
   PreviewError,
   PreviewEvent,
@@ -486,38 +497,6 @@ import {
   ScheduledTaskMutationResult,
 } from "./scheduledTask.ts";
 import {
-  DesignAddFrameInput,
-  DesignCanvasSnapshot,
-  DesignError,
-  DesignFrameNode,
-  DesignListProjectSketchesInput,
-  DesignMoveNodesInput,
-  DesignProjectSketchesPage,
-  DesignReportLiveFrameInput,
-  DesignSetSelectionInput,
-  DesignPlaceSketchInput,
-  DesignCanvasNode,
-  DesignRemoveNodeInput,
-  DesignSetNodeZInput,
-  DesignSetFrameSnapshotInput,
-  DesignSetViewportInput,
-  DesignSubscribeCanvasInput,
-  DesignUpdateFrameInput,
-} from "./design.ts";
-import {
-  WorkModule,
-  WorkModuleDeleteInput,
-  WorkModuleDeleteResult,
-  WorkModuleError,
-  WorkModuleLinkThreadInput,
-  WorkModuleMoveInput,
-  WorkModuleSnapshot,
-  WorkModuleSubscribeInput,
-  WorkModuleThreadInput,
-  WorkModuleThreadLink,
-  WorkModuleUpsertInput,
-} from "./workModule.ts";
-import {
   ProjectChecklistDeleteInput,
   ProjectChecklistDeleteResult,
   ProjectChecklistError,
@@ -573,6 +552,7 @@ export const WS_METHODS = {
   threadsContinue: "threads.continue",
   claudeCloudStartSession: "claudeCloud.startSession",
   claudeCloudSuggestPlacement: "claudeCloud.suggestPlacement",
+  threadsMoveWorkspace: "threads.moveWorkspace",
 
   shellOpenInEditor: "shell.openInEditor",
 
@@ -680,6 +660,10 @@ export const WS_METHODS = {
   serverReclaimDatabaseSpace: "server.reclaimDatabaseSpace",
   peerLinksList: "peerLinks.list",
   peerLinksNames: "peerLinks.names",
+  threadHandoffOptions: "threadHandoff.options",
+  threadHandoffStart: "threadHandoff.start",
+  threadHandoffCancel: "threadHandoff.cancel",
+  threadHandoffAdopt: "threadHandoff.adopt",
   peerLinksLink: "peerLinks.link",
   peerLinksUnlink: "peerLinks.unlink",
   peerLinksAnswerRequest: "peerLinks.answerRequest",
@@ -745,26 +729,6 @@ export const WS_METHODS = {
   projectChecklistUpsert: "projectChecklist.upsert",
   projectChecklistMove: "projectChecklist.move",
   projectChecklistDelete: "projectChecklist.delete",
-
-  designSubscribeCanvas: "design.subscribeCanvas",
-  designMoveNodes: "design.moveNodes",
-  designSetViewport: "design.setViewport",
-  designRemoveNode: "design.removeNode",
-  designSetNodeZ: "design.setNodeZ",
-  designPlaceSketch: "design.placeSketch",
-  designAddFrame: "design.addFrame",
-  designUpdateFrame: "design.updateFrame",
-  designSetFrameSnapshot: "design.setFrameSnapshot",
-  designListProjectSketches: "design.listProjectSketches",
-  designReportLiveFrame: "design.reportLiveFrame",
-  designSetSelection: "design.setSelection",
-  workModulesSubscribe: "workModules.subscribe",
-  workModulesUpsert: "workModules.upsert",
-  workModulesMove: "workModules.move",
-  workModulesDelete: "workModules.delete",
-  workModulesLinkThread: "workModules.linkThread",
-  workModulesUnlinkThread: "workModules.unlinkThread",
-  workModulesConfirmSuggestion: "workModules.confirmSuggestion",
 
   cloudGetRelayClientStatus: "cloud.getRelayClientStatus",
   cloudInstallRelayClient: "cloud.installRelayClient",
@@ -842,6 +806,7 @@ export const WS_METHODS = {
   worktreeSetupCancel: "worktreeSetup.cancel",
   subscribeTerminalMetadata: "subscribeTerminalMetadata",
   subscribePreviewEvents: "subscribePreviewEvents",
+  subscribeHtmlPreviewTheme: "subscribeHtmlPreviewTheme",
   subscribeDiscoveredLocalServers: "subscribeDiscoveredLocalServers",
   subscribeDeviceState: "subscribeDeviceState",
   subscribeServerConfig: "subscribeServerConfig",
@@ -1077,6 +1042,55 @@ const WsServerGetDatabaseStorageRpc = Rpc.make(WS_METHODS.serverGetDatabaseStora
   success: Schema.NullOr(DatabaseStorageStatus),
   stream: true,
   error: EnvironmentAuthorizationError,
+});
+
+const ThreadHandoffProjectChoice = Schema.Struct({
+  id: Project.fields.id,
+  title: Project.fields.title,
+  workspaceRoot: Project.fields.workspaceRoot,
+});
+export type ThreadHandoffProjectChoice = typeof ThreadHandoffProjectChoice.Type;
+
+const ThreadHandoffOption = Schema.Struct({
+  environmentId: EnvironmentId,
+  label: Schema.String,
+  projectId: Schema.NullOr(ProjectId),
+  reason: Schema.NullOr(Schema.String),
+  projectSelectionRequired: Schema.optionalKey(Schema.Boolean),
+  projectChoices: Schema.optionalKey(Schema.Array(ThreadHandoffProjectChoice)),
+});
+export type ThreadHandoffOption = typeof ThreadHandoffOption.Type;
+
+const WsThreadHandoffOptionsRpc = Rpc.make(WS_METHODS.threadHandoffOptions, {
+  payload: Schema.Struct({ threadId: ThreadId }),
+  success: Schema.Struct({ options: Schema.Array(ThreadHandoffOption) }),
+  error: Schema.Union([ThreadHandoffError, EnvironmentAuthorizationError]),
+});
+
+const WsThreadHandoffStartRpc = Rpc.make(WS_METHODS.threadHandoffStart, {
+  payload: Schema.Struct({
+    threadId: ThreadId,
+    environmentId: EnvironmentId,
+    projectId: Schema.optional(ProjectId),
+    /** The agent's request this accepts, when the move answers one. */
+    turnItemId: Schema.optional(TurnItemId),
+  }),
+  success: OrchestrationV2ThreadHandoff,
+  error: Schema.Union([ThreadHandoffError, EnvironmentAuthorizationError]),
+});
+
+const WsThreadHandoffCancelRpc = Rpc.make(WS_METHODS.threadHandoffCancel, {
+  /** With `turnItemId` it declines that request; without, it cancels a move waiting on its turn. */
+  payload: Schema.Struct({ threadId: ThreadId, turnItemId: Schema.optional(TurnItemId) }),
+  success: Schema.Struct({}),
+  error: Schema.Union([ThreadHandoffError, EnvironmentAuthorizationError]),
+});
+
+/** Makes a thread that was moved here over a limited link an ordinary thread of this environment. */
+const WsThreadHandoffAdoptRpc = Rpc.make(WS_METHODS.threadHandoffAdopt, {
+  payload: Schema.Struct({ threadId: ThreadId }),
+  success: Schema.Struct({}),
+  error: Schema.Union([ThreadHandoffError, EnvironmentAuthorizationError]),
 });
 
 const WsServerReclaimDatabaseSpaceRpc = Rpc.make(WS_METHODS.serverReclaimDatabaseSpace, {
@@ -1822,9 +1836,9 @@ const WsThreadsCacheKeepWarmRpc = Rpc.make(WS_METHODS.threadsCacheKeepWarm, {
 });
 
 const WsThreadsHandoffRpc = Rpc.make(WS_METHODS.threadsHandoff, {
-  payload: ThreadHandoffInput,
-  success: ThreadHandoffResult,
-  error: Schema.Union([ThreadHandoffError, EnvironmentAuthorizationError]),
+  payload: ThreadSummaryHandoffInput,
+  success: ThreadSummaryHandoffResult,
+  error: Schema.Union([ThreadSummaryHandoffError, EnvironmentAuthorizationError]),
 });
 
 const WsThreadsContinueRpc = Rpc.make(WS_METHODS.threadsContinue, {
@@ -1849,6 +1863,23 @@ const WsServerEstimateInputCostRpc = Rpc.make(WS_METHODS.serverEstimateInputCost
   payload: EstimateInputCostInput,
   success: EstimateInputCostResult,
   error: EnvironmentAuthorizationError,
+});
+
+export const ThreadWorkspaceDestination = Schema.Union([
+  Schema.Struct({ type: Schema.Literal("project"), projectId: ProjectId }),
+  Schema.Struct({ type: Schema.Literal("scratch") }),
+  Schema.Struct({ type: Schema.Literal("directory"), path: TrimmedNonEmptyString }),
+  Schema.Struct({ type: Schema.Literal("project-directory"), path: TrimmedNonEmptyString }),
+]);
+export type ThreadWorkspaceDestination = typeof ThreadWorkspaceDestination.Type;
+
+const WsThreadsMoveWorkspaceRpc = Rpc.make(WS_METHODS.threadsMoveWorkspace, {
+  payload: Schema.Struct({
+    threadId: ThreadId,
+    target: ThreadWorkspaceDestination,
+  }),
+  success: Schema.Struct({ projectId: ProjectId, cwd: TrimmedNonEmptyString }),
+  error: Schema.Union([OrchestrationDispatchCommandError, EnvironmentAuthorizationError]),
 });
 
 const WsShellOpenInEditorRpc = Rpc.make(WS_METHODS.shellOpenInEditor, {
@@ -2205,6 +2236,13 @@ const WsSubscribePreviewEventsRpc = Rpc.make(WS_METHODS.subscribePreviewEvents, 
   stream: true,
 });
 
+const WsSubscribeHtmlPreviewThemeRpc = Rpc.make(WS_METHODS.subscribeHtmlPreviewTheme, {
+  payload: Schema.Struct({ threadId: ThreadId, theme: HtmlPreviewTheme }),
+  success: Schema.Literal(true),
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
 const WsPreviewStopLocalServerRpc = Rpc.make(WS_METHODS.previewStopLocalServer, {
   payload: PreviewStopLocalServerInput,
   error: Schema.Union([PreviewStopLocalServerError, EnvironmentAuthorizationError]),
@@ -2469,6 +2507,8 @@ const WsSubscribeTerminalMetadataRpc = Rpc.make(WS_METHODS.subscribeTerminalMeta
 
 export const WsSubscribeServerConfigRpc = Rpc.make(WS_METHODS.subscribeServerConfig, {
   payload: Schema.Struct({
+    /** Skip keybinding rules and updates for clients without a keybinding UI. */
+    omitKeybindings: Schema.optional(Schema.Boolean),
     /** Opt-in protects older clients that reject unknown theme event types. */
     environmentThemes: Schema.optional(Schema.Boolean),
     usageLimitSources: Schema.optional(Schema.Boolean),
@@ -2632,76 +2672,6 @@ const WsScheduledTasksGetWebhookDeliveryRpc = Rpc.make(
   },
 );
 
-const WorkModuleRpcError = Schema.Union([WorkModuleError, EnvironmentAuthorizationError]);
-
-const DesignRpcError = Schema.Union([DesignError, EnvironmentAuthorizationError]);
-
-const WsDesignSubscribeCanvasRpc = Rpc.make(WS_METHODS.designSubscribeCanvas, {
-  payload: DesignSubscribeCanvasInput,
-  success: DesignCanvasSnapshot,
-  error: DesignRpcError,
-  stream: true,
-});
-
-const WsDesignMoveNodesRpc = Rpc.make(WS_METHODS.designMoveNodes, {
-  payload: DesignMoveNodesInput,
-  error: DesignRpcError,
-});
-
-const WsDesignSetViewportRpc = Rpc.make(WS_METHODS.designSetViewport, {
-  payload: DesignSetViewportInput,
-  error: DesignRpcError,
-});
-
-const WsDesignRemoveNodeRpc = Rpc.make(WS_METHODS.designRemoveNode, {
-  payload: DesignRemoveNodeInput,
-  error: DesignRpcError,
-});
-
-const WsDesignSetNodeZRpc = Rpc.make(WS_METHODS.designSetNodeZ, {
-  payload: DesignSetNodeZInput,
-  error: DesignRpcError,
-});
-
-const WsDesignPlaceSketchRpc = Rpc.make(WS_METHODS.designPlaceSketch, {
-  payload: DesignPlaceSketchInput,
-  success: DesignCanvasNode,
-  error: DesignRpcError,
-});
-
-const WsDesignAddFrameRpc = Rpc.make(WS_METHODS.designAddFrame, {
-  payload: DesignAddFrameInput,
-  // null: an automatic Frame was already made for this thread.
-  success: Schema.NullOr(DesignFrameNode),
-  error: DesignRpcError,
-});
-
-const WsDesignUpdateFrameRpc = Rpc.make(WS_METHODS.designUpdateFrame, {
-  payload: DesignUpdateFrameInput,
-  error: DesignRpcError,
-});
-
-const WsDesignSetFrameSnapshotRpc = Rpc.make(WS_METHODS.designSetFrameSnapshot, {
-  payload: DesignSetFrameSnapshotInput,
-  error: DesignRpcError,
-});
-
-const WsDesignListProjectSketchesRpc = Rpc.make(WS_METHODS.designListProjectSketches, {
-  payload: DesignListProjectSketchesInput,
-  success: DesignProjectSketchesPage,
-  error: DesignRpcError,
-});
-
-const WsDesignReportLiveFrameRpc = Rpc.make(WS_METHODS.designReportLiveFrame, {
-  payload: DesignReportLiveFrameInput,
-  error: DesignRpcError,
-});
-
-const WsDesignSetSelectionRpc = Rpc.make(WS_METHODS.designSetSelection, {
-  payload: DesignSetSelectionInput,
-  error: DesignRpcError,
-});
-
 const ProjectChecklistRpcError = Schema.Union([
   ProjectChecklistError,
   EnvironmentAuthorizationError,
@@ -2730,48 +2700,6 @@ const WsProjectChecklistDeleteRpc = Rpc.make(WS_METHODS.projectChecklistDelete, 
   payload: ProjectChecklistDeleteInput,
   success: ProjectChecklistDeleteResult,
   error: ProjectChecklistRpcError,
-});
-
-const WsWorkModulesSubscribeRpc = Rpc.make(WS_METHODS.workModulesSubscribe, {
-  payload: WorkModuleSubscribeInput,
-  success: WorkModuleSnapshot,
-  error: WorkModuleRpcError,
-  stream: true,
-});
-
-const WsWorkModulesUpsertRpc = Rpc.make(WS_METHODS.workModulesUpsert, {
-  payload: WorkModuleUpsertInput,
-  success: WorkModule,
-  error: WorkModuleRpcError,
-});
-
-const WsWorkModulesMoveRpc = Rpc.make(WS_METHODS.workModulesMove, {
-  payload: WorkModuleMoveInput,
-  success: WorkModule,
-  error: WorkModuleRpcError,
-});
-
-const WsWorkModulesDeleteRpc = Rpc.make(WS_METHODS.workModulesDelete, {
-  payload: WorkModuleDeleteInput,
-  success: WorkModuleDeleteResult,
-  error: WorkModuleRpcError,
-});
-
-const WsWorkModulesLinkThreadRpc = Rpc.make(WS_METHODS.workModulesLinkThread, {
-  payload: WorkModuleLinkThreadInput,
-  success: WorkModuleThreadLink,
-  error: WorkModuleRpcError,
-});
-
-const WsWorkModulesUnlinkThreadRpc = Rpc.make(WS_METHODS.workModulesUnlinkThread, {
-  payload: WorkModuleThreadInput,
-  error: WorkModuleRpcError,
-});
-
-const WsWorkModulesConfirmSuggestionRpc = Rpc.make(WS_METHODS.workModulesConfirmSuggestion, {
-  payload: WorkModuleThreadInput,
-  success: WorkModuleThreadLink,
-  error: WorkModuleRpcError,
 });
 
 const WsSubscribeAuthAccessRpc = Rpc.make(WS_METHODS.subscribeAuthAccess, {
@@ -2843,6 +2771,10 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerUpdateSettingsRpc,
   WsPeerLinksListRpc,
   WsPeerLinksNamesRpc,
+  WsThreadHandoffOptionsRpc,
+  WsThreadHandoffStartRpc,
+  WsThreadHandoffCancelRpc,
+  WsThreadHandoffAdoptRpc,
   WsPeerLinksLinkRpc,
   WsPeerLinksUnlinkRpc,
   WsPeerLinksAnswerRequestRpc,
@@ -2901,25 +2833,6 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectChecklistUpsertRpc,
   WsProjectChecklistMoveRpc,
   WsProjectChecklistDeleteRpc,
-  WsDesignSubscribeCanvasRpc,
-  WsDesignMoveNodesRpc,
-  WsDesignSetViewportRpc,
-  WsDesignRemoveNodeRpc,
-  WsDesignSetNodeZRpc,
-  WsDesignPlaceSketchRpc,
-  WsDesignAddFrameRpc,
-  WsDesignUpdateFrameRpc,
-  WsDesignSetFrameSnapshotRpc,
-  WsDesignListProjectSketchesRpc,
-  WsDesignReportLiveFrameRpc,
-  WsDesignSetSelectionRpc,
-  WsWorkModulesSubscribeRpc,
-  WsWorkModulesUpsertRpc,
-  WsWorkModulesMoveRpc,
-  WsWorkModulesDeleteRpc,
-  WsWorkModulesLinkThreadRpc,
-  WsWorkModulesUnlinkThreadRpc,
-  WsWorkModulesConfirmSuggestionRpc,
   WsServerReportClientActivityRpc,
   WsCloudGetRelayClientStatusRpc,
   WsCloudInstallRelayClientRpc,
@@ -2985,6 +2898,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsClaudeCloudStartSessionRpc,
   WsClaudeCloudSuggestPlacementRpc,
   WsServerEstimateInputCostRpc,
+  WsThreadsMoveWorkspaceRpc,
   WsProjectsWriteFileRpc,
   WsProjectsMutateRpc,
   WsShellOpenInEditorRpc,
@@ -3046,6 +2960,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsPreviewReportProfilesRpc,
   WsPreviewReportStatusRpc,
   WsSubscribePreviewEventsRpc,
+  WsSubscribeHtmlPreviewThemeRpc,
   WsPreviewStopLocalServerRpc,
   WsSubscribeDiscoveredLocalServersRpc,
   WsDeviceConfigureRpc,

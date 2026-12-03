@@ -43,7 +43,12 @@ const resources = vi.hoisted(() => ({
       ) => Atom.Atom<AsyncResult.AsyncResult<ProjectReadFileResult, never>>
     >(),
   pickedEnvironmentId: null as EnvironmentId | null,
-  refreshSelection: vi.fn<(ids: readonly EnvironmentId[]) => Promise<EnvironmentId | null>>(),
+  refreshSelection:
+    vi.fn<
+      (
+        ids: readonly EnvironmentId[],
+      ) => Promise<{ environmentId: EnvironmentId; eligibleCount: number } | "overloaded" | null>
+    >(),
 }));
 vi.mock("../../hooks/useLoadBalancedEnvironment", () => ({
   useLoadBalancedEnvironment: () => ({
@@ -223,13 +228,17 @@ function setup() {
     projectGroupingSettings: DEFAULT_UNIFIED_SETTINGS,
     sendInFlightRef: { current: false },
   };
-  resources.refreshSelection.mockImplementation(async (ids) => (ids.includes(b) ? b : null));
+  resources.refreshSelection.mockImplementation(async (ids) =>
+    ids.includes(b) ? { environmentId: b, eligibleCount: ids.length } : null,
+  );
   return { a, b, draftId, input, store };
 }
 
 interface HarnessProps {
   input: Parameters<typeof useDraftEnvironmentRouting>[0];
   onPrepared?: (ready: boolean | null) => void;
+  keepWhenOverloaded?: boolean;
+  onRefreshed?: (result: unknown) => void;
 }
 
 function Harness(props: HarnessProps) {
@@ -240,7 +249,7 @@ function Harness(props: HarnessProps) {
   );
 }
 
-function RoutingProbe({ input, onPrepared }: HarnessProps) {
+function RoutingProbe({ input, onPrepared, keepWhenOverloaded, onRefreshed }: HarnessProps) {
   const routing = useDraftEnvironmentRouting(input);
   const draft = useComposerDraftStore((state) => state.getDraftSession(input.draftId!));
   const selections = useAtomValue(
@@ -266,8 +275,11 @@ function RoutingProbe({ input, onPrepared }: HarnessProps) {
       <button
         disabled={routing.isEnvironmentChanging}
         onClick={async () => {
-          const ready = await routing.refreshBeforeSend();
-          onPrepared?.(ready);
+          const ready = await routing.refreshBeforeSend(
+            keepWhenOverloaded ? { keepWhenOverloaded } : undefined,
+          );
+          onRefreshed?.(ready);
+          onPrepared?.(ready === null ? null : ready !== false);
         }}
       >
         Send
@@ -348,12 +360,52 @@ it("does not reuse a stored choice when refreshed resources have no winner", asy
   await vi.waitFor(() => expect(onPrepared).toHaveBeenCalledWith(false));
 });
 
+it.each([true, false])(
+  "keeps the draft's machine when every machine is overloaded only for cloud routing (%s)",
+  async (keepWhenOverloaded) => {
+    const { a, input } = setup();
+    resources.refreshSelection.mockResolvedValue("overloaded");
+    const onRefreshed = vi.fn();
+    await using screen = await render(
+      <Harness input={input} keepWhenOverloaded={keepWhenOverloaded} onRefreshed={onRefreshed} />,
+    );
+    await screen.getByRole("button", { name: "Send" }).click();
+    await vi.waitFor(() =>
+      expect(onRefreshed).toHaveBeenCalledWith(
+        keepWhenOverloaded
+          ? { environmentId: a, reason: null, everyMachineOverloaded: true }
+          : false,
+      ),
+    );
+  },
+);
+
+it("reports every machine overloaded for cloud routing before any machine was picked", async () => {
+  const { a, draftId, input, store } = setup();
+  store.setDraftThreadContext(draftId, { loadBalancedEnvironmentId: null });
+  resources.refreshSelection.mockResolvedValue("overloaded");
+  const onRefreshed = vi.fn();
+  await using screen = await render(
+    <Harness input={input} keepWhenOverloaded onRefreshed={onRefreshed} />,
+  );
+  await screen.getByRole("button", { name: "Send" }).click();
+  await vi.waitFor(() =>
+    expect(onRefreshed).toHaveBeenCalledWith({
+      environmentId: a,
+      reason: null,
+      everyMachineOverloaded: true,
+    }),
+  );
+});
+
 it("abandons a refresh when the draft changes while resources are in flight", async () => {
   const { a, b, draftId, input, store } = setup();
-  let resolve!: (environmentId: EnvironmentId) => void;
+  let resolveChoice!: (choice: { environmentId: EnvironmentId; eligibleCount: number }) => void;
+  const resolve = (environmentId: EnvironmentId) =>
+    resolveChoice({ environmentId, eligibleCount: 2 });
   resources.refreshSelection.mockReturnValue(
-    new Promise<EnvironmentId>((done) => {
-      resolve = done;
+    new Promise((done) => {
+      resolveChoice = done;
     }),
   );
   await using screen = await render(<Harness input={input} />);
@@ -477,7 +529,7 @@ it.each([
       environmentSelection: "auto",
       loadBalancedEnvironmentId: a,
     });
-    resources.refreshSelection.mockResolvedValue(a);
+    resources.refreshSelection.mockResolvedValue({ environmentId: a, eligibleCount: 1 });
     resources.refsEnvironment = a;
     resources.refs = [{ name: "main", current: true, isDefault: true, worktreePath: null }];
     const gate = Promise.withResolvers<void>();

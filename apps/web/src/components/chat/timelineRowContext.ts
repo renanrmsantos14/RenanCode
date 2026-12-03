@@ -22,10 +22,14 @@ import {
 import type { AsyncResult, Atom } from "effect/reactivity";
 import type { CommandOutputView } from "@t3tools/client-runtime/state/command-output";
 import type { WorkflowOpening } from "@t3tools/client-runtime/state/subagentRuntime";
-import { useEffect, useRef, createContext, type MouseEvent, type ReactNode } from "react";
+import { createContext, type MouseEvent, type ReactNode } from "react";
 import { type LegendListRef } from "@legendapp/list/react";
 import type { CodexArtifactTemplate } from "@t3tools/shared/codexArtifactTemplates";
-import type { HtmlRenderReference, HtmlVariantReference } from "@t3tools/shared/htmlRender";
+import type {
+  HtmlRenderReference,
+  HtmlVariantChoice,
+  HtmlVariantReference,
+} from "@t3tools/shared/htmlRender";
 import type { PendingApproval } from "../../session-logic";
 import { type ChatFileAttachment } from "../../types";
 import { type ExpandedImageItem, ExpandedImagePreview } from "./ExpandedImagePreview";
@@ -82,7 +86,7 @@ export interface TimelineRowSharedState {
    * loads it through its own route.
    */
   renderHtmlRender: ((row: Extract<TimelineRow, { kind: "html-render" }>) => ReactNode) | undefined;
-  onFollowHtmlVariant: ((text: string) => boolean) | undefined;
+  onFollowHtmlVariant: ((choice: HtmlVariantChoice) => boolean) | undefined;
   /** Opens a published HTML visual full screen beside the chat; unset, it opens in a dialog. */
   onOpenHtmlRender: ((htmlRender: HtmlRenderReference) => void) | undefined;
   /** Opens the live mockup viewer on one option of an html_variants block; unset, a cell opens full screen on its own. */
@@ -96,10 +100,6 @@ export interface TimelineRowSharedState {
         index: number,
         minHeight: number,
       ) => ReactNode)
-    | undefined;
-  /** Draws the cards for saved sketches; unset, the row loads them from the environment. */
-  renderDesignSketches:
-    | ((row: Extract<TimelineRow, { kind: "design-sketches" }>) => ReactNode)
     | undefined;
   /** Unset, expanded rows read detail and command output from the environment. */
   turnItemSource: TurnItemSource | undefined;
@@ -120,8 +120,7 @@ export interface TimelineRowSharedState {
   onFileDownload: (attachment: ChatFileAttachment) => void;
   openPullRequest: (event: MouseEvent<HTMLElement>, url: string) => void;
   onToggleWorkGroup: (groupId: string, anchorKey: string) => void;
-  onToggleWorkEntry: (anchorKey: string, collapsed: boolean, entryId?: string) => void;
-  onWorkEntryContentReady?: (anchorKey: string, entryId: string) => void;
+  onToggleWorkEntry: (anchorKey: string) => void;
   onCancelWorktreeSetup: (() => void) | null;
   retryableWorkspacePreparationRunIds: ReadonlySet<RunId>;
   onRetryWorkspacePreparation: ((runId: RunId) => void) | null;
@@ -162,8 +161,7 @@ export interface WorkGroupViewedImage {
 export const WorkGroupViewCtx = createContext<{
   state: WorkGroupViewState;
   viewedImages: ReadonlyArray<WorkGroupViewedImage>;
-  onToggleEntry: (collapsed: boolean, entryId: string) => void;
-  onContentReady?: ((entryId: string) => void) | undefined;
+  onToggleEntry: () => void;
 } | null>(null);
 
 export type TimelineWorkEntry = Extract<
@@ -172,14 +170,3 @@ export type TimelineWorkEntry = Extract<
 >["groupedEntries"][number];
 
 export type TimelineRow = MessagesTimelineRow;
-
-export function useInitialOutputReady(pending: boolean, onReady: (() => void) | undefined) {
-  const notified = useRef(false);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reveals a disclosure after its first async output commits
-  useEffect(() => {
-    if (!pending && !notified.current) {
-      notified.current = true;
-      onReady?.();
-    }
-  }, [pending, onReady]);
-}

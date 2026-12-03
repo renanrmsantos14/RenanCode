@@ -8,10 +8,10 @@ import {
   DesktopPreviewFindInPageInputSchema,
   DesktopPreviewNavigateInputSchema,
   DesktopPreviewRecordingArtifactSchema,
+  DesktopPreviewReadArtifactInputSchema,
   DesktopPreviewRecordingSaveInputSchema,
   DesktopPreviewRegisterWebviewInputSchema,
   DesktopPreviewScreenshotArtifactSchema,
-  DesktopPreviewSnapshotSchema,
   DesktopPreviewSetAudioMutedInputSchema,
   DesktopPreviewSetShownInputSchema,
   DesktopPreviewSetCaptureDrawnInputSchema,
@@ -516,18 +516,6 @@ export const captureScreenshot = DesktopIpc.makeIpcMethod({
   }),
 });
 
-const captureSnapshot = DesktopIpc.makeIpcMethod({
-  channel: IpcChannels.PREVIEW_CAPTURE_SNAPSHOT_CHANNEL,
-  payload: DesktopPreviewTabInputSchema,
-  result: Schema.Union([DesktopPreviewSnapshotSchema, PreviewCaptureFailure]),
-  handler: Effect.fn("desktop.ipc.preview.captureSnapshot")(function* ({ tabId }) {
-    const manager = yield* PreviewManager.PreviewManager;
-    return yield* manager
-      .captureSnapshot(tabId)
-      .pipe(Effect.catch((error) => Effect.succeed(normalizeCaptureFailure(error, "screenshot"))));
-  }),
-});
-
 const revealArtifact = DesktopIpc.makeIpcMethod({
   channel: IpcChannels.PREVIEW_REVEAL_ARTIFACT_CHANNEL,
   payload: DesktopPreviewArtifactInputSchema,
@@ -545,6 +533,16 @@ const copyArtifactToClipboard = DesktopIpc.makeIpcMethod({
   handler: Effect.fn("desktop.ipc.preview.copyArtifactToClipboard")(function* ({ path }) {
     const manager = yield* PreviewManager.PreviewManager;
     yield* manager.copyArtifactToClipboard(path);
+  }),
+});
+
+const readArtifact = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.PREVIEW_READ_ARTIFACT_CHANNEL,
+  payload: DesktopPreviewReadArtifactInputSchema,
+  result: Schema.Uint8Array,
+  handler: Effect.fn("desktop.ipc.preview.readArtifact")(function* ({ artifactId, maxBytes }) {
+    const manager = yield* PreviewManager.PreviewManager;
+    return yield* manager.readArtifact(artifactId, maxBytes);
   }),
 });
 
@@ -594,9 +592,9 @@ export const methods = [
   pickElement,
   cancelPickElement,
   captureScreenshot,
-  captureSnapshot,
   revealArtifact,
   copyArtifactToClipboard,
+  readArtifact,
   openPictureInPicture,
   closePictureInPicture,
   startRecording,

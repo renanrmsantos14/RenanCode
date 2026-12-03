@@ -686,28 +686,10 @@ export const layerExecutor: Layer.Layer<
                   }),
               ),
             );
-          case "work-modules.cleanup":
-            return resourceCleanup.cleanupWorkModuleLinks(effect.threadId).pipe(
-              Effect.mapError(
-                (cause) =>
-                  new OrchestrationEffectExecutionError({
-                    effectId: effect.id,
-                    effectType: effect.request.type,
-                    cause,
-                  }),
-              ),
-            );
+          // Legacy effects from the removed Design and Work modules: complete them without doing anything.
           case "design.cleanup":
-            return resourceCleanup.cleanupDesign(effect.threadId).pipe(
-              Effect.mapError(
-                (cause) =>
-                  new OrchestrationEffectExecutionError({
-                    effectId: effect.id,
-                    effectType: effect.request.type,
-                    cause,
-                  }),
-              ),
-            );
+          case "work-modules.cleanup":
+            return Effect.void;
           // Archive and delete queue this one per-thread teardown, so it also releases the
           // thread's device claims; the devices stay booted for other threads.
           case "terminal.cleanup":

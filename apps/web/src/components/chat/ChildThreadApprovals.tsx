@@ -30,7 +30,7 @@ function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
   const { approval } = entry;
   return (
     <section
-      aria-label={gt("Approval from {title}", { title: entry.title })}
+      aria-label={gt`Approval from ${{ title: entry.title }}`}
       className="rounded-lg border border-border bg-background p-3 text-xs"
     >
       <p className="mb-2 font-medium">
@@ -77,12 +77,12 @@ function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
               result,
               appAtomRegistry.get(environmentThreadDetails.pendingRequestsAtom(entry.thread)),
               requestId,
-              gt("Try again."),
+              gt`Try again.`,
             );
             if (description !== null) {
               toastManager.add({
                 type: "error",
-                title: gt("Failed to submit approval decision."),
+                title: gt`Failed to submit approval decision.`,
                 description,
               });
             }

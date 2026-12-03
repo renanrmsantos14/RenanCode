@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
-import type { OrchestrationProjectShell } from "@t3tools/contracts";
+import { CALM_HOST_PRESSURE, type OrchestrationProjectShell } from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
 
 import {
   branchNeedsPush,
@@ -13,7 +14,10 @@ import {
   cloudToolItemSequence,
   isMirroredCloudSession,
   localOnlyReason,
+  placeTask,
+  placementPushRequired,
   projectForRepository,
+  remoteBaseBranchName,
   shouldStreamCloudSession,
   type CloudSession,
 } from "./ClaudeCloudSessions.ts";
@@ -84,6 +88,35 @@ describe("Claude cloud session mirroring", () => {
     expect(localOnlyReason({ ...status, refName: null })).not.toBeNull();
     expect(localOnlyReason({ ...status, isDefaultRef: true })).toBeNull();
     expect(localOnlyReason({ ...status, isDefaultRef: true, aheadCount: 1 })).not.toBeNull();
+  });
+
+  it("ignores a dirty or unpublished project root when the new worktree starts from GitHub", () => {
+    const root = {
+      refName: "wip/local",
+      isDefaultRef: false,
+      hasWorkingTreeChanges: true,
+      hasUpstream: false,
+      aheadCount: 0,
+    };
+    expect(localOnlyReason(root, "main", "main")).toBeNull();
+    expect(placementPushRequired(root, "main")).toBe(false);
+    expect(localOnlyReason({ ...root, refName: null }, "main", "origin/main")).toBeNull();
+    const defaultAhead = { ...root, refName: "main", isDefaultRef: true, aheadCount: 3 };
+    expect(localOnlyReason(defaultAhead, "main", "main")).toBeNull();
+    expect(placementPushRequired(defaultAhead, "main")).toBe(false);
+    // Without a remote base the root still decides, as before.
+    expect(localOnlyReason(root, "main")).not.toBeNull();
+    expect(localOnlyReason(root, "main", "HEAD")).not.toBeNull();
+    expect(placementPushRequired(root)).toBe(true);
+    expect(placementPushRequired({ ...root, hasUpstream: true })).toBe(false);
+  });
+
+  it("clones a remote worktree base by its GitHub name, not the project root's branch", () => {
+    expect(remoteBaseBranchName("main")).toBe("main");
+    expect(remoteBaseBranchName("origin/feature/x")).toBe("feature/x");
+    expect(remoteBaseBranchName("refs/heads/main")).toBe("main");
+    expect(remoteBaseBranchName("HEAD")).toBeNull();
+    expect(remoteBaseBranchName(undefined)).toBeNull();
   });
 
   it("skips Remote Control bridges but keeps archived sessions so the archive syncs", () => {
@@ -175,6 +208,13 @@ describe("Claude cloud session mirroring", () => {
       event(3, { type: "user", message: { content: [{ type: "tool_result", content: "ok" }] } }),
       event(4, { type: "assistant", parent_tool_use_id: "t1", message: { content: "sub" } }),
       event(5, { type: "system", subtype: "init" }),
+      event(6, {
+        type: "user",
+        isSynthetic: true,
+        message: {
+          content: [{ type: "text", text: "[Image: original 1082x2202, displayed at 983x2000.]" }],
+        },
+      }),
     ]);
     expect(
       messages.map(({ sequence, uuid, role, text }) => ({ sequence, uuid, role, text })),
@@ -256,4 +296,70 @@ describe("Claude cloud session mirroring", () => {
       expect(cloudToolItemSequence("claude-cloud:turn-item:claude-cloud:s1:42")).toBeNull();
     });
   });
+});
+
+describe("placing a task on an overloaded machine", () => {
+  const status = {
+    refName: "feature/x",
+    isDefaultRef: false,
+    hasWorkingTreeChanges: false,
+    hasUpstream: false,
+    aheadCount: 0,
+  };
+  const severe = (kind: "memory" | "io" | "disk" | "cpu") =>
+    Effect.succeed({ ...CALM_HOST_PRESSURE, [kind]: "severe" as const });
+  const calm = Effect.succeed(CALM_HOST_PRESSURE);
+  const failing = Effect.fail("classifier unavailable");
+  const answers = (placement: "cloud" | "local") => Effect.succeed({ placement, reason: "" });
+
+  it.effect("sends the task to the cloud when the classifier fails on a severe machine", () =>
+    Effect.gen(function* () {
+      for (const kind of ["memory", "io", "disk"] as const) {
+        const result = yield* placeTask({ status, classify: failing, readPressure: severe(kind) });
+        expect(result).toEqual({
+          placement: "cloud",
+          reason: "This machine is overloaded",
+          pushRequired: true,
+        });
+      }
+    }),
+  );
+
+  it.effect("keeps the task local when the classifier fails and the machine is fine", () =>
+    Effect.gen(function* () {
+      for (const readPressure of [calm, severe("cpu"), Effect.die("no sample")]) {
+        const result = yield* placeTask({ status, classify: failing, readPressure });
+        expect(result).toEqual({
+          placement: "local",
+          reason: "Could not classify the task",
+          pushRequired: false,
+        });
+      }
+    }),
+  );
+
+  it.effect("keeps a task local when the root has changes only this machine holds", () =>
+    Effect.gen(function* () {
+      const result = yield* placeTask({
+        status: { ...status, hasWorkingTreeChanges: true },
+        classify: failing,
+        readPressure: severe("memory"),
+      });
+      expect(result.placement).toBe("local");
+      expect(result.reason).toBe("Uncommitted changes exist only on this machine");
+    }),
+  );
+
+  it.effect("respects the classifier even when the machine is severe", () =>
+    Effect.gen(function* () {
+      const local = yield* placeTask({
+        status,
+        classify: answers("local"),
+        readPressure: severe("memory"),
+      });
+      expect(local).toMatchObject({ placement: "local", pushRequired: false });
+      const cloud = yield* placeTask({ status, classify: answers("cloud"), readPressure: calm });
+      expect(cloud).toMatchObject({ placement: "cloud", pushRequired: true });
+    }),
+  );
 });

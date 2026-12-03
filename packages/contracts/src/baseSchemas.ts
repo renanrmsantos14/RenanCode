@@ -27,6 +27,11 @@ const isNonBlank = Schema.makeFilter((value: string) => value.trim().length > 0,
   arbitraryConstraint: { minLength: 1 },
 });
 export const TrimmedNonEmptyString = TrimmedString.check(isNonBlank);
+// Keeps edge whitespace. Decoding from plain `String` leaves the check out of JSON Schema, so MCP
+// tool lists stay the size they were with `TrimmedNonEmptyString`.
+export const NonBlankString = Schema.String.pipe(
+  Schema.decodeTo(Schema.toType(TrimmedNonEmptyString)),
+);
 
 // Git forbids ASCII space and control characters in ref names but allows Unicode whitespace such
 // as U+00A0 and U+3000, which `String.prototype.trim` would strip from a name's edges.
@@ -358,12 +363,6 @@ export const ScheduledTaskId = makeEntityId("ScheduledTaskId");
 export const SecretRef = makeEntityId("SecretRef");
 export type SecretRef = typeof SecretRef.Type;
 export type ScheduledTaskId = typeof ScheduledTaskId.Type;
-export const WorkModuleId = makeEntityId("WorkModuleId");
-export type WorkModuleId = typeof WorkModuleId.Type;
-export const DesignSketchId = makeEntityId("DesignSketchId");
-export type DesignSketchId = typeof DesignSketchId.Type;
-export const DesignNodeId = makeEntityId("DesignNodeId");
-export type DesignNodeId = typeof DesignNodeId.Type;
 export const ProjectChecklistItemId = makeEntityId("ProjectChecklistItemId");
 export type ProjectChecklistItemId = typeof ProjectChecklistItemId.Type;
 export const ApprovalRequestId = makeEntityId("ApprovalRequestId");

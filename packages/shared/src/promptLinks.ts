@@ -24,7 +24,6 @@ export type NewThreadLink =
       readonly repository: PromptLinkRepository | null;
       readonly provider: string | null;
       readonly model: string | null;
-      readonly moduleId: string | null;
     }
   | {
       readonly kind: "pull-request";
@@ -110,8 +109,7 @@ export type PromptLinkError =
   | "prompt-only-hidden"
   | "unreadable-pull-request"
   | "missing-prompt"
-  | "unreadable-repository"
-  | "unreadable-work-module";
+  | "unreadable-repository";
 
 function englishPromptLinkError(error: PromptLinkError): string {
   switch (error) {
@@ -125,8 +123,6 @@ function englishPromptLinkError(error: PromptLinkError): string {
       return "This link has no prompt.";
     case "unreadable-repository":
       return "This link names a repository RenanCode cannot read.";
-    case "unreadable-work-module":
-      return "This link names a work module RenanCode cannot read.";
   }
 }
 
@@ -169,10 +165,6 @@ export function parseNewThreadLink(
   if (repo !== null && repository === null) {
     return { ok: false, error: describe("unreadable-repository") };
   }
-  const moduleParam = optionalParam(params, "module");
-  if (moduleParam !== null && !/^[\w:.-]{1,200}$/.test(moduleParam)) {
-    return { ok: false, error: describe("unreadable-work-module") };
-  }
   return {
     ok: true,
     value: {
@@ -181,7 +173,6 @@ export function parseNewThreadLink(
       repository,
       provider: optionalParam(params, "provider")?.toLowerCase() ?? null,
       model: optionalParam(params, "model"),
-      moduleId: moduleParam ?? null,
     },
   };
 }
@@ -195,7 +186,7 @@ export function parseThreadLinkPrompt(
 
 export function withoutPromptLinkParams(search: string): string {
   const params = new URLSearchParams(search);
-  for (const key of ["prompt", "repo", "pr", "provider", "model", "module"]) params.delete(key);
+  for (const key of ["prompt", "repo", "pr", "provider", "model"]) params.delete(key);
   const rest = params.toString();
   return rest ? `?${rest}` : "";
 }
@@ -205,7 +196,6 @@ export function buildNewThreadLink(input: {
   readonly repository?: PromptLinkRepository | null;
   readonly provider?: string | null;
   readonly model?: string | null;
-  readonly moduleId?: string | null;
   readonly origin?: string;
 }): string {
   const url = new URL("/new", input.origin ?? DEFAULT_HOSTED_APP_URL);
@@ -215,7 +205,6 @@ export function buildNewThreadLink(input: {
   }
   if (input.provider) url.searchParams.set("provider", input.provider);
   if (input.provider && input.model) url.searchParams.set("model", input.model);
-  if (input.moduleId) url.searchParams.set("module", input.moduleId);
   return url.toString();
 }
 
@@ -236,7 +225,7 @@ export function promptLinkAppPath(
     return thread ? `/${thread[1]}/${thread[2]}${url.search}` : null;
   }
   if (url.origin !== parseUrl(hostedAppUrl)?.origin) return null;
-  if (url.pathname === "/new") return `/new${url.search}`;
+  if (url.pathname === "/new" || url.pathname === "/new/") return `/new${url.search}`;
   // The web app's own thread route is a link only with a prompt, so reloading a tab never asks.
   const thread = url.pathname.startsWith("/threads/")
     ? THREAD_PATH.exec(url.pathname.slice("/threads".length))

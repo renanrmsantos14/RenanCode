@@ -44,8 +44,6 @@ export type T3McpToolSummaryAction =
   | "worktree-handoff"
   | "worktree-list"
   | "worktree-status"
-  | "work-module-read"
-  | "work-module-suggest"
   | "project-list"
   | "project-read"
   | "project-create"
@@ -82,6 +80,7 @@ export type T3McpToolSummaryAction =
   | "list-thread-issues"
   | "read-pr"
   | "list-repo-prs"
+  | "search-repo-prs"
   | "create-pr"
   | "update-pr"
   | "respond-pr"
@@ -91,6 +90,7 @@ export type T3McpToolSummaryAction =
   | "ci-rerun"
   | "browser"
   | "device"
+  | "computer"
   | "html-preview"
   | "html-render"
   | "send-to-user"
@@ -99,7 +99,7 @@ export type T3McpToolSummaryAction =
 export interface T3McpToolDefinition {
   readonly displayName: string;
   readonly labels: readonly [action: string, running: string, completed: string, detail: string];
-  readonly icon: "t3-code" | "browser" | "device" | "pull-request";
+  readonly icon: "t3-code" | "browser" | "device" | "computer" | "pull-request";
   readonly summaryAction: T3McpToolSummaryAction;
 }
 
@@ -120,6 +120,12 @@ const T3_MCP_SERVER_ALIASES = new Set([
   "t3-code-direct",
   "t3_code_direct",
 ]);
+
+const PULL_REQUEST_SEARCH = tool(
+  ["Search", "Searching", "Searched", "pull requests"],
+  "search-repo-prs",
+  "pull-request",
+);
 
 const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
   link_pull_request: tool(
@@ -356,6 +362,24 @@ const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
     "device",
   ),
   device_close: tool(["Close", "Closing", "Closed", "a device"], "device", "device"),
+  computer_screenshot: tool(
+    ["Take a screenshot of", "Taking a screenshot of", "Took a screenshot of", "the screen"],
+    "computer",
+    "computer",
+  ),
+  computer_click: tool(["Click", "Clicking", "Clicked", "on the screen"], "computer", "computer"),
+  computer_type: tool(["Type", "Typing", "Typed", "text on the screen"], "computer", "computer"),
+  computer_key: tool(
+    ["Press", "Pressing", "Pressed", "a key on the screen"],
+    "computer",
+    "computer",
+  ),
+  computer_scroll: tool(["Scroll", "Scrolling", "Scrolled", "the screen"], "computer", "computer"),
+  computer_cursor: tool(
+    ["Read", "Reading", "Read", "the pointer position"],
+    "computer",
+    "computer",
+  ),
   run_scheduled_task_now: tool(
     ["Run", "Running", "Requested a run of", "a scheduled task"],
     "schedule-run",
@@ -404,16 +428,15 @@ const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
   t3_thread_organize: tool(["Organize", "Organizing", "Organized", "a thread"], "thread-organize"),
   t3_thread_update: tool(["Update", "Updating", "Updated", "T3 thread metadata"], "thread-update"),
   t3_worktree_list: tool(["List", "Listing", "Listed", "workspace branches"], "worktree-list"),
-  t3_work_module_read: tool(["Read", "Reading", "Read", "work board"], "work-module-read"),
-  t3_work_module_suggest: tool(
-    ["Update", "Updating", "Updated", "the work board"],
-    "work-module-suggest",
-  ),
   t3_preview_list: tool(["List", "Listing", "Listed", "preview tabs"], "browser", "browser"),
   t3_preview_close: tool(["Close", "Closing", "Closed", "a preview tab"], "browser", "browser"),
   t3_environment_read: tool(
     ["Read", "Reading", "Read", "environment preferences"],
     "environment-read",
+  ),
+  t3_thread_handoff: tool(
+    ["Ask", "Asking", "Asked", "to move this thread to another environment"],
+    "thread-update",
   ),
   t3_environment_links: tool(
     ["List", "Listing", "Listed", "linked environments"],
@@ -434,6 +457,14 @@ const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
   t3_theme_read: tool(["Read", "Reading", "Read", "themes"], "theme-read"),
   t3_theme_set: tool(["Set", "Setting", "Set", "the theme"], "theme-set"),
   t3_thread_launch: tool(["Launch", "Launching", "Launched", "a project thread"], "thread-create"),
+  t3_cloud_session_start: tool(
+    ["Start", "Starting", "Started", "a Claude cloud session"],
+    "thread-create",
+  ),
+  t3_thread_import: tool(
+    ["Import", "Importing", "Imported", "a thread from another environment"],
+    "thread-create",
+  ),
   t3_project_list: tool(["List", "Listing", "Listed", "projects"], "project-list"),
   t3_project_read: tool(["Read", "Reading", "Read", "a project"], "project-read"),
   t3_project_create: tool(["Register", "Registering", "Registered", "a project"], "project-create"),
@@ -458,18 +489,6 @@ const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
   html_preview: tool(["Preview", "Previewing", "Previewed", "an HTML page"], "html-preview"),
   html_render: tool(["Render", "Rendering", "Rendered", "an HTML page"], "html-render"),
   html_variants: tool(["Render", "Rendering", "Rendered", "HTML variants"], "html-render"),
-  design_sketch: tool(["Sketch", "Sketching", "Sketched", "a design screen"], "html-render"),
-  design_canvas_read: tool(["Read", "Reading", "Read", "the Design canvas"], "html-preview"),
-  design_frame_add: tool(["Add", "Adding", "Added", "a Design frame"], "html-render"),
-  design_canvas_arrange: tool(
-    ["Arrange", "Arranging", "Arranged", "the Design canvas"],
-    "html-render",
-  ),
-  design_frame_screenshot: tool(
-    ["Capture", "Capturing", "Captured", "a Design frame"],
-    "html-preview",
-  ),
-  design_selection_read: tool(["Read", "Reading", "Read", "the picked element"], "html-preview"),
   send_to_user: tool(["Send", "Sending", "Sent", "a message"], "send-to-user"),
   update_plan: tool(["Update", "Updating", "Updated", "the plan"], "update-plan"),
 };
@@ -559,7 +578,12 @@ export function resolveT3McpToolDefinition(
 ): T3McpToolDefinition | null {
   const name = toolName == null ? null : resolveT3McpToolName(toolName);
   if (name === null || !Object.hasOwn(T3_MCP_TOOLS, name)) return null;
-  const action = asSummaryInput(input)?.action;
+  const fields = asSummaryInput(input);
+  if (name === "pull_request_list") {
+    const query = fields?.query ?? asSummaryInput(fields?.args)?.query;
+    if (typeof query === "string" && query.trim() !== "") return PULL_REQUEST_SEARCH;
+  }
+  const action = fields?.action;
   const actionTool = typeof action === "string" ? ACTION_TOOLS[name]?.(action) : undefined;
   return actionTool !== undefined && Object.hasOwn(T3_MCP_TOOLS, actionTool)
     ? T3_MCP_TOOLS[actionTool]!

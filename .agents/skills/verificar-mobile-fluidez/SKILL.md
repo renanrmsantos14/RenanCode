@@ -17,7 +17,7 @@ description: "Verifica a fluidez do app mobile no Android: esqueleto ao abrir th
 
 ## Roteiro automático
 
-1. `vp run check:changed` → todas as linhas `pass`, inclusive `react compiler` (o compilador não aceita `try/finally`; use `.finally`).
+1. CI do PR verde (`ci_logs`), inclusive o teste de cobertura do React Compiler (o compilador não aceita `try/finally`; use `.finally`).
 2. `vp test run apps/mobile/src/features/threads/threadContentPresentation.test.ts` → `reconnecting` dá `loading`; `reconnecting` com `connectionStalled` dá `unavailable` com `reconnectable`.
 
 ## Roteiro em aparelho (ainda não executado; promover quando rodar)
@@ -34,7 +34,7 @@ description: "Verifica a fluidez do app mobile no Android: esqueleto ao abrir th
 
 ## Evidência obrigatória
 
-- Saída do `vp run check:changed` e do teste focado.
+- Resultado do CI do PR e saída do teste focado.
 - Em aparelho: gravação curta de abrir e sair de uma thread, e prints dos passos 4 e 7.
 
 ## Limites
