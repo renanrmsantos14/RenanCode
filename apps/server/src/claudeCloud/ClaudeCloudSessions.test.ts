@@ -17,7 +17,6 @@ import {
   cloudCallsAwaitingAsks,
   cloudLogUnchanged,
   cloudMessages,
-  cloudPermissionRequests,
   cloudPermissionResponse,
   cloudResponseUuid,
   cloudRuntimeRequestId,
@@ -38,6 +37,7 @@ import {
   shouldStreamCloudSession,
   type CloudSession,
 } from "./ClaudeCloudSessions.ts";
+import { cloudPermissionRequests } from "./ClaudeCloudPermissions.ts";
 
 const session = (overrides: Partial<CloudSession> = {}): CloudSession => ({
   id: "session_1",

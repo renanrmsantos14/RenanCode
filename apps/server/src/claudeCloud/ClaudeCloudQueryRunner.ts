@@ -29,6 +29,7 @@ import {
   ClaudeAgentSdkQueryRunnerError,
   type ClaudeAgentSdkQueryRunnerShape,
   type ClaudeAgentSdkQuerySession,
+  ClaudeAnsweredElsewhere,
 } from "../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
 import {
   API_BASE,
@@ -36,6 +37,14 @@ import {
   makeClaudeCloudHttp,
   type ClaudeAccountRef,
 } from "./ClaudeCloudHttp.ts";
+import {
+  cloudPermissionRequests,
+  cloudResolutionOutcome,
+  isCanUseToolRequest,
+  type CloudControlRequest,
+  type CloudLogEvent,
+  type CloudPermissionRequest,
+} from "./ClaudeCloudPermissions.ts";
 
 const POLL_INTERVAL = Duration.seconds(1);
 const EVENT_PAGE_LIMIT = 200;
@@ -55,27 +64,13 @@ const SDK_FRAME_TYPES = new Set([
 
 const CloudEvent = Schema.Struct({
   sequence_num: Schema.Union([Schema.String, Schema.Number]),
+  created_at: Schema.String,
   payload: Schema.optional(Schema.Unknown),
 });
 const CloudEventPage = Schema.Struct({
   data: Schema.Array(CloudEvent),
   next_cursor: Schema.optional(Schema.NullOr(Schema.String)),
 });
-
-interface CloudControlRequest {
-  readonly type: "control_request";
-  readonly request_id: string;
-  readonly request: {
-    readonly subtype?: string;
-    readonly tool_name?: string;
-    readonly input?: Record<string, unknown>;
-    readonly tool_use_id?: string;
-    readonly permission_suggestions?: unknown;
-    readonly title?: unknown;
-    readonly description?: unknown;
-    readonly decision_reason?: unknown;
-  };
-}
 
 const ClaudeSettingsLanguage = Schema.Struct({ language: Schema.optional(Schema.String) });
 
@@ -104,16 +99,6 @@ export function withNativeSessionId(frame: SDKMessage, nativeSessionId: string):
   return "session_id" in frame && frame.session_id !== nativeSessionId
     ? { ...frame, session_id: nativeSessionId }
     : frame;
-}
-
-export function isCanUseToolRequest(payload: unknown): payload is CloudControlRequest {
-  const value = payload as Partial<CloudControlRequest> | null;
-  return (
-    value?.type === "control_request" &&
-    typeof value.request_id === "string" &&
-    value.request?.subtype === "can_use_tool" &&
-    typeof value.request.tool_name === "string"
-  );
 }
 
 export interface SentFile {
@@ -311,6 +296,16 @@ export const downloadSentFiles = <E, R>(
     { concurrency: 2 },
   ).pipe(Effect.map(([images, videos]) => withSentFiles(frame, images.flat(), videos.flat())));
 
+/** Why an ask ended in the log; a withdrawn or expired one carries no answer. */
+function answeredElsewhere(
+  request: CloudPermissionRequest,
+  resolution: NonNullable<CloudPermissionRequest["resolution"]>,
+) {
+  return resolution.type === "cancel" || resolution.type === "expired"
+    ? undefined
+    : new ClaudeAnsweredElsewhere(cloudResolutionOutcome(request, resolution));
+}
+
 /**
  * Runs Claude cloud threads through the regular Claude adapter: the cloud session stands in
  * for the local SDK process, so runs, tool items, approvals and Stop work as they do locally.
@@ -391,11 +386,11 @@ export const makeClaudeCloudQueryRunner = Effect.fn("makeClaudeCloudQueryRunner"
       const canUseTool = input.options.canUseTool;
       const nativeSessionId = input.options.resume ?? input.options.sessionId ?? sessionId;
 
-      const answerPermission = (request: CloudControlRequest) =>
+      const answerPermission = (request: CloudControlRequest, signal: AbortSignal) =>
         random.uuidV4().pipe(
           Effect.flatMap((responseUuid) =>
             Effect.tryPromise({
-              try: (signal) =>
+              try: () =>
                 canUseTool === undefined
                   ? Promise.resolve<PermissionResult>({
                       behavior: "deny",
@@ -412,15 +407,18 @@ export const makeClaudeCloudQueryRunner = Effect.fn("makeClaudeCloudQueryRunner"
               catch: runnerError("canUseTool"),
             }).pipe(
               Effect.flatMap((response) =>
-                postEvent(
-                  sessionId,
-                  {
-                    uuid: responseUuid,
-                    type: "control_response",
-                    response: { subtype: "success", request_id: request.request_id, response },
-                  },
-                  "permission-response",
-                ),
+                // An aborted ask already ended in the cloud, so it takes no answer from here.
+                signal.aborted
+                  ? Effect.void
+                  : postEvent(
+                      sessionId,
+                      {
+                        uuid: responseUuid,
+                        type: "control_response",
+                        response: { subtype: "success", request_id: request.request_id, response },
+                      },
+                      "permission-response",
+                    ),
               ),
             ),
           ),
@@ -429,14 +427,41 @@ export const makeClaudeCloudQueryRunner = Effect.fn("makeClaudeCloudQueryRunner"
           ),
         );
 
+      const openAsks = new Map<
+        string,
+        {
+          readonly asked: CloudLogEvent;
+          readonly controller: AbortController;
+          readonly fiber: Fiber.Fiber<void>;
+        }
+      >();
+
+      // Another client, such as the Claude app, can end an ask this turn is still waiting on.
+      const closeAnsweredAsks = Effect.fnUntraced(function* (event: CloudLogEvent) {
+        for (const [requestId, ask] of openAsks) {
+          const [request] = cloudPermissionRequests([ask.asked, event]);
+          if (request === undefined || request.resolution === null) continue;
+          openAsks.delete(requestId);
+          ask.controller.abort(answeredElsewhere(request, request.resolution));
+          // The card has to close before a later frame can end the turn.
+          yield* Fiber.join(ask.fiber);
+        }
+      });
+
       // Start after what already happened: history is the mirror's job, not this turn's.
       let seen = yield* latestSequence(sessionId).pipe(Effect.mapError(runnerError("open")));
       const poll = Effect.gen(function* () {
         const events = yield* eventsAfter(sessionId, seen);
         for (const event of events) {
           seen = Math.max(seen, Number(event.sequence_num));
+          yield* closeAnsweredAsks(event);
           if (isCanUseToolRequest(event.payload)) {
-            yield* Effect.forkDetach(answerPermission(event.payload));
+            // @effect-diagnostics-next-line abortControllerInEffect:off - The abort carries how the ask ended.
+            const controller = new AbortController();
+            const fiber = yield* Effect.forkDetach(
+              answerPermission(event.payload, controller.signal),
+            );
+            openAsks.set(event.payload.request_id, { asked: event, controller, fiber });
           } else if (isClaudeSdkFrame(event.payload)) {
             const frame = yield* withDownloadedSentFiles(input.threadId, event.payload);
             yield* Queue.offer(messages, withNativeSessionId(frame, nativeSessionId));

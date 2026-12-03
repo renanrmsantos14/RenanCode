@@ -68,10 +68,8 @@ import * as TestClock from "effect/testing/TestClock";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import { createAttachmentId } from "../attachmentStore.ts";
-import {
-  cloudPermissionRequests,
-  permissionRequestEvents,
-} from "../claudeCloud/ClaudeCloudSessions.ts";
+import { cloudPermissionRequests } from "../claudeCloud/ClaudeCloudPermissions.ts";
+import { permissionRequestEvents } from "../claudeCloud/ClaudeCloudSessions.ts";
 import * as CheckpointStore from "../checkpointing/CheckpointStore.ts";
 import * as GitWorkflow from "../git/GitWorkflowService.ts";
 import * as ServerConfig from "../config.ts";

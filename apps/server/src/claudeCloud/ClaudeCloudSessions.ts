@@ -52,6 +52,7 @@ import {
   type ClaudeNativeToolInput,
   type ClaudeNativeToolOutput,
   type ClaudeToolPresentation,
+  answeredQuestionCard,
   claudeNativeToolInputFromUnknown,
   claudeToolPresentationsFromAssistantMessage,
   claudeToolResultEntriesFromMessage,
@@ -86,7 +87,15 @@ import {
   makeClaudeCloudHttp,
   type ClaudeAccountRef,
 } from "./ClaudeCloudHttp.ts";
-import { downloadSentFiles, isCanUseToolRequest } from "./ClaudeCloudQueryRunner.ts";
+import {
+  cloudPermissionRequests,
+  cloudResolutionOutcome,
+  cloudToolResultIds,
+  isCloudUserInputRequest,
+  recordOf,
+  type CloudPermissionRequest,
+} from "./ClaudeCloudPermissions.ts";
+import { downloadSentFiles } from "./ClaudeCloudQueryRunner.ts";
 
 const IDLE_INTERVAL = Duration.seconds(60);
 // Past this the task runs locally; the client classifies while the user types to stay ahead of it.
@@ -586,20 +595,6 @@ export function cloudToolCalls(events: ReadonlyArray<CloudEvent>): ReadonlyArray
   return [...calls.values()];
 }
 
-function cloudToolResultIds(event: CloudEvent): ReadonlyArray<string> {
-  const payload = event.payload as { type?: unknown; message?: { content?: unknown } } | undefined;
-  const content = payload?.type === "user" ? payload.message?.content : undefined;
-  if (!Array.isArray(content)) return [];
-  return content.flatMap((block) =>
-    typeof block === "object" &&
-    block !== null &&
-    (block as { type?: unknown }).type === "tool_result" &&
-    typeof (block as { tool_use_id?: unknown }).tool_use_id === "string"
-      ? [(block as { tool_use_id: string }).tool_use_id]
-      : [],
-  );
-}
-
 export function cloudToolItemSequence(itemId: string): number | null {
   if (!itemId.includes(CLOUD_TOOL_ITEM_MARKER) && !itemId.includes(CLOUD_REQUEST_ITEM_MARKER)) {
     return null;
@@ -674,132 +669,6 @@ function toolEvents(
   ];
 }
 
-type CloudPermissionResolution =
-  | {
-      readonly type: "allow" | "deny";
-      readonly updatedInput: unknown;
-      /** The answering event's uuid, which tells T3's own post from another client's. */
-      readonly uuid: string | null;
-      readonly sequence: string;
-      readonly at: string;
-    }
-  | {
-      // expired: a later state snapshot no longer lists the ask (worker restarted or gone).
-      readonly type: "tool_result" | "cancel" | "expired";
-      readonly sequence: string;
-      readonly at: string;
-    };
-
-export interface CloudPermissionRequest {
-  readonly sequence: string;
-  readonly requestId: string;
-  readonly toolName: string;
-  readonly toolUseId: string | null;
-  readonly input: Record<string, unknown>;
-  readonly summary: string | null;
-  readonly createdAt: string;
-  readonly resolution: CloudPermissionResolution | null;
-}
-
-function recordOf(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === "object" && value !== null
-    ? (value as Record<string, unknown>)
-    : undefined;
-}
-
-/** The request ids a state `control_response` lists as still pending, or null when it is not one. */
-function pendingPermissionSnapshot(
-  response: Record<string, unknown> | undefined,
-): Set<string> | null {
-  const pending =
-    response?.pending_permission_requests ??
-    recordOf(response?.response)?.pending_permission_requests;
-  if (!Array.isArray(pending)) return null;
-  return new Set(
-    pending.flatMap((entry) => {
-      const id = typeof entry === "string" ? entry : recordOf(entry)?.request_id;
-      return typeof id === "string" ? [id] : [];
-    }),
-  );
-}
-
-/** The session's tool permission asks (`can_use_tool`), each with how it ended, if it has. */
-export function cloudPermissionRequests(
-  events: ReadonlyArray<CloudEvent>,
-): ReadonlyArray<CloudPermissionRequest> {
-  const requests = new Map<string, CloudPermissionRequest>();
-  const resolve = (requestId: string | undefined, resolution: CloudPermissionResolution) => {
-    const request = requestId === undefined ? undefined : requests.get(requestId);
-    if (request === undefined || request.resolution !== null) return;
-    requests.set(request.requestId, { ...request, resolution });
-  };
-  for (const event of events) {
-    const payload = recordOf(event.payload);
-    const sequence = String(event.sequence_num);
-    const at = event.created_at;
-    if (isCanUseToolRequest(payload)) {
-      const request = payload.request;
-      const summary = [request.title, request.description, request.decision_reason].find(
-        (value): value is string => typeof value === "string" && value.trim() !== "",
-      );
-      requests.set(payload.request_id, {
-        sequence,
-        requestId: payload.request_id,
-        toolName: request.tool_name ?? "",
-        toolUseId: typeof request.tool_use_id === "string" ? request.tool_use_id : null,
-        input: recordOf(request.input) ?? {},
-        summary: summary ?? null,
-        createdAt: at,
-        resolution: null,
-      });
-      continue;
-    }
-    if (payload?.type === "control_response") {
-      const response = recordOf(payload.response);
-      const inner = recordOf(response?.response);
-      const behavior = inner?.behavior;
-      if (
-        typeof response?.request_id === "string" &&
-        (behavior === "allow" || behavior === "deny")
-      ) {
-        resolve(response.request_id, {
-          type: behavior,
-          updatedInput: inner?.updatedInput,
-          uuid: typeof payload.uuid === "string" ? payload.uuid : null,
-          sequence,
-          at,
-        });
-        continue;
-      }
-      // A state snapshot answers nothing, but an earlier ask missing from it will never be answered.
-      const stillPending = pendingPermissionSnapshot(response);
-      if (stillPending === null) continue;
-      for (const request of requests.values()) {
-        if (!stillPending.has(request.requestId) && Number(request.sequence) < Number(sequence)) {
-          resolve(request.requestId, { type: "expired", sequence, at });
-        }
-      }
-      continue;
-    }
-    if (payload?.type === "control_cancel_request") {
-      resolve(typeof payload.request_id === "string" ? payload.request_id : undefined, {
-        type: "cancel",
-        sequence,
-        at,
-      });
-      continue;
-    }
-    for (const toolUseId of cloudToolResultIds(event)) {
-      for (const request of requests.values()) {
-        if (request.toolUseId === toolUseId) {
-          resolve(request.requestId, { type: "tool_result", sequence, at });
-        }
-      }
-    }
-  }
-  return [...requests.values()];
-}
-
 /**
  * Tool calls still in progress whatever the worker status says: an ask still open, or one
  * allowed whose result has not arrived and whose turn has not ended since. The session read at
@@ -833,24 +702,6 @@ export function cloudRuntimeRequestId(threadId: ThreadId, requestId: string): Ru
 function cloudRequestItemId(threadId: ThreadId, request: CloudPermissionRequest): TurnItemId {
   return TurnItemId.make(
     `${EVENT_ID_PREFIX}:turn-item:${threadId}${CLOUD_REQUEST_ITEM_MARKER}${request.requestId}:${request.sequence}`,
-  );
-}
-
-function isCloudUserInputRequest(request: CloudPermissionRequest): boolean {
-  return classifyClaudeNativeTool(request.toolName).normalizedName === "askuserquestion";
-}
-
-/** The answers a `control_response` carried, keyed by question text like the native card's ids. */
-function cloudResolutionAnswers(
-  resolution: CloudPermissionResolution,
-): ProviderUserInputAnswers | undefined {
-  if (resolution.type !== "allow") return undefined;
-  const answers = recordOf(recordOf(resolution.updatedInput)?.answers);
-  if (answers === undefined) return undefined;
-  return Object.fromEntries(
-    Object.entries(answers).flatMap(([question, answer]) =>
-      typeof answer === "string" ? [[question, answer]] : [],
-    ),
   );
 }
 
@@ -944,17 +795,6 @@ export function permissionRequestEvents(
   const resolution = request.resolution;
   // Answered here already, or still open: either way the cloud log has nothing new to apply.
   if (resolution === null || known.status !== "pending") return [];
-  const answers = cloudResolutionAnswers(resolution);
-  const decision =
-    resolution.type === "allow"
-      ? userInput
-        ? undefined
-        : ("accept" as const)
-      : resolution.type === "deny"
-        ? userInput
-          ? ("cancel" as const)
-          : ("decline" as const)
-        : undefined;
   return closedRequestEvents(threadId, request.requestId, known, knownItem, {
     status:
       resolution.type === "cancel"
@@ -966,8 +806,7 @@ export function permissionRequestEvents(
       resolution.type === "deny" || resolution.type === "cancel" || resolution.type === "expired",
     at: DateTime.makeUnsafe(resolution.at),
     suffix: `${resolution.type}:${resolution.sequence}`,
-    ...(decision === undefined ? {} : { decision }),
-    ...(answers === undefined ? {} : { answers }),
+    ...cloudResolutionOutcome(request, resolution),
   });
 }
 
@@ -982,7 +821,7 @@ function closedRequestEvents(
     readonly at: DateTime.Utc;
     readonly suffix: string;
     readonly decision?: OrchestrationV2RuntimeRequest["decision"];
-    readonly answers?: ProviderUserInputAnswers;
+    readonly answers?: ProviderUserInputAnswers | undefined;
   },
 ): ReadonlyArray<OrchestrationV2DomainEvent> {
   const key = `${threadId}:${nativeRequestId}`;
@@ -1016,14 +855,7 @@ function closedRequestEvents(
               ...knownItem,
               ...(knownItem.type === "user_input_request" && answers !== undefined
                 ? {
-                    questionAnswer: {
-                      requestId: known.id,
-                      answers,
-                      attachmentsByQuestionId: {},
-                      questionTextById: Object.fromEntries(
-                        knownItem.questions.map((question) => [question.id, question.question]),
-                      ),
-                    },
+                    questionAnswer: answeredQuestionCard(knownItem, known.id, answers),
                   }
                 : {}),
               status: close.declined ? ("cancelled" as const) : ("completed" as const),
