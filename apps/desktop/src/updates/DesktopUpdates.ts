@@ -41,6 +41,7 @@ import * as IpcChannels from "../ipc/channels.ts";
 import * as DesktopAppSettings from "../settings/DesktopAppSettings.ts";
 import * as DesktopSshEnvironment from "../ssh/DesktopSshEnvironment.ts";
 import * as DesktopUpdatePolicy from "./DesktopUpdatePolicy.ts";
+import { showWindowsUpdateSplash } from "./updateSplash.ts";
 import {
   normalizeDesktopUpdateReleaseNotes,
   releaseNotesOfOfferedVersion,
@@ -994,9 +995,18 @@ export const make = Effect.gen(function* () {
             ],
             { concurrency: "unbounded" },
           );
+          // RenanCode: on Windows the update splash covers the silent install instead of NSIS's window.
+          const splashShown =
+            environment.platform === "win32" &&
+            environment.isPackaged &&
+            downloadedVersion !== null &&
+            showWindowsUpdateSplash({
+              fromVersion: environment.appVersion,
+              toVersion: downloadedVersion,
+            });
           yield* electronUpdater.quitAndInstall({
             // A silent NSIS install leaves nothing on screen for a minute or more; show its progress.
-            isSilent: environment.platform !== "win32",
+            isSilent: environment.platform !== "win32" || splashShown,
             isForceRunAfter: true,
           });
           return { accepted: true, completed: false, failed: false };
