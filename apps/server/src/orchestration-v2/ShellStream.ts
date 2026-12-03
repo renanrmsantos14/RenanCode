@@ -12,6 +12,7 @@ import type {
   ThreadId,
 } from "@t3tools/contracts";
 import {
+  isClaudeCloudThreadId,
   isListedThreadLineage,
   isLiveSubagentShell,
   isOlderSettledThreadShell,
@@ -256,6 +257,8 @@ function omitIdleSubagentShellsWith(
     (thread) =>
       thread.lineage.relationshipToParent !== "subagent" ||
       isLiveSubagentShell(thread) ||
+      // Other machines mirror the session as a top-level thread; this copy is what hides theirs.
+      isClaudeCloudThreadId(thread.id) ||
       facts.subagentParentIds.has(thread.id) ||
       facts.remoteTaskParentIds.has(thread.id),
   );
@@ -379,6 +382,7 @@ function shellSubscriberThreadIds(
       entry.lineage.relationshipToParent === "subagent" &&
       (!options.omitIdleSubagents ||
         entry.mayBeLive ||
+        isClaudeCloudThreadId(entry.id) ||
         entry.hasRemoteTasks ||
         facts.subagentParentIds.has(entry.id)),
   );

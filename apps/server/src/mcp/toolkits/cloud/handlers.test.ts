@@ -82,6 +82,7 @@ const run = <A, E, R>(
   scope: McpInvocationContext.McpInvocationScope,
   start: (
     input: ClaudeCloudStartSessionInput,
+    parent?: ClaudeCloudSessions.ClaudeCloudSessionParent,
   ) => Effect.Effect<{ readonly threadId: ThreadId }, ClaudeCloudStartSessionError>,
   body: (call: ReturnType<typeof makeCall>) => Effect.Effect<A, E, R>,
 ) =>
@@ -110,10 +111,14 @@ const run = <A, E, R>(
 it.effect("starts the session in the caller's project and returns the mirrored thread link", () =>
   Effect.gen(function* () {
     const started = yield* Ref.make<ReadonlyArray<ClaudeCloudStartSessionInput>>([]);
+    const parents = yield* Ref.make<
+      ReadonlyArray<ClaudeCloudSessions.ClaudeCloudSessionParent | undefined>
+    >([]);
     yield* run(
       threadScope,
-      (input) =>
+      (input, parent) =>
         Ref.update(started, (all) => [...all, input]).pipe(
+          Effect.andThen(Ref.update(parents, (all) => [...all, parent])),
           Effect.as({ threadId: mirroredThreadId }),
         ),
       (call) =>
@@ -130,6 +135,10 @@ it.effect("starts the session in the caller's project and returns the mirrored t
       text: "Prove the empty state with screenshots.",
     });
     expect(input?.messageId).toMatch(/^mcp:/);
+    // The caller's agent owns the session, so it opens inside the caller's thread.
+    expect(yield* Ref.get(parents)).toEqual([
+      { threadId: callerThreadId, rootThreadId: callerThreadId },
+    ]);
     expect(input).not.toHaveProperty("remoteBaseBranch");
     expect(input).not.toHaveProperty("pushBranch");
   }),

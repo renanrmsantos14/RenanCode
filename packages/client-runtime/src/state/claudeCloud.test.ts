@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
 
 import { dedupeClaudeCloudThreads } from "./claudeCloud.ts";
@@ -97,5 +97,36 @@ describe("dedupeClaudeCloudThreads", () => {
 
     const reopened = { ...untouched, unsettledAt: "2026-11-21T10:00:00.000Z" };
     expect(dedupeClaudeCloudThreads([settled, reopened], null)).toEqual([reopened]);
+  });
+
+  it("picks the copy whose agent started the session, so no copy is listed", () => {
+    const started = EnvironmentId.make("started");
+    const mirror = EnvironmentId.make("mirror");
+    const subagent = {
+      id: "claude-cloud:s1",
+      environmentId: started,
+      activeRunId: null,
+      latestRunId: null,
+      lineage: {
+        parentThreadId: ThreadId.make("parent"),
+        relationshipToParent: "subagent" as const,
+        rootThreadId: ThreadId.make("parent"),
+      },
+    };
+    const topLevel = {
+      ...subagent,
+      environmentId: mirror,
+      activeRunId: "r1" as never,
+      latestRunId: "r1" as never,
+      lineage: {
+        parentThreadId: null,
+        relationshipToParent: null,
+        rootThreadId: ThreadId.make("claude-cloud:s1"),
+      },
+    };
+    expect(dedupeClaudeCloudThreads([topLevel, subagent], mirror)).toEqual([subagent]);
+    expect(
+      dedupeClaudeCloudThreads([topLevel, subagent], new Set([mirror]), { preferredFirst: true }),
+    ).toEqual([subagent]);
   });
 });

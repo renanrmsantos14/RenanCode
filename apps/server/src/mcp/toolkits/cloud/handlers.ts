@@ -27,18 +27,26 @@ export const layer = McpToolAccess.toLayer(CloudToolkit, {
         const context = yield* readCaller();
         const projectId = yield* resolveProjectId(context, input.projectId);
         const cloud = yield* ClaudeCloudSessions.ClaudeCloudSessions;
+        // An agent's cloud session is its helper: it lives inside the agent's thread.
+        const parent =
+          context.caller === undefined
+            ? undefined
+            : { threadId: context.caller.id, rootThreadId: context.caller.lineage.rootThreadId };
         const { threadId } = yield* cloud
-          .start({
-            projectId,
-            messageId: MessageId.make(yield* newCommandId()),
-            text: message,
-            ...(baseBranch === undefined ? {} : { remoteBaseBranch: baseBranch }),
-            ...(input.model === undefined ? {} : { model: input.model }),
-            ...(input.providerInstanceId === undefined
-              ? {}
-              : { providerInstanceId: input.providerInstanceId }),
-            ...(input.pushBranch === undefined ? {} : { pushBranch: input.pushBranch }),
-          })
+          .start(
+            {
+              projectId,
+              messageId: MessageId.make(yield* newCommandId()),
+              text: message,
+              ...(baseBranch === undefined ? {} : { remoteBaseBranch: baseBranch }),
+              ...(input.model === undefined ? {} : { model: input.model }),
+              ...(input.providerInstanceId === undefined
+                ? {}
+                : { providerInstanceId: input.providerInstanceId }),
+              ...(input.pushBranch === undefined ? {} : { pushBranch: input.pushBranch }),
+            },
+            parent,
+          )
           .pipe(Effect.mapError(startFailure));
         return {
           threadId,
