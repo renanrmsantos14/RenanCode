@@ -68,6 +68,10 @@ import * as TestClock from "effect/testing/TestClock";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import { createAttachmentId } from "../attachmentStore.ts";
+import {
+  cloudPermissionRequests,
+  permissionRequestEvents,
+} from "../claudeCloud/ClaudeCloudSessions.ts";
 import * as CheckpointStore from "../checkpointing/CheckpointStore.ts";
 import * as GitWorkflow from "../git/GitWorkflowService.ts";
 import * as ServerConfig from "../config.ts";
@@ -3073,6 +3077,87 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
       const request = failed.runtimeRequests.find((row) => row.id === requestId);
       assert.equal(request?.status, "resolved");
       assert.deepEqual(request?.answers, answers);
+    }),
+  );
+
+  it.effect("posts a cloud answer with no turn and reopens it when delivery fails", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const eventSink = yield* EventSink.EventSinkV2;
+      const outbox = yield* EffectOutbox.EffectOutboxV2;
+      const threadId = ThreadId.make("claude-cloud:session_runtime-cloud-answer");
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        commandId: CommandId.make("runtime-cloud-answer-create"),
+        createdBy: "user",
+        creationSource: "web",
+        threadId,
+        projectId: ProjectId.make("runtime-cloud-answer-project"),
+        title: "Cloud answer",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: process.cwd(),
+      });
+      const [asked] = cloudPermissionRequests([
+        {
+          sequence_num: "7",
+          created_at: "2026-12-03T10:00:00Z",
+          payload: {
+            type: "control_request",
+            request_id: "req-cloud",
+            request: {
+              subtype: "can_use_tool",
+              tool_name: "AskUserQuestion",
+              tool_use_id: "toolu_cloud",
+              input: {
+                questions: [
+                  {
+                    question: "Which color?",
+                    header: "Color",
+                    multiSelect: false,
+                    options: [{ label: "Blue", description: "Blue" }],
+                  },
+                ],
+              },
+            },
+          },
+        },
+      ]);
+      const seeded = permissionRequestEvents(threadId, asked!, 1, undefined, undefined);
+      yield* eventSink.write({
+        commandId: CommandId.make("runtime-cloud-answer-seed"),
+        events: seeded,
+      });
+      const requestId = (seeded[0]!.payload as { id: RuntimeRequestId }).id;
+      const commandId = CommandId.make("runtime-cloud-answer-answer");
+      yield* orchestrator.dispatch({
+        type: "runtime-request.respond",
+        commandId,
+        threadId,
+        requestId,
+        answers: { "Which color?": "Blue" },
+      });
+      const [delivery] = yield* outbox.listByCommandId(commandId);
+      assert.deepEqual(delivery?.request, { type: "claude-cloud.respond", requestId });
+      const answered = yield* orchestrator.getThreadProjection(threadId);
+      assert.equal(answered.runtimeRequests[0]?.status, "resolved");
+
+      yield* orchestrator.dispatch({
+        type: "runtime-request.delivery.fail",
+        commandId: CommandId.make("runtime-cloud-answer-failed"),
+        threadId,
+        requestId,
+      });
+      // The cloud never got the answer, so the question is open again, with the failure shown.
+      const reopened = yield* orchestrator.getThreadProjection(threadId);
+      const request = reopened.runtimeRequests.find((row) => row.id === requestId);
+      assert.equal(request?.status, "pending");
+      assert.isUndefined(request?.answers);
+      const card = reopened.turnItems.find((item) => item.type === "user_input_request");
+      assert.equal(card?.status, "waiting");
+      assert.equal(reopened.turnItems.filter((item) => item.type === "error").length, 1);
     }),
   );
 

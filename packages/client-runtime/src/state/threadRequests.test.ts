@@ -93,6 +93,20 @@ describe("declining approvals before sending", () => {
     expect(respond).not.toHaveBeenCalled();
   });
 
+  it("lets a mirrored cloud session's approval be answered with no T3 run", () => {
+    const pending = derivePendingThreadRequests({
+      runtimeRequests: [
+        {
+          ...projection.runtimeRequests[0]!,
+          kind: "command",
+          responseCapability: { type: "claude_cloud" },
+        },
+      ],
+      turnItems: [],
+    });
+    expect(pending.approvals.map((request) => request.responseCapability)).toEqual(["live"]);
+  });
+
   it("sends feedback only to the displayed request, leaving other approvals pending", async () => {
     const respond = vi.fn<ApprovalResponder>(async () => AsyncResult.success(undefined));
     const pending = derivePendingThreadRequests({

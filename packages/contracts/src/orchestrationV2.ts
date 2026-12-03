@@ -1582,6 +1582,8 @@ export const OrchestrationV2RuntimeRequest = Schema.Struct({
     }),
     Schema.Struct({ type: Schema.Literal("message") }),
     Schema.Struct({ type: Schema.Literal("not_resumable"), reason: Schema.String }),
+    // A Claude cloud session's permission request, answered by posting to its event log.
+    Schema.Struct({ type: Schema.Literal("claude_cloud") }),
   ]),
   createdAt: Schema.DateTimeUtc,
   resolvedAt: Schema.NullOr(Schema.DateTimeUtc),

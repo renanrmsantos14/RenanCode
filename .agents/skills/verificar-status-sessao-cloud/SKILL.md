@@ -1,6 +1,6 @@
 ---
 name: verificar-status-sessao-cloud
-description: Verifica que uma sessão Claude cloud iniciada pelo composer mostra Working e depois Done (thread e sidebar) desde o primeiro turno. Use após mudar ClaudeCloudSessions.start, ClaudeCloudQueryRunner, o espelho syncSession ou o stream SSE (eventNames/watchSession) em apps/server/src/claudeCloud.
+description: Verifica que uma sessão Claude cloud iniciada pelo composer mostra Working e depois Done (thread e sidebar) desde o primeiro turno, e que perguntas/aprovações pendentes da nuvem viram cartões nativos respondíveis. Use após mudar ClaudeCloudSessions.start/respond, ClaudeCloudQueryRunner, o espelho syncSession, o stream SSE (eventNames/watchSession) em apps/server/src/claudeCloud, ou o efeito claude-cloud.respond.
 ---
 
 # Verificar status da sessão cloud
@@ -24,3 +24,17 @@ Sessões em execução ou com evento nos últimos 30 min ganham um stream `GET /
 O `last_event_at` da lista não acompanha cada evento; por isso sessão em execução nunca cai no atalho "sem mudanças".
 
 Falha típica: thread aparece sem Working e a resposta surge só via espelho → o prompt voltou a ir embutido no POST de criação.
+
+## Pedidos pendentes (`can_use_tool`)
+
+O espelho transforma cada `control_request` `can_use_tool` aberto em pedido nativo com `responseCapability: { type: "claude_cloud" }`: AskUserQuestion vira cartão de pergunta, o resto vira aprovação. Ids determinísticos (`claude-cloud:runtime-request:<thread>:<request_id>`), então duas máquinas espelhando a mesma sessão não duplicam. O pedido fecha quando aparece `control_response` com `behavior`, `tool_result` do mesmo `tool_use_id` ou `control_cancel_request`. O snapshot `pending_permission_requests` não fecha nada.
+
+Responder pelo RenanCode enfileira `claude-cloud.respond` (sem turno aberto), que faz `POST /v1/code/sessions/<id>/events` com o mesmo `control_response` do app claude.ai (uuid fixo por pedido). Recusar/cancelar manda `behavior: "deny"`. Se o log já tem resposta (outro cliente respondeu) ou o POST dá 409, não posta de novo. Falha definitiva → `runtime-request.delivery.fail` reabre o pedido e mostra o erro.
+
+9. Numa sessão cloud espelhada, peça: `Use AskUserQuestion para me perguntar uma cor (Azul ou Verde) e depois responda só a cor.` Esperado: cartão de pergunta no painel; a ferramenta aparece em espera, não "interrompida".
+10. Responda pelo RenanCode. Esperado: o cartão fecha, a nuvem continua e responde a cor; no claude.ai a pergunta some.
+11. Repita respondendo pelo claude.ai: o cartão no RenanCode fecha sozinho no próximo sync, sem POST.
+12. Peça um comando que exija aprovação (`rm` de arquivo temporário) e recuse: a nuvem recebe `deny` e segue.
+13. Filha cloud de uma tarefa delegada com pergunta pendente: `t3_thread_wait` da mãe volta `status: "waiting"` sem `next`, e o selo de espera aparece na linha da mãe.
+
+Testes: `apps/server/src/claudeCloud/ClaudeCloudSessions.test.ts` ("cloud permission asks"), `orchestration-v2/runtimeLayer.test.ts` ("posts a cloud answer..."), `orchestration-v2/EffectWorker.test.ts` ("reopens a cloud answer..."), `mcp/OrchestratorMcpService.test.ts` ("cloud child's pending ask") e `packages/client-runtime/src/state/threadShell.test.ts`/`threadRequests.test.ts`.

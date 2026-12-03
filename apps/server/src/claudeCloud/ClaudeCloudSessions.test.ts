@@ -1,11 +1,20 @@
 import { describe, expect, it } from "@effect/vitest";
-import { CALM_HOST_PRESSURE, type OrchestrationProjectShell } from "@t3tools/contracts";
+import {
+  CALM_HOST_PRESSURE,
+  type OrchestrationProjectShell,
+  type OrchestrationV2RuntimeRequest,
+  type OrchestrationV2TurnItem,
+  ThreadId,
+} from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 
 import {
   branchNeedsPush,
   chooseCloudEnvironment,
   cloudMessages,
+  cloudPermissionRequests,
+  cloudPermissionResponse,
+  cloudRuntimeRequestId,
   cloudSessionBranch,
   cloudSessionRepository,
   cloudSessionSources,
@@ -13,6 +22,7 @@ import {
   cloudToolCalls,
   cloudToolItemSequence,
   isMirroredCloudSession,
+  permissionRequestEvents,
   localOnlyReason,
   placeTask,
   placementPushRequired,
@@ -294,6 +304,177 @@ describe("Claude cloud session mirroring", () => {
     it("recovers the event sequence from tool item ids only", () => {
       expect(cloudToolItemSequence("claude-cloud:turn-item:claude-cloud:s1:tool:t1:42")).toBe(42);
       expect(cloudToolItemSequence("claude-cloud:turn-item:claude-cloud:s1:42")).toBeNull();
+    });
+  });
+});
+
+// Shapes copied from a real claude.ai session log, with ids and text anonymised.
+describe("cloud permission asks", () => {
+  const threadId = ThreadId.make("claude-cloud:session_ask");
+  const event = (sequence: number, payload: unknown, created_at = "2026-12-03T10:00:00Z") => ({
+    sequence_num: String(sequence),
+    created_at,
+    payload,
+  });
+  const question = {
+    question: "Qual banco usar nos testes?",
+    header: "Banco",
+    multiSelect: false,
+    options: [
+      { label: "SQLite em memória", description: "Rápido, sem arquivo." },
+      { label: "Cópia do statev2", description: "Dados reais." },
+    ],
+  };
+  const ask = (requestId: string, toolName: string, input: unknown, toolUseId: string) => ({
+    type: "control_request",
+    request_id: requestId,
+    request: {
+      subtype: "can_use_tool",
+      tool_name: toolName,
+      input,
+      tool_use_id: toolUseId,
+      permission_suggestions: [],
+    },
+  });
+  const answer = (requestId: string, response: unknown) => ({
+    type: "control_response",
+    uuid: "00000000-0000-4000-8000-000000000001",
+    response: { subtype: "success", request_id: requestId, response },
+  });
+  const askQuestion = ask("req-q", "AskUserQuestion", { questions: [question] }, "toolu_q");
+  const askBash = ask("req-b", "Bash", { command: "rm -rf dist", description: "x" }, "toolu_b");
+
+  it("keeps an unanswered ask open and closes it on any way the cloud ends it", () => {
+    const requests = cloudPermissionRequests([
+      event(10, askQuestion),
+      event(11, askBash),
+      // The session's state snapshot lists pending asks; it answers none of them.
+      event(12, answer("req-q", { pending_permission_requests: [{ request_id: "req-q" }] })),
+      event(13, ask("req-c", "Edit", { file_path: "/repo/a.ts" }, "toolu_c")),
+      event(14, ask("req-r", "Write", { file_path: "/repo/b.ts" }, "toolu_r")),
+      event(15, { type: "control_cancel_request", request_id: "req-c" }),
+      event(16, {
+        type: "user",
+        message: { content: [{ type: "tool_result", tool_use_id: "toolu_r", content: "ok" }] },
+      }),
+      event(17, answer("req-b", { behavior: "deny", toolUseID: "toolu_b", message: "no" })),
+      // A later answer does not reopen or change one already ended.
+      event(18, answer("req-b", { behavior: "allow", toolUseID: "toolu_b" })),
+    ]);
+    expect(
+      requests.map((request) => [request.requestId, request.toolName, request.resolution?.type]),
+    ).toEqual([
+      ["req-q", "AskUserQuestion", undefined],
+      ["req-b", "Bash", "deny"],
+      ["req-c", "Edit", "cancel"],
+      ["req-r", "Write", "tool_result"],
+    ]);
+  });
+
+  it("mirrors a question as a native card and an ask for a tool as an approval", () => {
+    const [question] = cloudPermissionRequests([event(10, askQuestion)]);
+    const [request, item] = permissionRequestEvents(threadId, question!, 4, undefined, undefined);
+    expect(request?.type).toBe("runtime-request.updated");
+    const pending = request!.payload as OrchestrationV2RuntimeRequest;
+    expect(pending.id).toBe(cloudRuntimeRequestId(threadId, "req-q"));
+    expect(pending.kind).toBe("user_input");
+    expect(pending.status).toBe("pending");
+    expect(pending.responseCapability).toEqual({ type: "claude_cloud" });
+    const card = item!.payload as OrchestrationV2TurnItem;
+    expect(card.type).toBe("user_input_request");
+    expect(card.status).toBe("waiting");
+    expect(card.type === "user_input_request" && card.questions.map((q) => q.id)).toEqual([
+      "Qual banco usar nos testes?",
+    ]);
+
+    const [bash] = cloudPermissionRequests([event(11, askBash)]);
+    const approval = permissionRequestEvents(threadId, bash!, 5, undefined, undefined);
+    const approvalItem = approval[1]!.payload as OrchestrationV2TurnItem;
+    expect((approval[0]!.payload as OrchestrationV2RuntimeRequest).kind).toBe("command");
+    expect(approvalItem.type === "approval_request" && approvalItem.prompt).toBe("rm -rf dist");
+  });
+
+  it("writes each ask once and closes it once, whichever client answered", () => {
+    const [open] = cloudPermissionRequests([event(10, askQuestion)]);
+    const [request, item] = permissionRequestEvents(threadId, open!, 4, undefined, undefined);
+    const known = request!.payload as OrchestrationV2RuntimeRequest;
+    const knownItem = item!.payload as OrchestrationV2TurnItem;
+    // Still open: a resync writes nothing.
+    expect(permissionRequestEvents(threadId, open!, 4, known, knownItem)).toEqual([]);
+
+    const [answered] = cloudPermissionRequests([
+      event(10, askQuestion),
+      event(
+        20,
+        answer("req-q", {
+          behavior: "allow",
+          toolUseID: "toolu_q",
+          updatedInput: {
+            questions: [question],
+            answers: { "Qual banco usar nos testes?": "SQLite em memória" },
+          },
+        }),
+        "2026-12-03T10:01:00Z",
+      ),
+    ]);
+    const closed = permissionRequestEvents(threadId, answered!, 4, known, knownItem);
+    const resolved = closed[0]!.payload as OrchestrationV2RuntimeRequest;
+    expect(resolved.status).toBe("resolved");
+    expect(resolved.answers).toEqual({ "Qual banco usar nos testes?": "SQLite em memória" });
+    const done = closed[1]!.payload as OrchestrationV2TurnItem;
+    expect(done.status).toBe("completed");
+    expect(done.type === "user_input_request" && done.questionAnswer?.answers).toEqual({
+      "Qual banco usar nos testes?": "SQLite em memória",
+    });
+    // Answered here first: the cloud's echo of that answer changes nothing.
+    expect(permissionRequestEvents(threadId, answered!, 4, resolved, done)).toEqual([]);
+    // An ask that ended before this machine saw it gets no card.
+    expect(permissionRequestEvents(threadId, answered!, 4, undefined, undefined)).toEqual([]);
+  });
+
+  it("answers the way the claude.ai app does, with one uuid per ask", () => {
+    const [questionAsk, bashAsk] = cloudPermissionRequests([
+      event(10, askQuestion),
+      event(11, askBash),
+    ]);
+    const answered = cloudPermissionResponse(questionAsk!, {
+      answers: { "Qual banco usar nos testes?": "SQLite em memória" },
+    }) as { uuid: string; type: string; response: unknown };
+    expect(answered.type).toBe("control_response");
+    expect(answered.uuid).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
+    expect(answered.response).toEqual({
+      subtype: "success",
+      request_id: "req-q",
+      response: {
+        behavior: "allow",
+        toolUseID: "toolu_q",
+        tool_name: "AskUserQuestion",
+        updatedInput: {
+          questions: [question],
+          answers: { "Qual banco usar nos testes?": "SQLite em memória" },
+        },
+      },
+    });
+    expect(cloudPermissionResponse(questionAsk!, { decision: "cancel" })).toMatchObject({
+      uuid: answered.uuid,
+      response: {
+        response: { behavior: "deny", message: "User cancelled tool execution." },
+      },
+    });
+    expect(cloudPermissionResponse(bashAsk!, { decision: "accept" })).toMatchObject({
+      response: {
+        request_id: "req-b",
+        response: {
+          behavior: "allow",
+          tool_name: "Bash",
+          updatedInput: { command: "rm -rf dist", description: "x" },
+        },
+      },
+    });
+    expect(cloudPermissionResponse(bashAsk!, { decision: "decline" })).toMatchObject({
+      response: { response: { behavior: "deny", message: "User declined tool execution." } },
     });
   });
 });

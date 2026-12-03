@@ -806,6 +806,32 @@ export const layerExecutor: Layer.Layer<
               );
           case "claude-cloud.archive":
             return runClaudeCloud(effect, (service) => service.archive(effect.threadId));
+          case "claude-cloud.respond": {
+            const requestId = effect.request.requestId;
+            return runClaudeCloud(effect, (service) =>
+              service.respond(effect.threadId, requestId),
+            ).pipe(
+              Effect.tapCause((cause) =>
+                willRetry || Cause.hasInterruptsOnly(cause)
+                  ? Effect.void
+                  : threads
+                      .dispatch({
+                        type: "runtime-request.delivery.fail",
+                        commandId: CommandId.make(`${effect.commandId}:delivery-failed`),
+                        threadId: effect.threadId,
+                        requestId,
+                      })
+                      .pipe(
+                        Effect.catchCause((recordCause) =>
+                          Effect.logWarning("Failed to record answer delivery failure", {
+                            effectId: effect.id,
+                            cause: recordCause,
+                          }),
+                        ),
+                      ),
+              ),
+            );
+          }
         }
       }),
     });

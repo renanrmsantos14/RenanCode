@@ -8,8 +8,10 @@ import {
   DEFAULT_RUNTIME_MODE,
   EventId,
   MessageId,
+  NodeId,
   ProviderDriverKind,
   ProviderInstanceId,
+  RuntimeRequestId,
   ThreadId,
   TurnItemId,
   defaultInstanceIdForDriver,
@@ -17,7 +19,9 @@ import {
   type OrchestrationProjectShell,
   type OrchestrationV2AppThread,
   type OrchestrationV2DomainEvent,
+  type OrchestrationV2RuntimeRequest,
   type OrchestrationV2TurnItem,
+  type ProviderUserInputAnswers,
   type ProjectId,
   ClaudeCloudStartSessionError,
   type ClaudeCloudPlacementInput,
@@ -41,6 +45,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as HttpClientError from "effect/http/HttpClientError";
 import * as Path from "effect/Path";
+import * as NodeCrypto from "node:crypto";
 
 import {
   type ClaudeNativeToolInput,
@@ -52,7 +57,11 @@ import {
   claudeToolTurnItem,
   claudeToolUseBlocksFromAssistantMessage,
   classifyClaudeNativeTool,
+  claudeSdkUserInputAnswers,
+  claudeUserInputQuestions,
   isClaudeToolResultError,
+  providerRequestKindFromClaudeTool,
+  summarizeClaudeToolRequest,
 } from "../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
 import * as ServerConfig from "../config.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
@@ -72,10 +81,11 @@ import {
   API_BASE,
   API_ROOT,
   ClaudeCloudSessionsError,
+  eventsBody,
   makeClaudeCloudHttp,
   type ClaudeAccountRef,
 } from "./ClaudeCloudHttp.ts";
-import { downloadSentFiles } from "./ClaudeCloudQueryRunner.ts";
+import { downloadSentFiles, isCanUseToolRequest } from "./ClaudeCloudQueryRunner.ts";
 
 const IDLE_INTERVAL = Duration.seconds(60);
 // Past this the task runs locally; the client classifies while the user types to stay ahead of it.
@@ -514,6 +524,7 @@ function messageEvents(
 }
 
 const CLOUD_TOOL_ITEM_MARKER = ":tool:";
+const CLOUD_REQUEST_ITEM_MARKER = ":request:";
 // Subagent and background-task tools have their own surfaces; the mirror leaves them out.
 const CLOUD_HIDDEN_TOOLS = new Set(["agent", "task", "taskstop", "sendmessage", "monitor"]);
 
@@ -589,7 +600,9 @@ function cloudToolResultIds(event: CloudEvent): ReadonlyArray<string> {
 }
 
 export function cloudToolItemSequence(itemId: string): number | null {
-  if (!itemId.includes(CLOUD_TOOL_ITEM_MARKER)) return null;
+  if (!itemId.includes(CLOUD_TOOL_ITEM_MARKER) && !itemId.includes(CLOUD_REQUEST_ITEM_MARKER)) {
+    return null;
+  }
   const sequence = Number(itemId.split(":").at(-1));
   return Number.isFinite(sequence) ? sequence : null;
 }
@@ -658,6 +671,324 @@ function toolEvents(
       payload: turnItem,
     },
   ];
+}
+
+type CloudPermissionResolution =
+  | {
+      readonly type: "allow" | "deny";
+      readonly updatedInput: unknown;
+      readonly sequence: string;
+      readonly at: string;
+    }
+  | { readonly type: "tool_result" | "cancel"; readonly sequence: string; readonly at: string };
+
+export interface CloudPermissionRequest {
+  readonly sequence: string;
+  readonly requestId: string;
+  readonly toolName: string;
+  readonly toolUseId: string | null;
+  readonly input: Record<string, unknown>;
+  readonly summary: string | null;
+  readonly createdAt: string;
+  readonly resolution: CloudPermissionResolution | null;
+}
+
+function recordOf(value: unknown): Record<string, unknown> | undefined {
+  return typeof value === "object" && value !== null
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+/** The session's tool permission asks (`can_use_tool`), each with how it ended, if it has. */
+export function cloudPermissionRequests(
+  events: ReadonlyArray<CloudEvent>,
+): ReadonlyArray<CloudPermissionRequest> {
+  const requests = new Map<string, CloudPermissionRequest>();
+  const resolve = (requestId: string | undefined, resolution: CloudPermissionResolution) => {
+    const request = requestId === undefined ? undefined : requests.get(requestId);
+    if (request === undefined || request.resolution !== null) return;
+    requests.set(request.requestId, { ...request, resolution });
+  };
+  for (const event of events) {
+    const payload = recordOf(event.payload);
+    const sequence = String(event.sequence_num);
+    const at = event.created_at;
+    if (isCanUseToolRequest(payload)) {
+      const request = payload.request;
+      const summary = [request.title, request.description, request.decision_reason].find(
+        (value): value is string => typeof value === "string" && value.trim() !== "",
+      );
+      requests.set(payload.request_id, {
+        sequence,
+        requestId: payload.request_id,
+        toolName: request.tool_name ?? "",
+        toolUseId: typeof request.tool_use_id === "string" ? request.tool_use_id : null,
+        input: recordOf(request.input) ?? {},
+        summary: summary ?? null,
+        createdAt: at,
+        resolution: null,
+      });
+      continue;
+    }
+    if (payload?.type === "control_response") {
+      // State snapshots (pending_permission_requests) carry no behavior and answer nothing.
+      const response = recordOf(payload.response);
+      const inner = recordOf(response?.response);
+      const behavior = inner?.behavior;
+      if (
+        typeof response?.request_id === "string" &&
+        (behavior === "allow" || behavior === "deny")
+      ) {
+        resolve(response.request_id, {
+          type: behavior,
+          updatedInput: inner?.updatedInput,
+          sequence,
+          at,
+        });
+      }
+      continue;
+    }
+    if (payload?.type === "control_cancel_request") {
+      resolve(typeof payload.request_id === "string" ? payload.request_id : undefined, {
+        type: "cancel",
+        sequence,
+        at,
+      });
+      continue;
+    }
+    for (const toolUseId of cloudToolResultIds(event)) {
+      for (const request of requests.values()) {
+        if (request.toolUseId === toolUseId) {
+          resolve(request.requestId, { type: "tool_result", sequence, at });
+        }
+      }
+    }
+  }
+  return [...requests.values()];
+}
+
+export function cloudRuntimeRequestId(threadId: ThreadId, requestId: string): RuntimeRequestId {
+  return RuntimeRequestId.make(`${EVENT_ID_PREFIX}:runtime-request:${threadId}:${requestId}`);
+}
+
+function cloudRequestItemId(threadId: ThreadId, request: CloudPermissionRequest): TurnItemId {
+  return TurnItemId.make(
+    `${EVENT_ID_PREFIX}:turn-item:${threadId}${CLOUD_REQUEST_ITEM_MARKER}${request.requestId}:${request.sequence}`,
+  );
+}
+
+function isCloudUserInputRequest(request: CloudPermissionRequest): boolean {
+  return classifyClaudeNativeTool(request.toolName).normalizedName === "askuserquestion";
+}
+
+/** The answers a `control_response` carried, keyed by question text like the native card's ids. */
+function cloudResolutionAnswers(
+  resolution: CloudPermissionResolution,
+): ProviderUserInputAnswers | undefined {
+  if (resolution.type !== "allow") return undefined;
+  const answers = recordOf(recordOf(resolution.updatedInput)?.answers);
+  if (answers === undefined) return undefined;
+  return Object.fromEntries(
+    Object.entries(answers).flatMap(([question, answer]) =>
+      typeof answer === "string" ? [[question, answer]] : [],
+    ),
+  );
+}
+
+/** A new ask becomes a pending request and its card; a known pending one is closed once it ends. */
+export function permissionRequestEvents(
+  threadId: ThreadId,
+  request: CloudPermissionRequest,
+  ordinal: number,
+  known: OrchestrationV2RuntimeRequest | undefined,
+  knownItem: OrchestrationV2TurnItem | undefined,
+): ReadonlyArray<OrchestrationV2DomainEvent> {
+  const id = cloudRuntimeRequestId(threadId, request.requestId);
+  const nodeId = NodeId.make(id);
+  const createdAt = DateTime.makeUnsafe(request.createdAt);
+  const userInput = isCloudUserInputRequest(request);
+  const key = `${threadId}:${request.requestId}`;
+  if (known === undefined) {
+    // Only an ask still open is worth a card; one already answered stays in the tool call.
+    if (request.resolution !== null) return [];
+    const nativeRef = {
+      driver: ProviderDriverKind.make("claudeAgent"),
+      nativeId: request.requestId,
+      strength: "strong" as const,
+    };
+    const toolInput = claudeNativeToolInputFromUnknown(request.input);
+    const command = request.input.command;
+    const prompt =
+      (typeof command === "string" && command.trim() !== "" ? command : undefined) ??
+      request.summary ??
+      summarizeClaudeToolRequest(request.toolName, toolInput);
+    const runtimeRequest: OrchestrationV2RuntimeRequest = {
+      id,
+      nodeId,
+      providerTurnId: null,
+      nativeRequestRef: nativeRef,
+      kind: userInput ? "user_input" : providerRequestKindFromClaudeTool(request.toolName),
+      status: "pending",
+      responseCapability: { type: "claude_cloud" },
+      createdAt,
+      resolvedAt: null,
+    };
+    const base = {
+      id: cloudRequestItemId(threadId, request),
+      threadId,
+      runId: null,
+      nodeId,
+      providerThreadId: null,
+      providerTurnId: null,
+      nativeItemRef: nativeRef,
+      parentItemId: null,
+      ordinal,
+      status: "waiting" as const,
+      title: null,
+      startedAt: createdAt,
+      completedAt: null,
+      updatedAt: createdAt,
+    };
+    const turnItem: OrchestrationV2TurnItem = userInput
+      ? {
+          ...base,
+          type: "user_input_request",
+          requestId: id,
+          questions: [...claudeUserInputQuestions(request.input)],
+        }
+      : {
+          ...base,
+          type: "approval_request",
+          requestId: id,
+          requestKind: providerRequestKindFromClaudeTool(request.toolName),
+          prompt,
+        };
+    return [
+      {
+        id: EventId.make(`${EVENT_ID_PREFIX}:runtime-request-event:${key}:pending`),
+        type: "runtime-request.updated",
+        threadId,
+        nodeId,
+        occurredAt: createdAt,
+        payload: runtimeRequest,
+      },
+      {
+        id: EventId.make(`${EVENT_ID_PREFIX}:turn-item-event:${key}:waiting`),
+        type: "turn-item.updated",
+        threadId,
+        nodeId,
+        occurredAt: createdAt,
+        payload: turnItem,
+      },
+    ];
+  }
+  const resolution = request.resolution;
+  // Answered here already, or still open: either way the cloud log has nothing new to apply.
+  if (resolution === null || known.status !== "pending") return [];
+  const at = DateTime.makeUnsafe(resolution.at);
+  const answers = cloudResolutionAnswers(resolution);
+  const declined = resolution.type === "deny" || resolution.type === "cancel";
+  const decision =
+    resolution.type === "allow"
+      ? userInput
+        ? undefined
+        : ("accept" as const)
+      : resolution.type === "deny"
+        ? userInput
+          ? ("cancel" as const)
+          : ("decline" as const)
+        : undefined;
+  const resolved: OrchestrationV2RuntimeRequest = {
+    ...known,
+    status: resolution.type === "cancel" ? "cancelled" : "resolved",
+    resolvedAt: at,
+    ...(decision === undefined ? {} : { decision }),
+    ...(answers === undefined ? {} : { answers }),
+  };
+  const suffix = `${resolution.type}:${resolution.sequence}`;
+  return [
+    {
+      id: EventId.make(`${EVENT_ID_PREFIX}:runtime-request-event:${key}:${suffix}`),
+      type: "runtime-request.updated",
+      threadId,
+      nodeId: known.nodeId,
+      occurredAt: at,
+      payload: resolved,
+    },
+    ...(knownItem === undefined
+      ? []
+      : [
+          {
+            id: EventId.make(`${EVENT_ID_PREFIX}:turn-item-event:${key}:${suffix}`),
+            type: "turn-item.updated" as const,
+            threadId,
+            nodeId: known.nodeId,
+            occurredAt: at,
+            payload: {
+              ...knownItem,
+              ...(knownItem.type === "user_input_request" && answers !== undefined
+                ? {
+                    questionAnswer: {
+                      requestId: known.id,
+                      answers,
+                      attachmentsByQuestionId: {},
+                      questionTextById: Object.fromEntries(
+                        knownItem.questions.map((question) => [question.id, question.question]),
+                      ),
+                    },
+                  }
+                : {}),
+              status: declined ? ("cancelled" as const) : ("completed" as const),
+              completedAt: at,
+              updatedAt: at,
+            },
+          },
+        ]),
+  ];
+}
+
+/** One uuid per ask, so a retried or racing answer is the same event to claude.ai. */
+function cloudResponseUuid(requestId: string): string {
+  const hex = NodeCrypto.createHash("sha256").update(`t3-cloud-answer:${requestId}`).digest("hex");
+  const variant = ((Number.parseInt(hex[16] ?? "0", 16) & 0x3) | 0x8).toString(16);
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-5${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
+/** The `control_response` event the claude.ai app posts for an answered ask. */
+export function cloudPermissionResponse(
+  asked: CloudPermissionRequest,
+  answer: Pick<OrchestrationV2RuntimeRequest, "decision" | "answers">,
+): unknown {
+  const toolUseID = asked.toolUseId ?? asked.requestId;
+  const userInput = isCloudUserInputRequest(asked);
+  const declined = answer.decision === "decline" || answer.decision === "cancel";
+  const response =
+    !declined && userInput && answer.answers !== undefined
+      ? {
+          behavior: "allow",
+          toolUseID,
+          tool_name: asked.toolName,
+          updatedInput: {
+            questions: asked.input.questions,
+            answers: claudeSdkUserInputAnswers(answer.answers),
+          },
+        }
+      : !declined && !userInput
+        ? { behavior: "allow", toolUseID, tool_name: asked.toolName, updatedInput: asked.input }
+        : {
+            behavior: "deny",
+            toolUseID,
+            tool_name: asked.toolName,
+            message:
+              userInput || answer.decision === "cancel"
+                ? "User cancelled tool execution."
+                : "User declined tool execution.",
+          };
+  return {
+    uuid: cloudResponseUuid(asked.requestId),
+    type: "control_response",
+    response: { subtype: "success", request_id: asked.requestId, response },
+  };
 }
 
 function cloudThreadTitle(session: CloudSession): string {
@@ -808,7 +1139,7 @@ const make = Effect.gen(function* () {
   ) {
     const threadId = cloudThreadId(session.id);
     const existing = yield* Effect.option(
-      orchestrator.getThreadRecords(threadId, ["turnItems", "runs"]),
+      orchestrator.getThreadRecords(threadId, ["turnItems", "runs", "runtimeRequests"]),
     );
     const runs = Option.isSome(existing) ? existing.value.runs : [];
     // While T3 runs a turn here the Claude adapter streams it; the mirror would only duplicate it.
@@ -827,11 +1158,18 @@ const make = Effect.gen(function* () {
         ? existing.value.turnItems.map((item) => [String(item.id), item])
         : [],
     );
-    // A tool still running when last synced needs the events after its call, not only new ones.
+    const knownRequests = new Map(
+      Option.isSome(existing)
+        ? existing.value.runtimeRequests.map((request) => [String(request.id), request])
+        : [],
+    );
+    // A tool still running or an ask still waiting needs the events after it, not only new ones.
     const pendingToolSequence = Math.min(
       Infinity,
       ...[...knownItems.values()].flatMap((item) =>
-        item.status === "running" ? [cloudToolItemSequence(String(item.id)) ?? Infinity] : [],
+        item.status === "running" || item.status === "waiting"
+          ? [cloudToolItemSequence(String(item.id)) ?? Infinity]
+          : [],
       ),
     );
     const known = syncedSequence.get(session.id);
@@ -885,13 +1223,27 @@ const make = Effect.gen(function* () {
         (message.uuid === null || !sentFromT3.has(message.uuid)) &&
         Date.parse(message.createdAt) > lastRunEndedAt,
     );
+    const permissionRequests = cloudPermissionRequests(events).filter(
+      (request) =>
+        knownRequests.has(String(cloudRuntimeRequestId(threadId, request.requestId))) ||
+        (Number(request.sequence) > afterSequence &&
+          Date.parse(request.createdAt) > lastRunEndedAt),
+    );
+    // A call waiting on an ask has not stopped, even while the cloud worker idles.
+    const waitingToolUseIds = new Set(
+      permissionRequests.flatMap((request) =>
+        request.resolution === null && request.toolUseId !== null ? [request.toolUseId] : [],
+      ),
+    );
+    const callRunning = (call: CloudToolCall) =>
+      sessionRunning || waitingToolUseIds.has(call.toolUseId);
     const callsToWrite = (from: ReadonlyArray<CloudEvent>) =>
       cloudToolCalls(from).filter((call) => {
         const id = `${EVENT_ID_PREFIX}:turn-item:${threadId}${CLOUD_TOOL_ITEM_MARKER}${call.toolUseId}:${call.sequence}`;
         return cloudToolCallNeedsWrite(call, knownItems.get(id)?.status, {
           afterSequence,
           lastRunEndedAt,
-          sessionRunning,
+          sessionRunning: callRunning(call),
         });
       });
     const firstCalls = callsToWrite(events);
@@ -917,9 +1269,26 @@ const make = Effect.gen(function* () {
                 : Effect.succeed(event),
             ),
           );
+    const requestItems = [...knownItems.values()];
+    const requestWrites = permissionRequests.flatMap((request) => {
+      const known = knownRequests.get(String(cloudRuntimeRequestId(threadId, request.requestId)));
+      const knownItem = requestItems.find(
+        (item) =>
+          (item.type === "user_input_request" || item.type === "approval_request") &&
+          item.requestId === known?.id,
+      );
+      return known === undefined
+        ? request.resolution === null
+          ? [{ sequence: Number(request.sequence), request, known, knownItem }]
+          : []
+        : request.resolution !== null && known.status === "pending"
+          ? [{ sequence: Number(request.sequence), request, known, knownItem }]
+          : [];
+    });
     const entries = [
       ...messages.map((message) => ({ sequence: Number(message.sequence), message })),
       ...toolCalls.map((call) => ({ sequence: Number(call.sequence), call })),
+      ...requestWrites,
     ].toSorted((left, right) => left.sequence - right.sequence);
     const lastSequence = Math.max(
       afterSequence,
@@ -1030,12 +1399,21 @@ const make = Effect.gen(function* () {
           if ("message" in entry) {
             return messageEvents(threadId, entry.message, ordinalBase + index + 1);
           }
+          if ("request" in entry) {
+            return permissionRequestEvents(
+              threadId,
+              entry.request,
+              entry.knownItem?.ordinal ?? ordinalBase + index + 1,
+              entry.known,
+              entry.knownItem,
+            );
+          }
           const id = `${EVENT_ID_PREFIX}:turn-item:${threadId}${CLOUD_TOOL_ITEM_MARKER}${entry.call.toolUseId}:${entry.call.sequence}`;
           return toolEvents(
             threadId,
             entry.call,
             knownItems.get(id)?.ordinal ?? ordinalBase + index + 1,
-            sessionRunning,
+            callRunning(entry.call),
           );
         }),
       ],
@@ -1208,6 +1586,11 @@ const make = Effect.gen(function* () {
     return { sessionId, account };
   });
 
+  const isConflict = (error: ClaudeCloudSessionsError) =>
+    HttpClientError.isHttpClientError(error.cause) &&
+    error.cause.reason._tag === "StatusCodeError" &&
+    error.cause.reason.response.status === 409;
+
   const archive = Effect.fn("ClaudeCloudSessions.archive")(function* (threadId: ThreadId) {
     const { sessionId, account } = yield* resolveThreadSession(threadId);
     yield* post(
@@ -1217,14 +1600,47 @@ const make = Effect.gen(function* () {
       "archive",
     ).pipe(
       // 409: already archived, for example on claude.ai first.
-      Effect.catchIf(
-        (error) =>
-          HttpClientError.isHttpClientError(error.cause) &&
-          error.cause.reason._tag === "StatusCodeError" &&
-          error.cause.reason.response.status === 409,
-        () => Effect.void,
-      ),
+      Effect.catchIf(isConflict, () => Effect.void),
     );
+  });
+
+  /**
+   * Posts the answer to a mirrored ask. The request is already resolved in T3; reading the log
+   * first turns another client's answer (or a retry) into a no-op instead of a second post.
+   */
+  const respond = Effect.fn("ClaudeCloudSessions.respond")(function* (
+    threadId: ThreadId,
+    requestId: RuntimeRequestId,
+  ) {
+    const { sessionId, account } = yield* resolveThreadSession(threadId);
+    const records = yield* orchestrator
+      .getThreadRecords(threadId, ["runtimeRequests", "turnItems"])
+      .pipe(Effect.mapError(toCloudError("respond")));
+    const request = records.runtimeRequests.find((candidate) => candidate.id === requestId);
+    const nativeId = request?.nativeRequestRef?.nativeId;
+    if (request === undefined || nativeId == null) {
+      return yield* new ClaudeCloudSessionsError({ operation: "respond", cause: requestId });
+    }
+    const item = records.turnItems.find(
+      (candidate) =>
+        (candidate.type === "user_input_request" || candidate.type === "approval_request") &&
+        candidate.requestId === requestId,
+    );
+    const sequence = item === undefined ? null : cloudToolItemSequence(String(item.id));
+    const events = yield* listEventsAfter(account, sessionId, Math.max(0, (sequence ?? 1) - 1));
+    const asked = cloudPermissionRequests(events).find(
+      (candidate) => candidate.requestId === nativeId,
+    );
+    if (asked === undefined) {
+      return yield* new ClaudeCloudSessionsError({ operation: "respond", cause: nativeId });
+    }
+    if (asked.resolution !== null) return;
+    yield* post(
+      account,
+      `${API_BASE}/${encodeURIComponent(sessionId)}/events`,
+      eventsBody(cloudPermissionResponse(asked, request)),
+      "respond",
+    ).pipe(Effect.catchIf(isConflict, () => Effect.void));
   });
 
   const startError = (
@@ -1422,7 +1838,7 @@ const make = Effect.gen(function* () {
     return { threadId };
   });
 
-  return { archive, start, suggestPlacement };
+  return { archive, respond, start, suggestPlacement };
 });
 
 /**

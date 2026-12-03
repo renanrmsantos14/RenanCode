@@ -378,6 +378,37 @@ it.effect("does not report an answer whose last delivery attempt is interrupted"
   }),
 );
 
+it.effect("reopens a cloud answer only after its last delivery attempt fails", () =>
+  Effect.gen(function* () {
+    const now = yield* DateTime.now;
+    const reported = yield* Ref.make<ReadonlyArray<string>>([]);
+    const requestId = RuntimeRequestId.make("claude-cloud:runtime-request:effect-worker-cloud");
+    // No cloud service in this layer, so the post fails like an unreachable claude.ai.
+    const layer = layerExecutorFor({
+      events: yield* Ref.make<ReadonlyArray<string>>([]),
+      threads: {
+        dispatch: (command) =>
+          Ref.update(reported, (current) =>
+            command.type === "runtime-request.delivery.fail"
+              ? [...current, command.requestId]
+              : current,
+          ).pipe(Effect.as({ sequence: 1, storedEvents: [] })),
+      },
+    });
+    yield* Effect.gen(function* () {
+      const executor = yield* EffectWorker.OrchestrationEffectExecutorV2;
+      const respond: EffectOutbox.OrchestrationEffectV2 = {
+        ...restartEffect(now, { type: "detach" }),
+        request: { type: "claude-cloud.respond", requestId },
+      };
+      yield* Effect.flip(executor.execute(respond, { willRetry: true }));
+      assert.deepEqual(yield* Ref.get(reported), []);
+      yield* Effect.flip(executor.execute(respond, { willRetry: false }));
+    }).pipe(Effect.provide(layer));
+    assert.deepEqual(yield* Ref.get(reported), [requestId]);
+  }),
+);
+
 it.effect("requeues a claim when a pre-execution worker check fails", () =>
   Effect.gen(function* () {
     const now = DateTime.formatIso(yield* DateTime.now);

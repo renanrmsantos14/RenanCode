@@ -10,6 +10,7 @@ import {
   ORCHESTRATOR_MCP_RUNNING_TASK_NEXT,
   TurnItemId,
   type OrchestrationV2Run,
+  type OrchestrationV2RuntimeRequest,
   type OrchestrationV2Subagent,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2ThreadShell,
@@ -66,6 +67,7 @@ import {
   type ServerProvider,
   type ServerProviderModel,
   ThreadId,
+  isClaudeCloudThreadId,
   isOrchestrationV2WorkActive,
   latestProviderTurnForAttempt,
   resolveClaudeMcpAtStart,
@@ -695,6 +697,10 @@ function endsTaskWait(result: OrchestratorMcpDelegateTaskResult): boolean {
 }
 
 const isApprovalRequestKind = Schema.is(ProviderRequestKind);
+
+/** A pending request someone can still answer: live in a turn, or posted to a cloud session. */
+const answerableRequest = (request: OrchestrationV2RuntimeRequest) =>
+  request.responseCapability.type === "live" || request.responseCapability.type === "claude_cloud";
 
 function pendingTaskApproval(
   child: Pick<OrchestrationV2ThreadProjection, "runs" | "nodes" | "runtimeRequests">,
@@ -2239,7 +2245,7 @@ const make = Effect.gen(function* () {
           (request) =>
             request.kind === "user_input" &&
             request.status === "pending" &&
-            request.responseCapability.type === "live",
+            answerableRequest(request),
         ),
       pendingApproval:
         isTerminalTaskStatus(status) || task.completionDelivery?.state === "disposed"
@@ -4157,7 +4163,22 @@ const make = Effect.gen(function* () {
           ...(input.untilOutput === true ? { untilOutput: true } : {}),
         })
         .pipe(Effect.mapError(threadManagementFailure));
-      const status = result.run === null ? "idle" : runOutcome(result.run);
+      // A mirrored cloud session asks outside any T3 run, so its run status cannot show the wait.
+      const cloudChild = isClaudeCloudThreadId(input.threadId);
+      const cloudRequests = cloudChild
+        ? (yield* threadManagement
+            .getThreadRecords(input.threadId, ["runtimeRequests"])
+            .pipe(Effect.mapError(threadManagementFailure))).runtimeRequests
+        : [];
+      const cloudAsking = cloudRequests.some(
+        (request) =>
+          request.status === "pending" && request.responseCapability.type === "claude_cloud",
+      );
+      const status = cloudAsking
+        ? "waiting"
+        : result.run === null
+          ? "idle"
+          : runOutcome(result.run);
       // A task's first run carries no task id; the child's untagged runs continue that task
       // until it has a result.
       const taskId =
@@ -4178,15 +4199,17 @@ const make = Effect.gen(function* () {
             (result.run?.delegatedTaskId !== undefined || task.result === null),
         );
       // A child waiting on a question or approval needs an answer, not a wake.
-      const childRequests = ownedTask
-        ? (yield* threadManagement
-            .getThreadRecords(input.threadId, ["runtimeRequests"])
-            .pipe(Effect.mapError(threadManagementFailure))).runtimeRequests
-        : [];
+      const childRequests = !ownedTask
+        ? []
+        : cloudChild
+          ? cloudRequests
+          : (yield* threadManagement
+              .getThreadRecords(input.threadId, ["runtimeRequests"])
+              .pipe(Effect.mapError(threadManagementFailure))).runtimeRequests;
       const wakesCaller =
         ownedTask &&
         !childRequests.some(
-          (request) => request.status === "pending" && request.responseCapability.type === "live",
+          (request) => request.status === "pending" && answerableRequest(request),
         );
       return {
         threadId: input.threadId,
