@@ -1277,7 +1277,9 @@ const isNpmGlobalPackageDirWritable = Effect.fn("isNpmGlobalPackageDirWritable")
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   // npm renames the old package dir aside, so its parent must be writable.
-  const parent = path.dirname(path.join(npmPrefix, "lib", "node_modules", ...packageName.split("/")));
+  const parent = path.dirname(
+    path.join(npmPrefix, "lib", "node_modules", ...packageName.split("/")),
+  );
   return yield* fileSystem.access(parent, { writable: true }).pipe(
     Effect.as(true),
     Effect.orElseSucceed(() => false),
