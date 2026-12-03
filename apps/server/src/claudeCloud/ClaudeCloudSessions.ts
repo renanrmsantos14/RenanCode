@@ -45,6 +45,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as HttpClientError from "effect/http/HttpClientError";
 import * as Path from "effect/Path";
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- the ask uuid is derived synchronously from a hash.
 import * as NodeCrypto from "node:crypto";
 
 import {
@@ -1427,18 +1428,17 @@ const make = Effect.gen(function* () {
     const requestItems = [...knownItems.values()];
     const requestWrites = permissionRequests.flatMap((request) => {
       const known = knownRequests.get(String(cloudRuntimeRequestId(threadId, request.requestId)));
+      const needsWrite =
+        known === undefined
+          ? request.resolution === null
+          : request.resolution !== null && known.status === "pending";
+      if (!needsWrite) return [];
       const knownItem = requestItems.find(
         (item) =>
           (item.type === "user_input_request" || item.type === "approval_request") &&
           item.requestId === known?.id,
       );
-      return known === undefined
-        ? request.resolution === null
-          ? [{ sequence: Number(request.sequence), request, known, knownItem }]
-          : []
-        : request.resolution !== null && known.status === "pending"
-          ? [{ sequence: Number(request.sequence), request, known, knownItem }]
-          : [];
+      return [{ sequence: Number(request.sequence), request, known, knownItem }];
     });
     const entries = [
       ...messages.map((message) => ({ sequence: Number(message.sequence), message })),

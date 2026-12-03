@@ -4,6 +4,7 @@ import {
   type OrchestrationProjectShell,
   type OrchestrationV2RuntimeRequest,
   type OrchestrationV2TurnItem,
+  ProviderSessionId,
   ThreadId,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
@@ -496,7 +497,15 @@ describe("cloud permission asks", () => {
     expect(
       archivedSessionRequestEvents(
         threadId,
-        [{ ...known, responseCapability: { type: "live" } }],
+        [
+          {
+            ...known,
+            responseCapability: {
+              type: "live",
+              providerSessionId: ProviderSessionId.make("local"),
+            },
+          },
+        ],
         [],
         at,
       ),
