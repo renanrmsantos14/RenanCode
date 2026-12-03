@@ -3,10 +3,10 @@
 // The NSIS installer closes every process that runs from the install folder, so the splash
 // cannot be an Electron window: it runs in a detached Windows PowerShell (WinForms) process
 // instead. It closes when the new version's window appears, on click or Esc, or after 2 minutes.
-import { spawn } from "node:child_process";
-import * as fs from "node:fs";
-import * as os from "node:os";
-import * as path from "node:path";
+import * as NodeChildProcess from "node:child_process";
+import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
 
 import { UPDATE_SPLASH_SPRITE_PNG_BASE64 } from "./updateSplashSprite.ts";
 
@@ -103,23 +103,22 @@ export function showWindowsUpdateSplash(input: {
   readonly fromVersion: string;
   readonly toVersion: string;
 }): boolean {
-  if (process.platform !== "win32") return false;
   try {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "renancode-update-splash-"));
-    const scriptPath = path.join(dir, "splash.ps1");
-    const spritePath = path.join(dir, "sprite.png");
-    fs.writeFileSync(scriptPath, SPLASH_SCRIPT, "utf8");
-    fs.writeFileSync(spritePath, Buffer.from(UPDATE_SPLASH_SPRITE_PNG_BASE64, "base64"));
     const systemRoot = process.env.SystemRoot ?? "C:\\Windows";
-    const powershell = path.join(
+    const powershell = NodePath.join(
       systemRoot,
       "System32",
       "WindowsPowerShell",
       "v1.0",
       "powershell.exe",
     );
-    if (!fs.existsSync(powershell)) return false;
-    const child = spawn(
+    if (!NodeFS.existsSync(powershell)) return false;
+    const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "renancode-update-splash-"));
+    const scriptPath = NodePath.join(dir, "splash.ps1");
+    const spritePath = NodePath.join(dir, "sprite.png");
+    NodeFS.writeFileSync(scriptPath, SPLASH_SCRIPT, "utf8");
+    NodeFS.writeFileSync(spritePath, Buffer.from(UPDATE_SPLASH_SPRITE_PNG_BASE64, "base64"));
+    const child = NodeChildProcess.spawn(
       powershell,
       [
         "-NoProfile",
@@ -137,7 +136,7 @@ export function showWindowsUpdateSplash(input: {
         "-To",
         input.toVersion,
         "-ProcessName",
-        path.parse(process.execPath).name,
+        NodePath.parse(process.execPath).name,
         "-OldPid",
         String(process.pid),
       ],
