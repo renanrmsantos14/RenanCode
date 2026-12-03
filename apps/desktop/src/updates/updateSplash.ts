@@ -141,7 +141,8 @@ export function showWindowsUpdateSplash(input: {
     // A detached PowerShell spawned from Node exits at once without running the script, so a
     // short-lived one hands the splash to Start-Process, which outlives both of them.
     const launcher = `Start-Process -FilePath '${powershell.replaceAll("'", "''")}' -WindowStyle Hidden -ArgumentList @(${args.join(",")})`;
-    const child = NodeChildProcess.spawn(
+    // Waits for the launcher (about a second): killed with the app, it would never reach Start-Process.
+    const launched = NodeChildProcess.spawnSync(
       powershell,
       [
         "-NoProfile",
@@ -151,11 +152,11 @@ export function showWindowsUpdateSplash(input: {
         "-EncodedCommand",
         Buffer.from(launcher, "utf16le").toString("base64"),
       ],
-      { stdio: "ignore", windowsHide: true },
+      { stdio: "ignore", windowsHide: true, timeout: 10_000 },
     );
-    child.on("error", () => {});
-    child.unref();
-    return child.pid !== undefined;
+    if (launched.status === 0) return true;
+    NodeFS.rmSync(dir, { recursive: true, force: true });
+    return false;
   } catch {
     return false;
   }
