@@ -5,6 +5,7 @@ import * as NodePath from "node:path";
 import * as NodeProcess from "node:process";
 import { expect, it } from "vite-plus/test";
 
+// oxlint-disable-next-line t3code/no-test-timeout-or-unreasoned-skip -- CPU-bound: several knip runs on a real project take 50-80s on CI, not a hidden wait.
 it("agrees with an uncached run after a new file takes over an import or an imported type changes", () => {
   // Keeping the disposable project here gives it the same Effect installation as the scripts.
   const cwd = NodeFS.mkdtempSync(NodePath.join(import.meta.dirname, ".knip-test-"));
@@ -80,5 +81,4 @@ it("agrees with an uncached run after a new file takes over an import or an impo
   } finally {
     NodeFS.rmSync(cwd, { recursive: true, force: true });
   }
-  // Each step runs knip on a real project: about 50s on a quiet CI runner, past the default 60s on a busy one.
 }, 180_000);
