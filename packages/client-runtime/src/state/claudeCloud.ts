@@ -48,8 +48,13 @@ export function dedupeClaudeCloudThreads<
 >(
   threads: readonly T[],
   preferred: EnvironmentId | ReadonlySet<EnvironmentId> | null,
-  // Set where only a preferred copy can be used at all, so it wins over the copy that owns the run.
-  options?: { readonly preferredFirst?: boolean },
+  options?: {
+    // Set where only a preferred copy can be used at all, so it wins over the copy that owns the run.
+    readonly preferredFirst?: boolean;
+    // A disconnected environment's copy is its last cached state: a run it shows as active may
+    // have ended since, and would hide a copy settled meanwhile until that environment returns.
+    readonly connected?: ReadonlySet<EnvironmentId>;
+  },
 ): readonly T[] {
   const isPreferred = (environmentId: EnvironmentId) =>
     typeof preferred === "string"
@@ -59,7 +64,9 @@ export function dedupeClaudeCloudThreads<
   // remaining tie-breaks; otherwise connection order decides and a settled session reopens.
   const rank = (thread: T) => [
     (isPreferred(thread.environmentId) && options?.preferredFirst ? 2 : 0) +
-      (thread.activeRunId != null ? 1 : 0),
+      (thread.activeRunId != null && options?.connected?.has(thread.environmentId) !== false
+        ? 1
+        : 0),
     triagedAtMs(thread),
     (thread.latestRunId != null ? 2 : 0) + (isPreferred(thread.environmentId) ? 1 : 0),
   ];
