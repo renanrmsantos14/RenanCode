@@ -77,6 +77,8 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as TestClock from "effect/testing/TestClock";
 import { Tool } from "effect/ai";
 import { formatClaudeResumeCompactionQuestion } from "@t3tools/shared/claudeCompaction";
@@ -123,6 +125,7 @@ import {
   makeProviderFailure,
   PROVIDER_RETRY_BUDGET_MS,
 } from "@t3tools/provider-core/server/failure";
+import { makeClaudeCloudQueryRunner } from "../../claudeCloud/ClaudeCloudQueryRunner.ts";
 import * as ClaudeAdapterV2 from "./ClaudeAdapterV2.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderInstallationGate from "../../provider/ProviderInstallationGate.ts";
@@ -18698,6 +18701,183 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       assert.equal(statusOf("runtime_request.updated"), "cancelled");
       assert.equal(statusOf("node.updated"), "cancelled");
       assert.equal(statusOf("turn_item.updated"), "cancelled");
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          IdAllocator.layer,
+          McpProviderSessions.layer,
+          NodeServices.layer,
+          NodeCrypto.layer,
+        ),
+      ),
+    ),
+  );
+
+  const cloudQuestion = "Where should this deploy?";
+  const cloudAskQuestionInput = {
+    questions: [
+      {
+        header: "Target",
+        question: cloudQuestion,
+        options: [{ label: "Staging", description: "Deploy to staging." }],
+        multiSelect: false,
+      },
+    ],
+  };
+  const cloudControlResponse = (response: object) => ({
+    type: "control_response",
+    uuid: "00000000-0000-4000-8000-000000000791",
+    response: { subtype: "success", request_id: "request-cloud-ask", response },
+  });
+
+  it.effect.each([
+    {
+      case: "a question answered",
+      toolName: "AskUserQuestion",
+      toolInput: cloudAskQuestionInput,
+      resolution: cloudControlResponse({
+        behavior: "allow",
+        updatedInput: { ...cloudAskQuestionInput, answers: { [cloudQuestion]: "Staging" } },
+      }),
+      expected: {
+        status: "resolved",
+        decision: undefined,
+        answers: { [cloudQuestion]: "Staging" },
+        item: "completed",
+      },
+    },
+    {
+      case: "an approval declined",
+      toolName: "Bash",
+      toolInput: { command: "echo probe" },
+      resolution: cloudControlResponse({ behavior: "deny", message: "No." }),
+      expected: { status: "resolved", decision: "decline", answers: undefined, item: "cancelled" },
+    },
+    {
+      case: "an ask whose tool already ran",
+      toolName: "Bash",
+      toolInput: { command: "echo probe" },
+      resolution: {
+        type: "user",
+        parent_tool_use_id: null,
+        message: {
+          role: "user",
+          content: [{ type: "tool_result", tool_use_id: "toolu_01CloudAsk", content: "probe" }],
+        },
+      },
+      expected: { status: "resolved", decision: undefined, answers: undefined, item: "completed" },
+    },
+  ])("closes $case in the Claude app as resolved", ({ toolName, toolInput, ...input }) =>
+    Effect.gen(function* () {
+      const harness = yield* makeWakeHarness;
+      yield* harness.runtime.startTurn(
+        makeClaudeTestTurnInput({
+          threadId: harness.threadId,
+          providerThread: harness.providerThread,
+          now: yield* DateTime.now,
+          attemptId: RunAttemptId.make("attempt-claude-cloud-answered"),
+          text: "Run the probe.",
+          attachments: [],
+          runtimePolicy: ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+            runtimeMode: "approval-required",
+            interactionMode: "default",
+            cwd: "/workspace",
+          }),
+        }),
+      );
+      const fileSystem = yield* FileSystem.FileSystem;
+      const configDir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-cloud-" });
+      yield* fileSystem.writeFileString(
+        `${configDir}/.credentials.json`,
+        '{"claudeAiOauth":{"accessToken":"test"}}',
+      );
+      // Each event listing waits for the test, so the log grows one step at a time.
+      const pages = yield* Queue.unbounded<ReadonlyArray<object>>();
+      const listings = yield* Queue.unbounded<void>();
+      const posts: Array<string> = [];
+      const http = HttpClient.make((request, url) =>
+        Effect.gen(function* () {
+          if (request.method === "POST") posts.push(url.pathname);
+          const isListing = request.method === "GET" && url.searchParams.get("limit") !== "1";
+          if (isListing) yield* Queue.offer(listings, undefined);
+          const data = isListing ? yield* Queue.take(pages) : [];
+          return HttpClientResponse.fromWeb(request, Response.json({ data }));
+        }),
+      );
+      const cloud = yield* makeClaudeCloudQueryRunner({
+        configDir,
+        accountFile: `${configDir}/.claude.json`,
+      }).pipe(
+        Effect.provideService(HttpClient.HttpClient, http),
+        Effect.provide(ServerConfig.layerTest(configDir, { prefix: "t3-cloud-config-" })),
+      );
+      const session = yield* TestClock.withLive(
+        cloud.open({
+          threadId: ThreadId.make("claude-cloud:cse_1"),
+          options: { canUseTool: harness.getOpenedOptions()!.canUseTool! },
+        } as Parameters<typeof cloud.open>[0]),
+      );
+      yield* Effect.addFinalizer(() => Effect.orDie(session.close));
+      const event = (sequence: number, payload: object) => ({
+        sequence_num: sequence,
+        created_at: "2026-12-03T12:00:00.000Z",
+        payload,
+      });
+
+      yield* Queue.offer(pages, [
+        event(1, {
+          type: "control_request",
+          request_id: "request-cloud-ask",
+          request: {
+            subtype: "can_use_tool",
+            tool_name: toolName,
+            input: toolInput,
+            tool_use_id: "toolu_01CloudAsk",
+          },
+        }),
+      ]);
+      const pending = (yield* Queue.take(harness.runtimeRequestReceipts)).runtimeRequest;
+      assert.equal(pending.status, "pending");
+      yield* Queue.offer(pages, [event(2, input.resolution)]);
+      // The third listing starts once the runner is done with the resolution.
+      yield* Queue.take(listings).pipe(Effect.repeat({ times: 2 }));
+      yield* Queue.offer(
+        harness.sdkMessages,
+        claudeSdkFrame({
+          ...makeResultFrame({ uuid: "00000000-0000-4000-8000-000000000792", result: "Done." }),
+          user_message_uuid: harness.promptUuid(0),
+        }),
+      );
+      yield* harness.awaitTerminal(1);
+
+      const request = harness.events
+        .flatMap((event) =>
+          event.type === "runtime_request.updated" && event.runtimeRequest.id === pending.id
+            ? [event.runtimeRequest]
+            : [],
+        )
+        .at(-1);
+      const item = harness.events
+        .flatMap((event) =>
+          event.type === "turn_item.updated" && event.turnItem.nodeId === pending.nodeId
+            ? [event.turnItem]
+            : [],
+        )
+        .at(-1);
+      assert.deepEqual<object>(
+        {
+          status: request?.status,
+          decision: request?.decision,
+          answers: request?.answers,
+          item: item?.status,
+        },
+        input.expected,
+      );
+      if (item?.type === "user_input_request") {
+        assert.deepEqual(item.questionAnswer?.answers, input.expected.answers);
+      }
+      // The Claude app already answered, so this runner posts nothing of its own.
+      assert.deepEqual(posts, []);
     }).pipe(
       Effect.provide(
         Layer.mergeAll(

@@ -9,7 +9,6 @@ import type { ClaudeAgentSdkQueryRunnerShape } from "../orchestration-v2/Adapter
 import {
   downloadSentFiles,
   forCloudVm,
-  isCanUseToolRequest,
   isClaudeSdkFrame,
   routeClaudeQueryRunner,
   sentFileImages,
@@ -17,6 +16,7 @@ import {
   withNativeSessionId,
   withSentFiles,
 } from "./ClaudeCloudQueryRunner.ts";
+import { isCanUseToolRequest } from "./ClaudeCloudPermissions.ts";
 
 describe("Claude cloud query runner", () => {
   it("forwards SDK frames and drops the cloud's own housekeeping", () => {

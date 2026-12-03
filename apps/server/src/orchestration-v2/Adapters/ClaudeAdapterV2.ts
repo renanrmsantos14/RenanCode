@@ -5393,6 +5393,30 @@ function toSessionPermissionUpdates(
   ];
 }
 
+/** The answer a `user_input_request` card shows once its ask was answered. */
+export function answeredQuestionCard(
+  item: Extract<OrchestrationV2TurnItem, { type: "user_input_request" }>,
+  requestId: OrchestrationV2RuntimeRequest["id"],
+  answers: NonNullable<OrchestrationV2RuntimeRequest["answers"]>,
+) {
+  return {
+    requestId,
+    answers,
+    attachmentsByQuestionId: {},
+    questionTextById: Object.fromEntries(
+      item.questions.map((question) => [question.id, question.question]),
+    ),
+  };
+}
+
+/** Abort reason of a `canUseTool` signal: another client of the session already ended the ask. */
+export class ClaudeAnsweredElsewhere {
+  readonly outcome: Pick<OrchestrationV2RuntimeRequest, "decision" | "answers">;
+  constructor(outcome: Pick<OrchestrationV2RuntimeRequest, "decision" | "answers">) {
+    this.outcome = outcome;
+  }
+}
+
 export const awaitClaudeApprovalDecision = Effect.fn("awaitClaudeApprovalDecision")(function* (
   decision: Deferred.Deferred<ClaudeApprovalResponse>,
   signal: AbortSignal,
@@ -10330,30 +10354,55 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
         });
 
         // Claude withdraws a permission request it no longer needs, for example
-        // when a PermissionRequest hook answered it. Close the request and its
-        // card, which would otherwise wait for an answer nothing reads.
-        const cancelWithdrawnRequest = Effect.fnUntraced(function* (
+        // when a PermissionRequest hook answered it, and another client of a cloud
+        // session can answer one. Close the request and its card, which would
+        // otherwise wait for an answer nothing reads.
+        const closeWithdrawnRequest = Effect.fnUntraced(function* (
           artifacts: Effect.Success<ReturnType<typeof buildApprovalRequestArtifacts>>,
+          signal: AbortSignal,
         ) {
           const now = yield* DateTime.now;
+          const elsewhere =
+            signal.reason instanceof ClaudeAnsweredElsewhere ? signal.reason.outcome : undefined;
+          const status =
+            elsewhere === undefined ||
+            elsewhere.decision === "decline" ||
+            elsewhere.decision === "cancel"
+              ? ("cancelled" as const)
+              : ("completed" as const);
+          const { turnItem } = artifacts;
           yield* Effect.all(
             [
               emitProviderEvent({
                 type: "runtime_request.updated",
                 driver: CLAUDE_PROVIDER,
-                runtimeRequest: { ...artifacts.request, status: "cancelled", resolvedAt: now },
+                runtimeRequest: {
+                  ...artifacts.request,
+                  ...elsewhere,
+                  status: elsewhere === undefined ? "cancelled" : "resolved",
+                  resolvedAt: now,
+                },
               }),
               emitProviderEvent({
                 type: "node.updated",
                 driver: CLAUDE_PROVIDER,
-                node: { ...artifacts.node, status: "cancelled", completedAt: now },
+                node: { ...artifacts.node, status, completedAt: now },
               }),
               emitProviderEvent({
                 type: "turn_item.updated",
                 driver: CLAUDE_PROVIDER,
                 turnItem: {
-                  ...artifacts.turnItem,
-                  status: "cancelled",
+                  ...turnItem,
+                  ...(turnItem.type === "user_input_request" && elsewhere?.answers !== undefined
+                    ? {
+                        questionAnswer: answeredQuestionCard(
+                          turnItem,
+                          artifacts.request.id,
+                          elsewhere.answers,
+                        ),
+                      }
+                    : {}),
+                  status,
                   completedAt: now,
                   updatedAt: now,
                 },
@@ -13996,7 +14045,9 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                 }),
               ),
             );
-            if (!(yield* Deferred.isDone(answers))) yield* cancelWithdrawnRequest(artifacts);
+            if (!(yield* Deferred.isDone(answers))) {
+              yield* closeWithdrawnRequest(artifacts, callbackOptions.signal);
+            }
             return callbackOptions.signal.aborted
               ? ({
                   behavior: "deny",
@@ -14138,7 +14189,9 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               }),
             ),
           );
-          if (!(yield* Deferred.isDone(decision))) yield* cancelWithdrawnRequest(artifacts);
+          if (!(yield* Deferred.isDone(decision))) {
+            yield* closeWithdrawnRequest(artifacts, callbackOptions.signal);
+          }
 
           return permissionResultFromDecision({
             toolName,
