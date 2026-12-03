@@ -80,4 +80,5 @@ it("agrees with an uncached run after a new file takes over an import or an impo
   } finally {
     NodeFS.rmSync(cwd, { recursive: true, force: true });
   }
-});
+  // Each step runs knip on a real project: about 50s on a quiet CI runner, past the default 60s on a busy one.
+}, 180_000);
