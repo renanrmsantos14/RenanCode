@@ -2033,10 +2033,7 @@ it.layer(
                 : {}),
             },
           },
-        ).pipe(
-          Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, noSpawn),
-          Effect.ensuring(Effect.sync(() => NodeFS.chmodSync(scopeDir, 0o755))),
-        );
+        ).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, noSpawn));
 
         expect(capabilities.update).toBeNull();
       });
