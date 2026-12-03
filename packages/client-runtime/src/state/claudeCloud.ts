@@ -1,4 +1,10 @@
-import { isClaudeCloudThreadId, WS_METHODS, type EnvironmentId } from "@t3tools/contracts";
+import {
+  isClaudeCloudThreadId,
+  isListedThreadLineage,
+  WS_METHODS,
+  type EnvironmentId,
+  type OrchestrationV2AppThreadLineage,
+} from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
@@ -33,7 +39,12 @@ const triagedAtMs = (thread: {
     ),
   );
 
-/** Every environment logged into the same Claude account mirrors the same cloud session; show it once, preferring the copy that owns the run, then a preferred environment. */
+/**
+ * Every environment logged into the same Claude account mirrors the same cloud session; show it
+ * once, preferring the copy that owns the run, then a preferred environment. Only the machine
+ * whose agent started the session knows it is a subagent, so that copy wins and keeps every copy
+ * out of thread lists.
+ */
 export function dedupeClaudeCloudThreads<
   T extends {
     readonly id: string;
@@ -44,6 +55,7 @@ export function dedupeClaudeCloudThreads<
     readonly unsettledAt?: string | null;
     readonly snoozedAt?: string | null;
     readonly pinnedAt?: string | null;
+    readonly lineage?: OrchestrationV2AppThreadLineage;
   },
 >(
   threads: readonly T[],
@@ -63,6 +75,7 @@ export function dedupeClaudeCloudThreads<
   // Each copy keeps its own settle/snooze/pin state, so the copy triaged last wins over the
   // remaining tie-breaks; otherwise connection order decides and a settled session reopens.
   const rank = (thread: T) => [
+    thread.lineage === undefined || isListedThreadLineage(thread.lineage) ? 0 : 1,
     (isPreferred(thread.environmentId) && options?.preferredFirst ? 2 : 0) +
       (thread.activeRunId != null && options?.connected?.has(thread.environmentId) !== false
         ? 1

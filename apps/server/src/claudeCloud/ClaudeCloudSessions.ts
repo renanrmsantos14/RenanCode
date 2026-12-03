@@ -804,6 +804,7 @@ const make = Effect.gen(function* () {
     account: CloudAccount,
     session: CloudSession,
     projectId: ProjectId,
+    parent?: ClaudeCloudSessionParent,
   ) {
     const threadId = cloudThreadId(session.id);
     const existing = yield* Effect.option(
@@ -931,7 +932,8 @@ const make = Effect.gen(function* () {
       Option.isSome(existing) &&
       existing.value.thread.title === title &&
       existing.value.thread.branch === branch &&
-      (existing.value.thread.cloudWorkStartedAt != null) === sessionRunning
+      (existing.value.thread.cloudWorkStartedAt != null) === sessionRunning &&
+      (parent === undefined || existing.value.thread.lineage.parentThreadId === parent.threadId)
     ) {
       syncedSequence.set(session.id, lastSequence);
       syncedEventAt.set(session.id, session.last_event_at ?? session.created_at);
@@ -964,7 +966,15 @@ const make = Effect.gen(function* () {
           type: "thread.metadata-updated",
           threadId,
           occurredAt: updatedAt,
-          payload: { ...current, title, branch, updatedAt, cloudWorkStartedAt },
+          payload: {
+            ...current,
+            title,
+            branch,
+            updatedAt,
+            cloudWorkStartedAt,
+            // The poller can mirror a session before its start does; the start still links it.
+            ...(parent === undefined ? {} : { lineage: subagentLineage(parent) }),
+          },
         }
       : {
           id: EventId.make(`${EVENT_ID_PREFIX}:thread:${threadId}:created`),
@@ -991,7 +1001,10 @@ const make = Effect.gen(function* () {
             branchPullRequest: null,
             activeProviderThreadId: null,
             historyOrigin: "v1_import",
-            lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: threadId },
+            lineage:
+              parent === undefined
+                ? { parentThreadId: null, relationshipToParent: null, rootThreadId: threadId }
+                : subagentLineage(parent),
             forkedFrom: null,
             createdAt: DateTime.makeUnsafe(session.created_at),
             updatedAt,
@@ -1280,6 +1293,7 @@ const make = Effect.gen(function* () {
 
   const start = Effect.fn("ClaudeCloudSessions.start")(function* (
     input: ClaudeCloudStartSessionInput,
+    parent?: ClaudeCloudSessionParent,
   ) {
     if (!(yield* settings.getSettings.pipe(Effect.orDie)).claudeCloudSessionsEnabled) {
       return yield* startError("disabled", "Turn on Claude cloud sessions in Settings > Labs.");
@@ -1377,6 +1391,7 @@ const make = Effect.gen(function* () {
         ...(input.model === undefined ? {} : { config: { model: input.model } }),
       },
       project.id,
+      parent,
     ).pipe(Effect.mapError((cause) => startError("unavailable", cause.message)));
     const threadId = cloudThreadId(sessionId);
     yield* orchestrator
@@ -1408,6 +1423,21 @@ const make = Effect.gen(function* () {
   });
 
   return { archive, start, suggestPlacement };
+});
+
+/**
+ * The thread whose agent started the session. Only this machine knows it, so mirrors of the
+ * session on other machines stay top-level threads.
+ */
+export interface ClaudeCloudSessionParent {
+  readonly threadId: ThreadId;
+  readonly rootThreadId: ThreadId;
+}
+
+const subagentLineage = (parent: ClaudeCloudSessionParent) => ({
+  parentThreadId: parent.threadId,
+  relationshipToParent: "subagent" as const,
+  rootThreadId: parent.rootThreadId,
 });
 
 export class ClaudeCloudSessions extends Context.Service<
