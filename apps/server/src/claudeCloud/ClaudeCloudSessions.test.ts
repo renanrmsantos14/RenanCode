@@ -6,14 +6,19 @@ import {
   type OrchestrationV2TurnItem,
   ThreadId,
 } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
 import {
+  archivedSessionRequestEvents,
   branchNeedsPush,
   chooseCloudEnvironment,
+  cloudCallsAwaitingAsks,
+  cloudLogUnchanged,
   cloudMessages,
   cloudPermissionRequests,
   cloudPermissionResponse,
+  cloudResponseUuid,
   cloudRuntimeRequestId,
   cloudSessionBranch,
   cloudSessionRepository,
@@ -21,6 +26,7 @@ import {
   cloudToolCallNeedsWrite,
   cloudToolCalls,
   cloudToolItemSequence,
+  foreignResolutionEvents,
   isMirroredCloudSession,
   permissionRequestEvents,
   localOnlyReason,
@@ -349,7 +355,12 @@ describe("cloud permission asks", () => {
       event(10, askQuestion),
       event(11, askBash),
       // The session's state snapshot lists pending asks; it answers none of them.
-      event(12, answer("req-q", { pending_permission_requests: [{ request_id: "req-q" }] })),
+      event(
+        12,
+        answer("req-q", {
+          pending_permission_requests: [{ request_id: "req-q" }, { request_id: "req-b" }],
+        }),
+      ),
       event(13, ask("req-c", "Edit", { file_path: "/repo/a.ts" }, "toolu_c")),
       event(14, ask("req-r", "Write", { file_path: "/repo/b.ts" }, "toolu_r")),
       event(15, { type: "control_cancel_request", request_id: "req-c" }),
@@ -430,6 +441,167 @@ describe("cloud permission asks", () => {
     expect(permissionRequestEvents(threadId, answered!, 4, resolved, done)).toEqual([]);
     // An ask that ended before this machine saw it gets no card.
     expect(permissionRequestEvents(threadId, answered!, 4, undefined, undefined)).toEqual([]);
+  });
+
+  it("expires an ask the session's latest snapshot no longer lists", () => {
+    const snapshot = (sequence: number, pending: ReadonlyArray<string>) =>
+      event(
+        sequence,
+        answer("state", {
+          pending_permission_requests: pending.map((request_id) => ({ request_id })),
+        }),
+      );
+    const requests = cloudPermissionRequests([
+      event(10, askQuestion),
+      event(11, askBash),
+      snapshot(12, ["req-q", "req-b"]),
+      // req-b left the list without an answer in the log: the session dropped it.
+      snapshot(13, ["req-q"]),
+      // An ask newer than the snapshot is not judged by it.
+      event(14, ask("req-c", "Edit", { file_path: "/repo/a.ts" }, "toolu_c")),
+      snapshot(15, ["req-q"]),
+    ]);
+    expect(requests.map((request) => [request.requestId, request.resolution?.type])).toEqual([
+      ["req-q", undefined],
+      ["req-b", "expired"],
+      ["req-c", "expired"],
+    ]);
+
+    const [, bash] = requests;
+    const [open] = cloudPermissionRequests([event(11, askBash)]);
+    const [request, item] = permissionRequestEvents(threadId, open!, 5, undefined, undefined);
+    const closed = permissionRequestEvents(
+      threadId,
+      bash!,
+      5,
+      request!.payload as OrchestrationV2RuntimeRequest,
+      item!.payload as OrchestrationV2TurnItem,
+    );
+    expect((closed[0]!.payload as OrchestrationV2RuntimeRequest).status).toBe("expired");
+    expect((closed[1]!.payload as OrchestrationV2TurnItem).status).toBe("cancelled");
+  });
+
+  it("expires the open asks of an archived session, once", () => {
+    const [open] = cloudPermissionRequests([event(10, askQuestion)]);
+    const [request, item] = permissionRequestEvents(threadId, open!, 4, undefined, undefined);
+    const known = request!.payload as OrchestrationV2RuntimeRequest;
+    const knownItem = item!.payload as OrchestrationV2TurnItem;
+    const at = DateTime.makeUnsafe("2026-12-03T11:00:00Z");
+    const [expired, cancelled] = archivedSessionRequestEvents(threadId, [known], [knownItem], at);
+    const closedRequest = expired!.payload as OrchestrationV2RuntimeRequest;
+    expect(closedRequest.status).toBe("expired");
+    expect((cancelled!.payload as OrchestrationV2TurnItem).status).toBe("cancelled");
+    expect(archivedSessionRequestEvents(threadId, [closedRequest], [], at)).toEqual([]);
+    // Local provider asks are not the cloud's to expire.
+    expect(
+      archivedSessionRequestEvents(
+        threadId,
+        [{ ...known, responseCapability: { type: "live" } }],
+        [],
+        at,
+      ),
+    ).toEqual([]);
+  });
+
+  it("skips refetching an idle log that has not moved, even with an ask open", () => {
+    const idle = {
+      sessionRunning: false,
+      wasRunning: false,
+      syncedEventAt: "2026-12-03T10:00:00Z",
+      lastEventAt: "2026-12-03T10:00:00Z",
+    };
+    expect(cloudLogUnchanged(idle)).toBe(true);
+    expect(cloudLogUnchanged({ ...idle, lastEventAt: "2026-12-03T10:00:05Z" })).toBe(false);
+    expect(cloudLogUnchanged({ ...idle, sessionRunning: true })).toBe(false);
+    expect(cloudLogUnchanged({ ...idle, wasRunning: true })).toBe(false);
+    expect(cloudLogUnchanged({ ...idle, syncedEventAt: undefined })).toBe(false);
+  });
+
+  it("keeps an allowed call running until its result, even while the worker idles", () => {
+    const bashCall = {
+      type: "assistant",
+      message: {
+        content: [{ type: "tool_use", id: "toolu_b", name: "Bash", input: { command: "ls" } }],
+      },
+    };
+    const allowed = [
+      event(10, bashCall),
+      event(11, askBash),
+      event(12, answer("req-b", { behavior: "allow", toolUseID: "toolu_b" })),
+    ];
+    const idle = { afterSequence: 10, lastRunEndedAt: 0 };
+    const needsWrite = (events: typeof allowed) => {
+      const awaiting = cloudCallsAwaitingAsks(events, cloudPermissionRequests(events));
+      const [call] = cloudToolCalls(events);
+      return cloudToolCallNeedsWrite(call!, "running", {
+        ...idle,
+        sessionRunning: awaiting.has(call!.toolUseId),
+      });
+    };
+    // The session status lags the answer: writing now would mark the call interrupted.
+    expect(needsWrite(allowed)).toBe(false);
+    expect(
+      needsWrite([
+        ...allowed,
+        event(13, {
+          type: "user",
+          message: { content: [{ type: "tool_result", tool_use_id: "toolu_b", content: "a" }] },
+        }),
+      ]),
+    ).toBe(true);
+    // The turn ended without a result: the call stopped.
+    expect(needsWrite([...allowed, event(13, { type: "result", subtype: "success" })])).toBe(true);
+    // A denied call does not run, so nothing holds it.
+    expect(
+      needsWrite([
+        event(10, bashCall),
+        event(11, askBash),
+        event(12, answer("req-b", { behavior: "deny", toolUseID: "toolu_b", message: "no" })),
+      ]),
+    ).toBe(true);
+  });
+
+  it("replaces T3's answer with the one the cloud acted on", () => {
+    const [open] = cloudPermissionRequests([event(10, askQuestion)]);
+    const [request, item] = permissionRequestEvents(threadId, open!, 4, undefined, undefined);
+    const ours: OrchestrationV2RuntimeRequest = {
+      ...(request!.payload as OrchestrationV2RuntimeRequest),
+      status: "resolved",
+      resolvedAt: DateTime.makeUnsafe("2026-12-03T10:00:30Z"),
+      answers: { "Qual banco usar nos testes?": "Cópia do statev2" },
+    };
+    const knownItem = item!.payload as OrchestrationV2TurnItem;
+    const answeredWith = (uuid: string) =>
+      cloudPermissionRequests([
+        event(10, askQuestion),
+        event(20, {
+          ...answer("req-q", {
+            behavior: "allow",
+            toolUseID: "toolu_q",
+            updatedInput: {
+              questions: [question],
+              answers: { "Qual banco usar nos testes?": "SQLite em memória" },
+            },
+          }),
+          uuid,
+        }),
+      ])[0]!;
+    expect(
+      foreignResolutionEvents(threadId, answeredWith(cloudResponseUuid("req-q")), ours, knownItem),
+    ).toBeNull();
+    const swapped = foreignResolutionEvents(
+      threadId,
+      answeredWith("11111111-1111-4111-8111-111111111111"),
+      ours,
+      knownItem,
+    );
+    expect((swapped![0]!.payload as OrchestrationV2RuntimeRequest).answers).toEqual({
+      "Qual banco usar nos testes?": "SQLite em memória",
+    });
+    const card = swapped![1]!.payload as OrchestrationV2TurnItem;
+    expect(card.type === "user_input_request" && card.questionAnswer?.answers).toEqual({
+      "Qual banco usar nos testes?": "SQLite em memória",
+    });
   });
 
   it("answers the way the claude.ai app does, with one uuid per ask", () => {

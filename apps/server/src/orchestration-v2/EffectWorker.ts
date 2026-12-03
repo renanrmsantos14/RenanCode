@@ -1,4 +1,4 @@
-import { CommandId, type RunId } from "@t3tools/contracts";
+import { CommandId, type RunId, type RuntimeRequestId } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -147,6 +147,31 @@ export const layerExecutor: Layer.Layer<
             }),
         ),
       );
+    // The last failed attempt to deliver an answer reopens its request for another try.
+    const recordDeliveryFailure =
+      (
+        effect: EffectOutbox.OrchestrationEffectV2,
+        requestId: RuntimeRequestId,
+        willRetry: boolean,
+      ) =>
+      (cause: Cause.Cause<unknown>) =>
+        willRetry || Cause.hasInterruptsOnly(cause)
+          ? Effect.void
+          : threads
+              .dispatch({
+                type: "runtime-request.delivery.fail",
+                commandId: CommandId.make(`${effect.commandId}:delivery-failed`),
+                threadId: effect.threadId,
+                requestId,
+              })
+              .pipe(
+                Effect.catchCause((recordCause) =>
+                  Effect.logWarning("Failed to record answer delivery failure", {
+                    effectId: effect.id,
+                    cause: recordCause,
+                  }),
+                ),
+              );
     const startRun = (
       effect: EffectOutbox.OrchestrationEffectV2,
       runId: RunId,
@@ -575,25 +600,7 @@ export const layerExecutor: Layer.Layer<
                   : { answers: effect.request.answers }),
               })
               .pipe(
-                Effect.tapCause((cause) =>
-                  willRetry || Cause.hasInterruptsOnly(cause)
-                    ? Effect.void
-                    : threads
-                        .dispatch({
-                          type: "runtime-request.delivery.fail",
-                          commandId: CommandId.make(`${effect.commandId}:delivery-failed`),
-                          threadId: effect.threadId,
-                          requestId,
-                        })
-                        .pipe(
-                          Effect.catchCause((recordCause) =>
-                            Effect.logWarning("Failed to record answer delivery failure", {
-                              effectId: effect.id,
-                              cause: recordCause,
-                            }),
-                          ),
-                        ),
-                ),
+                Effect.tapCause(recordDeliveryFailure(effect, requestId, willRetry)),
                 Effect.mapError(
                   (cause) =>
                     new OrchestrationEffectExecutionError({
@@ -810,27 +817,7 @@ export const layerExecutor: Layer.Layer<
             const requestId = effect.request.requestId;
             return runClaudeCloud(effect, (service) =>
               service.respond(effect.threadId, requestId),
-            ).pipe(
-              Effect.tapCause((cause) =>
-                willRetry || Cause.hasInterruptsOnly(cause)
-                  ? Effect.void
-                  : threads
-                      .dispatch({
-                        type: "runtime-request.delivery.fail",
-                        commandId: CommandId.make(`${effect.commandId}:delivery-failed`),
-                        threadId: effect.threadId,
-                        requestId,
-                      })
-                      .pipe(
-                        Effect.catchCause((recordCause) =>
-                          Effect.logWarning("Failed to record answer delivery failure", {
-                            effectId: effect.id,
-                            cause: recordCause,
-                          }),
-                        ),
-                      ),
-              ),
-            );
+            ).pipe(Effect.tapCause(recordDeliveryFailure(effect, requestId, willRetry)));
           }
         }
       }),

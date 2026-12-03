@@ -12528,6 +12528,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         });
       }
       if (runtimeRequest.status !== "pending") {
+        // The cloud mirror closes asks answered on claude.ai; a card still open here races it.
+        if (runtimeRequest.responseCapability.type === "claude_cloud") return;
         return yield* new OrchestratorDispatchError({
           commandId: command.commandId,
           commandType: command.type,
