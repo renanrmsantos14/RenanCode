@@ -374,6 +374,17 @@ describe("matchHtmlVariantOption", () => {
     expect(matchHtmlVariantOption(unlettered, 2, "Ícones de checklist")).toBe(1);
   });
 
+  it("ignores punctuation when two options share a letter", () => {
+    const options = [
+      { label: "A + botões de regra do C (Recomendado)" },
+      { label: "A: cartões no centro" },
+      { label: "B: pílula preta" },
+      { label: "C: pilha no canto" },
+    ];
+    expect(matchHtmlVariantOption(options, 0, "Cartões no centro, acima do dock")).toBe(1);
+    expect(matchHtmlVariantOption(options, 1, "Pílula preta saindo do dock")).toBe(2);
+  });
+
   it("does not guess when nothing or several options match", () => {
     expect(matchHtmlVariantOption([{ label: "Sim" }, { label: "Não" }], 0, "Compacto")).toBe(-1);
     expect(matchHtmlVariantOption([{ label: "Ana" }, { label: "a nova" }], 0, "Outra")).toBe(-1);
