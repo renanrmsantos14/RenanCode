@@ -874,6 +874,35 @@ it.layer(
       }),
   );
 
+  it.effect.skipIf(!symlinksSupported || windowsHost || process.getuid?.() === 0)(
+    "offers a sudo command instead of an update the server cannot write",
+    () =>
+      Effect.gen(function* () {
+        const tempDir = yield* makeTempDir("t3-npm-readonly");
+        const link = linkIntoPackage(tempDir, "package-tool", [
+          "lib",
+          "node_modules",
+          "@example",
+          "package-tool",
+        ]);
+        const scopeDir = NodePath.join(tempDir, "lib", "node_modules", "@example");
+        NodeFS.chmodSync(scopeDir, 0o555);
+
+        const capabilities = yield* resolveProviderMaintenanceCapabilitiesEffect(
+          packageToolUpdate,
+          { binaryPath: link, env: { PATH: "" } },
+        ).pipe(
+          Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, noSpawn),
+          Effect.ensuring(Effect.sync(() => NodeFS.chmodSync(scopeDir, 0o755))),
+        );
+
+        expect(capabilities.update).toBeNull();
+        expect(capabilities.manualCommand).toBe(
+          `sudo npm install -g --prefix ${tempDir} @example/package-tool@latest`,
+        );
+      }),
+  );
+
   it("derives the npm prefix only from the global lib/node_modules layout", () => {
     expect(
       npmGlobalPrefixFromCommandPath(

@@ -1071,6 +1071,21 @@ export const resolvePackageManagedProviderMaintenance = Effect.fn(
   if (npmPrefix) {
     npmProviderPackageNames.add(packageName);
     const services = yield* Effect.context<ProviderMaintenanceResolverServices>();
+    const lookupLatestVersion = resolveNpmGlobalLatestVersion(
+      packageName,
+      npmPrefix,
+      context.env,
+    ).pipe(Effect.provideContext(services));
+    // A root-owned prefix (e.g. `sudo npm i -g` into /usr/local) fails the unelevated install with EACCES.
+    if (!(yield* isNpmGlobalPackageDirWritable(context, npmPrefix, packageName))) {
+      return makeManualOnlyProviderMaintenanceCapabilities({
+        provider: definition.provider,
+        packageName,
+        installPath: context.realCommandPath,
+        manualCommand: `sudo npm install -g --prefix ${npmPrefix} ${packageName}@latest`,
+        lookupLatestVersion,
+      });
+    }
     // npm 12 requires script approval to install native binaries; older npm only warns about the flag.
     const capabilities = makeProviderMaintenanceCapabilities({
       provider: definition.provider,
@@ -1089,9 +1104,7 @@ export const resolvePackageManagedProviderMaintenance = Effect.fn(
       // Inside min-release-age `@latest` installs an older release than the
       // registry's tag, so only npm's own answer is worth advertising.
       latestVersion: null,
-      lookupLatestVersion: resolveNpmGlobalLatestVersion(packageName, npmPrefix, context.env).pipe(
-        Effect.provideContext(services),
-      ),
+      lookupLatestVersion,
     });
     return {
       ...capabilities,
@@ -1250,6 +1263,26 @@ const isVoltaPackageInstall = Effect.fn("isVoltaPackageInstall")(function* (
   return (
     script === "@echo off\nvolta run %~n0 %*" ||
     script === '#!/bin/bash\nvolta run "$(basename $0)" "$@"'
+  );
+});
+
+const isNpmGlobalPackageDirWritable = Effect.fn("isNpmGlobalPackageDirWritable")(function* (
+  context: ProviderMaintenanceResolutionContext,
+  npmPrefix: string,
+  packageName: string,
+) {
+  if (context.platform === "win32") {
+    return true;
+  }
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  // npm renames the old package dir aside, so its parent must be writable.
+  const parent = path.dirname(
+    path.join(npmPrefix, "lib", "node_modules", ...packageName.split("/")),
+  );
+  return yield* fileSystem.access(parent, { writable: true }).pipe(
+    Effect.as(true),
+    Effect.orElseSucceed(() => false),
   );
 });
 
