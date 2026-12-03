@@ -20,7 +20,8 @@ try {
 } catch {}
 
 $form = New-Object System.Windows.Forms.Form
-$probe = $form.CreateGraphics(); $s = $probe.DpiX / 96; $probe.Dispose()
+# Read the DPI from the screen: CreateGraphics() on the form makes its handle and breaks CenterScreen.
+$probe = [System.Drawing.Graphics]::FromHwnd([IntPtr]::Zero); $s = $probe.DpiX / 96; $probe.Dispose()
 $W = [int](360 * $s); $H = [int](236 * $s)
 $form.FormBorderStyle = 'None'
 $form.StartPosition = 'CenterScreen'
@@ -118,6 +119,28 @@ export function showWindowsUpdateSplash(input: {
     const spritePath = NodePath.join(dir, "sprite.png");
     NodeFS.writeFileSync(scriptPath, SPLASH_SCRIPT, "utf8");
     NodeFS.writeFileSync(spritePath, Buffer.from(UPDATE_SPLASH_SPRITE_PNG_BASE64, "base64"));
+    const quote = (value: string) => `'"${value.replaceAll("'", "''")}"'`;
+    const args = [
+      "'-NoProfile'",
+      "'-NonInteractive'",
+      "'-ExecutionPolicy'",
+      "'Bypass'",
+      "'-File'",
+      quote(scriptPath),
+      "'-Sprite'",
+      quote(spritePath),
+      "'-From'",
+      quote(input.fromVersion),
+      "'-To'",
+      quote(input.toVersion),
+      "'-ProcessName'",
+      quote(NodePath.parse(process.execPath).name),
+      "'-OldPid'",
+      `'${process.pid}'`,
+    ];
+    // A detached PowerShell spawned from Node exits at once without running the script, so a
+    // short-lived one hands the splash to Start-Process, which outlives both of them.
+    const launcher = `Start-Process -FilePath '${powershell.replaceAll("'", "''")}' -WindowStyle Hidden -ArgumentList @(${args.join(",")})`;
     const child = NodeChildProcess.spawn(
       powershell,
       [
@@ -125,22 +148,10 @@ export function showWindowsUpdateSplash(input: {
         "-NonInteractive",
         "-ExecutionPolicy",
         "Bypass",
-        "-WindowStyle",
-        "Hidden",
-        "-File",
-        scriptPath,
-        "-Sprite",
-        spritePath,
-        "-From",
-        input.fromVersion,
-        "-To",
-        input.toVersion,
-        "-ProcessName",
-        NodePath.parse(process.execPath).name,
-        "-OldPid",
-        String(process.pid),
+        "-EncodedCommand",
+        Buffer.from(launcher, "utf16le").toString("base64"),
       ],
-      { detached: true, stdio: "ignore", windowsHide: true },
+      { stdio: "ignore", windowsHide: true },
     );
     child.on("error", () => {});
     child.unref();
