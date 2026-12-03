@@ -45,6 +45,34 @@ describe("dedupeClaudeCloudThreads", () => {
     ).toEqual([mirror]);
   });
 
+  it("ignores the active run of a copy cached from a disconnected environment", () => {
+    const off = EnvironmentId.make("off");
+    const on = EnvironmentId.make("on");
+    const cached = {
+      id: "claude-cloud:s1",
+      environmentId: off,
+      activeRunId: "r1" as never,
+      latestRunId: "r1" as never,
+      settledAt: null,
+    };
+    const settled = {
+      id: "claude-cloud:s1",
+      environmentId: on,
+      activeRunId: null,
+      latestRunId: null,
+      settledAt: "2026-12-03T10:00:00.000Z",
+    };
+    expect(dedupeClaudeCloudThreads([cached, settled], new Set([on]))).toEqual([cached]);
+    expect(
+      dedupeClaudeCloudThreads([cached, settled], new Set([on]), { connected: new Set([on]) }),
+    ).toEqual([settled]);
+    expect(
+      dedupeClaudeCloudThreads([cached, settled], new Set([on]), {
+        connected: new Set([on, off]),
+      }),
+    ).toEqual([cached]);
+  });
+
   it("keeps showing the copy triaged last, whatever order the environments load in", () => {
     const local = EnvironmentId.make("local");
     const other = EnvironmentId.make("other");

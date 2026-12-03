@@ -1138,7 +1138,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             ),
           ),
         );
-  const threads = dedupeClaudeCloudThreads(useQuietThreadShells(), primaryEnvironmentId);
+  const threads = dedupeClaudeCloudThreads(useQuietThreadShells(), primaryEnvironmentId, {
+    connected: new Set(connectedEnvironmentIds),
+  });
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
   const listedThreads =
     promotingDraftThreadKeys.length === 0

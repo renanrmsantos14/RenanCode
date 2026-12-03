@@ -10,6 +10,7 @@ Cada ambiente logado na mesma conta Claude espelha a mesma sessão com o mesmo i
 ## Cobre
 
 - `dedupeClaudeCloudThreads` (packages/client-runtime/src/state/claudeCloud.ts): fica a cópia com run ativo, depois a com run, depois a de ambiente preferido (web: o primário; mobile: os conectados). Com `preferredFirst`, o ambiente preferido vem antes do run (paleta do mobile e menções do composer).
+- Run ativo só conta para cópia de ambiente conectado (opção `connected` do dedupe, passada pela Home do mobile e pela `Sidebar.tsx` do web): cópia em cache de máquina desligada não esconde a cópia viva das outras.
 - Mobile: `steadyNavigationThreadShellsAtom` (apps/mobile/src/state/threads.ts) alimenta Home, sidebar e a tela de reordenar; `buildThreadListV2Items` deixa sessão cloud passar pelo filtro de ambiente; `ThreadListV2Row` mostra ícone de nuvem e "Cloud".
 - Mobile, outras listas: paleta de comandos (`CommandPalette.tsx`, cópia de ambiente conectado), arquivadas (`buildArchivedThreadGroups`) e a linha selecionada da sidebar no tablet (`useSidebarRowThreadKey` + `listedCloudSessionEnvironmentAtom`).
 - Web e mobile: menções de thread no composer (`matchComposerThreadItems`), preferindo a cópia do ambiente do composer.
@@ -34,6 +35,7 @@ export PATH=$HOME/.nvm/versions/node/v26.12.1/bin:$PWD/node_modules/.bin:$PATH
 4. Desligue a máquina cuja cópia estava listada: a linha continua e abre pela cópia de uma máquina conectada.
 5. Dê Settled numa sessão cloud no celular, abra o web do desktop e do notebook (e reinicie o app): a sessão segue em Settled em todos. Com uma máquina desligada, ela fica em Settled ao voltar.
 6. Com uma sessão cloud Settled só numa máquina (a outra estava desligada), ligue a outra e abra o app conectado às duas: em alguns segundos a cópia aberta vira Settled sem ação, e a sessão não volta para a lista ativa.
+7. Mande uma mensagem numa sessão cloud pelo desktop e desligue o desktop com o run em andamento. No celular, a sessão não fica presa em "trabalhando": aparece o estado da cópia de uma máquina conectada.
 
 ## Lacunas conhecidas
 
