@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import type { ActionsRefreshEvent } from "@t3tools/contracts";
+import { type ActionsRefreshEvent, SourceControlProviderKind } from "@t3tools/contracts";
 import { SourceControlActionsError } from "@t3tools/source-control-core/server/Actions";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -89,7 +89,7 @@ describe("actionsRepositoryOf", () => {
       remoteUrl: "https://github.com/T3Tools/t3code.git",
     },
     displayName: "T3Tools/t3code",
-    provider: "github",
+    provider: SourceControlProviderKind.make("github"),
     owner: "T3Tools",
     name: "t3code",
   } as const;
