@@ -71,3 +71,12 @@ describe("GitHubActionsApi mutations", () => {
     assert.strictEqual(kindOf(500), "unknown");
   });
 });
+
+describe("stripAnsi", () => {
+  it("drops the runner's color codes and keeps the text", () => {
+    assert.strictEqual(
+      GitHubActionsApi.stripAnsi("2026-12-04T19:01:05Z \u001b[36;1mfail_open() {\u001b[0m"),
+      "2026-12-04T19:01:05Z fail_open() {",
+    );
+  });
+});

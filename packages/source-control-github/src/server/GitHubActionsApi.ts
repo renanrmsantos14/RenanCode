@@ -96,6 +96,11 @@ function toActionsRun(host: string, repository: string, run: RunJson): ActionsRu
   };
 }
 
+// Runner logs carry terminal color codes that a plain text view shows as noise.
+const ANSI_ESCAPE = /\u001b\[[0-?]*[ -/]*[@-~]/g;
+
+export const stripAnsi = (text: string) => text.replace(ANSI_ESCAPE, "");
+
 /** Maps a failed GitHub call to what a client shows beside one repository. */
 export function toActionsError(
   operation: string,
@@ -302,8 +307,9 @@ export const make = Effect.gen(function* () {
         maxResponseBytes: LOG_MAX_BYTES,
         timeout: "60 seconds",
       });
-      if (input.full === true) return { log: response.body, truncated: response.truncated };
-      const tail = tailLogLines(response.body, input.tailLines ?? DEFAULT_TAIL_LINES);
+      const body = stripAnsi(response.body);
+      if (input.full === true) return { log: body, truncated: response.truncated };
+      const tail = tailLogLines(body, input.tailLines ?? DEFAULT_TAIL_LINES);
       return { log: tail.log, truncated: tail.truncated || response.truncated };
     },
     (effect) =>

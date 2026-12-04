@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import type { ActionsRefreshEvent } from "@t3tools/contracts";
+import { type ActionsRefreshEvent, SourceControlProviderKind } from "@t3tools/contracts";
 import { SourceControlActionsError } from "@t3tools/source-control-core/server/Actions";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -77,5 +77,41 @@ describe("ActionsService mutations", () => {
         ),
       ),
     );
+  });
+});
+
+describe("actionsRepositoryOf", () => {
+  const upstream = {
+    canonicalKey: "github.com/t3tools/t3code",
+    locator: {
+      source: "git-remote",
+      remoteName: "upstream",
+      remoteUrl: "https://github.com/T3Tools/t3code.git",
+    },
+    displayName: "T3Tools/t3code",
+    provider: SourceControlProviderKind.make("github"),
+    owner: "T3Tools",
+    name: "t3code",
+  } as const;
+
+  it("reads a fork's runs from its origin, not from the upstream", () => {
+    assert.deepStrictEqual(
+      ActionsService.actionsRepositoryOf({
+        ...upstream,
+        origin: {
+          canonicalKey: "github.com/julius/t3code-fork",
+          remoteUrl: "https://github.com/julius/t3code-fork.git",
+          displayName: "julius/t3code-fork",
+        },
+      }),
+      { host: "github.com", repository: "julius/t3code-fork" },
+    );
+  });
+
+  it("reads the repository itself when there is no fork", () => {
+    assert.deepStrictEqual(ActionsService.actionsRepositoryOf(upstream), {
+      host: "github.com",
+      repository: "T3Tools/t3code",
+    });
   });
 });
