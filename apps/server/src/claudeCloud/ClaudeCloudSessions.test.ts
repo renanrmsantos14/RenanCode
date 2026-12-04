@@ -23,6 +23,7 @@ import {
   cloudSessionBranch,
   cloudSessionRepository,
   cloudSessionSources,
+  cloudSubagentTitle,
   cloudToolCallNeedsWrite,
   cloudToolCalls,
   cloudToolItemSequence,
@@ -297,15 +298,49 @@ describe("Claude cloud session mirroring", () => {
       expect(cloudToolCallNeedsWrite(answered!, "completed", sync)).toBe(false);
     });
 
-    it("leaves out subagents, background-task tools and sidechain traffic", () => {
+    it("shows subagent launches but leaves out background-task tools and sidechain calls", () => {
       const calls = cloudToolCalls([
         event(1, toolUse("a", "Agent", { prompt: "x" })),
         event(2, toolUse("b", "Task", { prompt: "x" })),
         event(3, { ...toolUse("c", "Bash", { command: "ls" }), parent_tool_use_id: "a" }),
         event(4, { ...toolUse("d", "Bash", { command: "ls" }), isSidechain: true }),
         event(5, toolUse("e", "Grep", { pattern: "x" })),
+        event(6, toolUse("f", "TaskStop", { task_id: "a" })),
+        event(7, toolUse("g", "Monitor", {})),
       ]);
-      expect(calls.map((call) => call.toolUseId)).toEqual(["e"]);
+      expect(calls.map((call) => call.toolUseId)).toEqual(["a", "b", "e"]);
+    });
+
+    it("titles a cloud subagent with its task and progress, and rewrites it as it works", () => {
+      const launch = event(
+        1,
+        toolUse("a", "Agent", { description: "Review the diff", prompt: "x", subagent_type: "x" }),
+      );
+      const inner = (sequence: number, id: string, name: string) =>
+        event(sequence, { ...toolUse(id, name, {}), parent_tool_use_id: "a" });
+      const [started] = cloudToolCalls([launch]);
+      const [working] = cloudToolCalls([launch, inner(2, "c1", "Read"), inner(3, "c2", "Bash")]);
+      const [done] = cloudToolCalls([
+        launch,
+        inner(2, "c1", "Read"),
+        inner(3, "c2", "Bash"),
+        event(4, toolResult("a", "All good.")),
+      ]);
+      expect([started, working, done].map((call) => cloudSubagentTitle(call!))).toEqual([
+        "Agent: Review the diff",
+        "Agent: Review the diff · 2 tools · Bash",
+        "Agent: Review the diff · 2 tools",
+      ]);
+      const sync = { afterSequence: 0, lastRunEndedAt: 0, sessionRunning: true };
+      expect(cloudToolCallNeedsWrite(working!, "running", sync, "Agent: Review the diff")).toBe(
+        true,
+      );
+      expect(cloudToolCallNeedsWrite(working!, "running", sync, cloudSubagentTitle(working!))).toBe(
+        false,
+      );
+      expect(cloudSubagentTitle(cloudToolCalls([event(5, toolUse("e", "Grep", {}))])[0]!)).toBe(
+        undefined,
+      );
     });
 
     it("recovers the event sequence from tool item ids only", () => {

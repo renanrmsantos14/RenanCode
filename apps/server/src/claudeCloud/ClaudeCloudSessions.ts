@@ -535,8 +535,10 @@ function messageEvents(
 
 const CLOUD_TOOL_ITEM_MARKER = ":tool:";
 const CLOUD_REQUEST_ITEM_MARKER = ":request:";
-// Subagent and background-task tools have their own surfaces; the mirror leaves them out.
-const CLOUD_HIDDEN_TOOLS = new Set(["agent", "task", "taskstop", "sendmessage", "monitor"]);
+// Background-task controls have no useful row of their own; the mirror leaves them out.
+const CLOUD_HIDDEN_TOOLS = new Set(["taskstop", "sendmessage", "monitor"]);
+// The cloud's subagents have no child thread here, so their launch call is the only place they show.
+const CLOUD_SUBAGENT_TOOLS = new Set(["agent", "task"]);
 
 type CloudSdkMessage = Parameters<typeof claudeToolResultEntriesFromMessage>[0];
 
@@ -552,6 +554,12 @@ interface CloudToolCall {
     readonly failed: boolean;
     readonly completedAt: string;
   } | null;
+  /** Set on subagent launches: what the subagent has done so far, from its sidechain frames. */
+  readonly subagent?: {
+    readonly description: string;
+    readonly toolCount: number;
+    readonly lastTool: string | null;
+  };
 }
 
 /** Tool calls of the main conversation, each paired with its result when one has arrived. */
@@ -562,12 +570,32 @@ export function cloudToolCalls(events: ReadonlyArray<CloudEvent>): ReadonlyArray
       | { type?: unknown; isSidechain?: unknown; parent_tool_use_id?: unknown }
       | undefined;
     if (payload?.type !== "user" && payload?.type !== "assistant") continue;
+    if (typeof payload.parent_tool_use_id === "string") {
+      const launch = calls.get(payload.parent_tool_use_id);
+      if (launch?.subagent === undefined || payload.type !== "assistant") continue;
+      const used = claudeToolUseBlocksFromAssistantMessage(payload as unknown as CloudSdkMessage);
+      if (used.length === 0) continue;
+      calls.set(launch.toolUseId, {
+        ...launch,
+        subagent: {
+          ...launch.subagent,
+          toolCount: launch.subagent.toolCount + used.length,
+          lastTool: used.at(-1)!.name,
+        },
+      });
+      continue;
+    }
     if (payload.isSidechain === true || payload.parent_tool_use_id != null) continue;
     const message = payload as unknown as CloudSdkMessage;
     if (payload.type === "assistant") {
       const presentations = claudeToolPresentationsFromAssistantMessage(message);
       for (const block of claudeToolUseBlocksFromAssistantMessage(message)) {
-        if (CLOUD_HIDDEN_TOOLS.has(classifyClaudeNativeTool(block.name).normalizedName)) continue;
+        const normalizedName = classifyClaudeNativeTool(block.name).normalizedName;
+        if (CLOUD_HIDDEN_TOOLS.has(normalizedName)) continue;
+        const input = recordOf(block.input);
+        const description = [input?.description, input?.subagent_type].find(
+          (value): value is string => typeof value === "string" && value.trim().length > 0,
+        );
         calls.set(block.id, {
           sequence: String(event.sequence_num),
           toolUseId: block.id,
@@ -576,6 +604,15 @@ export function cloudToolCalls(events: ReadonlyArray<CloudEvent>): ReadonlyArray
           presentation: presentations.get(block.id),
           startedAt: event.created_at,
           result: null,
+          ...(CLOUD_SUBAGENT_TOOLS.has(normalizedName)
+            ? {
+                subagent: {
+                  description: description?.trim() ?? block.name,
+                  toolCount: 0,
+                  lastTool: null,
+                },
+              }
+            : {}),
         });
       }
     }
@@ -603,18 +640,37 @@ export function cloudToolItemSequence(itemId: string): number | null {
   return Number.isFinite(sequence) ? sequence : null;
 }
 
-/** New calls past the synced point, and known running ones whose status changed (their event id carries it). */
+/** The row title of a subagent launch: its task, then how far it got while it runs. */
+export function cloudSubagentTitle(call: CloudToolCall): string | undefined {
+  const subagent = call.subagent;
+  if (subagent === undefined) return undefined;
+  const title = `Agent: ${subagent.description}`;
+  if (subagent.toolCount === 0) return title;
+  const tools = `${subagent.toolCount} ${subagent.toolCount === 1 ? "tool" : "tools"}`;
+  return call.result === null && subagent.lastTool !== null
+    ? `${title} · ${tools} · ${subagent.lastTool}`
+    : `${title} · ${tools}`;
+}
+
+/**
+ * New calls past the synced point, and known running ones whose status changed, or whose
+ * subagent made progress (their event id carries both).
+ */
 export function cloudToolCallNeedsWrite(
   call: CloudToolCall,
   knownStatus: string | undefined,
   sync: { afterSequence: number; lastRunEndedAt: number; sessionRunning: boolean },
+  knownTitle?: string | null,
 ): boolean {
   if (knownStatus === undefined) {
     return (
       Number(call.sequence) > sync.afterSequence && Date.parse(call.startedAt) > sync.lastRunEndedAt
     );
   }
-  return knownStatus === "running" && (call.result !== null || !sync.sessionRunning);
+  if (knownStatus !== "running") return false;
+  if (call.result !== null || !sync.sessionRunning) return true;
+  const title = cloudSubagentTitle(call);
+  return title !== undefined && title !== knownTitle;
 }
 
 function toolEvents(
@@ -658,13 +714,15 @@ function toolEvents(
       updatedAt,
     },
   });
+  const subagentTitle = cloudSubagentTitle(call);
+  const progress = call.subagent === undefined ? "" : `:${call.subagent.toolCount}`;
   return [
     {
-      id: EventId.make(`${EVENT_ID_PREFIX}:turn-item-event:${key}:${status}`),
+      id: EventId.make(`${EVENT_ID_PREFIX}:turn-item-event:${key}:${status}${progress}`),
       type: "turn-item.updated",
       threadId,
       occurredAt: updatedAt,
-      payload: turnItem,
+      payload: subagentTitle === undefined ? turnItem : { ...turnItem, title: subagentTitle },
     },
   ];
 }
@@ -1228,11 +1286,13 @@ const make = Effect.gen(function* () {
     const callsToWrite = (from: ReadonlyArray<CloudEvent>) =>
       cloudToolCalls(from).filter((call) => {
         const id = `${EVENT_ID_PREFIX}:turn-item:${threadId}${CLOUD_TOOL_ITEM_MARKER}${call.toolUseId}:${call.sequence}`;
-        return cloudToolCallNeedsWrite(call, knownItems.get(id)?.status, {
-          afterSequence,
-          lastRunEndedAt,
-          sessionRunning: callRunning(call),
-        });
+        const known = knownItems.get(id);
+        return cloudToolCallNeedsWrite(
+          call,
+          known?.status,
+          { afterSequence, lastRunEndedAt, sessionRunning: callRunning(call) },
+          known?.title,
+        );
       });
     const firstCalls = callsToWrite(events);
     // Sent images live in the cloud's file store; only calls about to be written fetch them.
