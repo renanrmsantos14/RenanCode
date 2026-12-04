@@ -486,7 +486,6 @@ const layerActionsService = ActionsService.layer.pipe(
   Layer.provide(SourceControlBuiltInDrivers.layer),
   Layer.provide(RuntimeLayer.layerProjectService),
   Layer.provide(layerActionsRefreshes),
-  Layer.provide(layerGitHubRepositoryWebhooks),
 );
 
 // One reactor for the watch loop and the GitHub webhook route, by layer memoization.

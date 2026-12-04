@@ -121,10 +121,14 @@ const makeEnvironmentQueryHarness = Effect.fn("TestEnvironmentQuery.makeHarness"
     rpcSession,
     isFinal,
     onAnswer,
+    refreshIntervalMs,
+    refreshWhile,
   }: {
     readonly refreshTrigger?: Atom.Atom<unknown>;
     readonly onAnswer?: QueryAnswerHandler<undefined, A>;
     readonly isFinal?: (value: A) => boolean;
+    readonly refreshIntervalMs?: number;
+    readonly refreshWhile?: (value: A) => boolean;
     readonly idleTtlMs?: number;
     readonly persistence?: QueryPersistence<A>;
     readonly initialState?: SupervisorConnectionState;
@@ -172,6 +176,8 @@ const makeEnvironmentQueryHarness = Effect.fn("TestEnvironmentQuery.makeHarness"
     ...(refreshTrigger === undefined ? {} : { refreshTrigger: () => refreshTrigger }),
     ...(idleTtlMs === undefined ? {} : { idleTtlMs }),
     ...(isFinal === undefined ? {} : { isFinal }),
+    ...(refreshIntervalMs === undefined ? {} : { refreshIntervalMs }),
+    ...(refreshWhile === undefined ? {} : { refreshWhile }),
     ...(onAnswer === undefined ? {} : { onAnswer }),
   });
 
@@ -1379,6 +1385,26 @@ describe("environment query lifecycle", () => {
       expect(executions).toBe(2);
 
       expect(yield* read).toBe(3);
+    }),
+  );
+
+  it.effect("stops polling a query that failed with no earlier value", () =>
+    Effect.gen(function* () {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      yield* Effect.addFinalizer(() => Effect.sync(() => vi.useRealTimers()));
+      let executions = 0;
+      const harness = yield* makeEnvironmentQueryHarness(
+        Effect.sync(() => (executions += 1)).pipe(Effect.andThen(Effect.fail("not found"))),
+        { refreshIntervalMs: 10, refreshWhile: () => true },
+      );
+      const registry = AtomRegistry.make();
+      yield* Effect.addFinalizer(() => Effect.sync(() => registry.dispose()));
+      const unmount = registry.mount(harness.atom);
+      yield* Effect.exit(readEnvironmentQuery(registry, harness.atom));
+      yield* Effect.promise(() => vi.advanceTimersByTimeAsync(100));
+      yield* Effect.yieldNow;
+      unmount();
+      expect(executions).toBe(1);
     }),
   );
 

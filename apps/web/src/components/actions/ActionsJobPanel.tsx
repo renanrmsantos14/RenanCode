@@ -3,7 +3,7 @@ import type { ActionsJob, EnvironmentId } from "@t3tools/contracts";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { T, useGT, useMessages } from "gt-react";
 import { RefreshCwIcon, RotateCcwIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { cn } from "~/lib/utils";
 import { actionsEnvironment } from "../../state/actions";
@@ -15,6 +15,17 @@ import { actionsDurationMs, actionsStatusLabel } from "./actionsRun.logic";
 import { useVisibleEnvironmentQuery } from "./useVisibleEnvironmentQuery";
 
 const LOG_TAIL_LINES = 80;
+
+/** The log is not polled, so it is read once more when its job stops running. */
+function useRefreshWhenSettled(refresh: () => void, active: boolean) {
+  const wasActive = useRef(active);
+  const reread = useEffectEvent(refresh);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- rereads the log the job finished writing
+  useEffect(() => {
+    if (wasActive.current && !active) reread();
+    wasActive.current = active;
+  }, [active]);
+}
 
 export function ActionsJobPanel({
   environmentId,
@@ -48,6 +59,7 @@ export function ActionsJobPanel({
       input: { host, repository, jobId: job.id, tailLines: LOG_TAIL_LINES },
     }),
   );
+  useRefreshWhenSettled(tail.refresh, active);
   return (
     <aside
       aria-label={gt`Job details`}
@@ -167,6 +179,7 @@ export function ActionsJobPanel({
                 host={host}
                 repository={repository}
                 jobId={job.id}
+                active={active}
               />
             ) : null}
           </DialogPanel>
@@ -181,11 +194,13 @@ function FullLog({
   host,
   repository,
   jobId,
+  active,
 }: {
   readonly environmentId: EnvironmentId;
   readonly host: string;
   readonly repository: string;
   readonly jobId: number;
+  readonly active: boolean;
 }) {
   const query = useVisibleEnvironmentQuery(
     actionsEnvironment.jobLog({
@@ -193,6 +208,7 @@ function FullLog({
       input: { host, repository, jobId, full: true },
     }),
   );
+  useRefreshWhenSettled(query.refresh, active);
   return (
     <>
       <LogText

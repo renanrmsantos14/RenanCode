@@ -73,6 +73,42 @@ describe("resolveWorkflowGraph", () => {
     expect(result.jobs[1]?.needs).toEqual(["build"]);
   });
 
+  it("matches a job by its key before a name that is only an expression", () => {
+    const result = place(
+      `jobs:
+  lint:
+    runs-on: ubuntu-latest
+  test:
+    name: \${{ matrix.label }}
+    needs: lint
+    strategy:
+      matrix:
+        label: [a, b]
+`,
+      ["lint", "a", "unknown"],
+    );
+    expect(result.jobs.map((job) => job.key)).toEqual(["lint", null, null]);
+  });
+
+  it("prefers the template with the longest literal text", () => {
+    const result = place(
+      `jobs:
+  wide:
+    name: Test \${{ matrix.a }}
+    strategy:
+      matrix:
+        a: [1]
+  narrow:
+    name: Test on \${{ matrix.os }} with node \${{ matrix.node }}
+    strategy:
+      matrix:
+        os: [linux]
+`,
+      ["Test on linux with node 22"],
+    );
+    expect(result.jobs.map((job) => job.key)).toEqual(["narrow"]);
+  });
+
   it("matches the jobs of a reusable workflow to the caller's key", () => {
     const result = place(
       `jobs:
@@ -116,7 +152,7 @@ describe("normalizeActionsStatus", () => {
     ["completed", "startup_failure", "failure"],
     ["completed", "cancelled", "cancelled"],
     ["completed", "skipped", "skipped"],
-    ["completed", "action_required", "waiting"],
+    ["completed", "action_required", "neutral"],
     ["completed", "neutral", "neutral"],
     ["completed", null, "neutral"],
     ["something_new", null, "neutral"],

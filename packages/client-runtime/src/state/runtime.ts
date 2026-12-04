@@ -916,8 +916,11 @@ export function createEnvironmentQueryAtomFamily<R, ER, Input, A, E>(
     const pollingDone =
       refreshWhile === undefined
         ? isFinal
-        : (result: AsyncResult.AsyncResult<A, unknown>) =>
-            Option.exists(AsyncResult.value(result), (value) => !refreshWhile(value));
+        : (result: AsyncResult.AsyncResult<A, unknown>) => {
+            const value = AsyncResult.value(result);
+            // A query that failed with nothing to show, such as a missing repository, stays failed.
+            return Option.isNone(value) ? result._tag === "Failure" : !refreshWhile(value.value);
+          };
     const intervalQuery =
       options.refreshIntervalMs === undefined
         ? queryAtom

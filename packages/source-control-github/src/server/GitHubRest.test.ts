@@ -114,6 +114,40 @@ describe("environmentToken", () => {
 });
 
 describe("GitHubRest", () => {
+  it.effect("keeps the end of a body over the limit when asked to", () => {
+    const { layer } = harness(
+      () =>
+        new Response(
+          new ReadableStream({
+            start: (controller) => {
+              const encoder = new TextEncoder();
+              controller.enqueue(encoder.encode("one\ntwo\n"));
+              controller.enqueue(encoder.encode("three\nfour é\n"));
+              controller.close();
+            },
+          }),
+          { status: 200 },
+        ),
+    );
+    return Effect.gen(function* () {
+      const api = yield* GitHubRest.GitHubRest;
+      const read = (keepOnTruncate: "start" | "end", maxResponseBytes: number) =>
+        api.rest({
+          host: "github.com",
+          operation: "readLog",
+          path: "repos/acme/web/actions/jobs/1/logs",
+          maxResponseBytes,
+          keepOnTruncate,
+        });
+      expect(yield* read("end", 7)).toMatchObject({ body: "our é\n", truncated: true });
+      expect(yield* read("end", 100)).toMatchObject({
+        body: "one\ntwo\nthree\nfour é\n",
+        truncated: false,
+      });
+      expect(yield* read("start", 7)).toMatchObject({ body: "one\ntwo", truncated: true });
+    }).pipe(Effect.provide(layer));
+  });
+
   it.effect("acknowledges workflow approval without waiting for an unused body", () => {
     const { layer } = harness(
       () =>

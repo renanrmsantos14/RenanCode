@@ -11,11 +11,14 @@ import { normalizeActionsStatus, resolveWorkflowGraph } from "./gitHubActionsWor
 import * as GitHubRequestPolicy from "./GitHubRequestPolicy.ts";
 import * as GitHubRest from "./GitHubRest.ts";
 
-const LOG_MAX_BYTES = 16 * 1024 * 1024;
+const LOG_TAIL_MAX_BYTES = 16 * 1024 * 1024;
+/** The full log goes over the websocket to the client; "Open on GitHub" has the rest. */
+const LOG_FULL_MAX_BYTES = 1024 * 1024;
 const DEFAULT_TAIL_LINES = 200;
 const WORKFLOW_MAX_BYTES = 512 * 1024;
 const WORKFLOW_CACHE_SIZE = 64;
 const JOBS_PER_PAGE = 100;
+const JOBS_MAX_PAGES = 5;
 
 const NullableString = Schema.optional(Schema.NullOr(Schema.String));
 
@@ -145,6 +148,7 @@ export const make = Effect.gen(function* () {
     readonly path: string;
     readonly accept?: string;
     readonly maxResponseBytes?: number;
+    readonly keepOnTruncate?: "end";
     readonly timeout?: "60 seconds";
   }) {
     const root = repositoryRoot(input.repository);
@@ -161,6 +165,7 @@ export const make = Effect.gen(function* () {
       path: `${root}/${input.path}`,
       ...(input.accept === undefined ? {} : { accept: input.accept }),
       ...(input.maxResponseBytes === undefined ? {} : { maxResponseBytes: input.maxResponseBytes }),
+      ...(input.keepOnTruncate === undefined ? {} : { keepOnTruncate: input.keepOnTruncate }),
       ...(input.timeout === undefined ? {} : { timeout: input.timeout }),
     });
   });
@@ -232,7 +237,24 @@ export const make = Effect.gen(function* () {
 
   const runDetail: SourceControlActionsApi["runDetail"] = Effect.fn("GitHubActionsApi.runDetail")(
     function* (input) {
-      const [runResponse, jobsResponse] = yield* Effect.all(
+      const readJobsPage = (page: number) =>
+        read({
+          host: input.host,
+          repository: input.repository,
+          operation: "readActionsRunJobs",
+          path: `actions/runs/${input.runId}/jobs?filter=latest&per_page=${JOBS_PER_PAGE}&page=${page}`,
+        }).pipe(Effect.flatMap((response) => decodeJobs(response.body)));
+      const readAllJobs = Effect.gen(function* () {
+        const first = yield* readJobsPage(1);
+        const jobs = [...first.jobs];
+        for (let page = 2; page <= JOBS_MAX_PAGES && jobs.length < first.total_count; page += 1) {
+          const next = yield* readJobsPage(page);
+          if (next.jobs.length === 0) break;
+          jobs.push(...next.jobs);
+        }
+        return jobs;
+      });
+      const [runResponse, apiJobs] = yield* Effect.all(
         [
           read({
             host: input.host,
@@ -240,17 +262,11 @@ export const make = Effect.gen(function* () {
             operation: "readActionsRun",
             path: `actions/runs/${input.runId}`,
           }),
-          read({
-            host: input.host,
-            repository: input.repository,
-            operation: "readActionsRunJobs",
-            path: `actions/runs/${input.runId}/jobs?filter=latest&per_page=${JOBS_PER_PAGE}`,
-          }),
+          readAllJobs,
         ],
         { concurrency: 2 },
       );
       const run = toActionsRun(input.host, input.repository, yield* decodeRun(runResponse.body));
-      const { jobs: apiJobs } = yield* decodeJobs(jobsResponse.body);
       const text = yield* workflowText(run);
       const placements =
         text === null
@@ -299,7 +315,8 @@ export const make = Effect.gen(function* () {
         repository: input.repository,
         operation: "readActionsJobLog",
         path: `actions/jobs/${input.jobId}/logs`,
-        maxResponseBytes: LOG_MAX_BYTES,
+        maxResponseBytes: input.full === true ? LOG_FULL_MAX_BYTES : LOG_TAIL_MAX_BYTES,
+        keepOnTruncate: "end",
         timeout: "60 seconds",
       });
       if (input.full === true) return { log: response.body, truncated: response.truncated };

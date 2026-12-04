@@ -14,6 +14,8 @@ export class ActionsRefreshes extends Context.Service<
   {
     readonly publish: (event: ActionsRefreshEvent) => Effect.Effect<void>;
     readonly stream: Stream.Stream<ActionsRefreshEvent>;
+    /** Changes whenever a refresh is published for the repository, so a read can tell it is stale. */
+    readonly version: (ref: { readonly host: string; readonly repository: string }) => number;
   }
 >()("t3/actions/ActionsRefreshes") {}
 
@@ -21,9 +23,17 @@ export const layer = Layer.effect(
   ActionsRefreshes,
   Effect.gen(function* () {
     const events = yield* PubSub.sliding<ActionsRefreshEvent>(256);
+    const versions = new Map<string, number>();
+    const keyOf = (ref: { readonly host: string; readonly repository: string }) =>
+      `${ref.host.toLowerCase()}\0${ref.repository.toLowerCase()}`;
     return {
-      publish: (event) => PubSub.publish(events, event).pipe(Effect.asVoid),
+      publish: (event) =>
+        Effect.sync(() => versions.set(keyOf(event), (versions.get(keyOf(event)) ?? 0) + 1)).pipe(
+          Effect.andThen(PubSub.publish(events, event)),
+          Effect.asVoid,
+        ),
       stream: Stream.fromPubSub(events),
+      version: (ref) => versions.get(keyOf(ref)) ?? 0,
     } satisfies ActionsRefreshes["Service"];
   }),
 );

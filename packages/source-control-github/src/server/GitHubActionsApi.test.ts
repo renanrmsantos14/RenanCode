@@ -71,3 +71,89 @@ describe("GitHubActionsApi mutations", () => {
     assert.strictEqual(kindOf(500), "unknown");
   });
 });
+
+describe("GitHubActionsApi reads", () => {
+  const runJson = JSON.stringify({
+    id: 42,
+    run_number: 1,
+    event: "push",
+    head_sha: "abc",
+    status: "completed",
+    conclusion: "success",
+    created_at: "2026-12-04T10:00:00Z",
+    updated_at: "2026-12-04T10:05:00Z",
+  });
+  const jobsPage = (count: number, total: number, offset: number) =>
+    JSON.stringify({
+      total_count: total,
+      jobs: Array.from({ length: count }, (_, index) => ({
+        id: offset + index + 1,
+        name: `job ${offset + index + 1}`,
+        status: "completed",
+        conclusion: "success",
+      })),
+    });
+
+  const reading = (total: number) => {
+    const paths: Array<string> = [];
+    const layer = Layer.mock(GitHubRest.GitHubRest)({
+      rest: (input) => {
+        paths.push(input.path);
+        if (!input.path.includes("/jobs?")) return Effect.succeed({ ...ok, body: runJson });
+        const page = Number(new URL(`https://x/${input.path}`).searchParams.get("page"));
+        const offset = (page - 1) * 100;
+        return Effect.succeed({
+          ...ok,
+          body: jobsPage(Math.max(0, Math.min(100, total - offset)), total, offset),
+        });
+      },
+    });
+    return { paths, layer };
+  };
+
+  it.effect("reads every page of jobs", () => {
+    const { paths, layer } = reading(230);
+    return Effect.gen(function* () {
+      const api = yield* GitHubActionsApi.make;
+      const detail = yield* api.runDetail(run);
+      assert.strictEqual(detail.jobs.length, 230);
+      assert.strictEqual(paths.filter((path) => path.includes("/jobs?")).length, 3);
+    }).pipe(Effect.provide(layer));
+  });
+
+  it.effect("stops after five pages of jobs", () => {
+    const { paths, layer } = reading(1000);
+    return Effect.gen(function* () {
+      const api = yield* GitHubActionsApi.make;
+      const detail = yield* api.runDetail(run);
+      assert.strictEqual(detail.jobs.length, 500);
+      assert.strictEqual(paths.filter((path) => path.includes("/jobs?")).length, 5);
+    }).pipe(Effect.provide(layer));
+  });
+
+  it.effect("caps the full log at 1 MB and keeps its end", () => {
+    const seen: Array<{ maxResponseBytes?: number; keepOnTruncate?: string }> = [];
+    const layer = Layer.mock(GitHubRest.GitHubRest)({
+      rest: (input) => {
+        seen.push({
+          ...(input.maxResponseBytes === undefined
+            ? {}
+            : { maxResponseBytes: input.maxResponseBytes }),
+          ...(input.keepOnTruncate === undefined ? {} : { keepOnTruncate: input.keepOnTruncate }),
+        });
+        return Effect.succeed({ ...ok, body: "a\nb\nc", truncated: true });
+      },
+    });
+    return Effect.gen(function* () {
+      const api = yield* GitHubActionsApi.make;
+      const full = yield* api.jobLog({ ...run, jobId: 7, full: true });
+      const tail = yield* api.jobLog({ ...run, jobId: 7 });
+      assert.deepStrictEqual(full, { log: "a\nb\nc", truncated: true });
+      assert.strictEqual(tail.truncated, true);
+      assert.deepStrictEqual(seen, [
+        { maxResponseBytes: 1024 * 1024, keepOnTruncate: "end" },
+        { maxResponseBytes: 16 * 1024 * 1024, keepOnTruncate: "end" },
+      ]);
+    }).pipe(Effect.provide(layer));
+  });
+});

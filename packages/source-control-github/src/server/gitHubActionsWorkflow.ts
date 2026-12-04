@@ -31,8 +31,6 @@ export function normalizeActionsStatus(
       return "cancelled";
     case "skipped":
       return "skipped";
-    case "action_required":
-      return "waiting";
     default:
       return "neutral";
   }
@@ -107,15 +105,16 @@ function findDefinition(
     (definition) => definition.name === jobName && !jobName.includes("${{"),
   );
   if (literal !== undefined) return literal;
-  const templated = definitions.find(
-    (definition) =>
-      definition.name !== null &&
-      definition.name.includes("${{") &&
-      nameMatcher(definition.name).test(jobName),
-  );
-  if (templated !== undefined) return templated;
   const byKey = definitions.find((definition) => definition.key === jobName);
   if (byKey !== undefined) return byKey;
+  let templated: { readonly definition: JobDefinition; readonly length: number } | undefined;
+  for (const definition of definitions) {
+    if (definition.name === null || !definition.name.includes("${{")) continue;
+    const length = definition.name.split(EXPRESSION).join("").trim().length;
+    if (length === 0 || !nameMatcher(definition.name).test(jobName)) continue;
+    if (templated === undefined || length > templated.length) templated = { definition, length };
+  }
+  if (templated !== undefined) return templated.definition;
   let best: { readonly definition: JobDefinition; readonly length: number } | undefined;
   for (const definition of definitions) {
     const labels = [definition.key, definition.name?.split(EXPRESSION)[0]?.trim()].filter(

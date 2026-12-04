@@ -183,6 +183,7 @@ export function ActionsRunView({
         />
         {selectedJob === null || selectedNode === null ? null : (
           <ActionsJobPanel
+            key={selectedJob.id}
             environmentId={environmentId}
             host={host}
             repository={repository}

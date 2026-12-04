@@ -19,19 +19,19 @@ import type {
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import type * as Stream from "effect/Stream";
 
 import * as ProjectService from "../project/ProjectService.ts";
-import * as GitHubRepositoryWebhooks from "../pullRequest/GitHubRepositoryWebhooks.ts";
 import * as SourceControlBuiltInDrivers from "../sourceControl/builtInDrivers.ts";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
 import * as ActionsRefreshes from "./ActionsRefreshes.ts";
 
 const DEFAULT_PER_PAGE = 30;
-const HOOK_RECHECK_MS = 60 * 60 * 1000;
-const HOOK_RETRY_MS = 10 * 60 * 1000;
+const LIST_CACHE_TTL_MS = 5_000;
+const LIST_CACHE_SIZE = 64;
 
 /** CI runs of the repositories a client names, or of its projects' GitHub repositories. */
 export class ActionsService extends Context.Service<
@@ -53,6 +53,9 @@ export class ActionsService extends Context.Service<
   }
 >()("t3/actions/ActionsService") {}
 
+type ListRunsQuery = Parameters<SourceControlActionsApi["listRuns"]>[0];
+type ListRead = Effect.Success<ReturnType<SourceControlActionsApi["listRuns"]>>;
+
 const repositoryKey = (ref: ActionsRepositoryRef) =>
   `${ref.host.toLowerCase()}\0${ref.repository.toLowerCase()}`;
 
@@ -60,9 +63,17 @@ const make = Effect.gen(function* () {
   const drivers = yield* SourceControlBuiltInDrivers.SourceControlDrivers;
   const projects = yield* ProjectService.ProjectService;
   const refreshes = yield* ActionsRefreshes.ActionsRefreshes;
-  const webhooks = yield* GitHubRepositoryWebhooks.GitHubRepositoryWebhooks;
   const scope = yield* Effect.scope;
-  const hookCheckedAt = new Map<string, number>();
+  // One read per repository, page and filter at a time, kept for a few seconds: a burst of
+  // webhooks makes every open list reread, and they would otherwise each spend the quota.
+  // Oldest first; a refresh published for the repository changes its keys, so it is never served stale.
+  const listCache = new Map<
+    string,
+    {
+      readonly read: Deferred.Deferred<ListRead, SourceControlActionsError>;
+      settledAt: number | null;
+    }
+  >();
   const api: SourceControlActionsApi | undefined = drivers.find(
     ({ instance }) => instance.actions !== undefined,
   )?.instance.actions;
@@ -105,20 +116,47 @@ const make = Effect.gen(function* () {
     return [...found.values()];
   });
 
-  // Live updates need the repository's webhook, which only watched pull requests create.
-  const ensureWebhook = Effect.fn("ActionsService.ensureWebhook")(
-    function* (ref: ActionsRepositoryRef) {
-      const key = repositoryKey(ref);
-      const now = yield* Clock.currentTimeMillis;
-      if (now < (hookCheckedAt.get(key) ?? 0)) return;
-      hookCheckedAt.set(key, now + HOOK_RETRY_MS);
-      if (yield* webhooks.ensure(ref.host, ref.repository)) {
-        hookCheckedAt.set(key, now + HOOK_RECHECK_MS);
-      }
-    },
-    Effect.forkIn(scope),
-    Effect.asVoid,
-  );
+  const cachedListRuns = Effect.fn("ActionsService.cachedListRuns")(function* (
+    actions: SourceControlActionsApi,
+    query: ListRunsQuery,
+  ) {
+    const key = [
+      repositoryKey(query),
+      refreshes.version(query),
+      query.status ?? "",
+      query.branch ?? "",
+      query.page,
+      query.perPage,
+    ].join("\0");
+    const now = yield* Clock.currentTimeMillis;
+    const hit = listCache.get(key);
+    if (hit !== undefined && (hit.settledAt === null || now - hit.settledAt < LIST_CACHE_TTL_MS)) {
+      return yield* Deferred.await(hit.read);
+    }
+    const entry: NonNullable<typeof hit> = {
+      read: Deferred.makeUnsafe<ListRead, SourceControlActionsError>(),
+      settledAt: null,
+    };
+    listCache.delete(key);
+    listCache.set(key, entry);
+    while (listCache.size > LIST_CACHE_SIZE) {
+      const oldest = listCache.keys().next();
+      if (oldest.done) break;
+      listCache.delete(oldest.value);
+    }
+    // Forked, so a caller that goes away does not cancel the read the others wait on.
+    yield* actions.listRuns(query).pipe(
+      Effect.exit,
+      Effect.flatMap((exit) =>
+        Clock.currentTimeMillis.pipe(
+          Effect.tap((settledAt) => Effect.sync(() => void (entry.settledAt = settledAt))),
+          Effect.andThen(Deferred.done(entry.read, exit)),
+        ),
+      ),
+      Effect.forkIn(scope),
+    );
+    return yield* Deferred.await(entry.read);
+  });
 
   const listRuns: ActionsService["Service"]["listRuns"] = Effect.fn("ActionsService.listRuns")(
     function* (input) {
@@ -132,7 +170,6 @@ const make = Effect.gen(function* () {
       for (const ref of [...explicit, ...fromProjects]) {
         repositories.set(repositoryKey(ref), { host: ref.host, repository: ref.repository });
       }
-      yield* Effect.forEach(repositories.values(), ensureWebhook, { discard: true });
       const pages = new Map(
         (input.cursors ?? []).map((cursor) => [repositoryKey(cursor), cursor.page]),
       );
@@ -140,30 +177,28 @@ const make = Effect.gen(function* () {
       const results = yield* Effect.forEach(
         repositories,
         ([key, ref]) =>
-          actions
-            .listRuns({
-              ...ref,
-              status: input.status,
-              branch: input.branch,
-              page: pages.get(key) ?? 1,
-              perPage,
-            })
-            .pipe(
-              Effect.map((read) => ({
-                runs: read.runs,
-                repository: { ...ref, nextPage: read.nextPage, error: null },
-              })),
-              Effect.catch((error) =>
-                Effect.succeed({
-                  runs: [] as ReadonlyArray<ActionsRun>,
-                  repository: {
-                    ...ref,
-                    nextPage: null,
-                    error: { kind: error.kind, message: error.detail },
-                  } satisfies ActionsListRunsRepositoryResult,
-                }),
-              ),
+          cachedListRuns(actions, {
+            ...ref,
+            status: input.status,
+            branch: input.branch,
+            page: pages.get(key) ?? 1,
+            perPage,
+          }).pipe(
+            Effect.map((read) => ({
+              runs: read.runs,
+              repository: { ...ref, nextPage: read.nextPage, error: null },
+            })),
+            Effect.catch((error) =>
+              Effect.succeed({
+                runs: [] as ReadonlyArray<ActionsRun>,
+                repository: {
+                  ...ref,
+                  nextPage: null,
+                  error: { kind: error.kind, message: error.detail },
+                } satisfies ActionsListRunsRepositoryResult,
+              }),
             ),
+          ),
         { concurrency: 4 },
       );
       return {

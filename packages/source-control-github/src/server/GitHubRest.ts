@@ -5,9 +5,13 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 import { HttpClient, HttpClientRequest, type HttpClientResponse } from "effect/http";
 
-import { collectUint8StreamText } from "@t3tools/provider-core/server/collectStreamText";
+import {
+  collectUint8StreamText,
+  decodeUtf8,
+} from "@t3tools/provider-core/server/collectStreamText";
 import * as GitHubAppSignIn from "./GitHubAppSignIn.ts";
 import * as GitHubCredentials from "./GitHubCredentials.ts";
 import * as GitHubQuota from "./GitHubQuota.ts";
@@ -39,6 +43,8 @@ export interface GitHubRestInput {
   /** Revalidate cached answers; 304 returns successfully without spending quota. */
   readonly ifNoneMatch?: string;
   readonly maxResponseBytes?: number;
+  /** Which part of a body over `maxResponseBytes` is kept. Defaults to its start. */
+  readonly keepOnTruncate?: "start" | "end";
   /** Use the status and headers for a success, but still read error bodies. */
   readonly discardSuccessBody?: boolean;
   /** Defaults to 30 seconds; a whole pull request's patch may need longer. */
@@ -95,6 +101,38 @@ function restErrorMessages(body: string): ReadonlyArray<string> | undefined {
   });
 }
 
+/** Reads a stream keeping only its last `maxBytes`, such as the end of a build log. */
+const collectUint8StreamEnd = <E>(input: {
+  readonly stream: Stream.Stream<Uint8Array, E>;
+  readonly maxBytes: number;
+}) =>
+  input.stream.pipe(
+    Stream.runFold(
+      () => ({ chunks: [] as Uint8Array[], kept: 0, total: 0 }),
+      (state, chunk) => {
+        state.chunks.push(chunk);
+        state.kept += chunk.byteLength;
+        state.total += chunk.byteLength;
+        while (
+          state.chunks.length > 1 &&
+          state.kept - (state.chunks[0]?.byteLength ?? 0) >= input.maxBytes
+        ) {
+          state.kept -= state.chunks.shift()?.byteLength ?? 0;
+        }
+        return state;
+      },
+    ),
+    Effect.map(({ chunks, kept, total }) => {
+      const joined = Buffer.concat(chunks, kept);
+      const tail = joined.subarray(Math.max(0, kept - input.maxBytes));
+      // A cut can land inside a multi-byte character; skip its trailing bytes.
+      let start = 0;
+      while (start < 3 && start < tail.length && ((tail[start] ?? 0) & 0xc0) === 0x80) start += 1;
+      const text = tail.subarray(total > input.maxBytes ? start : 0);
+      return { ...decodeUtf8(text), truncated: total > input.maxBytes };
+    }),
+  );
+
 /** Accept 304 only for cache revalidation. */
 function classify(input: {
   readonly answer: GitHubRestResponse;
@@ -124,6 +162,7 @@ export const make = Effect.gen(function* () {
     readonly operation: string;
     readonly request: HttpClientRequest.HttpClientRequest;
     readonly maxResponseBytes: number;
+    readonly keepOnTruncate: "start" | "end";
     readonly timeout?: Duration.Input | undefined;
     readonly allowReserve: boolean;
     readonly acceptNotModified: boolean;
@@ -159,10 +198,17 @@ export const make = Effect.gen(function* () {
           const collected =
             input.discardSuccessBody && status >= 200 && status < 300
               ? emptyBody
-              : yield* collectUint8StreamText({
-                  stream: response.stream,
-                  maxBytes: input.maxResponseBytes,
-                }).pipe(
+              : yield* (
+                  input.keepOnTruncate === "end"
+                    ? collectUint8StreamEnd({
+                        stream: response.stream,
+                        maxBytes: input.maxResponseBytes,
+                      })
+                    : collectUint8StreamText({
+                        stream: response.stream,
+                        maxBytes: input.maxResponseBytes,
+                      })
+                ).pipe(
                   Effect.catchIf(
                     (error) => error.reason._tag === "EmptyBodyError",
                     () => Effect.succeed(emptyBody),
@@ -210,6 +256,7 @@ export const make = Effect.gen(function* () {
           operation: input.operation,
           request,
           maxResponseBytes: input.maxResponseBytes ?? DEFAULT_MAX_RESPONSE_BYTES,
+          keepOnTruncate: input.keepOnTruncate ?? "start",
           timeout: input.timeout,
           allowReserve: input.allowReserve ?? interactive,
           acceptNotModified: input.ifNoneMatch !== undefined,

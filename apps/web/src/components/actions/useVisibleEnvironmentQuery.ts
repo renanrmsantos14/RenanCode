@@ -23,9 +23,12 @@ export function useVisibleEnvironmentQuery<A, E>(
 ) {
   const visible = useDocumentVisible();
   const query = useEnvironmentQuery(visible ? atom : null);
-  const [kept, setKept] = useState(query.data);
+  const [kept, setKept] = useState({ atom, data: query.data });
   const wasHidden = useRef(false);
-  if (query.data !== null && query.data !== kept) setKept(query.data);
+  const keptData = kept.atom === atom ? kept.data : null;
+  if (kept.atom !== atom || (query.data !== null && query.data !== kept.data)) {
+    setKept({ atom, data: query.data ?? keptData });
+  }
   const refetch = useEffectEvent(() => query.refresh());
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- refetches what changed while the tab was hidden
   useEffect(() => {
@@ -37,5 +40,5 @@ export function useVisibleEnvironmentQuery<A, E>(
     wasHidden.current = false;
     refetch();
   }, [visible]);
-  return { ...query, data: query.data ?? kept };
+  return { ...query, data: query.data ?? keptData };
 }

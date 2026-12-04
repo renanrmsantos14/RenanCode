@@ -19,6 +19,8 @@ import {
 /** Fallback while a run is going, for hosts without a webhook; the refreshes stream makes it prompt. */
 const RUNS_REFRESH_INTERVAL_MS = 30_000;
 const RUN_DETAIL_REFRESH_INTERVAL_MS = 15_000;
+/** A burst of webhooks rereads a query once per this long, not once per event. */
+const REFRESH_SIGNAL_MIN_MS = 3_000;
 
 /** Whether a run, or a job, is still going and so worth polling. */
 export const isActionsStatusActive = (status: ActionsStatus) =>
@@ -30,6 +32,40 @@ const sameRepository = (
 ) =>
   event.host.toLowerCase() === ref.host.toLowerCase() &&
   event.repository.toLowerCase() === ref.repository.toLowerCase();
+
+/**
+ * Changes only for an event `matches` accepts, and at most once per `REFRESH_SIGNAL_MIN_MS`:
+ * an event inside the window waits for its end, so a burst of webhooks rereads a query once.
+ */
+export function createRefreshSignal(
+  source: Atom.Atom<ActionsRefreshEvent | undefined>,
+  matches: (event: ActionsRefreshEvent) => boolean,
+): Atom.Atom<unknown> {
+  let last: ActionsRefreshEvent | null = null;
+  let pending: ActionsRefreshEvent | null = null;
+  let emittedAt = Number.NEGATIVE_INFINITY;
+  // @effect-diagnostics-next-line globalDate:off - Throttles by wall clock, outside an Effect runtime.
+  const now = () => Date.now();
+  const emit = () => {
+    last = pending;
+    pending = null;
+    emittedAt = now();
+    return last;
+  };
+  return Atom.make((get): unknown => {
+    const event = get(source);
+    if (event !== undefined && event !== last && matches(event)) pending = event;
+    if (pending === null) return last;
+    const wait = emittedAt + REFRESH_SIGNAL_MIN_MS - now();
+    if (wait <= 0) return emit();
+    // @effect-diagnostics-next-line globalTimers:off - A trailing edge outside an Effect runtime.
+    const handle = setTimeout(() => {
+      if (pending !== null) get.setSelf(emit());
+    }, wait);
+    get.addFinalizer(() => clearTimeout(handle));
+    return last;
+  });
+}
 
 /**
  * CI runs per environment: the runs list, one run with its jobs, a job's log tail, and the
@@ -44,20 +80,16 @@ export function createActionsEnvironmentAtoms<R, E>(
     label: "environment-data:actions:refreshes",
     tag: WS_METHODS.actionsSubscribeRefreshes,
   });
-  // Changes only for an event `matches` accepts, so a query rereads only for its own runs.
   const signalFor = (
     environmentId: EnvironmentId,
     matches: (event: ActionsRefreshEvent) => boolean,
-  ) => {
-    let last: ActionsRefreshEvent | null = null;
-    return Atom.make((get): unknown => {
-      const event = Option.getOrUndefined(
-        AsyncResult.value(get(refreshes({ environmentId, input: {} }))),
-      );
-      if (event !== undefined && event !== last && matches(event)) last = event;
-      return last;
-    });
-  };
+  ) =>
+    createRefreshSignal(
+      Atom.make((get) =>
+        Option.getOrUndefined(AsyncResult.value(get(refreshes({ environmentId, input: {} })))),
+      ),
+      matches,
+    );
   return {
     runs: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:actions:runs",
