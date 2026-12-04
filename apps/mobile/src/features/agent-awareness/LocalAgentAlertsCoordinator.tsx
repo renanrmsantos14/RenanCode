@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { createCloudAlertCopyFilter } from "@t3tools/client-runtime/state/claudeCloud";
 import { type AgentAwarenessState, projectThreadAwarenessV2 } from "@t3tools/shared/agentAwareness";
 import { Atom } from "effect/reactivity";
 import * as Notifications from "expo-notifications";
@@ -57,6 +58,9 @@ const awarenessAtom = Atom.make((get): Awareness => {
   ),
 );
 
+// Module scope: the coordinator can remount while the copies of one cloud alert still arrive.
+const firstCloudAlert = createCloudAlertCopyFilter();
+
 export function LocalAgentAlertsCoordinator() {
   const awareness = useAtomValue(awarenessAtom);
   const previous = useRef<AgentAlertSnapshot | null>(null);
@@ -67,7 +71,10 @@ export function LocalAgentAlertsCoordinator() {
     const before = previous.current;
     previous.current = agentAlertSnapshot(awareness.states, awareness.environments);
     if (before === null || !usesLocalAgentAlerts()) return;
-    const alerts = localAgentAlertTransitions(before, awareness.states);
+    const now = Date.now();
+    const alerts = localAgentAlertTransitions(before, awareness.states).filter((alert) =>
+      firstCloudAlert(alert.threadId, alert.phase, now),
+    );
     if (alerts.length === 0) return;
     void (async () => {
       if (Platform.OS === "android") {

@@ -106,3 +106,25 @@ export function dedupeClaudeCloudThreads<
     (thread) => !isClaudeCloudThreadId(thread.id) || chosen.get(thread.id) === thread,
   );
 }
+
+/** Mirrors of one cloud session catch up within a poll, so a repeat inside this window is a copy. */
+const CLOUD_ALERT_COPY_WINDOW_MS = 2 * 60 * 1000;
+
+/**
+ * Every environment on the Claude account mirrors a cloud session and reaches the same alert on
+ * its own. Returns whether this alert is the first: the caller drops a cloud copy's repeat and
+ * passes every other thread through.
+ */
+export function createCloudAlertCopyFilter() {
+  const seen = new Map<string, number>();
+  return (threadId: string, alertKey: string, now: number): boolean => {
+    if (!isClaudeCloudThreadId(threadId)) return true;
+    for (const [key, at] of seen) {
+      if (now - at > CLOUD_ALERT_COPY_WINDOW_MS) seen.delete(key);
+    }
+    const key = JSON.stringify([threadId, alertKey]);
+    if (seen.has(key)) return false;
+    seen.set(key, now);
+    return true;
+  };
+}

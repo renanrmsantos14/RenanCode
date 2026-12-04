@@ -1,7 +1,7 @@
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
 
-import { dedupeClaudeCloudThreads } from "./claudeCloud.ts";
+import { createCloudAlertCopyFilter, dedupeClaudeCloudThreads } from "./claudeCloud.ts";
 
 describe("dedupeClaudeCloudThreads", () => {
   it("shows a cloud session once, from the preferred environment", () => {
@@ -128,5 +128,22 @@ describe("dedupeClaudeCloudThreads", () => {
     expect(
       dedupeClaudeCloudThreads([topLevel, subagent], new Set([mirror]), { preferredFirst: true }),
     ).toEqual([subagent]);
+  });
+});
+
+describe("createCloudAlertCopyFilter", () => {
+  it("lets one alert through per cloud session, however many machines mirror it", () => {
+    const firstAlert = createCloudAlertCopyFilter();
+    const copies = [0, 5_000, 40_000].map((at) => firstAlert("claude-cloud:s1", "completion", at));
+    expect(copies).toEqual([true, false, false]);
+    expect(firstAlert("claude-cloud:s1", "approval:r1", 41_000)).toBe(true);
+    // The next turn's completion comes after the copies caught up.
+    expect(firstAlert("claude-cloud:s1", "completion", 200_000)).toBe(true);
+  });
+
+  it("never holds back a thread that is not a cloud session", () => {
+    const firstAlert = createCloudAlertCopyFilter();
+    expect(firstAlert("plain", "completion", 0)).toBe(true);
+    expect(firstAlert("plain", "completion", 1)).toBe(true);
   });
 });
