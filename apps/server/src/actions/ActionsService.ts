@@ -67,7 +67,9 @@ const make = Effect.gen(function* () {
     ({ instance }) => instance.actions !== undefined,
   )?.instance.actions;
 
-  const requireApi = (operation: string) =>
+  const requireApi = (
+    operation: string,
+  ): Effect.Effect<SourceControlActionsApi, ActionsOperationError> =>
     api === undefined
       ? Effect.fail(
           new ActionsOperationError({ operation, detail: "No host with CI runs is available." }),
@@ -104,8 +106,8 @@ const make = Effect.gen(function* () {
   });
 
   // Live updates need the repository's webhook, which only watched pull requests create.
-  const ensureWebhook = (ref: ActionsRepositoryRef) =>
-    Effect.gen(function* () {
+  const ensureWebhook = Effect.fn("ActionsService.ensureWebhook")(
+    function* (ref: ActionsRepositoryRef) {
       const key = repositoryKey(ref);
       const now = yield* Clock.currentTimeMillis;
       if (now < (hookCheckedAt.get(key) ?? 0)) return;
@@ -113,7 +115,10 @@ const make = Effect.gen(function* () {
       if (yield* webhooks.ensure(ref.host, ref.repository)) {
         hookCheckedAt.set(key, now + HOOK_RECHECK_MS);
       }
-    }).pipe(Effect.forkIn(scope), Effect.asVoid);
+    },
+    Effect.forkIn(scope),
+    Effect.asVoid,
+  );
 
   const listRuns: ActionsService["Service"]["listRuns"] = Effect.fn("ActionsService.listRuns")(
     function* (input) {

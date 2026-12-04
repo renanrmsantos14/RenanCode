@@ -974,8 +974,14 @@ const layerMakeRoutes = Layer.mergeAll(
     ).pipe(Layer.provideMerge(HandoffGit.layer)),
   ),
   // Share the service so HTTP/WS clients single-flight reads and invalidate each other's cached patches.
-  Layer.provide(Layer.mergeAll(layerPullRequestService, layerPullRequestWatchReactor)),
-  Layer.provide(Layer.mergeAll(layerActionsService, layerActionsRefreshes)),
+  Layer.provide(
+    Layer.mergeAll(
+      layerPullRequestService,
+      layerPullRequestWatchReactor,
+      layerActionsService,
+      layerActionsRefreshes,
+    ),
+  ),
   Layer.provide(VoiceTranscription.layer),
   Layer.provide(layerThreadIssueService),
   Layer.provide(layerIssueService),
