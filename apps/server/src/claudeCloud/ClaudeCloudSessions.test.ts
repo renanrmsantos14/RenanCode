@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import {
   CALM_HOST_PRESSURE,
+  EventId,
   ProjectId,
   ProviderInstanceId,
   type OrchestrationProjectShell,
@@ -24,6 +25,7 @@ import {
   cloudMessages,
   cloudPermissionResponse,
   cloudResponseUuid,
+  cloudRevision,
   cloudRuntimeRequestId,
   cloudSessionBranch,
   cloudSessionRepository,
@@ -437,6 +439,7 @@ describe("Claude cloud session mirroring", () => {
           ordinal: 4,
           running: true,
           writeLaunch: true,
+          revision: "",
           childItems: null,
           events: [],
         });
@@ -515,6 +518,7 @@ describe("Claude cloud session mirroring", () => {
           { afterSequence: 6, lastRunEndedAt: 0, sessionRunning: running },
           knownLaunch?.title,
         ),
+        revision: cloudRevision(knownLaunch),
         childItems:
           known === null ? null : itemsOf(known, cloudSubagentIds("session_1", "a").childThreadId),
         events,
@@ -645,6 +649,44 @@ describe("Claude cloud session mirroring", () => {
           ]);
         }),
     );
+
+    it("rewrites a cloud subagent that restart recovery cancelled", () => {
+      const { childThreadId } = cloudSubagentIds("session_1", "a");
+      const first = poll(subagentLog.slice(0, 2), null);
+      const recoveredAt = DateTime.makeUnsafe("2026-11-05T10:30:00Z");
+      const cancelled = [...itemsOf(first, cloudParent.id), ...itemsOf(first, childThreadId)]
+        .filter((item) => item.status === "running")
+        .map(
+          (item): OrchestrationV2DomainEvent => ({
+            id: EventId.make(`recovery:${item.id}`),
+            type: "turn-item.updated",
+            threadId: item.threadId,
+            occurredAt: recoveredAt,
+            payload: { ...item, status: "cancelled", updatedAt: recoveredAt },
+          }),
+        );
+      expect(cancelled).toHaveLength(2);
+
+      const revived = poll(subagentLog.slice(0, 2), [...first, ...cancelled]);
+      expect(ofType(revived, "subagent.updated").map(({ payload }) => payload.status)).toEqual([
+        "running",
+      ]);
+      expect(itemsOf(revived, cloudParent.id).map((item) => item.status)).toEqual(["running"]);
+      expect(itemsOf(revived, childThreadId).map((item) => [item.ordinal, item.status])).toEqual([
+        [801, "running"],
+      ]);
+      const ids = [...first, ...revived].map((entry) => entry.id);
+      expect(new Set(ids).size).toBe(ids.length);
+
+      // A session that stopped meanwhile is not backfilled; its rows stay cancelled.
+      expect(poll(subagentLog.slice(0, 2), [...first, ...cancelled], false)).toEqual([]);
+      const [call] = cloudToolCalls([event(3, toolUse("t1", "Bash", { command: "ls" }))]);
+      const sync = { afterSequence: 5, lastRunEndedAt: 0, sessionRunning: true };
+      expect(cloudToolCallNeedsWrite(call!, "cancelled", sync)).toBe(true);
+      expect(cloudToolCallNeedsWrite(call!, "cancelled", { ...sync, sessionRunning: false })).toBe(
+        false,
+      );
+    });
 
     it("recovers the event sequence from tool item ids only", () => {
       expect(cloudToolItemSequence("claude-cloud:turn-item:claude-cloud:s1:tool:t1:42")).toBe(42);

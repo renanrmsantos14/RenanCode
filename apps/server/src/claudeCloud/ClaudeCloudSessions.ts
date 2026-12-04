@@ -696,6 +696,11 @@ function cloudToolItemId(threadId: ThreadId, call: CloudToolCall): TurnItemId {
   );
 }
 
+/** Keeps the event ids of a row rewritten after restart recovery cancelled it unused. */
+export function cloudRevision(known: OrchestrationV2TurnItem | undefined): string {
+  return known?.status === "cancelled" ? `:r${DateTime.toEpochMillis(known.updatedAt)}` : "";
+}
+
 // A call without a result in a session that stopped will never get one.
 function cloudToolStatus(call: CloudToolCall, running: boolean) {
   return call.result
@@ -738,6 +743,8 @@ export function cloudToolCallNeedsWrite(
       Number(call.sequence) > sync.afterSequence && Date.parse(call.startedAt) > sync.lastRunEndedAt
     );
   }
+  // Restart recovery cancels rows it cannot see finish; a session still running revives them.
+  if (knownStatus === "cancelled") return sync.sessionRunning;
   if (knownStatus !== "running") return false;
   if (call.result !== null || !sync.sessionRunning) return true;
   const title = cloudSubagentTitle(call);
@@ -750,6 +757,7 @@ function toolEvents(
   ordinal: number,
   sessionRunning: boolean,
   nodeId: NodeId | null = null,
+  revision = "",
 ): ReadonlyArray<OrchestrationV2DomainEvent> {
   const key = `${threadId}${CLOUD_TOOL_ITEM_MARKER}${call.toolUseId}:${call.sequence}`;
   const startedAt = DateTime.makeUnsafe(call.startedAt);
@@ -783,7 +791,7 @@ function toolEvents(
   const progress = call.subagent === undefined ? "" : `:${call.subagent.toolCount}`;
   return [
     {
-      id: EventId.make(`${EVENT_ID_PREFIX}:turn-item-event:${key}:${status}${progress}`),
+      id: EventId.make(`${EVENT_ID_PREFIX}:turn-item-event:${key}:${status}${progress}${revision}`),
       type: "turn-item.updated",
       threadId,
       ...(nodeId === null ? {} : { nodeId }),
@@ -813,6 +821,8 @@ export function cloudSubagentEvents(input: {
   readonly ordinal: number;
   readonly running: boolean;
   readonly writeLaunch: boolean;
+  /** From `cloudRevision` of the launch row as last written. */
+  readonly revision: string;
   readonly childItems: ReadonlyArray<OrchestrationV2TurnItem> | null;
   readonly events: ReadonlyArray<CloudEvent>;
 }): ReadonlyArray<OrchestrationV2DomainEvent> {
@@ -836,7 +846,7 @@ export function cloudSubagentEvents(input: {
   const progress = cloudSubagentProgress(launch);
   const resultText = launch.result === null ? "" : cloudToolResultText(launch.result.output);
   const result = resultText.length === 0 ? null : resultText;
-  const suffix = `${status}:${subagent.toolCount}`;
+  const suffix = `${status}:${subagent.toolCount}${input.revision}`;
   const node = {
     runId: null,
     parentNodeId: null,
@@ -912,6 +922,7 @@ export function cloudSubagentEvents(input: {
             known?.ordinal ?? Number(call.sequence) * 100 + 1 + call.index,
             childRunning,
             childRootNodeId,
+            cloudRevision(known),
           )
         : [];
     }),
@@ -1602,7 +1613,11 @@ const make = Effect.gen(function* () {
     const pendingToolSequence = Math.min(
       Infinity,
       ...[...knownItems.values()].flatMap((item) =>
-        item.status === "running" || item.status === "waiting"
+        item.status === "running" ||
+        item.status === "waiting" ||
+        (item.status === "cancelled" &&
+          sessionRunning &&
+          String(item.id).includes(CLOUD_TOOL_ITEM_MARKER))
           ? [cloudToolItemSequence(String(item.id)) ?? Infinity]
           : [],
       ),
@@ -1766,6 +1781,7 @@ const make = Effect.gen(function* () {
               1,
           running: callRunning(launch),
           writeLaunch: writingCalls.has(launch.toolUseId),
+          revision: cloudRevision(knownItems.get(cloudToolItemId(threadId, launch))),
           childItems: childItems.get(launch.toolUseId) ?? null,
           events,
         }),
@@ -1887,12 +1903,14 @@ const make = Effect.gen(function* () {
             );
           }
           if (entry.call.subagent !== undefined) return [];
+          const known = knownItems.get(cloudToolItemId(threadId, entry.call));
           return toolEvents(
             threadId,
             entry.call,
-            knownItems.get(cloudToolItemId(threadId, entry.call))?.ordinal ??
-              ordinalBase + index + 1,
+            known?.ordinal ?? ordinalBase + index + 1,
             callRunning(entry.call),
+            null,
+            cloudRevision(known),
           );
         }),
         ...(Option.isSome(existing)
