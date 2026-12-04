@@ -86,7 +86,10 @@ import { resolveClaudeHomePath } from "../provider/Drivers/ClaudeHome.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as SourceControlProviderRegistry from "../sourceControl/SourceControlProviderRegistry.ts";
-import { threadPullRequestsOf } from "../sourceControl/threadPullRequests.ts";
+import {
+  threadPullRequestKeyOf,
+  threadPullRequestsOf,
+} from "../sourceControl/threadPullRequests.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsStatusBroadcaster from "../vcs/VcsStatusBroadcaster.ts";
@@ -934,6 +937,30 @@ function cloudToolResultText(output: ClaudeNativeToolOutput): string {
   return "";
 }
 
+const GITHUB_PULL_REQUEST_URL = /https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+/g;
+
+/** Pull requests the cloud agent opened in these events, by `gh pr create` or a GitHub tool. */
+export function cloudCreatedPullRequestUrls(events: ReadonlyArray<CloudEvent>): string[] {
+  const urls = new Set<string>();
+  for (const call of cloudToolCalls(events)) {
+    if (call.result === null || call.result.failed) continue;
+    const command =
+      call.input.type === "record" && typeof call.input.value.command === "string"
+        ? call.input.value.command
+        : "";
+    const opensPullRequest =
+      /(?:^|__)create_pull_request$/i.test(call.toolName) ||
+      (classifyClaudeNativeTool(call.toolName).normalizedName === "bash" &&
+        /\bgh\s+pr\s+create\b/.test(command));
+    if (!opensPullRequest) continue;
+    const text = cloudToolResultText(call.result.output);
+    // `gh pr create` prints the new PR's URL last; earlier matches can be other PRs it mentions.
+    const url = text.match(GITHUB_PULL_REQUEST_URL)?.at(-1);
+    if (url !== undefined) urls.add(url);
+  }
+  return [...urls];
+}
+
 /**
  * A subagent launch as the local Claude flow records one: a subagent node, record and row in the
  * parent, linked to a read-only child thread that settles once the subagent ends. The child gets
@@ -1689,6 +1716,38 @@ const make = Effect.gen(function* () {
       ),
   );
 
+  const linkPullRequest = Effect.fn("ClaudeCloudSessions.linkPullRequest")(
+    function* (session: CloudSession, projectId: ProjectId, url: string) {
+      const threadId = cloudThreadId(session.id);
+      const target = yield* resolveTarget({ url }, undefined);
+      const { thread } = yield* orchestrator.getThreadRecords(threadId, []);
+      const key = threadPullRequestKeyOf(target);
+      if (threadPullRequestsOf(thread).some((link) => threadPullRequestKeyOf(link) === key)) return;
+      yield* orchestrator.dispatch({
+        type: "thread.pull-request.link",
+        // One id per PR: the receipt keeps a later unlink from being undone by the next poll.
+        commandId: CommandId.make(`server:claude-cloud-pr:${session.id}:${target.number}`),
+        threadId,
+        host: target.host,
+        repository: target.repository,
+        number: target.number,
+        url: target.url,
+        source: "agent",
+      });
+      yield* repairPullRequestImages(projectId, target);
+    },
+    (effect, session, _projectId, url) =>
+      effect.pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("Claude cloud session PR link failed", {
+            sessionId: session.id,
+            url,
+            cause: Cause.pretty(cause),
+          }),
+        ),
+      ),
+  );
+
   // The cloud agent opens its PR without T3's tools, so the thread links its branch's PR itself.
   const linkSessionPullRequest = Effect.fn("ClaudeCloudSessions.linkSessionPullRequest")(
     function* (session: CloudSession, projectId: ProjectId, branch: string) {
@@ -1705,20 +1764,7 @@ const make = Effect.gen(function* () {
       const provider = yield* sourceControlProviders.resolve({ cwd });
       const open = yield* provider.listChangeRequests({ cwd, headSelector: branch, state: "open" });
       const pr = open.find((candidate) => candidate.headRefName === branch);
-      if (pr === undefined) return;
-      const target = yield* resolveTarget({ url: pr.url }, undefined);
-      yield* orchestrator.dispatch({
-        type: "thread.pull-request.link",
-        // One id per PR: the receipt keeps a later unlink from being undone by the next poll.
-        commandId: CommandId.make(`server:claude-cloud-pr:${session.id}:${target.number}`),
-        threadId,
-        host: target.host,
-        repository: target.repository,
-        number: target.number,
-        url: target.url,
-        source: "agent",
-      });
-      yield* repairPullRequestImages(projectId, target);
+      if (pr !== undefined) yield* linkPullRequest(session, projectId, pr.url);
     },
     (effect, session) =>
       effect.pipe(
@@ -2088,6 +2134,12 @@ const make = Effect.gen(function* () {
     });
     syncedSequence.set(session.id, lastSequence);
     syncedEventAt.set(session.id, session.last_event_at ?? session.created_at);
+    // Read from the session's own log, so every machine mirroring it links the same PRs.
+    yield* Effect.forEach(
+      cloudCreatedPullRequestUrls(events),
+      (url) => linkPullRequest(session, projectId, url),
+      { discard: true },
+    );
     if (!sessionRunning && branch !== null) {
       yield* linkSessionPullRequest(session, projectId, branch);
     }
