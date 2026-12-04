@@ -22,6 +22,7 @@ import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Schedule from "effect/Schedule";
 import type * as Stream from "effect/Stream";
 
 import * as ProjectService from "../project/ProjectService.ts";
@@ -109,19 +110,42 @@ const make = Effect.gen(function* () {
     return [...found.values()];
   });
 
-  // Live updates need the repository's webhook, which only watched pull requests create.
+  const claimed = new Map<string, ActionsRepositoryRef>();
+
+  // Live updates come through each project repository's webhook, kept whether or not a PR
+  // there is watched; the pull request watcher leaves a hook alone while this still holds it.
   const ensureWebhook = Effect.fn("ActionsService.ensureWebhook")(
     function* (ref: ActionsRepositoryRef) {
       const key = repositoryKey(ref);
       const now = yield* Clock.currentTimeMillis;
       if (now < (hookCheckedAt.get(key) ?? 0)) return;
       hookCheckedAt.set(key, now + HOOK_RETRY_MS);
-      if (yield* webhooks.ensure(ref.host, ref.repository)) {
+      claimed.set(key, ref);
+      if (yield* webhooks.ensure(ref.host, ref.repository, "actions")) {
         hookCheckedAt.set(key, now + HOOK_RECHECK_MS);
       }
     },
     Effect.forkIn(scope),
     Effect.asVoid,
+  );
+
+  const syncWebhooks = Effect.fn("ActionsService.syncWebhooks")(function* () {
+    const current = yield* projectRepositories(undefined);
+    const keys = new Set(current.map(repositoryKey));
+    yield* Effect.forEach(current, ensureWebhook, { discard: true });
+    for (const [key, ref] of claimed) {
+      if (keys.has(key)) continue;
+      if (yield* webhooks.remove(ref.host, ref.repository, "actions")) {
+        claimed.delete(key);
+        hookCheckedAt.delete(key);
+      }
+    }
+  });
+
+  yield* syncWebhooks().pipe(
+    Effect.ignore,
+    Effect.repeat(Schedule.spaced("10 minutes")),
+    Effect.forkIn(scope),
   );
 
   const listRuns: ActionsService["Service"]["listRuns"] = Effect.fn("ActionsService.listRuns")(
@@ -136,7 +160,7 @@ const make = Effect.gen(function* () {
       for (const ref of [...explicit, ...fromProjects]) {
         repositories.set(repositoryKey(ref), { host: ref.host, repository: ref.repository });
       }
-      yield* Effect.forEach(repositories.values(), ensureWebhook, { discard: true });
+      yield* Effect.forEach(fromProjects, ensureWebhook, { discard: true });
       const pages = new Map(
         (input.cursors ?? []).map((cursor) => [repositoryKey(cursor), cursor.page]),
       );
