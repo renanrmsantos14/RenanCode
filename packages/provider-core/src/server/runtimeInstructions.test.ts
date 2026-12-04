@@ -4,9 +4,19 @@ import {
   AGENT_FEEDBACK_INSTRUCTIONS,
   buildRuntimeInstructions,
   PULL_REQUEST_LINKING_INSTRUCTIONS,
+  VOICE_INSTRUCTIONS,
 } from "./runtimeInstructions.ts";
 
 describe("buildRuntimeInstructions", () => {
+  it("has every provider speak of itself as Renan Code and call the user you", () => {
+    for (const pullRequestLinking of [true, false]) {
+      const instructions = buildRuntimeInstructions({ harness: "Codex", pullRequestLinking });
+      assert.include(instructions, VOICE_INSTRUCTIONS);
+    }
+    assert.include(VOICE_INSTRUCTIONS, '"Renan Code"');
+    assert.include(VOICE_INSTRUCTIONS, '"você"');
+  });
+
   it("leaves PR linking to a session that already carries it, and keeps runtime identity", () => {
     const instructions = buildRuntimeInstructions({
       harness: "Antigravity",
