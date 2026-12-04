@@ -343,6 +343,43 @@ describe("Claude cloud session mirroring", () => {
       );
     });
 
+    it("splits a subagent's frames into its own messages and tool calls", () => {
+      const events = [
+        event(1, toolUse("a", "Agent", { description: "Review", prompt: "Look at the diff" })),
+        event(2, {
+          type: "user",
+          parent_tool_use_id: "a",
+          message: { content: [{ type: "text", text: "Look at the diff" }] },
+        }),
+        event(3, {
+          type: "assistant",
+          parent_tool_use_id: "a",
+          message: {
+            content: [
+              { type: "text", text: "Reading it." },
+              { type: "tool_use", id: "r1", name: "Read", input: { file_path: "/repo/a.ts" } },
+            ],
+          },
+        }),
+        event(4, { ...toolResult("r1", "code"), parent_tool_use_id: "a" }),
+      ];
+      expect(cloudMessages(events)).toEqual([]);
+      expect(cloudToolCalls(events).map((call) => [call.toolUseId, call.subagent?.prompt])).toEqual(
+        [["a", "Look at the diff"]],
+      );
+      expect(
+        cloudMessages(events, "a").map(({ sequence, role, text }) => [sequence, role, text]),
+      ).toEqual([["3", "assistant", "Reading it."]]);
+      expect(
+        cloudToolCalls(events, "a").map((call) => [
+          call.toolUseId,
+          call.sequence,
+          call.index,
+          call.result?.failed,
+        ]),
+      ).toEqual([["r1", "3", 0, false]]);
+    });
+
     it("recovers the event sequence from tool item ids only", () => {
       expect(cloudToolItemSequence("claude-cloud:turn-item:claude-cloud:s1:tool:t1:42")).toBe(42);
       expect(cloudToolItemSequence("claude-cloud:turn-item:claude-cloud:s1:42")).toBeNull();

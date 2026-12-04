@@ -427,8 +427,14 @@ function textOf(content: unknown): string {
     .join("\n");
 }
 
-/** Keeps the visible conversation: user prompts and assistant text, not tool traffic. */
-export function cloudMessages(events: ReadonlyArray<CloudEvent>): ReadonlyArray<CloudMessage> {
+/**
+ * Keeps the visible conversation: user prompts and assistant text, not tool traffic. With a
+ * launch's tool use id, keeps that subagent's text instead; its prompt comes from the launch.
+ */
+export function cloudMessages(
+  events: ReadonlyArray<CloudEvent>,
+  scope: string | null = null,
+): ReadonlyArray<CloudMessage> {
   return events.flatMap((event) => {
     const payload = event.payload as
       | {
@@ -443,10 +449,14 @@ export function cloudMessages(events: ReadonlyArray<CloudEvent>): ReadonlyArray<
       | undefined;
     if (payload?.type !== "user" && payload?.type !== "assistant") return [];
     // Synthetic user frames are harness notes (image resize hints, hook feedback), not prompts.
-    if (payload.isSidechain === true || payload.isMeta === true || payload.isSynthetic === true) {
+    if (payload.isMeta === true || payload.isSynthetic === true) return [];
+    if (
+      scope === null
+        ? payload.isSidechain === true || payload.parent_tool_use_id != null
+        : payload.parent_tool_use_id !== scope || payload.type !== "assistant"
+    ) {
       return [];
     }
-    if (payload.parent_tool_use_id != null) return [];
     const text = textOf(payload.message?.content);
     if (text.length === 0) return [];
     return [
@@ -537,13 +547,14 @@ const CLOUD_TOOL_ITEM_MARKER = ":tool:";
 const CLOUD_REQUEST_ITEM_MARKER = ":request:";
 // Background-task controls have no useful row of their own; the mirror leaves them out.
 const CLOUD_HIDDEN_TOOLS = new Set(["taskstop", "sendmessage", "monitor"]);
-// The cloud's subagents have no child thread here, so their launch call is the only place they show.
 const CLOUD_SUBAGENT_TOOLS = new Set(["agent", "task"]);
 
 type CloudSdkMessage = Parameters<typeof claudeToolResultEntriesFromMessage>[0];
 
 interface CloudToolCall {
   readonly sequence: string;
+  /** Position among the tool uses of its frame. */
+  readonly index: number;
   readonly toolUseId: string;
   readonly toolName: string;
   readonly input: ClaudeNativeToolInput;
@@ -557,21 +568,30 @@ interface CloudToolCall {
   /** Set on subagent launches: what the subagent has done so far, from its sidechain frames. */
   readonly subagent?: {
     readonly description: string;
+    readonly prompt: string;
     readonly toolCount: number;
     readonly lastTool: string | null;
   };
 }
 
-/** Tool calls of the main conversation, each paired with its result when one has arrived. */
-export function cloudToolCalls(events: ReadonlyArray<CloudEvent>): ReadonlyArray<CloudToolCall> {
+/**
+ * Tool calls of the main conversation, or with a launch's tool use id of that subagent, each
+ * paired with its result when one has arrived.
+ */
+export function cloudToolCalls(
+  events: ReadonlyArray<CloudEvent>,
+  scope: string | null = null,
+): ReadonlyArray<CloudToolCall> {
   const calls = new Map<string, CloudToolCall>();
   for (const event of events) {
     const payload = event.payload as
       | { type?: unknown; isSidechain?: unknown; parent_tool_use_id?: unknown }
       | undefined;
     if (payload?.type !== "user" && payload?.type !== "assistant") continue;
-    if (typeof payload.parent_tool_use_id === "string") {
-      const launch = calls.get(payload.parent_tool_use_id);
+    const parentToolUseId =
+      typeof payload.parent_tool_use_id === "string" ? payload.parent_tool_use_id : null;
+    if (parentToolUseId !== scope) {
+      const launch = parentToolUseId === null ? undefined : calls.get(parentToolUseId);
       if (launch?.subagent === undefined || payload.type !== "assistant") continue;
       const used = claudeToolUseBlocksFromAssistantMessage(payload as unknown as CloudSdkMessage);
       if (used.length === 0) continue;
@@ -585,11 +605,11 @@ export function cloudToolCalls(events: ReadonlyArray<CloudEvent>): ReadonlyArray
       });
       continue;
     }
-    if (payload.isSidechain === true || payload.parent_tool_use_id != null) continue;
+    if (scope === null && payload.isSidechain === true) continue;
     const message = payload as unknown as CloudSdkMessage;
     if (payload.type === "assistant") {
       const presentations = claudeToolPresentationsFromAssistantMessage(message);
-      for (const block of claudeToolUseBlocksFromAssistantMessage(message)) {
+      for (const [index, block] of claudeToolUseBlocksFromAssistantMessage(message).entries()) {
         const normalizedName = classifyClaudeNativeTool(block.name).normalizedName;
         if (CLOUD_HIDDEN_TOOLS.has(normalizedName)) continue;
         const input = recordOf(block.input);
@@ -598,6 +618,7 @@ export function cloudToolCalls(events: ReadonlyArray<CloudEvent>): ReadonlyArray
         );
         calls.set(block.id, {
           sequence: String(event.sequence_num),
+          index,
           toolUseId: block.id,
           toolName: block.name,
           input: claudeNativeToolInputFromUnknown(block.input),
@@ -608,6 +629,7 @@ export function cloudToolCalls(events: ReadonlyArray<CloudEvent>): ReadonlyArray
             ? {
                 subagent: {
                   description: description?.trim() ?? block.name,
+                  prompt: typeof input?.prompt === "string" ? input.prompt : "",
                   toolCount: 0,
                   lastTool: null,
                 },
