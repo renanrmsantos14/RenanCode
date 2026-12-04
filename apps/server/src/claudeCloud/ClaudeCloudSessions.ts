@@ -70,6 +70,7 @@ import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as HostResources from "../resourceTelemetry/HostResources.ts";
+import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import { resolveTarget } from "../pullRequest/pullRequestTarget.ts";
 import { resolveClaudeHomePath } from "../provider/Drivers/ClaudeHome.ts";
 import { forkParked } from "../serverActivation.ts";
@@ -392,6 +393,39 @@ export function cloudSessionRepository(session: CloudSession): CloudRepository |
 export function cloudSessionBranch(session: CloudSession): string | null {
   const outcome = session.config?.outcomes?.find(({ type }) => type === "git_repository");
   return outcome?.git_info?.branches?.[0]?.trim() || null;
+}
+
+const CLOUD_PR_IMAGE_PATTERN = /\[([^\]\n]*)\]\((`{2,}) (https:\/\/github\.com\/\S+?)\)? \2\)?/gu;
+const IMAGE_FILE_PATTERN = /\.(?:png|jpe?g|gif|webp|svg)$/iu;
+const COMMIT_SHA_PATTERN = /^[0-9a-f]{40}$/u;
+
+/**
+ * Image links a cloud agent writes into its PR reach GitHub as ``[alt](`` url ``)``, a code span
+ * GitHub shows as text. Only files in the PR's own repository are turned back into images, pinned
+ * to the head commit so they survive the branch being deleted on merge.
+ */
+export function undefangCloudPullRequestImages(
+  body: string,
+  head: { readonly repository: string; readonly branch: string; readonly sha?: string | undefined },
+): string {
+  const ownFiles = `/${head.repository.toLowerCase()}/blob/`;
+  const branchPath = `/blob/${head.branch}/`;
+  return body.replace(CLOUD_PR_IMAGE_PATTERN, (match, alt: string, _ticks: string, raw: string) => {
+    const url = URL.parse(raw);
+    if (
+      url === null ||
+      !url.pathname.toLowerCase().startsWith(ownFiles) ||
+      !IMAGE_FILE_PATTERN.test(url.pathname)
+    ) {
+      return match;
+    }
+    const pathname =
+      head.sha !== undefined && COMMIT_SHA_PATTERN.test(head.sha)
+        ? url.pathname.replace(branchPath, `/blob/${head.sha}/`)
+        : url.pathname;
+    if (!url.searchParams.has("raw")) url.searchParams.set("raw", "true");
+    return `![${alt}](${url.origin}${pathname}${url.search})`;
+  });
 }
 
 type MatchableProject = Pick<OrchestrationProjectShell, "id" | "archivedAt" | "repositoryIdentity">;
@@ -1058,6 +1092,7 @@ const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const { attachmentsDir } = yield* ServerConfig.ServerConfig;
   const sourceControlProviders = yield* SourceControlProviderRegistry.SourceControlProviderRegistry;
+  const pullRequests = yield* PullRequestService.PullRequestService;
   const { eventNames, fileBytes, getJson, post, postJson, toCloudError } =
     yield* makeClaudeCloudHttp;
 
@@ -1139,6 +1174,34 @@ const make = Effect.gen(function* () {
     return events.reverse();
   });
 
+  // Runs once, when the thread first links the PR; later edits on GitHub are the author's.
+  const repairPullRequestImages = Effect.fn("ClaudeCloudSessions.repairPullRequestImages")(
+    function* (
+      projectId: ProjectId,
+      target: { readonly host: string; readonly repository: string; readonly number: number },
+    ) {
+      const ref = {
+        projectId,
+        host: target.host,
+        repository: target.repository,
+        number: target.number,
+      };
+      const detail = yield* pullRequests.detail(ref);
+      const body = undefangCloudPullRequestImages(detail.body, {
+        repository: target.repository,
+        branch: detail.headBranch,
+        sha: detail.headSha,
+      });
+      if (body !== detail.body) yield* pullRequests.update({ ...ref, body });
+    },
+    (effect) =>
+      effect.pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("Claude cloud PR image repair failed", { cause: Cause.pretty(cause) }),
+        ),
+      ),
+  );
+
   // The cloud agent opens its PR without T3's tools, so the thread links its branch's PR itself.
   const linkSessionPullRequest = Effect.fn("ClaudeCloudSessions.linkSessionPullRequest")(
     function* (session: CloudSession, projectId: ProjectId, branch: string) {
@@ -1168,6 +1231,7 @@ const make = Effect.gen(function* () {
         url: target.url,
         source: "agent",
       });
+      yield* repairPullRequestImages(projectId, target);
     },
     (effect, session) =>
       effect.pipe(

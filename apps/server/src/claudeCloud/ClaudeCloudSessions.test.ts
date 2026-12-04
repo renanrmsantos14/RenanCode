@@ -36,6 +36,7 @@ import {
   projectForRepository,
   remoteBaseBranchName,
   shouldStreamCloudSession,
+  undefangCloudPullRequestImages,
   type CloudSession,
 } from "./ClaudeCloudSessions.ts";
 import { cloudPermissionRequests } from "./ClaudeCloudPermissions.ts";
@@ -759,4 +760,32 @@ describe("placing a task on an overloaded machine", () => {
       expect(cloud).toMatchObject({ placement: "cloud", pushRequired: true });
     }),
   );
+});
+
+describe("cloud PR image links", () => {
+  const repo = "https://github.com/Acme/App/blob";
+  const sha = "440a2c308127dfb852ef01b8d805cbd9d08af2e1";
+  const head = { repository: "acme/app", branch: "claude/feat-x", sha };
+
+  it("turns the code spans the cloud wraps around its own images back into pinned images", () => {
+    const body = [
+      `- [Lista](\`\` ${repo}/claude/feat-x/docs/lista.png \`\`)`,
+      `| [ficha](\`\`\` ${repo}/${sha}/docs/ficha.png?raw=true) \`\`\` |`,
+    ].join("\n");
+    expect(undefangCloudPullRequestImages(body, head)).toBe(
+      [
+        `- ![Lista](${repo}/${sha}/docs/lista.png?raw=true)`,
+        `| ![ficha](${repo}/${sha}/docs/ficha.png?raw=true) |`,
+      ].join("\n"),
+    );
+  });
+
+  it("leaves other repositories, non-image files and plain links alone", () => {
+    const body = [
+      "[outro](`` https://github.com/other/repo/blob/main/a.png ``)",
+      `[log](\`\` ${repo}/main/run.log \`\`)`,
+      `[ok](${repo}/main/a.png)`,
+    ].join("\n");
+    expect(undefangCloudPullRequestImages(body, head)).toBe(body);
+  });
 });

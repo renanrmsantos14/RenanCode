@@ -45,3 +45,11 @@ Responder pelo RenanCode enfileira `claude-cloud.respond` (sem turno aberto), qu
 14. Numa sessão **iniciada pelo RenanCode** (turno ainda aberto, quem espera é o `ClaudeCloudQueryRunner`), repita o passo 9 e responda pelo app do Claude. Esperado: o cartão fecha em ~1 s como respondido, com a resposta escolhida, e nunca como cancelado no fim do turno.
 
 Testes: `apps/server/src/claudeCloud/ClaudeCloudSessions.test.ts` ("cloud permission asks"), `orchestration-v2/runtimeLayer.test.ts` ("posts a cloud answer..."), `orchestration-v2/EffectWorker.test.ts` ("reopens a cloud answer..."), `mcp/OrchestratorMcpService.test.ts` ("cloud child's pending ask") e `packages/client-runtime/src/state/threadShell.test.ts`/`threadRequests.test.ts`. Runner live: `orchestration-v2/Adapters/ClaudeAdapterV2.test.ts` ("in the Claude app as resolved").
+
+## Imagens no PR aberto pela nuvem
+
+O agente cloud escreve `![alt](url)` no corpo do PR, mas o link chega ao GitHub embrulhado em crases duplas dentro dos parênteses (aparece como texto). Quando o espelho vincula o PR da branch da sessão, o RenanCode lê o corpo e, só para arquivos de imagem do próprio repositório (`github.com/<dono>/<repo>/blob/…`), reescreve em `![alt](…/blob/<sha da head>/…?raw=true)` com o token do usuário. Roda uma vez, no vínculo.
+
+15. Numa sessão cloud, peça um PR com um print commitado na branch. Esperado: depois do próximo sync, o corpo do PR no GitHub mostra a imagem, com a URL fixada no SHA; link de outro repositório ou arquivo não-imagem fica igual.
+
+Teste: `ClaudeCloudSessions.test.ts` ("cloud PR image links").
