@@ -87,6 +87,7 @@ import * as AcpRegistrySupport from "@t3tools/provider-acp-registry/server/AcpRe
 import * as CheckpointDiffQuery from "./checkpointing/CheckpointDiffQuery.ts";
 import * as NativeChildWorkQuery from "./orchestration-v2/NativeChildWorkQuery.ts";
 import * as CheckpointStore from "./checkpointing/CheckpointStore.ts";
+import * as ActionsService from "./actions/ActionsService.ts";
 import * as SourceControlBuiltInDrivers from "./sourceControl/builtInDrivers.ts";
 import * as SourceControlSignIn from "./sourceControl/SourceControlSignIn.ts";
 import { BUILT_IN_SOURCE_CONTROL_DRIVER_LIST } from "./sourceControl/sourceControlDefinitions.ts";
@@ -468,6 +469,11 @@ const layerPullRequestService = PullRequestService.layer.pipe(
   Layer.provide(PullRequestReadCache.layer),
   Layer.provide(layerSourceControlProviderRegistry),
   Layer.provide(SourceControlRateLimit.layer),
+);
+
+const layerActionsService = ActionsService.layer.pipe(
+  Layer.provide(SourceControlBuiltInDrivers.layer),
+  Layer.provide(RuntimeLayer.layerProjectService),
 );
 
 // One reactor for the watch loop and the GitHub webhook route, by layer memoization.
@@ -963,6 +969,7 @@ const layerMakeRoutes = Layer.mergeAll(
   ),
   // Share the service so HTTP/WS clients single-flight reads and invalidate each other's cached patches.
   Layer.provide(Layer.mergeAll(layerPullRequestService, layerPullRequestWatchReactor)),
+  Layer.provide(layerActionsService),
   Layer.provide(VoiceTranscription.layer),
   Layer.provide(layerThreadIssueService),
   Layer.provide(layerIssueService),

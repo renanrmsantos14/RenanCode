@@ -16,6 +16,7 @@ import type * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import type { SourceControlDefinition } from "../shared/definition.ts";
 
 import type { SourceControlProviderDiscoverySpec } from "./discovery.ts";
+import type { SourceControlActionsApi } from "./Actions.ts";
 import type { IssueTrackerApi } from "./IssueTracker.ts";
 import type { PullRequestProviderApi } from "./PullRequestProvider.ts";
 import type * as SourceControlHost from "./SourceControlHost.ts";
@@ -95,6 +96,8 @@ export interface SourceControlDriverInstance {
   /** Stars `repository` as the server's account on `host`; false when the forge refused. */
   readonly starRepository?: (host: string, repository: string) => Effect.Effect<boolean>;
   readonly repositoryWebhooks?: SourceControlRepositoryWebhooks;
+  /** Absent for a host without CI runs this build can read. */
+  readonly actions?: SourceControlActionsApi;
 }
 
 /** What the server gives every driver. A driver builds anything else it needs itself. */

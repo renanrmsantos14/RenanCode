@@ -1,4 +1,5 @@
 import {
+  ActionsOperationError,
   ClaudeCloudStartSessionError,
   AgentToolsListError,
   GitCommandError,
@@ -281,6 +282,7 @@ import type { TelemetryOwner } from "./telemetry/Identify.ts";
 import * as UsageService from "./usage/UsageService.ts";
 import * as TraceDiagnostics from "./diagnostics/TraceDiagnostics.ts";
 import * as TriageService from "./triage/TriageService.ts";
+import * as ActionsService from "./actions/ActionsService.ts";
 import * as PullRequestService from "./pullRequest/PullRequestService.ts";
 import * as IssueService from "./issue/IssueService.ts";
 import * as ThreadIssueService from "./orchestration-v2/ThreadIssueService.ts";
@@ -1563,6 +1565,7 @@ export const layerWsRpc = (
       const feedbackStore = yield* FeedbackStore.FeedbackStore;
       const guestShares = yield* GuestShareService.GuestShareService;
       const pullRequests = yield* PullRequestService.PullRequestService;
+      const actions = yield* ActionsService.ActionsService;
       const issues = yield* IssueService.IssueService;
       const threadIssues = yield* ThreadIssueService.ThreadIssueService;
       const issueTrackers = yield* IssueTrackerConnections.IssueTrackerConnections;
@@ -3092,6 +3095,24 @@ export const layerWsRpc = (
                 Effect.forkScoped,
               ),
           ),
+        [WS_METHODS.actionsListRuns]: (input) => actions.listRuns(input),
+        [WS_METHODS.actionsRunDetail]: (input) => actions.runDetail(input),
+        [WS_METHODS.actionsJobLog]: (input) => actions.jobLog(input),
+        [WS_METHODS.actionsRerun]: () =>
+          Effect.fail(
+            new ActionsOperationError({
+              operation: "actions.rerun",
+              detail: "Re-running workflow runs is not available yet.",
+            }),
+          ),
+        [WS_METHODS.actionsCancel]: () =>
+          Effect.fail(
+            new ActionsOperationError({
+              operation: "actions.cancel",
+              detail: "Cancelling workflow runs is not available yet.",
+            }),
+          ),
+        [WS_METHODS.actionsSubscribeRefreshes]: () => Stream.empty,
         [WS_METHODS.pullRequestsList]: (input) => pullRequests.list(input),
         [WS_METHODS.pullRequestsListStats]: (input) => pullRequests.listStats(input),
         [WS_METHODS.pullRequestsFilterOptions]: (input) => pullRequests.filterOptions(input),
@@ -4055,6 +4076,7 @@ export const layer = Layer.unwrap(
     const providerMaintenanceRunner = yield* ProviderMaintenanceRunner.ProviderMaintenanceRunner;
     const npmRelease = yield* NpmRelease.NpmRelease;
     const pullRequests = yield* PullRequestService.PullRequestService;
+    const actions = yield* ActionsService.ActionsService;
     const issues = yield* IssueService.IssueService;
     const threadIssues = yield* ThreadIssueService.ThreadIssueService;
     const issueTrackers = yield* IssueTrackerConnections.IssueTrackerConnections;
@@ -4156,6 +4178,7 @@ export const layer = Layer.unwrap(
               Layer.provide(Layer.succeed(ServerSelfUpdate.ServerSelfUpdate, serverSelfUpdate)),
               // Share server-lifetime PR caches so WS mutations invalidate every client's HTTP diffs.
               Layer.provide(Layer.succeed(PullRequestService.PullRequestService, pullRequests)),
+              Layer.provide(Layer.succeed(ActionsService.ActionsService, actions)),
               Layer.provide(Layer.succeed(IssueService.IssueService, issues)),
               Layer.provide(Layer.succeed(ThreadIssueService.ThreadIssueService, threadIssues)),
               Layer.provide(
