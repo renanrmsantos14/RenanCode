@@ -19,6 +19,7 @@ export const WEBHOOK_EVENTS = [
   "check_run",
   "status",
   "workflow_run",
+  "workflow_job",
 ] as const;
 
 /** How long a repository that refused its hooks to this credential is left alone. */

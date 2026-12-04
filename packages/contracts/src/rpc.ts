@@ -241,6 +241,18 @@ import {
   GuestShareCreateInput,
   GuestShareCreateResult,
 } from "./guestShare.ts";
+import {
+  ActionsCancelInput,
+  ActionsJobLog,
+  ActionsJobLogInput,
+  ActionsListRunsInput,
+  ActionsListRunsResult,
+  ActionsOperationError,
+  ActionsRefreshEvent,
+  ActionsRerunInput,
+  ActionsRunDetail,
+  ActionsRunDetailInput,
+} from "./actions.ts";
 import { PullRequestReviewGuideResult } from "./pullRequestReviewGuide.ts";
 import {
   CacheKeepWarmInput,
@@ -768,6 +780,12 @@ export const WS_METHODS = {
   pullRequestsRequestReviewers: "pullRequests.requestReviewers",
   pullRequestsLabelCandidates: "pullRequests.labelCandidates",
   pullRequestsSetLabels: "pullRequests.setLabels",
+  actionsListRuns: "actions.listRuns",
+  actionsRunDetail: "actions.runDetail",
+  actionsJobLog: "actions.jobLog",
+  actionsRerun: "actions.rerun",
+  actionsCancel: "actions.cancel",
+  actionsSubscribeRefreshes: "actions.subscribeRefreshes",
 
   // Issue tracking methods
   issuesList: "issues.list",
@@ -1570,6 +1588,45 @@ const WsPullRequestsLabelCandidatesRpc = Rpc.make(WS_METHODS.pullRequestsLabelCa
   payload: PullRequestRef,
   success: PullRequestLabelCandidateList,
   error: PullRequestRpcError,
+});
+
+const ActionsRpcError = Schema.Union([ActionsOperationError, EnvironmentAuthorizationError]);
+
+const WsActionsListRunsRpc = Rpc.make(WS_METHODS.actionsListRuns, {
+  payload: ActionsListRunsInput,
+  success: ActionsListRunsResult,
+  error: ActionsRpcError,
+});
+
+const WsActionsRunDetailRpc = Rpc.make(WS_METHODS.actionsRunDetail, {
+  payload: ActionsRunDetailInput,
+  success: ActionsRunDetail,
+  error: ActionsRpcError,
+});
+
+const WsActionsJobLogRpc = Rpc.make(WS_METHODS.actionsJobLog, {
+  payload: ActionsJobLogInput,
+  success: ActionsJobLog,
+  error: ActionsRpcError,
+});
+
+const WsActionsRerunRpc = Rpc.make(WS_METHODS.actionsRerun, {
+  payload: ActionsRerunInput,
+  success: Schema.Void,
+  error: ActionsRpcError,
+});
+
+const WsActionsCancelRpc = Rpc.make(WS_METHODS.actionsCancel, {
+  payload: ActionsCancelInput,
+  success: Schema.Void,
+  error: ActionsRpcError,
+});
+
+const WsActionsSubscribeRefreshesRpc = Rpc.make(WS_METHODS.actionsSubscribeRefreshes, {
+  payload: Schema.Struct({}),
+  success: ActionsRefreshEvent,
+  error: EnvironmentAuthorizationError,
+  stream: true,
 });
 
 const WsPullRequestsSetLabelsRpc = Rpc.make(WS_METHODS.pullRequestsSetLabels, {
@@ -2870,6 +2927,12 @@ export const WsRpcGroup = RpcGroup.make(
   WsPullRequestsReviewerCandidatesRpc,
   WsPullRequestsRequestReviewersRpc,
   WsPullRequestsLabelCandidatesRpc,
+  WsActionsListRunsRpc,
+  WsActionsRunDetailRpc,
+  WsActionsJobLogRpc,
+  WsActionsRerunRpc,
+  WsActionsCancelRpc,
+  WsActionsSubscribeRefreshesRpc,
   WsPullRequestsSetLabelsRpc,
   WsSourceControlLookupRepositoryRpc,
   WsSourceControlCloneRepositoryRpc,

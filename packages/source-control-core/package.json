@@ -43,6 +43,10 @@
       "types": "./src/server/IssueTrackerHost.ts",
       "import": "./src/server/IssueTrackerHost.ts"
     },
+    "./server/Actions": {
+      "types": "./src/server/Actions.ts",
+      "import": "./src/server/Actions.ts"
+    },
     "./server/PullRequestProvider": {
       "types": "./src/server/PullRequestProvider.ts",
       "import": "./src/server/PullRequestProvider.ts"
