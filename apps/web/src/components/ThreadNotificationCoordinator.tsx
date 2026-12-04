@@ -7,6 +7,7 @@ import {
 } from "@t3tools/client-runtime/state/models";
 import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
 import type { AnyRouter } from "@tanstack/react-router";
+import { createCloudAlertCopyFilter } from "@t3tools/client-runtime/state/claudeCloud";
 import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
 import type { EnvironmentId, OrchestrationV2ThreadShell, ThreadId } from "@t3tools/contracts";
 import { monitorHoldsWakeCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
@@ -67,6 +68,7 @@ export function startThreadNotifications(
   registry: AtomRegistry.AtomRegistry,
   router: AnyRouter,
 ): () => void {
+  const firstCloudAlert = createCloudAlertCopyFilter();
   const pending = new Map<
     string,
     { environmentId: EnvironmentId; threadId: ThreadId; notification: Notification }
@@ -142,6 +144,8 @@ export function startThreadNotifications(
         .has(threadKey({ environmentId, threadId: thread.id }))
     )
       return;
+    const alertKey = kind === "completion" ? kind : `${status}:${state.requestId ?? ""}`;
+    if (!firstCloudAlert(thread.id, alertKey, Date.now())) return;
     const { notificationMode: mode, inAppNotificationsEnabled } = getClientSettings();
     const active = activeThread();
     const title =

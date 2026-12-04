@@ -13,6 +13,8 @@ export interface AgentAlertSnapshot {
 
 export interface LocalAgentAlert {
   readonly id: string;
+  readonly threadId: string;
+  readonly phase: AgentAwarenessPhase;
   readonly title: string;
   readonly body: string;
   readonly deepLink: string;
@@ -68,6 +70,8 @@ export function localAgentAlertTransitions(
     if (!entersAttention && !finishesSeenRun) continue;
     alerts.push({
       id: `local-agent:${agentPhaseKey(state)}:${state.phase}`,
+      threadId: state.threadId,
+      phase: state.phase,
       title: `${state.headline} · ${state.projectTitle}`,
       body: state.threadTitle,
       deepLink: state.deepLink,
