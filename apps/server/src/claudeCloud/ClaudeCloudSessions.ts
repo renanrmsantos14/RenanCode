@@ -732,19 +732,21 @@ export function orNullWhenThreadMissing<A>(
   read: Effect.Effect<A, Orchestrator.OrchestratorV2Error>,
 ): Effect.Effect<A | null, Orchestrator.OrchestratorV2Error> {
   return read.pipe(
-    Effect.catch((error) =>
-      isProjectionStoreThreadNotFoundError(error.cause) ? Effect.succeed(null) : Effect.fail(error),
+    Effect.catchIf(
+      (error) => isProjectionStoreThreadNotFoundError(error.cause),
+      () => Effect.succeed(null),
     ),
   );
 }
 
 /** The sequence of the last turn end (`result` frame) in `events`, or -Infinity. */
 export function cloudLastTurnEnd(events: ReadonlyArray<CloudEvent>): number {
-  return Math.max(
+  return events.reduce(
+    (latest, event) =>
+      recordOf(event.payload)?.type === "result"
+        ? Math.max(latest, Number(event.sequence_num))
+        : latest,
     -Infinity,
-    ...events.flatMap((event) =>
-      recordOf(event.payload)?.type === "result" ? [Number(event.sequence_num)] : [],
-    ),
   );
 }
 
