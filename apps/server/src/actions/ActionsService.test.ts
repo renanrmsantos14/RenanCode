@@ -17,7 +17,7 @@ const makeLayer = (
   cancel: () => Effect.Effect<void, SourceControlActionsError>,
   published: Array<ActionsRefreshEvent> = [],
 ) =>
-  Layer.mock(ProjectService.ProjectService)({}).pipe(
+  Layer.mock(ProjectService.ProjectService)({ listShells: () => Effect.succeed([]) }).pipe(
     Layer.merge(
       Layer.succeed(SourceControlBuiltInDrivers.SourceControlDrivers, [
         {

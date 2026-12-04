@@ -17,6 +17,14 @@ const github = BUILT_IN_SOURCE_CONTROL_DRIVER_LIST.find((driver) => driver.kind 
 const run = (
   relayHookBaseUrl: string | null,
   policy?: Parameters<typeof ManagedPolicy.layerTest>[0],
+  steps: (
+    webhooks: GitHubRepositoryWebhooks.GitHubRepositoryWebhooks["Service"],
+  ) => Effect.Effect<unknown> = (webhooks) =>
+    Effect.gen(function* () {
+      yield* webhooks.ensure("github.com", "acme/widgets", "pull-request-watch");
+      yield* webhooks.ensure("ghe.example.com", "acme/widgets", "pull-request-watch");
+      yield* webhooks.remove("github.com", "acme/widgets", "pull-request-watch");
+    }),
 ) =>
   Effect.gen(function* () {
     const calls: Array<{ readonly operation: string; readonly input: unknown }> = [];
@@ -46,10 +54,7 @@ const run = (
       Layer.provide(ManagedPolicy.layerTest(policy)),
     );
     yield* Effect.gen(function* () {
-      const webhooks = yield* GitHubRepositoryWebhooks.GitHubRepositoryWebhooks;
-      yield* webhooks.ensure("github.com", "acme/widgets");
-      yield* webhooks.ensure("ghe.example.com", "acme/widgets");
-      yield* webhooks.remove("github.com", "acme/widgets");
+      yield* steps(yield* GitHubRepositoryWebhooks.GitHubRepositoryWebhooks);
     }).pipe(Effect.provide(layer));
     return calls;
   });
@@ -88,6 +93,31 @@ describe("GitHubRepositoryWebhooks", () => {
           limits: { webhookTasks: false },
         }),
       ).toEqual([{ operation: "remove", input: target }]);
+    }),
+  );
+
+  it.effect("keeps the hook until the last holder releases it", () =>
+    Effect.gen(function* () {
+      const ensured = {
+        operation: "ensure",
+        input: { ...target, url: `${BASE}${target.urlSuffix}`, secret: "02".repeat(32) },
+      };
+      expect(
+        yield* run(BASE, undefined, (webhooks) =>
+          Effect.gen(function* () {
+            yield* webhooks.ensure("github.com", "acme/widgets", "actions");
+            yield* webhooks.ensure("github.com", "Acme/Widgets", "pull-request-watch");
+            expect(yield* webhooks.remove("github.com", "acme/widgets", "pull-request-watch")).toBe(
+              true,
+            );
+            yield* webhooks.remove("github.com", "acme/widgets", "actions");
+          }),
+        ),
+      ).toEqual([
+        ensured,
+        { ...ensured, input: { ...ensured.input, repository: "Acme/Widgets" } },
+        { operation: "remove", input: target },
+      ]);
     }),
   );
 });

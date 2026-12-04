@@ -1080,7 +1080,7 @@ export const make = Effect.gen(function* () {
         yield* sync(
           key,
           Effect.gen(function* () {
-            if (!(yield* webhooks.ensure(host, repository))) return;
+            if (!(yield* webhooks.ensure(host, repository, "pull-request-watch"))) return;
             hooked.set(key, { host, repository, ensuredAt: yield* Clock.currentTimeMillis });
           }),
         );
@@ -1089,7 +1089,7 @@ export const make = Effect.gen(function* () {
         if (repositories.has(key)) continue;
         yield* sync(
           key,
-          webhooks.remove(host, repository).pipe(
+          webhooks.remove(host, repository, "pull-request-watch").pipe(
             Effect.map((removed) => {
               if (removed) hooked.delete(key);
             }),
