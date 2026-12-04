@@ -21,6 +21,7 @@ import {
   branchNeedsPush,
   chooseCloudEnvironment,
   cloudCallsAwaitingAsks,
+  cloudCreatedPullRequestUrls,
   cloudFramesByLaunch,
   cloudLastTurnEnd,
   cloudLaunchesAwaitingAsks,
@@ -313,6 +314,37 @@ describe("Claude cloud session mirroring", () => {
         true,
       );
       expect(cloudToolCallNeedsWrite(answered!, "completed", sync)).toBe(false);
+    });
+
+    it("finds the pull requests the agent opened, by gh or a GitHub tool, not ones it read", () => {
+      const urls = cloudCreatedPullRequestUrls([
+        event(1, toolUse("a", "Bash", { command: "gh pr create --fill" })),
+        event(2, toolResult("a", "https://github.com/o/r/pull/19\n")),
+        event(3, toolUse("b", "mcp__github__create_pull_request", { title: "x" })),
+        event(
+          4,
+          toolResult(
+            "b",
+            '{"html_url":"https://github.com/o/r/pull/20","url":"https://api.github.com/repos/o/r/pulls/20"}',
+          ),
+        ),
+        event(5, toolUse("c", "Bash", { command: "gh pr view 7" })),
+        event(6, toolResult("c", "https://github.com/o/r/pull/7")),
+        event(7, toolUse("d", "Bash", { command: "gh pr create" })),
+        event(8, toolResult("d", "https://github.com/o/r/pull/8", true)),
+        event(9, toolUse("e", "mcp__github__create_pull_request_review", { pullNumber: 9 })),
+        event(10, toolResult("e", '{"html_url":"https://github.com/o/r/pull/9"}')),
+        event(11, toolUse("f", "Bash", { command: "gh pr create --fill" })),
+        event(
+          12,
+          toolResult("f", "see https://github.com/o/r/pull/3\nhttps://github.com/o/r/pull/21\n"),
+        ),
+      ]);
+      expect(urls).toEqual([
+        "https://github.com/o/r/pull/19",
+        "https://github.com/o/r/pull/20",
+        "https://github.com/o/r/pull/21",
+      ]);
     });
 
     it("shows subagent launches but leaves out background-task tools and sidechain calls", () => {
