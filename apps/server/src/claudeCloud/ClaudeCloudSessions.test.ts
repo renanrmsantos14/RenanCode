@@ -1,7 +1,11 @@
 import { describe, expect, it } from "@effect/vitest";
 import {
   CALM_HOST_PRESSURE,
+  ProjectId,
+  ProviderInstanceId,
   type OrchestrationProjectShell,
+  type OrchestrationV2AppThread,
+  type OrchestrationV2DomainEvent,
   type OrchestrationV2RuntimeRequest,
   type OrchestrationV2TurnItem,
   ProviderSessionId,
@@ -23,6 +27,8 @@ import {
   cloudSessionBranch,
   cloudSessionRepository,
   cloudSessionSources,
+  cloudSubagentEvents,
+  cloudSubagentIds,
   cloudSubagentTitle,
   cloudToolCallNeedsWrite,
   cloudToolCalls,
@@ -378,6 +384,91 @@ describe("Claude cloud session mirroring", () => {
           call.result?.failed,
         ]),
       ).toEqual([["r1", "3", 0, false]]);
+    });
+
+    const cloudParent: OrchestrationV2AppThread = {
+      createdBy: "system",
+      creationSource: "server",
+      id: ThreadId.make("claude-cloud:session_1"),
+      projectId: ProjectId.make("project_1"),
+      title: "Cloud task",
+      providerInstanceId: ProviderInstanceId.make("claudeAgent"),
+      modelSelection: { instanceId: ProviderInstanceId.make("claudeAgent"), model: "opus" },
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      branch: null,
+      worktreePath: null,
+      activeProviderThreadId: null,
+      lineage: {
+        parentThreadId: null,
+        relationshipToParent: null,
+        rootThreadId: ThreadId.make("claude-cloud:session_1"),
+      },
+      forkedFrom: null,
+      createdAt: DateTime.makeUnsafe("2026-11-05T10:00:00Z"),
+      updatedAt: DateTime.makeUnsafe("2026-11-05T10:00:00Z"),
+      archivedAt: null,
+      settledOverride: null,
+      settledAt: null,
+      lastVisitedAt: null,
+      snoozedUntil: null,
+      snoozedAt: null,
+      cloudWorkStartedAt: DateTime.makeUnsafe("2026-11-05T10:00:00Z"),
+      deletedAt: null,
+    };
+    const ofType = <T extends OrchestrationV2DomainEvent["type"]>(
+      events: ReadonlyArray<OrchestrationV2DomainEvent>,
+      type: T,
+    ) =>
+      events.filter(
+        (entry): entry is Extract<OrchestrationV2DomainEvent, { type: T }> => entry.type === type,
+      );
+
+    it("links a subagent launch to its deterministic child thread", () => {
+      const [launch] = cloudToolCalls([
+        event(7, toolUse("a", "Agent", { description: "Review", prompt: "Look at the diff" })),
+      ]);
+      const write = () =>
+        cloudSubagentEvents({
+          sessionId: "session_1",
+          parentThread: cloudParent,
+          launch: launch!,
+          ordinal: 4,
+          running: true,
+        });
+      const ids = cloudSubagentIds("session_1", "a");
+      expect(write()).toEqual(write());
+      expect(cloudSubagentIds("session_1", "a")).toEqual(ids);
+      expect(cloudSubagentIds("session_2", "a").childThreadId).not.toBe(ids.childThreadId);
+      expect(ids.childThreadId.startsWith("claude-cloud:")).toBe(false);
+
+      const [item] = ofType(write(), "turn-item.updated").filter(
+        (entry) => entry.threadId === cloudParent.id,
+      );
+      expect(item?.payload).toMatchObject({
+        id: "claude-cloud:turn-item:claude-cloud:session_1:tool:a:7",
+        ordinal: 4,
+        type: "subagent",
+        status: "running",
+        subagentId: ids.nodeId,
+        childThreadId: ids.childThreadId,
+        prompt: "Look at the diff",
+        title: "Agent: Review",
+      });
+      expect(ofType(write(), "subagent.updated").map((entry) => entry.payload)).toMatchObject([
+        {
+          id: ids.nodeId,
+          childThreadId: ids.childThreadId,
+          status: "running",
+          origin: "provider_native",
+        },
+      ]);
+      expect(
+        ofType(write(), "node.updated").map(({ payload }) => [payload.id, payload.kind]),
+      ).toEqual([
+        [ids.nodeId, "subagent"],
+        [ids.childRootNodeId, "root_turn"],
+      ]);
     });
 
     it("recovers the event sequence from tool item ids only", () => {
