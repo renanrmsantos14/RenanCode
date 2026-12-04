@@ -25,6 +25,12 @@ O `last_event_at` da lista não acompanha cada evento; por isso sessão em execu
 
 Falha típica: thread aparece sem Working e a resposta surge só via espelho → o prompt voltou a ir embutido no POST de criação.
 
+## Subagentes da nuvem
+
+Os subagentes da sessão cloud não viram thread filha (isso é só no Claude local). A chamada `Agent`/`Task` aparece como item na timeline da mãe com o título `Agent: <description> · N tools · <última ferramenta>`, montado dos frames com `parent_tool_use_id` (`cloudToolCalls`/`cloudSubagentTitle`). O id do evento leva o contador, então cada avanço reescreve o item. `TaskStop`, `SendMessage` e `Monitor` continuam fora.
+
+9a. Numa sessão espelhada (iniciada no claude.ai), peça: `Use um subagente para listar os arquivos .md da raiz e resumir em uma linha.` Esperado: em segundos aparece `Agent: ...` rodando, o contador sobe enquanto o subagente usa ferramentas, e ao fim o item fica concluído com o resultado.
+
 ## Pedidos pendentes (`can_use_tool`)
 
 O espelho transforma cada `control_request` `can_use_tool` aberto em pedido nativo com `responseCapability: { type: "claude_cloud" }`: AskUserQuestion vira cartão de pergunta, o resto vira aprovação. Ids determinísticos (`claude-cloud:runtime-request:<thread>:<request_id>`), então duas máquinas espelhando a mesma sessão não duplicam. O pedido fecha quando aparece `control_response` com `behavior`, `tool_result` do mesmo `tool_use_id` ou `control_cancel_request`. O snapshot `pending_permission_requests` não fecha nada.
