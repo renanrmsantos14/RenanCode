@@ -22,7 +22,7 @@ export type ActionsFilterStatus = (typeof ACTIONS_FILTER_STATUSES)[number];
 
 export type ActionsTone = "success" | "danger" | "warning" | "muted";
 
-export const PAGE_SIZE = 30;
+const PAGE_SIZE = 30;
 
 const STATUS_LABELS = {
   queued: msg("Queued"),

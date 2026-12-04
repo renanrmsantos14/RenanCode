@@ -3,11 +3,11 @@ import type { ActionsGraphState, ActionsJob, ActionsStatus } from "@t3tools/cont
 import { aggregateActionsStatus } from "./actionsRun.logic";
 
 export const NODE_SIZE = 56;
-export const COLUMN_GAP = 120;
-export const ROW_GAP = 64;
-export const CANVAS_PADDING = 48;
+const COLUMN_GAP = 120;
+const ROW_GAP = 64;
+const CANVAS_PADDING = 48;
 /** Room under a node for its label and duration. */
-export const LABEL_HEIGHT = 36;
+const LABEL_HEIGHT = 36;
 
 const COLUMN_STEP = NODE_SIZE + COLUMN_GAP;
 const ROW_STEP = NODE_SIZE + LABEL_HEIGHT + ROW_GAP;
@@ -68,7 +68,7 @@ function groupJobs(jobs: ReadonlyArray<ActionsJob>): DraftNode[] {
   return [...drafts.values()];
 }
 
-export function edgePath(
+function edgePath(
   from: { readonly x: number; readonly y: number },
   to: { readonly x: number; readonly y: number },
 ): string {

@@ -9,7 +9,7 @@ const subscribeVisibility = (onChange: () => void) => {
 };
 const readVisible = () => document.visibilityState !== "hidden";
 
-export function useDocumentVisible() {
+function useDocumentVisible() {
   return useSyncExternalStore(subscribeVisibility, readVisible, () => true);
 }
 

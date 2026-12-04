@@ -13,7 +13,7 @@ import { ActionsStatusIcon } from "./ActionsStatusIcon";
 import { actionsDurationMs, actionsStatusLabel } from "./actionsRun.logic";
 import { useVisibleEnvironmentQuery } from "./useVisibleEnvironmentQuery";
 
-export const LOG_TAIL_LINES = 80;
+const LOG_TAIL_LINES = 80;
 
 export function ActionsJobPanel({
   environmentId,
