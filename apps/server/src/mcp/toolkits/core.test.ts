@@ -532,7 +532,9 @@ it.effect("update_plan applies advance and done/start to the caller's last plan"
     expect(text(advanced)).toContain("[>] 2. Escrever testes");
     const jumped = yield* call({ done: [2], start: 3 });
     expect(text(jumped)).toContain("[>] 3. Mostrar o print");
-    expect((yield* call({ start: 1 })).isError).toBe(true);
+    const back = yield* call({ start: 1 });
+    expect(text(back)).toContain("[>] 1. Ler o código");
+    expect(text(back)).toContain("[ ] 3. Mostrar o print");
   }).pipe(
     Effect.provide(
       McpHttpServer.layerMessageToolkit.pipe(
