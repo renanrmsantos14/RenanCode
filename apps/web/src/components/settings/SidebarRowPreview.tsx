@@ -144,6 +144,7 @@ export function SidebarRowPreview() {
                 variant={multiline ? "folder-multiline" : "folder"}
                 variantAction="settle"
                 settlementSupported={false}
+                multiplePullRequestsSupported={false}
                 snoozeSupported={false}
                 pinningSupported={false}
                 isPinned={false}
