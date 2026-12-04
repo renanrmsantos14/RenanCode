@@ -1,7 +1,12 @@
 import { describe, expect, it } from "@effect/vitest";
 import {
   CALM_HOST_PRESSURE,
+  EventId,
+  ProjectId,
+  ProviderInstanceId,
   type OrchestrationProjectShell,
+  type OrchestrationV2AppThread,
+  type OrchestrationV2DomainEvent,
   type OrchestrationV2RuntimeRequest,
   type OrchestrationV2TurnItem,
   ProviderSessionId,
@@ -12,18 +17,26 @@ import * as Effect from "effect/Effect";
 
 import {
   archivedSessionRequestEvents,
+  archivedSubagentEvents,
   branchNeedsPush,
   chooseCloudEnvironment,
   cloudCallsAwaitingAsks,
+  cloudFramesByLaunch,
+  cloudLastTurnEnd,
+  cloudLaunchesAwaitingAsks,
   cloudLogUnchanged,
   cloudMessages,
   cloudPermissionResponse,
   cloudResponseUuid,
+  cloudRevision,
   cloudRuntimeRequestId,
   cloudSessionBranch,
   cloudSessionRepository,
   cloudSessionSources,
+  cloudSubagentEvents,
+  cloudSubagentIds,
   cloudSubagentTitle,
+  cloudThreadUpdatedEventId,
   cloudToolCallNeedsWrite,
   cloudToolCalls,
   cloudToolItemSequence,
@@ -31,6 +44,7 @@ import {
   isMirroredCloudSession,
   permissionRequestEvents,
   localOnlyReason,
+  orNullWhenThreadMissing,
   placeTask,
   placementPushRequired,
   projectForRepository,
@@ -40,6 +54,8 @@ import {
   type CloudSession,
 } from "./ClaudeCloudSessions.ts";
 import { cloudPermissionRequests } from "./ClaudeCloudPermissions.ts";
+import { OrchestratorProjectionError } from "../orchestration-v2/Orchestrator.ts";
+import { ProjectionStoreThreadNotFoundError } from "../orchestration-v2/ProjectionStore.ts";
 
 const session = (overrides: Partial<CloudSession> = {}): CloudSession => ({
   id: "session_1",
@@ -343,6 +359,447 @@ describe("Claude cloud session mirroring", () => {
         undefined,
       );
     });
+
+    it("splits a subagent's frames into its own messages and tool calls", () => {
+      const events = [
+        event(1, toolUse("a", "Agent", { description: "Review", prompt: "Look at the diff" })),
+        event(2, {
+          type: "user",
+          parent_tool_use_id: "a",
+          message: { content: [{ type: "text", text: "Look at the diff" }] },
+        }),
+        event(3, {
+          type: "assistant",
+          parent_tool_use_id: "a",
+          message: {
+            content: [
+              { type: "text", text: "Reading it." },
+              { type: "tool_use", id: "r1", name: "Read", input: { file_path: "/repo/a.ts" } },
+            ],
+          },
+        }),
+        event(4, { ...toolResult("r1", "code"), parent_tool_use_id: "a" }),
+      ];
+      expect(cloudMessages(events)).toEqual([]);
+      expect(cloudToolCalls(events).map((call) => [call.toolUseId, call.subagent?.prompt])).toEqual(
+        [["a", "Look at the diff"]],
+      );
+      expect(
+        cloudMessages(events, "a").map(({ sequence, role, text }) => [sequence, role, text]),
+      ).toEqual([["3", "assistant", "Reading it."]]);
+      expect(
+        cloudToolCalls(events, "a").map((call) => [
+          call.toolUseId,
+          call.sequence,
+          call.index,
+          call.result?.failed,
+        ]),
+      ).toEqual([["r1", "3", 0, false]]);
+    });
+
+    const cloudParent: OrchestrationV2AppThread = {
+      createdBy: "system",
+      creationSource: "server",
+      id: ThreadId.make("claude-cloud:session_1"),
+      projectId: ProjectId.make("project_1"),
+      title: "Cloud task",
+      providerInstanceId: ProviderInstanceId.make("claudeAgent"),
+      modelSelection: { instanceId: ProviderInstanceId.make("claudeAgent"), model: "opus" },
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      branch: null,
+      worktreePath: null,
+      activeProviderThreadId: null,
+      lineage: {
+        parentThreadId: null,
+        relationshipToParent: null,
+        rootThreadId: ThreadId.make("claude-cloud:session_1"),
+      },
+      forkedFrom: null,
+      createdAt: DateTime.makeUnsafe("2026-11-05T10:00:00Z"),
+      updatedAt: DateTime.makeUnsafe("2026-11-05T10:00:00Z"),
+      archivedAt: null,
+      settledOverride: null,
+      settledAt: null,
+      lastVisitedAt: null,
+      snoozedUntil: null,
+      snoozedAt: null,
+      cloudWorkStartedAt: DateTime.makeUnsafe("2026-11-05T10:00:00Z"),
+      deletedAt: null,
+    };
+    const ofType = <T extends OrchestrationV2DomainEvent["type"]>(
+      events: ReadonlyArray<OrchestrationV2DomainEvent>,
+      type: T,
+    ) =>
+      events.filter(
+        (entry): entry is Extract<OrchestrationV2DomainEvent, { type: T }> => entry.type === type,
+      );
+
+    it("links a subagent launch to its deterministic child thread", () => {
+      const [launch] = cloudToolCalls([
+        event(7, toolUse("a", "Agent", { description: "Review", prompt: "Look at the diff" })),
+      ]);
+      const write = () =>
+        cloudSubagentEvents({
+          sessionId: "session_1",
+          parentThread: cloudParent,
+          launch: launch!,
+          ordinal: 4,
+          running: true,
+          writeLaunch: true,
+          revision: "",
+          nonce: 1,
+          childItems: null,
+          events: [],
+        });
+      const ids = cloudSubagentIds("session_1", "a");
+      expect(write()).toEqual(write());
+      expect(cloudSubagentIds("session_1", "a")).toEqual(ids);
+      expect(cloudSubagentIds("session_2", "a").childThreadId).not.toBe(ids.childThreadId);
+      expect(ids.childThreadId.startsWith("claude-cloud:")).toBe(false);
+
+      const [item] = ofType(write(), "turn-item.updated").filter(
+        (entry) => entry.threadId === cloudParent.id,
+      );
+      expect(item?.payload).toMatchObject({
+        id: "claude-cloud:turn-item:claude-cloud:session_1:tool:a:7",
+        ordinal: 4,
+        type: "subagent",
+        status: "running",
+        subagentId: ids.nodeId,
+        childThreadId: ids.childThreadId,
+        prompt: "Look at the diff",
+        title: "Agent: Review",
+      });
+      expect(ofType(write(), "subagent.updated").map((entry) => entry.payload)).toMatchObject([
+        {
+          id: ids.nodeId,
+          childThreadId: ids.childThreadId,
+          status: "running",
+          origin: "provider_native",
+        },
+      ]);
+      expect(
+        ofType(write(), "node.updated").map(({ payload }) => [payload.id, payload.kind]),
+      ).toEqual([
+        [ids.nodeId, "subagent"],
+        [ids.childRootNodeId, "root_turn"],
+      ]);
+    });
+
+    const subagentLog = [
+      event(7, toolUse("a", "Agent", { description: "Review", prompt: "Look at the diff" })),
+      event(8, {
+        type: "assistant",
+        parent_tool_use_id: "a",
+        message: {
+          content: [
+            { type: "text", text: "Reading it." },
+            { type: "tool_use", id: "r1", name: "Read", input: { file_path: "/repo/a.ts" } },
+          ],
+        },
+      }),
+      event(9, { ...toolResult("r1", "code"), parent_tool_use_id: "a" }, "2026-11-05T10:00:09Z"),
+    ];
+    const itemsOf = (events: ReadonlyArray<OrchestrationV2DomainEvent>, threadId: string) => [
+      ...new Map(
+        ofType(events, "turn-item.updated")
+          .filter((entry) => entry.threadId === threadId)
+          .map((entry) => [entry.payload.id, entry.payload]),
+      ).values(),
+    ];
+    const poll = (
+      events: ReadonlyArray<ReturnType<typeof event>>,
+      known: ReadonlyArray<OrchestrationV2DomainEvent> | null,
+      running = true,
+      nonce = 1,
+    ) => {
+      const launch = cloudToolCalls(events)[0]!;
+      const knownLaunch = known === null ? undefined : itemsOf(known, cloudParent.id)[0];
+      return cloudSubagentEvents({
+        sessionId: "session_1",
+        parentThread: cloudParent,
+        launch,
+        ordinal: knownLaunch?.ordinal ?? 4,
+        running,
+        writeLaunch: cloudToolCallNeedsWrite(
+          launch,
+          knownLaunch?.status,
+          { afterSequence: 6, lastRunEndedAt: 0, sessionRunning: running },
+          knownLaunch?.title,
+        ),
+        revision: cloudRevision(knownLaunch, nonce),
+        nonce,
+        childItems:
+          known === null ? null : itemsOf(known, cloudSubagentIds("session_1", "a").childThreadId),
+        events,
+      });
+    };
+
+    it("writes each child message and tool once across polls and machines", () => {
+      const { childThreadId } = cloudSubagentIds("session_1", "a");
+      const first = poll(subagentLog.slice(0, 2), null);
+      expect(ofType(first, "thread.created").map((entry) => entry.payload.id)).toEqual([
+        childThreadId,
+      ]);
+      expect(itemsOf(first, childThreadId).map((item) => [item.ordinal, item.status])).toEqual([
+        [100, "completed"],
+        [800, "completed"],
+        [801, "running"],
+      ]);
+      expect(
+        itemsOf(first, childThreadId)
+          .map((item) => item.type)
+          .slice(0, 2),
+      ).toEqual(["user_message", "assistant_message"]);
+
+      const second = poll(subagentLog, first);
+      expect(ofType(second, "thread.created")).toEqual([]);
+      expect(second.map((entry) => entry.type)).toEqual(["turn-item.updated"]);
+      expect(itemsOf(second, childThreadId).map((item) => [item.id, item.status])).toEqual([
+        [`claude-cloud:turn-item:${childThreadId}:tool:r1:8`, "completed"],
+      ]);
+      const ids = [...first, ...second].map((entry) => entry.id);
+      expect(new Set(ids).size).toBe(ids.length);
+      expect(poll(subagentLog, [...first, ...second])).toEqual([]);
+      // Another machine mirroring the same log derives the same child and the same events.
+      expect(poll(subagentLog, null)).toEqual(poll(subagentLog, null));
+      expect(itemsOf(poll(subagentLog, null), childThreadId).map((item) => item.id)).toEqual(
+        itemsOf([...first, ...second], childThreadId).map((item) => item.id),
+      );
+    });
+
+    it.effect(
+      "settles the child with the subagent's result and interrupts it when the session stops",
+      () =>
+        Effect.gen(function* () {
+          const { childThreadId, nodeId, childRootNodeId } = cloudSubagentIds("session_1", "a");
+          const statusOf = (events: ReadonlyArray<OrchestrationV2DomainEvent>) => ({
+            subagent: ofType(events, "subagent.updated").map(({ payload }) => [
+              payload.status,
+              payload.result,
+            ]),
+            nodes: ofType(events, "node.updated").map(({ payload }) => [
+              payload.id,
+              payload.status,
+            ]),
+            child: itemsOf(events, childThreadId).map((item) => [item.ordinal, item.status]),
+          });
+          const first = poll(subagentLog.slice(0, 2), null);
+          const second = poll(subagentLog, first);
+
+          const finished = poll(
+            [...subagentLog, event(10, toolResult("a", "All good."), "2026-11-05T10:00:10Z")],
+            [...first, ...second],
+          );
+          expect(statusOf(finished)).toEqual({
+            subagent: [["completed", "All good."]],
+            nodes: [
+              [nodeId, "completed"],
+              [childRootNodeId, "completed"],
+            ],
+            child: [[1099, "completed"]],
+          });
+          expect(itemsOf(finished, cloudParent.id).map((item) => item.status)).toEqual([
+            "completed",
+          ]);
+          // The result repeating the subagent's last message is not shown twice.
+          const repeated = poll(
+            [...subagentLog, event(10, toolResult("a", "Reading it."), "2026-11-05T10:00:10Z")],
+            [...first, ...second],
+          );
+          expect(itemsOf(repeated, childThreadId)).toEqual([]);
+
+          const stopped = poll(subagentLog.slice(0, 2), first, false);
+          expect(statusOf(stopped)).toEqual({
+            subagent: [["interrupted", null]],
+            nodes: [
+              [nodeId, "interrupted"],
+              [childRootNodeId, "interrupted"],
+            ],
+            child: [[801, "interrupted"]],
+          });
+
+          const latest = <T extends { readonly id: string }>(payloads: ReadonlyArray<T>) => [
+            ...new Map(payloads.map((payload) => [payload.id, payload])).values(),
+          ];
+          const nodesOf = (threadId: string) =>
+            latest(
+              ofType(first, "node.updated")
+                .filter((entry) => entry.threadId === threadId)
+                .map((entry) => entry.payload),
+            );
+          const archived = yield* archivedSubagentEvents({
+            threadId: cloudParent.id,
+            parent: {
+              nodes: nodesOf(cloudParent.id),
+              subagents: latest(ofType(first, "subagent.updated").map((entry) => entry.payload)),
+              turnItems: itemsOf(first, cloudParent.id),
+            },
+            children: new Map([
+              [
+                String(childThreadId),
+                {
+                  nodes: nodesOf(childThreadId),
+                  providerTurns: [],
+                  turnItems: itemsOf(first, childThreadId),
+                },
+              ],
+            ]),
+            now: DateTime.makeUnsafe("2026-11-05T11:00:00Z"),
+          });
+          expect(statusOf(archived)).toEqual({
+            subagent: [["interrupted", null]],
+            nodes: [
+              [nodeId, "interrupted"],
+              [childRootNodeId, "interrupted"],
+            ],
+            child: [[801, "interrupted"]],
+          });
+          expect(itemsOf(archived, cloudParent.id).map((item) => item.status)).toEqual([
+            "interrupted",
+          ]);
+        }),
+    );
+
+    it("rewrites a cloud subagent that restart recovery cancelled", () => {
+      const { childThreadId } = cloudSubagentIds("session_1", "a");
+      const first = poll(subagentLog.slice(0, 2), null);
+      const recoveredAt = DateTime.makeUnsafe("2026-11-05T10:30:00Z");
+      const cancelled = [...itemsOf(first, cloudParent.id), ...itemsOf(first, childThreadId)]
+        .filter((item) => item.status === "running")
+        .map((item): OrchestrationV2DomainEvent => ({
+          id: EventId.make(`recovery:${item.id}`),
+          type: "turn-item.updated",
+          threadId: item.threadId,
+          occurredAt: recoveredAt,
+          payload: { ...item, status: "cancelled", updatedAt: recoveredAt },
+        }));
+      expect(cancelled).toHaveLength(2);
+
+      const revived = poll(subagentLog.slice(0, 2), [...first, ...cancelled]);
+      expect(ofType(revived, "subagent.updated").map(({ payload }) => payload.status)).toEqual([
+        "running",
+      ]);
+      expect(itemsOf(revived, cloudParent.id).map((item) => item.status)).toEqual(["running"]);
+      expect(itemsOf(revived, childThreadId).map((item) => [item.ordinal, item.status])).toEqual([
+        [801, "running"],
+      ]);
+      const ids = [...first, ...revived].map((entry) => entry.id);
+      expect(new Set(ids).size).toBe(ids.length);
+
+      // A session that stopped meanwhile is not backfilled; its rows stay cancelled.
+      expect(poll(subagentLog.slice(0, 2), [...first, ...cancelled], false)).toEqual([]);
+      const [call] = cloudToolCalls([event(3, toolUse("t1", "Bash", { command: "ls" }))]);
+      const sync = { afterSequence: 5, lastRunEndedAt: 0, sessionRunning: true };
+      expect(cloudToolCallNeedsWrite(call!, "cancelled", sync)).toBe(true);
+      expect(cloudToolCallNeedsWrite(call!, "cancelled", { ...sync, sessionRunning: false })).toBe(
+        false,
+      );
+    });
+
+    it("keeps a launch running while its subagent waits on an ask and revives an interrupted one", () => {
+      const { childThreadId } = cloudSubagentIds("session_1", "a");
+      const frames = cloudFramesByLaunch(subagentLog);
+      expect([...frames.keys()]).toEqual(["a"]);
+      expect(cloudLaunchesAwaitingAsks(frames, new Set(["r1"]))).toEqual(new Set(["a"]));
+      expect(cloudLaunchesAwaitingAsks(frames, new Set(["other"]))).toEqual(new Set());
+
+      const log = subagentLog.slice(0, 2);
+      const first = poll(log, null);
+      const stopped = poll(log, first, false, 2);
+      expect(itemsOf(stopped, cloudParent.id).map((item) => item.status)).toEqual(["interrupted"]);
+      // The worker reads busy again: the launch, its subagent and the child's tool run again.
+      const revived = poll(log, [...first, ...stopped], true, 3);
+      expect(itemsOf(revived, cloudParent.id).map((item) => item.status)).toEqual(["running"]);
+      expect(ofType(revived, "subagent.updated").map(({ payload }) => payload.status)).toEqual([
+        "running",
+      ]);
+      expect(itemsOf(revived, childThreadId).map((item) => [item.ordinal, item.status])).toEqual([
+        [801, "running"],
+      ]);
+      const again = poll(log, [...first, ...stopped, ...revived], false, 4);
+      expect(itemsOf(again, cloudParent.id).map((item) => item.status)).toEqual(["interrupted"]);
+      const ids = [...first, ...stopped, ...revived, ...again].map((entry) => entry.id);
+      expect(new Set(ids).size).toBe(ids.length);
+
+      // A result still completes an interrupted launch, even once the worker idles.
+      const finished = poll(
+        [...subagentLog, event(10, toolResult("a", "All good."), "2026-11-05T10:00:10Z")],
+        [...first, ...stopped],
+        false,
+        5,
+      );
+      expect(itemsOf(finished, cloudParent.id).map((item) => item.status)).toEqual(["completed"]);
+    });
+
+    it("revives only the stopped rows of the current turn", () => {
+      expect(
+        cloudLastTurnEnd([
+          event(4, { type: "result" }),
+          event(6, { type: "result" }),
+          event(7, toolUse("t1", "Bash", { command: "ls" })),
+        ]),
+      ).toBe(6);
+      expect(cloudLastTurnEnd([])).toBe(-Infinity);
+      const [call] = cloudToolCalls([event(3, toolUse("t1", "Bash", { command: "ls" }))]);
+      const [answered] = cloudToolCalls([
+        event(3, toolUse("t1", "Bash", { command: "ls" })),
+        event(4, toolResult("t1", "a.ts")),
+      ]);
+      const sync = { afterSequence: 5, lastRunEndedAt: 0, sessionRunning: true };
+      for (const status of ["cancelled", "interrupted"]) {
+        expect(cloudToolCallNeedsWrite(call!, status, { ...sync, turnEndSequence: 2 })).toBe(true);
+        expect(cloudToolCallNeedsWrite(call!, status, { ...sync, turnEndSequence: 5 })).toBe(false);
+        expect(
+          cloudToolCallNeedsWrite(answered!, status, {
+            ...sync,
+            sessionRunning: false,
+            turnEndSequence: 5,
+          }),
+        ).toBe(true);
+      }
+    });
+
+    it("gives a metadata write without new cloud events its own event id", () => {
+      const input = {
+        threadId: cloudParent.id,
+        lastSequence: 9,
+        afterSequence: 9,
+        updatedAt: DateTime.makeUnsafe("2026-11-05T10:00:09Z"),
+        branch: "main",
+        working: true,
+        nonce: 1,
+      };
+      expect(cloudThreadUpdatedEventId(input)).not.toBe(
+        cloudThreadUpdatedEventId({ ...input, nonce: 2 }),
+      );
+      const advanced = { ...input, afterSequence: 8 };
+      expect(cloudThreadUpdatedEventId(advanced)).toBe(
+        cloudThreadUpdatedEventId({ ...advanced, nonce: 2 }),
+      );
+    });
+
+    it.effect("treats only a missing child thread as missing", () =>
+      Effect.gen(function* () {
+        const threadId = cloudSubagentIds("session_1", "a").childThreadId;
+        const missing = yield* orNullWhenThreadMissing(
+          Effect.fail(
+            new OrchestratorProjectionError({
+              threadId,
+              cause: new ProjectionStoreThreadNotFoundError({ threadId }),
+            }),
+          ),
+        );
+        expect(missing).toBeNull();
+        const failure = yield* Effect.flip(
+          orNullWhenThreadMissing(
+            Effect.fail(new OrchestratorProjectionError({ threadId, cause: new Error("disk") })),
+          ),
+        );
+        expect(failure).toBeInstanceOf(OrchestratorProjectionError);
+      }),
+    );
 
     it("recovers the event sequence from tool item ids only", () => {
       expect(cloudToolItemSequence("claude-cloud:turn-item:claude-cloud:s1:tool:t1:42")).toBe(42);
