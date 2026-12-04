@@ -165,7 +165,7 @@ import {
   shouldRefreshPullRequestActivity,
 } from "./pullRequestDetail.logic";
 import { resolvePickableEnvironments } from "./pullRequestProjectAssignment.logic";
-import { PullRequestChecksPopover } from "./PullRequestChecksPopover";
+import { PullRequestChecksPopover, PullRequestViewRunLink } from "./PullRequestChecksPopover";
 import {
   PullRequestActorLabel,
   PullRequestMetaLine,
@@ -2092,13 +2092,23 @@ export function PullRequestDetailPanel({
                         checks={detail.checks}
                         stale={checksStale}
                         checksState={checksState}
+                        environmentId={environmentId}
                         threadRef={threadRef}
                       />
                     ) : (
                       <CircleDotIcon aria-hidden className="size-3.5" />
                     )
                   }
-                  label={checksSummary}
+                  label={
+                    checksStale ? (
+                      checksSummary
+                    ) : (
+                      <>
+                        {checksSummary}
+                        <PullRequestViewRunLink environmentId={environmentId} checks={detail.checks} />
+                      </>
+                    )
+                  }
                 />
               )
             ) : tab === "timeline" ? (

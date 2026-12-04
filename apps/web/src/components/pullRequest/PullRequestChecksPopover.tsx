@@ -6,6 +6,7 @@ import type {
   PullRequestRef,
   ScopedThreadRef,
 } from "@t3tools/contracts";
+import { useNavigate } from "@tanstack/react-router";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
@@ -19,6 +20,7 @@ import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Button } from "../ui/button";
 import { ScrollArea } from "../ui/scroll-area";
 import { toastManager } from "../ui/toast";
+import { parseActionsCheckUrl, repositoryKey } from "../actions/actionsRun.logic";
 import { groupPullRequestChecks } from "./pullRequestDetail.logic";
 import {
   PullRequestCheckStatusIcon,
@@ -28,6 +30,44 @@ import {
   summarizePullRequestChecks,
 } from "./pullRequestPresentation";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+
+function useOpenActionsRun(environmentId: EnvironmentId | undefined) {
+  const navigate = useNavigate();
+  return (url: string | null) => {
+    const target = parseActionsCheckUrl(url);
+    if (environmentId === undefined || target === null) return null;
+    return () =>
+      void navigate({
+        to: "/actions",
+        search: {
+          env: environmentId,
+          repo: repositoryKey(target),
+          run: String(target.runId),
+          ...(target.jobId === null ? {} : { job: String(target.jobId) }),
+        },
+      });
+  };
+}
+
+/** A link to the run of the check that most needs a look: a failing one, else the first. */
+export function PullRequestViewRunLink({
+  environmentId,
+  checks,
+}: {
+  environmentId: EnvironmentId;
+  checks: ReadonlyArray<PullRequestCheck>;
+}) {
+  const openRun = useOpenActionsRun(environmentId);
+  const linked = checks.filter((check) => parseActionsCheckUrl(check.url) !== null);
+  const check = linked.find((candidate) => candidate.status === "failure") ?? linked[0];
+  const open = check === undefined ? null : openRun(check.url);
+  if (open === null) return null;
+  return (
+    <button type="button" className="ms-1.5 text-primary hover:underline" onClick={open}>
+      <T>View run</T>
+    </button>
+  );
+}
 
 // Fetch only on open to avoid per-row requests.
 function LazyChecksBody({
@@ -54,17 +94,26 @@ function LazyChecksBody({
       </p>
     );
   }
-  return <ChecksBody checks={detailQuery.data.checks} threadRef={threadRef} />;
+  return (
+    <ChecksBody
+      checks={detailQuery.data.checks}
+      threadRef={threadRef}
+      environmentId={environmentId}
+    />
+  );
 }
 
 function ChecksBody({
   checks,
   threadRef,
+  environmentId,
 }: {
   checks: ReadonlyArray<PullRequestCheck>;
   threadRef: ScopedThreadRef | null;
+  environmentId: EnvironmentId | undefined;
 }) {
   const gt = useGT();
+  const openActionsRun = useOpenActionsRun(environmentId);
   const resolve = useMessages();
   const openLink = useOpenLink(threadRef);
   const [showAll, setShowAll] = useState(false);
@@ -105,22 +154,33 @@ function ChecksBody({
                   {pullRequestCheckStatusLabel(check, resolve)}
                 </span>
                 {check.url === null ? null : (
-                  <button
-                    type="button"
-                    className="text-primary hover:underline"
-                    onClick={() => {
-                      if (!check.url) return;
-                      void openLink(check.url).catch((error: unknown) => {
-                        console.error(error);
-                        toastManager.add({
-                          type: "error",
-                          title: m(msg("Unable to open check details")),
+                  <span className="flex items-center gap-2">
+                    {openActionsRun(check.url) === null ? null : (
+                      <button
+                        type="button"
+                        className="text-primary hover:underline"
+                        onClick={openActionsRun(check.url) ?? undefined}
+                      >
+                        <T>View run</T>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="text-primary hover:underline"
+                      onClick={() => {
+                        if (!check.url) return;
+                        void openLink(check.url).catch((error: unknown) => {
+                          console.error(error);
+                          toastManager.add({
+                            type: "error",
+                            title: m(msg("Unable to open check details")),
+                          });
                         });
-                      });
-                    }}
-                  >
-                    <T>Details</T>
-                  </button>
+                      }}
+                    >
+                      <T>Details</T>
+                    </button>
+                  </span>
                 )}
               </li>
             ) /* oxlint-enable react/no-array-index-key */,
@@ -208,7 +268,7 @@ export function PullRequestChecksPopover({
             <T>Check details are out of date. Refresh the pull request to update them.</T>
           </p>
         ) : checks !== undefined ? (
-          <ChecksBody checks={checks} threadRef={threadRef} />
+          <ChecksBody checks={checks} threadRef={threadRef} environmentId={environmentId} />
         ) : environmentId !== undefined && reference !== undefined ? (
           <LazyChecksBody
             environmentId={environmentId}
