@@ -56,7 +56,7 @@ export class ActionsService extends Context.Service<
 const repositoryKey = (ref: ActionsRepositoryRef) =>
   `${ref.host.toLowerCase()}\0${ref.repository.toLowerCase()}`;
 
-export const make = Effect.gen(function* () {
+const make = Effect.gen(function* () {
   const drivers = yield* SourceControlBuiltInDrivers.SourceControlDrivers;
   const projects = yield* ProjectService.ProjectService;
   const refreshes = yield* ActionsRefreshes.ActionsRefreshes;

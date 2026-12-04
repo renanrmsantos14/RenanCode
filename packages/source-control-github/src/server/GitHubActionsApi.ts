@@ -75,7 +75,7 @@ const decodeRuns = Schema.decodeUnknownEffect(Schema.fromJsonString(RunsJson));
 const decodeRun = Schema.decodeUnknownEffect(Schema.fromJsonString(RunJson));
 const decodeJobs = Schema.decodeUnknownEffect(Schema.fromJsonString(JobsJson));
 
-export function toActionsRun(
+function toActionsRun(
   host: string,
   repository: string,
   run: RunJson,

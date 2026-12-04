@@ -85,6 +85,7 @@ import {
   MonitorIcon,
   PinIcon,
   PinOffIcon,
+  PlayIcon,
   PlugIcon,
   SquarePenIcon,
   TextSearchIcon,
@@ -149,6 +150,7 @@ import {
   useEnvironmentProviders,
   useEnvironments,
   usePrimaryEnvironmentId,
+  usePullRequestsSupported,
 } from "../state/environments";
 import {
   useAnyEnvironmentHiding,
@@ -558,6 +560,7 @@ function OpenCommandPaletteDialog(props: {
         : null;
   const openPanelPullRequestUrl = useOpenPanelPullRequestUrl(referenceThreadRef);
   const workflowsReachable = useWorkflowEnvironmentIds().length > 0;
+  const actionsReachable = usePullRequestsSupported();
   const activeThreadServerConfig = useServerConfigs().get(
     activeThread?.environmentId ?? ("" as EnvironmentId),
   );
@@ -1951,6 +1954,19 @@ function OpenCommandPaletteDialog(props: {
       icon: <WorkflowIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
         await navigate({ to: "/workflows" });
+      },
+    });
+  }
+
+  if (actionsReachable) {
+    actionItems.push({
+      kind: "action",
+      value: "action:actions",
+      searchTerms: ["runs", "actions", "github", "ci", "builds", "workflows", "pipelines"],
+      title: gt`Open runs`,
+      icon: <PlayIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        await navigate({ to: "/actions" });
       },
     });
   }
