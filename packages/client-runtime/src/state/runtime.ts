@@ -113,6 +113,11 @@ interface EnvironmentQueryAtomOptions<Input, A, E, R> extends Omit<
   ) => Atom.Atom<unknown> | undefined;
   readonly isFinal?: (value: A) => boolean;
   /**
+   * Polls `refreshIntervalMs` only while this holds for the latest value. Unlike `isFinal`,
+   * a refresh trigger still refreshes once it turns false.
+   */
+  readonly refreshWhile?: (value: A) => boolean;
+  /**
    * Runs where each server answer lands, before readers see it, so derived records (summaries,
    * snapshots, watches) come from the producer instead of from components watching the data.
    * Cached and emitted provisional values are not answers.
@@ -907,10 +912,16 @@ export function createEnvironmentQueryAtomFamily<R, ER, Input, A, E>(
       .pipe(Atom.setIdleTTL(idleTtlMs));
     const isFinal = (result: AsyncResult.AsyncResult<A, unknown>) =>
       options.isFinal !== undefined && Option.exists(AsyncResult.value(result), options.isFinal);
+    const { refreshWhile } = options;
+    const pollingDone =
+      refreshWhile === undefined
+        ? isFinal
+        : (result: AsyncResult.AsyncResult<A, unknown>) =>
+            Option.exists(AsyncResult.value(result), (value) => !refreshWhile(value));
     const intervalQuery =
       options.refreshIntervalMs === undefined
         ? queryAtom
-        : queryAtom.pipe(refreshEveryUntilFinal(options.refreshIntervalMs, isFinal));
+        : queryAtom.pipe(refreshEveryUntilFinal(options.refreshIntervalMs, pollingDone));
     const refreshTrigger = options.refreshTrigger?.(target, intervalQuery);
     return (
       refreshTrigger === undefined
@@ -1038,6 +1049,7 @@ export function createEnvironmentRpcQueryAtomFamily<
       readonly input: EnvironmentRpcInput<TTag>;
     }) => Atom.Atom<unknown> | undefined;
     readonly isFinal?: (value: EnvironmentRpcSuccess<TTag>) => boolean;
+    readonly refreshWhile?: (value: EnvironmentRpcSuccess<TTag>) => boolean;
     readonly onAnswer?: QueryAnswerHandler<EnvironmentRpcInput<TTag>, EnvironmentRpcSuccess<TTag>>;
   },
 ) {
@@ -1051,6 +1063,7 @@ export function createEnvironmentRpcQueryAtomFamily<
       : { refreshIntervalMs: options.refreshIntervalMs }),
     ...(options.refreshTrigger === undefined ? {} : { refreshTrigger: options.refreshTrigger }),
     ...(options.isFinal === undefined ? {} : { isFinal: options.isFinal }),
+    ...(options.refreshWhile === undefined ? {} : { refreshWhile: options.refreshWhile }),
     ...(options.onAnswer === undefined ? {} : { onAnswer: options.onAnswer }),
     execute: (
       input: EnvironmentRpcInput<TTag>,

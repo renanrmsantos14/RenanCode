@@ -1,3 +1,4 @@
+import type { ActionsRefreshEvent } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as Mac from "effect/crypto/Mac";
@@ -6,6 +7,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import * as ActionsRefreshes from "../actions/ActionsRefreshes.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as PullRequestWatchReactor from "../orchestration-v2/PullRequestWatchReactor.ts";
 import {
@@ -38,6 +40,17 @@ const WorkflowRunEvent = Schema.Struct({
   workflow_run: Schema.Struct({ head_sha: Schema.String, pull_requests: Linked }),
 });
 
+const ActionsRunEvent = Schema.Struct({
+  repository: Repository,
+  workflow_run: Schema.Struct({ id: Schema.Number }),
+});
+const ActionsJobEvent = Schema.Struct({
+  repository: Repository,
+  workflow_job: Schema.Struct({ run_id: Schema.Number }),
+});
+
+const decodeActionsRun = Schema.decodeUnknownOption(Schema.fromJsonString(ActionsRunEvent));
+const decodeActionsJob = Schema.decodeUnknownOption(Schema.fromJsonString(ActionsJobEvent));
 const decodePullRequest = Schema.decodeUnknownOption(Schema.fromJsonString(PullRequestEvent));
 const decodeCheckSuite = Schema.decodeUnknownOption(Schema.fromJsonString(CheckSuiteEvent));
 const decodeCheckRun = Schema.decodeUnknownOption(Schema.fromJsonString(CheckRunEvent));
@@ -107,6 +120,29 @@ export const translateGitHubEvent = (
   }
 };
 
+/** The CI run an `X-GitHub-Event` delivery says changed, for the Actions panel. */
+export const translateActionsEvent = (
+  event: string,
+  body: string,
+): Option.Option<ActionsRefreshEvent> => {
+  switch (event) {
+    case "workflow_run":
+      return Option.map(decodeActionsRun(body), ({ repository, workflow_run }) => ({
+        host: hostOf(repository),
+        repository: repository.full_name,
+        runId: workflow_run.id,
+      }));
+    case "workflow_job":
+      return Option.map(decodeActionsJob(body), ({ repository, workflow_job }) => ({
+        host: hostOf(repository),
+        repository: repository.full_name,
+        runId: workflow_job.run_id,
+      }));
+    default:
+      return Option.none();
+  }
+};
+
 export type GitHubWebhookDelivery =
   | { readonly _tag: "not_found" }
   | { readonly _tag: "rejected_signature" }
@@ -129,6 +165,7 @@ export class GitHubPullRequestWebhook extends Context.Service<
 const make = Effect.gen(function* () {
   const secrets = yield* ServerSecretStore.ServerSecretStore;
   const reactor = yield* PullRequestWatchReactor.PullRequestWatchReactor;
+  const actionsRefreshes = yield* ActionsRefreshes.ActionsRefreshes;
   const digest = yield* Digest.Digest;
   const mac = yield* Mac.Mac;
   const scope = yield* Effect.scope;
@@ -156,11 +193,22 @@ const make = Effect.gen(function* () {
     if (!signed) return { _tag: "rejected_signature" } as const;
     const event = request.headers["x-github-event"];
     if (event === "ping") return { _tag: "pong" } as const;
+    const text = new TextDecoder().decode(request.body);
     const refresh = Option.flatMap(Option.fromUndefinedOr(event), (name) =>
-      translateGitHubEvent(name, new TextDecoder().decode(request.body)),
+      translateGitHubEvent(name, text),
     );
-    if (Option.isNone(refresh)) return { _tag: "ignored" } as const;
-    yield* reactor.refresh(refresh.value).pipe(Effect.forkIn(scope));
+    const actionsRefresh = Option.flatMap(Option.fromUndefinedOr(event), (name) =>
+      translateActionsEvent(name, text),
+    );
+    if (Option.isNone(refresh) && Option.isNone(actionsRefresh)) {
+      return { _tag: "ignored" } as const;
+    }
+    if (Option.isSome(refresh)) {
+      yield* reactor.refresh(refresh.value).pipe(Effect.forkIn(scope));
+    }
+    if (Option.isSome(actionsRefresh)) {
+      yield* actionsRefreshes.publish(actionsRefresh.value);
+    }
     return { _tag: "accepted" } as const;
   });
 

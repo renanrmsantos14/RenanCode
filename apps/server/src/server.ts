@@ -87,6 +87,7 @@ import * as AcpRegistrySupport from "@t3tools/provider-acp-registry/server/AcpRe
 import * as CheckpointDiffQuery from "./checkpointing/CheckpointDiffQuery.ts";
 import * as NativeChildWorkQuery from "./orchestration-v2/NativeChildWorkQuery.ts";
 import * as CheckpointStore from "./checkpointing/CheckpointStore.ts";
+import * as ActionsRefreshes from "./actions/ActionsRefreshes.ts";
 import * as ActionsService from "./actions/ActionsService.ts";
 import * as SourceControlBuiltInDrivers from "./sourceControl/builtInDrivers.ts";
 import * as SourceControlSignIn from "./sourceControl/SourceControlSignIn.ts";
@@ -471,23 +472,28 @@ const layerPullRequestService = PullRequestService.layer.pipe(
   Layer.provide(SourceControlRateLimit.layer),
 );
 
+const layerGitHubRepositoryWebhooks = GitHubRepositoryWebhooks.layer.pipe(
+  Layer.provide(layerSourceControlProviderRegistry),
+  Layer.provide(RelayHookOrigin.layer),
+  Layer.provide(ServerSecretStore.layer),
+  Layer.provide(ManagedPolicy.layer),
+);
+
+// The webhook route publishes and the WebSocket streams, so both share this instance.
+const layerActionsRefreshes = ActionsRefreshes.layer;
+
 const layerActionsService = ActionsService.layer.pipe(
   Layer.provide(SourceControlBuiltInDrivers.layer),
   Layer.provide(RuntimeLayer.layerProjectService),
+  Layer.provide(layerActionsRefreshes),
+  Layer.provide(layerGitHubRepositoryWebhooks),
 );
 
 // One reactor for the watch loop and the GitHub webhook route, by layer memoization.
 const layerPullRequestWatchReactor = PullRequestWatchReactor.layer.pipe(
   Layer.provide(layerPullRequestService),
   Layer.provide(ProjectionStoreV2.layer),
-  Layer.provide(
-    GitHubRepositoryWebhooks.layer.pipe(
-      Layer.provide(layerSourceControlProviderRegistry),
-      Layer.provide(RelayHookOrigin.layer),
-      Layer.provide(ServerSecretStore.layer),
-      Layer.provide(ManagedPolicy.layer),
-    ),
-  ),
+  Layer.provide(layerGitHubRepositoryWebhooks),
 );
 
 // Both read the one registry, so a standalone tracker connected in Settings is the same
@@ -969,7 +975,7 @@ const layerMakeRoutes = Layer.mergeAll(
   ),
   // Share the service so HTTP/WS clients single-flight reads and invalidate each other's cached patches.
   Layer.provide(Layer.mergeAll(layerPullRequestService, layerPullRequestWatchReactor)),
-  Layer.provide(layerActionsService),
+  Layer.provide(Layer.mergeAll(layerActionsService, layerActionsRefreshes)),
   Layer.provide(VoiceTranscription.layer),
   Layer.provide(layerThreadIssueService),
   Layer.provide(layerIssueService),

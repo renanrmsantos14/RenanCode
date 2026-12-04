@@ -37,6 +37,8 @@ export const ActionsRepositoryErrorKind = Schema.Literals([
   "forbidden",
   "rate_limited",
   "not_found",
+  /** GitHub refused because of the run's state, such as cancelling a finished run. */
+  "conflict",
   "unknown",
 ]);
 export type ActionsRepositoryErrorKind = typeof ActionsRepositoryErrorKind.Type;

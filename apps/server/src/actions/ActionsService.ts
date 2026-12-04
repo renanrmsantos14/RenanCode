@@ -5,21 +5,33 @@ import {
   type ActionsListRunsInput,
   type ActionsListRunsRepositoryResult,
   type ActionsListRunsResult,
+  type ActionsRefreshEvent,
   type ActionsRepositoryRef,
+  type ActionsRerunInput,
   type ActionsRun,
   type ActionsRunDetail,
   type ActionsRunRef,
 } from "@t3tools/contracts";
-import type { SourceControlActionsApi } from "@t3tools/source-control-core/server/Actions";
+import type {
+  SourceControlActionsApi,
+  SourceControlActionsError,
+} from "@t3tools/source-control-core/server/Actions";
+import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import type * as Stream from "effect/Stream";
 
 import * as ProjectService from "../project/ProjectService.ts";
+import * as GitHubRepositoryWebhooks from "../pullRequest/GitHubRepositoryWebhooks.ts";
 import * as SourceControlBuiltInDrivers from "../sourceControl/builtInDrivers.ts";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
+import * as ActionsRefreshes from "./ActionsRefreshes.ts";
 
 const DEFAULT_PER_PAGE = 30;
+const HOOK_RECHECK_MS = 60 * 60 * 1000;
+const HOOK_RETRY_MS = 10 * 60 * 1000;
 
 /** CI runs of the repositories a client names, or of its projects' GitHub repositories. */
 export class ActionsService extends Context.Service<
@@ -34,6 +46,10 @@ export class ActionsService extends Context.Service<
     readonly jobLog: (
       input: ActionsJobLogInput,
     ) => Effect.Effect<ActionsJobLog, ActionsOperationError>;
+    readonly rerun: (input: ActionsRerunInput) => Effect.Effect<void, ActionsOperationError>;
+    readonly cancel: (input: ActionsRunRef) => Effect.Effect<void, ActionsOperationError>;
+    /** A run changed on GitHub or through this service; clients reread what shows it. */
+    readonly subscribeRefreshes: Stream.Stream<ActionsRefreshEvent>;
   }
 >()("t3/actions/ActionsService") {}
 
@@ -43,6 +59,10 @@ const repositoryKey = (ref: ActionsRepositoryRef) =>
 export const make = Effect.gen(function* () {
   const drivers = yield* SourceControlBuiltInDrivers.SourceControlDrivers;
   const projects = yield* ProjectService.ProjectService;
+  const refreshes = yield* ActionsRefreshes.ActionsRefreshes;
+  const webhooks = yield* GitHubRepositoryWebhooks.GitHubRepositoryWebhooks;
+  const scope = yield* Effect.scope;
+  const hookCheckedAt = new Map<string, number>();
   const api: SourceControlActionsApi | undefined = drivers.find(
     ({ instance }) => instance.actions !== undefined,
   )?.instance.actions;
@@ -83,6 +103,18 @@ export const make = Effect.gen(function* () {
     return [...found.values()];
   });
 
+  // Live updates need the repository's webhook, which only watched pull requests create.
+  const ensureWebhook = (ref: ActionsRepositoryRef) =>
+    Effect.gen(function* () {
+      const key = repositoryKey(ref);
+      const now = yield* Clock.currentTimeMillis;
+      if (now < (hookCheckedAt.get(key) ?? 0)) return;
+      hookCheckedAt.set(key, now + HOOK_RETRY_MS);
+      if (yield* webhooks.ensure(ref.host, ref.repository)) {
+        hookCheckedAt.set(key, now + HOOK_RECHECK_MS);
+      }
+    }).pipe(Effect.forkIn(scope), Effect.asVoid);
+
   const listRuns: ActionsService["Service"]["listRuns"] = Effect.fn("ActionsService.listRuns")(
     function* (input) {
       const actions = yield* requireApi("actions.listRuns");
@@ -95,6 +127,7 @@ export const make = Effect.gen(function* () {
       for (const ref of [...explicit, ...fromProjects]) {
         repositories.set(repositoryKey(ref), { host: ref.host, repository: ref.repository });
       }
+      yield* Effect.forEach(repositories.values(), ensureWebhook, { discard: true });
       const pages = new Map(
         (input.cursors ?? []).map((cursor) => [repositoryKey(cursor), cursor.page]),
       );
@@ -157,7 +190,44 @@ export const make = Effect.gen(function* () {
     },
   );
 
-  return { listRuns, runDetail, jobLog } satisfies ActionsService["Service"];
+  // A person's click goes ahead of background reads when the rate limit is nearly spent.
+  const mutate = (
+    operation: string,
+    ref: ActionsRunRef,
+    call: (api: SourceControlActionsApi) => Effect.Effect<void, SourceControlActionsError>,
+  ) =>
+    requireApi(operation).pipe(
+      Effect.flatMap((actions) =>
+        call(actions).pipe(
+          toOperationError(operation),
+          Effect.provideService(SourceControlRateLimit.Interactive, true),
+        ),
+      ),
+      Effect.andThen(
+        refreshes.publish({ host: ref.host, repository: ref.repository, runId: ref.runId }),
+      ),
+    );
+
+  const rerun: ActionsService["Service"]["rerun"] = Effect.fn("ActionsService.rerun")(
+    function* (input) {
+      return yield* mutate("actions.rerun", input, (actions) => actions.rerun(input));
+    },
+  );
+
+  const cancel: ActionsService["Service"]["cancel"] = Effect.fn("ActionsService.cancel")(
+    function* (input) {
+      return yield* mutate("actions.cancel", input, (actions) => actions.cancel(input));
+    },
+  );
+
+  return {
+    listRuns,
+    runDetail,
+    jobLog,
+    rerun,
+    cancel,
+    subscribeRefreshes: refreshes.stream,
+  } satisfies ActionsService["Service"];
 });
 
 export const layer = Layer.effect(ActionsService, make);

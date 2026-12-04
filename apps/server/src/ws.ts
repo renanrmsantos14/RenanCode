@@ -1,5 +1,4 @@
 import {
-  ActionsOperationError,
   ClaudeCloudStartSessionError,
   AgentToolsListError,
   GitCommandError,
@@ -3098,21 +3097,9 @@ export const layerWsRpc = (
         [WS_METHODS.actionsListRuns]: (input) => actions.listRuns(input),
         [WS_METHODS.actionsRunDetail]: (input) => actions.runDetail(input),
         [WS_METHODS.actionsJobLog]: (input) => actions.jobLog(input),
-        [WS_METHODS.actionsRerun]: () =>
-          Effect.fail(
-            new ActionsOperationError({
-              operation: "actions.rerun",
-              detail: "Re-running workflow runs is not available yet.",
-            }),
-          ),
-        [WS_METHODS.actionsCancel]: () =>
-          Effect.fail(
-            new ActionsOperationError({
-              operation: "actions.cancel",
-              detail: "Cancelling workflow runs is not available yet.",
-            }),
-          ),
-        [WS_METHODS.actionsSubscribeRefreshes]: () => Stream.empty,
+        [WS_METHODS.actionsRerun]: (input) => actions.rerun(input),
+        [WS_METHODS.actionsCancel]: (input) => actions.cancel(input),
+        [WS_METHODS.actionsSubscribeRefreshes]: () => actions.subscribeRefreshes,
         [WS_METHODS.pullRequestsList]: (input) => pullRequests.list(input),
         [WS_METHODS.pullRequestsListStats]: (input) => pullRequests.listStats(input),
         [WS_METHODS.pullRequestsFilterOptions]: (input) => pullRequests.filterOptions(input),

@@ -117,7 +117,10 @@ export function toActionsError(
       case "GitHubHostDisabledError":
         return "forbidden" as const;
       case "GitHubApiResponseError":
-        return GitHubRequestPolicy.isForbiddenResponse(error) ? "forbidden" : "unknown";
+        if (GitHubRequestPolicy.isForbiddenResponse(error)) return "forbidden" as const;
+        return error.status === 409 || error.status === 422
+          ? ("conflict" as const)
+          : ("unknown" as const);
       default:
         return "unknown" as const;
     }
@@ -323,5 +326,64 @@ export const make = Effect.gen(function* () {
       ),
   );
 
-  return { listRuns, runDetail, jobLog } satisfies SourceControlActionsApi;
+  const post = (input: {
+    readonly host: string;
+    readonly repository: string;
+    readonly operation: string;
+    readonly path: string;
+  }) =>
+    Effect.gen(function* () {
+      const root = repositoryRoot(input.repository);
+      if (root === null) {
+        return yield* new SourceControlActionsError({
+          operation: input.operation,
+          kind: "not_found",
+          detail: `"${input.repository}" is not an owner/name repository.`,
+        });
+      }
+      yield* api.rest({
+        host: input.host,
+        operation: input.operation,
+        method: "POST",
+        path: `${root}/${input.path}`,
+        discardSuccessBody: true,
+      });
+    }).pipe(
+      Effect.mapError((error) =>
+        error._tag === "SourceControlActionsError" ? error : toActionsError(input.operation, error),
+      ),
+    );
+
+  const rerun: SourceControlActionsApi["rerun"] = Effect.fn("GitHubActionsApi.rerun")(
+    function* (input) {
+      const base = { host: input.host, repository: input.repository, operation: "rerunActions" };
+      if (input.mode === "job") {
+        if (input.jobId === undefined) {
+          return yield* new SourceControlActionsError({
+            operation: base.operation,
+            kind: "unknown",
+            detail: "Re-running one job needs its job id.",
+          });
+        }
+        return yield* post({ ...base, path: `actions/jobs/${input.jobId}/rerun` });
+      }
+      return yield* post({
+        ...base,
+        path: `actions/runs/${input.runId}/${input.mode === "failed" ? "rerun-failed-jobs" : "rerun"}`,
+      });
+    },
+  );
+
+  const cancel: SourceControlActionsApi["cancel"] = Effect.fn("GitHubActionsApi.cancel")(
+    function* (input) {
+      return yield* post({
+        host: input.host,
+        repository: input.repository,
+        operation: "cancelActionsRun",
+        path: `actions/runs/${input.runId}/cancel`,
+      });
+    },
+  );
+
+  return { listRuns, runDetail, jobLog, rerun, cancel } satisfies SourceControlActionsApi;
 });

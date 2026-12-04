@@ -3,6 +3,7 @@ import type {
   ActionsJobLogInput,
   ActionsRepositoryErrorKind,
   ActionsRepositoryRef,
+  ActionsRerunInput,
   ActionsRun,
   ActionsRunDetail,
   ActionsRunRef,
@@ -15,7 +16,7 @@ export class SourceControlActionsError extends Schema.TaggedError<SourceControlA
   "SourceControlActionsError",
   {
     operation: Schema.String,
-    kind: Schema.Literals(["forbidden", "rate_limited", "not_found", "unknown"]),
+    kind: Schema.Literals(["forbidden", "rate_limited", "not_found", "conflict", "unknown"]),
     detail: Schema.String,
   },
 ) {}
@@ -41,4 +42,6 @@ export interface SourceControlActionsApi {
   readonly jobLog: (
     input: ActionsJobLogInput,
   ) => Effect.Effect<ActionsJobLog, SourceControlActionsError>;
+  readonly rerun: (input: ActionsRerunInput) => Effect.Effect<void, SourceControlActionsError>;
+  readonly cancel: (input: ActionsRunRef) => Effect.Effect<void, SourceControlActionsError>;
 }
