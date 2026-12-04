@@ -16,6 +16,7 @@ import * as Effect from "effect/Effect";
 
 import {
   archivedSessionRequestEvents,
+  archivedSubagentEvents,
   branchNeedsPush,
   chooseCloudEnvironment,
   cloudCallsAwaitingAsks,
@@ -551,6 +552,99 @@ describe("Claude cloud session mirroring", () => {
         itemsOf([...first, ...second], childThreadId).map((item) => item.id),
       );
     });
+
+    it.effect(
+      "settles the child with the subagent's result and interrupts it when the session stops",
+      () =>
+        Effect.gen(function* () {
+          const { childThreadId, nodeId, childRootNodeId } = cloudSubagentIds("session_1", "a");
+          const statusOf = (events: ReadonlyArray<OrchestrationV2DomainEvent>) => ({
+            subagent: ofType(events, "subagent.updated").map(({ payload }) => [
+              payload.status,
+              payload.result,
+            ]),
+            nodes: ofType(events, "node.updated").map(({ payload }) => [
+              payload.id,
+              payload.status,
+            ]),
+            child: itemsOf(events, childThreadId).map((item) => [item.ordinal, item.status]),
+          });
+          const first = poll(subagentLog.slice(0, 2), null);
+          const second = poll(subagentLog, first);
+
+          const finished = poll(
+            [...subagentLog, event(10, toolResult("a", "All good."), "2026-11-05T10:00:10Z")],
+            [...first, ...second],
+          );
+          expect(statusOf(finished)).toEqual({
+            subagent: [["completed", "All good."]],
+            nodes: [
+              [nodeId, "completed"],
+              [childRootNodeId, "completed"],
+            ],
+            child: [[1099, "completed"]],
+          });
+          expect(itemsOf(finished, cloudParent.id).map((item) => item.status)).toEqual([
+            "completed",
+          ]);
+          // The result repeating the subagent's last message is not shown twice.
+          const repeated = poll(
+            [...subagentLog, event(10, toolResult("a", "Reading it."), "2026-11-05T10:00:10Z")],
+            [...first, ...second],
+          );
+          expect(itemsOf(repeated, childThreadId)).toEqual([]);
+
+          const stopped = poll(subagentLog.slice(0, 2), first, false);
+          expect(statusOf(stopped)).toEqual({
+            subagent: [["interrupted", null]],
+            nodes: [
+              [nodeId, "interrupted"],
+              [childRootNodeId, "interrupted"],
+            ],
+            child: [[801, "interrupted"]],
+          });
+
+          const latest = <T extends { readonly id: string }>(payloads: ReadonlyArray<T>) => [
+            ...new Map(payloads.map((payload) => [payload.id, payload])).values(),
+          ];
+          const nodesOf = (threadId: string) =>
+            latest(
+              ofType(first, "node.updated")
+                .filter((entry) => entry.threadId === threadId)
+                .map((entry) => entry.payload),
+            );
+          const archived = yield* archivedSubagentEvents({
+            threadId: cloudParent.id,
+            parent: {
+              nodes: nodesOf(cloudParent.id),
+              subagents: latest(ofType(first, "subagent.updated").map((entry) => entry.payload)),
+              turnItems: itemsOf(first, cloudParent.id),
+            },
+            children: new Map([
+              [
+                String(childThreadId),
+                {
+                  nodes: nodesOf(childThreadId),
+                  providerTurns: [],
+                  turnItems: itemsOf(first, childThreadId),
+                },
+              ],
+            ]),
+            now: DateTime.makeUnsafe("2026-11-05T11:00:00Z"),
+          });
+          expect(statusOf(archived)).toEqual({
+            subagent: [["interrupted", null]],
+            nodes: [
+              [nodeId, "interrupted"],
+              [childRootNodeId, "interrupted"],
+            ],
+            child: [[801, "interrupted"]],
+          });
+          expect(itemsOf(archived, cloudParent.id).map((item) => item.status)).toEqual([
+            "interrupted",
+          ]);
+        }),
+    );
 
     it("recovers the event sequence from tool item ids only", () => {
       expect(cloudToolItemSequence("claude-cloud:turn-item:claude-cloud:s1:tool:t1:42")).toBe(42);

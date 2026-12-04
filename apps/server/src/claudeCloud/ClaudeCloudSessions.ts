@@ -16,10 +16,12 @@ import {
   TurnItemId,
   defaultInstanceIdForDriver,
   isClaudeCloudThreadId,
+  isOrchestrationV2WorkActive,
   type OrchestrationProjectShell,
   type OrchestrationV2AppThread,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2RuntimeRequest,
+  type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
   type ProviderUserInputAnswers,
   type ProjectId,
@@ -31,6 +33,8 @@ import {
   CALM_HOST_PRESSURE,
 } from "@t3tools/contracts";
 import {
+  endOrphanedNativeSubagent,
+  endRunlessRootTurns,
   makeSubagentChildThread,
   makeSubagentConversationArtifacts,
   subagentThreadTitle,
@@ -566,6 +570,7 @@ interface CloudToolCall {
   readonly presentation: ClaudeToolPresentation | undefined;
   readonly startedAt: string;
   readonly result: {
+    readonly sequence: string;
     readonly output: ClaudeNativeToolOutput;
     readonly failed: boolean;
     readonly completedAt: string;
@@ -649,6 +654,7 @@ export function cloudToolCalls(
       calls.set(call.toolUseId, {
         ...call,
         result: {
+          sequence: String(event.sequence_num),
           output,
           failed: isClaudeToolResultError(toolResult),
           completedAt: event.created_at,
@@ -912,6 +918,27 @@ export function cloudSubagentEvents(input: {
   ];
   const childMissing = input.childItems === null;
   if (!input.writeLaunch && !childMissing) return childEvents;
+  const childTexts = new Set([
+    ...(input.childItems ?? []).flatMap((item) =>
+      item.type === "assistant_message" ? [item.text] : [],
+    ),
+    ...cloudMessages(input.events, launch.toolUseId).map((message) => message.text),
+  ]);
+  // The result usually repeats the subagent's last message; the child shows it once.
+  const resultEvents =
+    launch.result === null ||
+    completedAt === null ||
+    result === null ||
+    childTexts.has(result) ||
+    childKnown.has(`${EVENT_ID_PREFIX}:turn-item:${childThreadId}:result`)
+      ? []
+      : conversation(
+          `${childThreadId}:result`,
+          "assistant",
+          result,
+          Number(launch.result.sequence) * 100 + 99,
+          completedAt,
+        );
   const created: ReadonlyArray<OrchestrationV2DomainEvent> = childMissing
     ? [
         {
@@ -1035,8 +1062,56 @@ export function cloudSubagentEvents(input: {
       },
     },
     ...childEvents,
+    ...resultEvents,
   ];
 }
+
+/** Ends the subagents an archived session left running, and the work open in their children. */
+export const archivedSubagentEvents = Effect.fn("ClaudeCloudSessions.archivedSubagentEvents")(
+  function* (input: {
+    readonly threadId: ThreadId;
+    readonly parent: Pick<OrchestrationV2ThreadProjection, "nodes" | "subagents" | "turnItems">;
+    readonly children: ReadonlyMap<
+      string,
+      Pick<OrchestrationV2ThreadProjection, "nodes" | "providerTurns" | "turnItems">
+    >;
+    readonly now: DateTime.Utc;
+  }) {
+    let next = 0;
+    const allocateEventId = () =>
+      Effect.succeed(
+        EventId.make(
+          `${EVENT_ID_PREFIX}:archived:${input.threadId}:${DateTime.toEpochMillis(input.now)}:${next++}`,
+        ),
+      );
+    const events: Array<OrchestrationV2DomainEvent> = [];
+    for (const subagent of input.parent.subagents) {
+      if (!isOrchestrationV2WorkActive(subagent.status)) continue;
+      const common = { status: "interrupted" as const, now: input.now, allocateEventId };
+      events.push(
+        ...(yield* endOrphanedNativeSubagent({
+          ...common,
+          projection: input.parent,
+          subagentId: subagent.id,
+          emitted: events,
+        })),
+      );
+      const child =
+        subagent.childThreadId === null ? undefined : input.children.get(subagent.childThreadId);
+      if (subagent.childThreadId === null || child === undefined) continue;
+      events.push(
+        ...(yield* endRunlessRootTurns({
+          ...common,
+          threadId: subagent.childThreadId,
+          providerInstanceId: subagent.providerInstanceId,
+          projection: child,
+          emitted: events,
+        })),
+      );
+    }
+    return events;
+  },
+);
 
 /**
  * Tool calls still in progress whatever the worker status says: an ask still open, or one
@@ -1840,16 +1915,45 @@ const make = Effect.gen(function* () {
   ) {
     const threadId = cloudThreadId(session.id);
     const existing = yield* Effect.option(
-      orchestrator.getThreadRecords(threadId, ["runtimeRequests", "turnItems"]),
+      orchestrator.getThreadRecords(threadId, [
+        "runtimeRequests",
+        "turnItems",
+        "subagents",
+        "nodes",
+      ]),
     );
     if (Option.isNone(existing)) return;
-    // Checked even on a thread already archived: an ask left open there would wait forever.
-    const expired = archivedSessionRequestEvents(
-      threadId,
-      existing.value.runtimeRequests,
-      existing.value.turnItems,
-      yield* DateTime.now,
+    const now = yield* DateTime.now;
+    const children = yield* Effect.forEach(existing.value.subagents, (subagent) =>
+      subagent.childThreadId === null || !isOrchestrationV2WorkActive(subagent.status)
+        ? Effect.succeed([])
+        : Effect.option(
+            orchestrator.getThreadRecords(subagent.childThreadId, [
+              "nodes",
+              "providerTurns",
+              "turnItems",
+            ]),
+          ).pipe(
+            Effect.map((child) =>
+              Option.isSome(child) ? [[String(subagent.childThreadId), child.value] as const] : [],
+            ),
+          ),
     );
+    // Checked even on a thread already archived: an ask left open there would wait forever.
+    const expired = [
+      ...archivedSessionRequestEvents(
+        threadId,
+        existing.value.runtimeRequests,
+        existing.value.turnItems,
+        now,
+      ),
+      ...(yield* archivedSubagentEvents({
+        threadId,
+        parent: existing.value,
+        children: new Map(children.flat()),
+        now,
+      })),
+    ];
     if (expired.length > 0) yield* eventSink.write({ events: expired });
     if (existing.value.thread.archivedAt !== null) return;
     yield* orchestrator.dispatch({
