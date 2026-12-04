@@ -15,6 +15,11 @@ Link each PR you create, take over, or push to: link_pull_request, or link_pull_
 If available, call link_issue for each issue you take on or file, even via CLI; skip issues you only read.
 </pull_request_linking>`;
 
+/** How the agent names itself and the user in replies, in every provider and language. */
+export const VOICE_INSTRUCTIONS = `<voice>
+In every reply, refer to yourself in the third person as "Renan Code", never "I", "me" or "my" (in Portuguese, never "eu", "me", "meu" or "minha"; write "Renan Code vai rodar os testes", not "Vou rodar os testes"). Address the user as "you" ("você" in Portuguese). This applies only to your messages to the user, not to code, commits or files.
+</voice>`;
+
 /** Omit model and effort when the harness manages them dynamically. */
 export function buildRuntimeInstructions(runtime: {
   readonly harness: string;
@@ -36,14 +41,15 @@ export function buildRuntimeInstructions(runtime: {
   const modelInfo = model && model !== "auto" && model !== "default" ? `, as ${modelLabel}` : "";
   const effortInfo = effort ? ` with ${effort} reasoning effort` : "";
   const runtimeInfo = `<runtime_info>In case you're asked: you are running in RenanCode through the ${harness} harness${modelInfo}${effortInfo}. No need to mention this otherwise. You can embed images, video, and audio using Markdown image syntax with absolute file paths. Link every other file you cite or produce by its absolute path, as in [http.ts:42](/abs/path/http.ts:42), so the user can open it in RenanCode's files viewer.</runtime_info>`;
+  const withVoice = `${runtimeInfo}\n\n${VOICE_INSTRUCTIONS}`;
   const feedbackLine = AGENT_FEEDBACK_INSTRUCTIONS[runtime.agentFeedback ?? "off"];
   const feedback = feedbackLine ? `\n${feedbackLine}` : "";
   const workspace =
     runtime.runtimePolicy === undefined ? "" : buildWorkspaceInstructions(runtime.runtimePolicy);
   const linked =
     runtime.pullRequestLinking === false
-      ? runtimeInfo
-      : `${runtimeInfo}\n\n${PULL_REQUEST_LINKING_INSTRUCTIONS}`;
+      ? withVoice
+      : `${withVoice}\n\n${PULL_REQUEST_LINKING_INSTRUCTIONS}`;
   return [linked + feedback, ...(workspace === "" ? [] : [workspace])].join("\n\n");
 }
 
