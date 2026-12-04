@@ -48,7 +48,7 @@ Testes: `apps/server/src/claudeCloud/ClaudeCloudSessions.test.ts` ("cloud permis
 
 ## Imagens no PR aberto pela nuvem
 
-O agente cloud escreve `![alt](url)` no corpo do PR, mas chega ao GitHub como ``[alt](`` url ``)`` (bloco de código, aparece como texto). Quando o espelho vincula o PR da branch da sessão, o RenanCode lê o corpo e, só para arquivos de imagem do próprio repositório (`github.com/<dono>/<repo>/blob/…`), reescreve em `![alt](…/blob/<sha da head>/…?raw=true)` com o token do usuário. Roda uma vez, no vínculo.
+O agente cloud escreve `![alt](url)` no corpo do PR, mas o link chega ao GitHub embrulhado em crases duplas dentro dos parênteses (aparece como texto). Quando o espelho vincula o PR da branch da sessão, o RenanCode lê o corpo e, só para arquivos de imagem do próprio repositório (`github.com/<dono>/<repo>/blob/…`), reescreve em `![alt](…/blob/<sha da head>/…?raw=true)` com o token do usuário. Roda uma vez, no vínculo.
 
 15. Numa sessão cloud, peça um PR com um print commitado na branch. Esperado: depois do próximo sync, o corpo do PR no GitHub mostra a imagem, com a URL fixada no SHA; link de outro repositório ou arquivo não-imagem fica igual.
 
