@@ -7,7 +7,7 @@ description: "Verifica o plano da tarefa: a tool update_plan do MCP t3-code (ite
 
 ## Cobre
 
-- `applyTaskPlanUpdate`: três formas exclusivas, 1 a 12 etapas, no máximo uma `in_progress`; `advance` nunca volta a uma pendente anterior.
+- `applyTaskPlanUpdate`: três formas exclusivas, 1 a 12 etapas, no máximo uma `in_progress`; `advance` nunca volta a uma pendente anterior. `start` sem concluir a etapa em andamento devolve essa etapa a pendente.
 - O handler guarda o último plano por thread em memória; após reiniciar o servidor o modelo reenvia `items`.
 - Só o Claude projeta o `todo_list` (`t3-plan:<providerTurnId>`, um por turno). Nos outros providers a chamada continua como linha de tool.
 - Web: a timeline ignora todo `todo_list` e `deriveComposerTaskPlan` o prende acima do composer enquanto nenhum run mais novo começar sem plano. As chamadas `update_plan` somem só quando o run tem `todo_list`. Mobile e a visualização somente leitura (convidado) não mostram o plano; mobile mostra a chamada como "Updated the plan".
