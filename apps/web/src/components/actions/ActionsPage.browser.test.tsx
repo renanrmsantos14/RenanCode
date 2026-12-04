@@ -105,7 +105,7 @@ it("lists runs, opens one as a graph and shows a job's steps", async () => {
   await expect.element(screen.getByRole("button", { name: "build, Success" })).toBeVisible();
   await expect.element(screen.getByRole("button", { name: "test, Failed" })).toBeVisible();
   await expect
-    .poll(() => document.querySelectorAll('[data-testid="actions-run-view"] svg path').length)
+    .poll(() => document.querySelectorAll('[data-testid="actions-graph-edges"] path').length)
     .toBe(2);
 
   await screen.getByRole("button", { name: "test, Failed" }).click();

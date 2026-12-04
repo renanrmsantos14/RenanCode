@@ -145,6 +145,7 @@ export function ActionsGraphCanvas({
       >
         <svg
           aria-hidden
+          data-testid="actions-graph-edges"
           width={layout.width}
           height={layout.height}
           className="pointer-events-none absolute top-0 left-0 overflow-visible"
