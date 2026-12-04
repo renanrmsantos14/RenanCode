@@ -332,7 +332,9 @@ describe("Claude cloud session mirroring", () => {
         "Agent: Review the diff · 2 tools",
       ]);
       const sync = { afterSequence: 0, lastRunEndedAt: 0, sessionRunning: true };
-      expect(cloudToolCallNeedsWrite(working!, "running", sync, "Agent: Review the diff")).toBe(true);
+      expect(cloudToolCallNeedsWrite(working!, "running", sync, "Agent: Review the diff")).toBe(
+        true,
+      );
       expect(cloudToolCallNeedsWrite(working!, "running", sync, cloudSubagentTitle(working!))).toBe(
         false,
       );
