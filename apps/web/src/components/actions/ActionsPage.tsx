@@ -16,10 +16,13 @@ import { SidebarInset } from "../ui/sidebar";
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../WorkspaceBreadcrumb";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { ActionsRunList } from "./ActionsRunList";
+import { ActionsRunView } from "./ActionsRunView";
 import {
   ACTIONS_FILTER_STATUSES,
   actionsListInput,
   actionsStatusLabel,
+  parsePositiveId,
+  parseRepositoryKey,
   repositoryKey,
   type ActionsFilterStatus,
 } from "./actionsRun.logic";
@@ -66,6 +69,10 @@ export function ActionsPage() {
   };
   const setFilters = (next: ActionsSearch) =>
     void navigate({ to: "/actions", search: next, replace: true });
+  const repo = parseRepositoryKey(search.repo);
+  const runId = parsePositiveId(search.run);
+  const jobId = parsePositiveId(search.job);
+  const detailOpen = repo !== null && runId !== null;
 
   const commitBranch = (value: string) => {
     const branch = value.trim();
@@ -118,6 +125,28 @@ export function ActionsPage() {
           <p className="p-6 text-muted-foreground text-sm">
             <T>Connect an environment to see its GitHub Actions runs.</T>
           </p>
+        ) : detailOpen ? (
+          <ActionsRunView
+            key={`${environmentId}:${search.repo}:${runId}`}
+            environmentId={environmentId}
+            host={repo.host}
+            repository={repo.repository}
+            runId={runId}
+            jobId={jobId}
+            onSelectJob={(next) =>
+              void navigate({
+                to: "/actions",
+                search: {
+                  ...filters,
+                  repo: search.repo,
+                  run: search.run,
+                  ...(next === null ? {} : { job: String(next) }),
+                },
+                replace: true,
+              })
+            }
+            onBack={() => setFilters(filters)}
+          />
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2">
