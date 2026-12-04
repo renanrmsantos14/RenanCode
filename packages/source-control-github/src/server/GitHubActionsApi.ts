@@ -75,11 +75,7 @@ const decodeRuns = Schema.decodeUnknownEffect(Schema.fromJsonString(RunsJson));
 const decodeRun = Schema.decodeUnknownEffect(Schema.fromJsonString(RunJson));
 const decodeJobs = Schema.decodeUnknownEffect(Schema.fromJsonString(JobsJson));
 
-function toActionsRun(
-  host: string,
-  repository: string,
-  run: RunJson,
-): ActionsRun {
+function toActionsRun(host: string, repository: string, run: RunJson): ActionsRun {
   return {
     id: run.id,
     host,
@@ -204,9 +200,7 @@ export const make = Effect.gen(function* () {
   );
 
   // A workflow the file cannot be read for leaves the graph unresolved, not the run unreadable.
-  const workflowText = Effect.fn("GitHubActionsApi.workflowText")(function* (
-    run: ActionsRun,
-  ) {
+  const workflowText = Effect.fn("GitHubActionsApi.workflowText")(function* (run: ActionsRun) {
     const filePath = run.path.split("@")[0] ?? "";
     if (filePath.length === 0) return null;
     const key = `${run.host}\0${run.repository}\0${run.headSha}\0${filePath}`;
@@ -224,9 +218,7 @@ export const make = Effect.gen(function* () {
       accept: "application/vnd.github.raw+json",
       maxResponseBytes: WORKFLOW_MAX_BYTES,
     }).pipe(
-      Effect.map((response) =>
-        response.truncated || response.invalidUtf8 ? null : response.body,
-      ),
+      Effect.map((response) => (response.truncated || response.invalidUtf8 ? null : response.body)),
       Effect.orElseSucceed(() => null),
     );
     if (text === null) return null;
@@ -268,27 +260,25 @@ export const make = Effect.gen(function* () {
               apiJobs.map(({ id, name }) => ({ id, name })),
             );
       const placementOf = new Map(placements?.jobs.map((placement) => [placement.id, placement]));
-      const jobs = apiJobs.map(
-        (job): ActionsJob => ({
-          id: job.id,
-          name: job.name,
-          status: normalizeActionsStatus(job.status, job.conclusion),
-          startedAt: job.started_at ?? null,
-          completedAt: job.completed_at ?? null,
-          runnerName: job.runner_name ?? null,
-          url: job.html_url ?? null,
-          steps: (job.steps ?? []).map((step) => ({
-            number: step.number,
-            name: step.name,
-            status: normalizeActionsStatus(step.status, step.conclusion),
-            startedAt: step.started_at ?? null,
-            completedAt: step.completed_at ?? null,
-          })),
-          key: placementOf.get(job.id)?.key ?? null,
-          matrixGroup: placementOf.get(job.id)?.matrixGroup ?? null,
-          needs: placementOf.get(job.id)?.needs ?? [],
-        }),
-      );
+      const jobs = apiJobs.map((job): ActionsJob => ({
+        id: job.id,
+        name: job.name,
+        status: normalizeActionsStatus(job.status, job.conclusion),
+        startedAt: job.started_at ?? null,
+        completedAt: job.completed_at ?? null,
+        runnerName: job.runner_name ?? null,
+        url: job.html_url ?? null,
+        steps: (job.steps ?? []).map((step) => ({
+          number: step.number,
+          name: step.name,
+          status: normalizeActionsStatus(step.status, step.conclusion),
+          startedAt: step.started_at ?? null,
+          completedAt: step.completed_at ?? null,
+        })),
+        key: placementOf.get(job.id)?.key ?? null,
+        matrixGroup: placementOf.get(job.id)?.matrixGroup ?? null,
+        needs: placementOf.get(job.id)?.needs ?? [],
+      }));
       return { run, jobs, graph: placements?.graph ?? "unresolved" };
     },
     (effect) =>
@@ -326,13 +316,13 @@ export const make = Effect.gen(function* () {
       ),
   );
 
-  const post = (input: {
-    readonly host: string;
-    readonly repository: string;
-    readonly operation: string;
-    readonly path: string;
-  }) =>
-    Effect.gen(function* () {
+  const post = Effect.fn("GitHubActionsApi.post")(
+    function* (input: {
+      readonly host: string;
+      readonly repository: string;
+      readonly operation: string;
+      readonly path: string;
+    }) {
       const root = repositoryRoot(input.repository);
       if (root === null) {
         return yield* new SourceControlActionsError({
@@ -348,11 +338,16 @@ export const make = Effect.gen(function* () {
         path: `${root}/${input.path}`,
         discardSuccessBody: true,
       });
-    }).pipe(
-      Effect.mapError((error) =>
-        error._tag === "SourceControlActionsError" ? error : toActionsError(input.operation, error),
+    },
+    (effect, input) =>
+      effect.pipe(
+        Effect.mapError((error) =>
+          error._tag === "SourceControlActionsError"
+            ? error
+            : toActionsError(input.operation, error),
+        ),
       ),
-    );
+  );
 
   const rerun: SourceControlActionsApi["rerun"] = Effect.fn("GitHubActionsApi.rerun")(
     function* (input) {

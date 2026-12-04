@@ -1,5 +1,5 @@
 import type { Atom, AsyncResult } from "effect/reactivity";
-import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 
 import { useEnvironmentQuery } from "../../state/query";
 
@@ -24,16 +24,18 @@ export function useVisibleEnvironmentQuery<A, E>(
   const visible = useDocumentVisible();
   const query = useEnvironmentQuery(visible ? atom : null);
   const [kept, setKept] = useState(query.data);
-  const [wasHidden, setWasHidden] = useState(false);
+  const wasHidden = useRef(false);
   if (query.data !== null && query.data !== kept) setKept(query.data);
-  if (!visible && !wasHidden) setWasHidden(true);
-  const refetch = useEffectEvent(() => {
-    setWasHidden(false);
-    query.refresh();
-  });
+  const refetch = useEffectEvent(() => query.refresh());
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- refetches what changed while the tab was hidden
   useEffect(() => {
-    if (visible && wasHidden) refetch();
-  }, [visible, wasHidden]);
+    if (!visible) {
+      wasHidden.current = true;
+      return;
+    }
+    if (!wasHidden.current) return;
+    wasHidden.current = false;
+    refetch();
+  }, [visible]);
   return { ...query, data: query.data ?? kept };
 }

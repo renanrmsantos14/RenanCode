@@ -9,6 +9,7 @@ import { cn } from "~/lib/utils";
 import { actionsEnvironment } from "../../state/actions";
 import { Button } from "../ui/button";
 import { Dialog, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from "../ui/dialog";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { ActionsStatusIcon } from "./ActionsStatusIcon";
 import { actionsDurationMs, actionsStatusLabel } from "./actionsRun.logic";
 import { useVisibleEnvironmentQuery } from "./useVisibleEnvironmentQuery";
@@ -111,9 +112,12 @@ export function ActionsJobPanel({
               return (
                 <li key={step.number} className="flex items-center gap-2 py-1 text-xs">
                   <ActionsStatusIcon status={step.status} className="size-3.5" />
-                  <span className="min-w-0 flex-1 truncate" title={step.name}>
-                    {step.name}
-                  </span>
+                  <Tooltip>
+                    <TooltipTrigger render={<span className="min-w-0 flex-1 truncate" />}>
+                      {step.name}
+                    </TooltipTrigger>
+                    <TooltipPopup>{step.name}</TooltipPopup>
+                  </Tooltip>
                   {stepDuration === null ? null : (
                     <span className="shrink-0 text-muted-foreground tabular-nums">
                       {formatDuration(stepDuration, resolve)}
@@ -158,7 +162,12 @@ export function ActionsJobPanel({
           </DialogHeader>
           <DialogPanel>
             {fullOpen ? (
-              <FullLog environmentId={environmentId} host={host} repository={repository} jobId={job.id} />
+              <FullLog
+                environmentId={environmentId}
+                host={host}
+                repository={repository}
+                jobId={job.id}
+              />
             ) : null}
           </DialogPanel>
         </DialogPopup>
@@ -222,7 +231,7 @@ function LogText({
   return (
     <pre
       className={cn(
-        "overflow-auto whitespace-pre rounded-md border bg-muted/40 p-2 font-mono text-[11px] leading-4",
+        "overflow-auto whitespace-pre rounded-md border bg-muted/40 p-2 font-mono text-2xs leading-4",
         className,
       )}
     >

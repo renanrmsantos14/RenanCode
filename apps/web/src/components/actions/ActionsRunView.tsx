@@ -133,7 +133,7 @@ export function ActionsRunView({
           <p className="truncate text-muted-foreground text-xs">
             {actionsStatusLabel(run.status, resolve)}
             {duration === null ? "" : ` · ${formatDuration(duration, resolve)}`}
-            {` · ${run.branch ?? "—"} · ${shortSha(run.headSha)} · ${repository}`}
+            {`${run.branch === null ? "" : ` · ${run.branch}`} · ${shortSha(run.headSha)} · ${repository}`}
           </p>
         </div>
         <div className="ms-auto flex flex-wrap items-center gap-2">

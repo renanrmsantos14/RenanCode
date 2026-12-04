@@ -11,11 +11,7 @@ import "~/index.css";
 import { AppRoot } from "~/AppRoot";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { getRouter } from "~/router";
-import {
-  answerRpc,
-  installFakeEnvironment,
-  type FakeDriver,
-} from "../../../test/fakeEnvironment";
+import { answerRpc, installFakeEnvironment, type FakeDriver } from "../../../test/fakeEnvironment";
 import { render } from "../../../test/render";
 
 // The socket is the only fake layer.
@@ -66,9 +62,7 @@ const job = (
   completedAt: END,
   runnerName: null,
   url: null,
-  steps: [
-    { number: 1, name: `Run ${key} step`, status, startedAt: AT, completedAt: END },
-  ],
+  steps: [{ number: 1, name: `Run ${key} step`, status, startedAt: AT, completedAt: END }],
   key,
   matrixGroup: null,
   needs,

@@ -23,8 +23,16 @@ describe("actions run logic", () => {
 
   it("spans a group of jobs from its first start to its last end", () => {
     const jobs = [
-      { status: "success", startedAt: "2026-12-04T10:00:00.000Z", completedAt: "2026-12-04T10:01:00.000Z" },
-      { status: "success", startedAt: "2026-12-04T10:00:30.000Z", completedAt: "2026-12-04T10:02:00.000Z" },
+      {
+        status: "success",
+        startedAt: "2026-12-04T10:00:00.000Z",
+        completedAt: "2026-12-04T10:01:00.000Z",
+      },
+      {
+        status: "success",
+        startedAt: "2026-12-04T10:00:30.000Z",
+        completedAt: "2026-12-04T10:02:00.000Z",
+      },
     ] as const;
     expect(actionsJobsDurationMs(jobs, 0)).toBe(120_000);
   });

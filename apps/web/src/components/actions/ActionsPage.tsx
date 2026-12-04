@@ -49,7 +49,9 @@ export function ActionsPage() {
   const connectedIds = useConnectedEnvironmentIds();
   const { environments } = useEnvironments();
   const projects = useProjects();
-  const connected = environments.filter((environment) => connectedIds.includes(environment.environmentId));
+  const connected = environments.filter((environment) =>
+    connectedIds.includes(environment.environmentId),
+  );
   const asked = search.env === undefined ? null : EnvironmentId.make(search.env);
   const environmentId =
     connected.find((environment) => environment.environmentId === asked)?.environmentId ??
@@ -58,8 +60,7 @@ export function ActionsPage() {
     connected[0]?.environmentId ??
     null;
   const environmentProjects = projects.filter(
-    (project) =>
-      project.environmentId === environmentId && project.repositoryIdentity != null,
+    (project) => project.environmentId === environmentId && project.repositoryIdentity != null,
   );
   const filters = {
     ...(search.env === undefined ? {} : { env: search.env }),

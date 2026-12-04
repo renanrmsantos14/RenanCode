@@ -19,7 +19,11 @@ export interface ActionsGraphNode {
   readonly label: string;
   readonly status: ActionsStatus;
   readonly jobs: ReadonlyArray<ActionsJob>;
-  readonly matrix: { readonly done: number; readonly failed: number; readonly total: number } | null;
+  readonly matrix: {
+    readonly done: number;
+    readonly failed: number;
+    readonly total: number;
+  } | null;
   readonly layer: number;
   readonly x: number;
   readonly y: number;

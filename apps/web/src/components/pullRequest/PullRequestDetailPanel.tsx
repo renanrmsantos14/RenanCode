@@ -2105,7 +2105,10 @@ export function PullRequestDetailPanel({
                     ) : (
                       <>
                         {checksSummary}
-                        <PullRequestViewRunLink environmentId={environmentId} checks={detail.checks} />
+                        <PullRequestViewRunLink
+                          environmentId={environmentId}
+                          checks={detail.checks}
+                        />
                       </>
                     )
                   }

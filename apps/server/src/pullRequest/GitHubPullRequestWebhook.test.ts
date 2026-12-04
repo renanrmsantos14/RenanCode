@@ -126,10 +126,7 @@ const SECRET = "02".repeat(32);
 
 type Refreshes = Queue.Queue<PullRequestWatchReactor.PullRequestWatchRefresh>;
 
-const makeHandler = (
-  refreshes: Refreshes,
-  actionsRefreshes?: Queue.Queue<ActionsRefreshEvent>,
-) => {
+const makeHandler = (refreshes: Refreshes, actionsRefreshes?: Queue.Queue<ActionsRefreshEvent>) => {
   const secrets = Layer.mock(ServerSecretStore.ServerSecretStore)({
     get: () => Effect.succeedNone,
     getOrCreateRandom: (name, bytes) =>

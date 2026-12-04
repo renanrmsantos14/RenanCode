@@ -1,8 +1,4 @@
-import type {
-  ActionsListRunsInput,
-  ActionsRun,
-  EnvironmentId,
-} from "@t3tools/contracts";
+import type { ActionsListRunsInput, ActionsRun, EnvironmentId } from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
 import { GitBranchIcon, PlayIcon } from "lucide-react";
 import { useState } from "react";
@@ -13,6 +9,7 @@ import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
 import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { ActionsStatusIcon } from "./ActionsStatusIcon";
 import {
@@ -128,9 +125,12 @@ function RunsChunk({
                   aria-label={gt`Open run ${{ name: run.workflowName }} #${{ number: run.runNumber }}`}
                   className="grid w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2.5 text-left transition-colors hover:bg-accent/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 >
-                  <span title={actionsStatusLabel(run.status, resolve)}>
-                    <ActionsStatusIcon status={run.status} />
-                  </span>
+                  <Tooltip>
+                    <TooltipTrigger render={<span />}>
+                      <ActionsStatusIcon status={run.status} />
+                    </TooltipTrigger>
+                    <TooltipPopup>{actionsStatusLabel(run.status, resolve)}</TooltipPopup>
+                  </Tooltip>
                   <span className="min-w-0">
                     <span className="flex min-w-0 items-baseline gap-2 text-sm">
                       <span className="truncate font-medium">{run.workflowName}</span>
@@ -151,7 +151,9 @@ function RunsChunk({
                     </span>
                   </span>
                   <span className="flex flex-col items-end text-muted-foreground text-xs tabular-nums">
-                    <span>{formatRelativeTimeLabel(run.startedAt ?? run.createdAt, nowMs, resolve)}</span>
+                    <span>
+                      {formatRelativeTimeLabel(run.startedAt ?? run.createdAt, nowMs, resolve)}
+                    </span>
                     {duration === null ? null : <span>{formatDuration(duration, resolve)}</span>}
                   </span>
                 </button>
@@ -161,7 +163,12 @@ function RunsChunk({
         </ul>
       )}
       {next.length === 0 ? null : loadingMore ? (
-        <RunsChunk environmentId={environmentId} input={nextInput} first={false} onOpenRun={onOpenRun} />
+        <RunsChunk
+          environmentId={environmentId}
+          input={nextInput}
+          first={false}
+          onOpenRun={onOpenRun}
+        />
       ) : (
         <div className="flex justify-center p-3">
           <Button variant="outline" size="sm" onClick={() => setLoadingMore(true)}>

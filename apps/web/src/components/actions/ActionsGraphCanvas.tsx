@@ -8,16 +8,16 @@ import { cn } from "~/lib/utils";
 
 import { Button } from "../ui/button";
 import { ACTIONS_TONE_CLASS, ActionsStatusIcon } from "./ActionsStatusIcon";
-import {
-  NODE_SIZE,
-  type ActionsGraphLayout,
-  type ActionsGraphNode,
-} from "./actionsGraph.logic";
+import { NODE_SIZE, type ActionsGraphLayout, type ActionsGraphNode } from "./actionsGraph.logic";
 import { actionsJobsDurationMs, actionsStatusLabel, actionsStatusTone } from "./actionsRun.logic";
 
 const MIN_SCALE = 0.25;
 const MAX_SCALE = 2;
 const ZOOM_STEP = 1.2;
+const GRID_BACKGROUND = {
+  backgroundImage: "radial-gradient(var(--color-border) 1px, transparent 1px)",
+  backgroundSize: "20px 20px",
+};
 
 interface View {
   readonly x: number;
@@ -132,7 +132,8 @@ export function ActionsGraphCanvas({
       onPointerMove={moveDrag}
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
-      className="relative min-h-0 min-w-0 flex-1 cursor-grab touch-none overflow-hidden bg-[radial-gradient(var(--color-border)_1px,transparent_1px)] bg-[size:20px_20px] active:cursor-grabbing"
+      className="relative min-h-0 min-w-0 flex-1 cursor-grab touch-none overflow-hidden active:cursor-grabbing"
+      style={GRID_BACKGROUND}
     >
       <div
         className="absolute top-0 left-0 origin-top-left"
@@ -176,8 +177,8 @@ export function ActionsGraphCanvas({
                 aria-pressed={node.id === selectedNodeId}
                 onClick={() => onSelectNode(node)}
                 className={cn(
-                  "relative flex cursor-pointer items-center justify-center rounded-2xl border bg-card shadow-xs/5 transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
-                  node.id === selectedNodeId && "border-primary ring-2 ring-primary/40",
+                  "relative flex cursor-pointer items-center justify-center rounded-2xl border bg-card shadow-xs/5 transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                  node.id === selectedNodeId && "border-primary ring-2 ring-inset ring-primary/40",
                 )}
                 style={{ width: NODE_SIZE, height: NODE_SIZE }}
               >
@@ -209,10 +210,20 @@ export function ActionsGraphCanvas({
         className="absolute right-3 bottom-3 flex items-center gap-1 rounded-lg border bg-background p-1 shadow-xs/5"
         onPointerDown={(event) => event.stopPropagation()}
       >
-        <Button variant="ghost" size="icon-xs" aria-label={gt`Zoom out`} onClick={() => zoomBy(1 / ZOOM_STEP)}>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          aria-label={gt`Zoom out`}
+          onClick={() => zoomBy(1 / ZOOM_STEP)}
+        >
           <MinusIcon />
         </Button>
-        <Button variant="ghost" size="icon-xs" aria-label={gt`Zoom in`} onClick={() => zoomBy(ZOOM_STEP)}>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          aria-label={gt`Zoom in`}
+          onClick={() => zoomBy(ZOOM_STEP)}
+        >
           <PlusIcon />
         </Button>
         <Button variant="ghost" size="xs" onClick={fit}>
