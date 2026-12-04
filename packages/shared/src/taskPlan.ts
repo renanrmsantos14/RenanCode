@@ -80,13 +80,13 @@ export function applyTaskPlanUpdate(
     return fail("A step cannot be both done and started.");
   }
   return checked(
-    previous.map((item, index): TaskPlanItem =>
-      index === started
-        ? { ...item, status: "in_progress" }
-        : completed.has(index)
-          ? { ...item, status: "completed" }
-          : item,
-    ),
+    previous.map((item, index): TaskPlanItem => {
+      if (index === started) return { ...item, status: "in_progress" };
+      if (completed.has(index)) return { ...item, status: "completed" };
+      return started !== undefined && item.status === "in_progress"
+        ? { ...item, status: "pending" }
+        : item;
+    }),
   );
 }
 
