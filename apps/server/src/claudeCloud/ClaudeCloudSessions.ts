@@ -30,6 +30,11 @@ import {
   type HostPressure,
   CALM_HOST_PRESSURE,
 } from "@t3tools/contracts";
+import {
+  makeSubagentChildThread,
+  makeSubagentConversationArtifacts,
+  subagentThreadTitle,
+} from "@t3tools/provider-core/server/subagentProjection";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
@@ -738,6 +743,7 @@ function toolEvents(
   call: CloudToolCall,
   ordinal: number,
   sessionRunning: boolean,
+  nodeId: NodeId | null = null,
 ): ReadonlyArray<OrchestrationV2DomainEvent> {
   const key = `${threadId}${CLOUD_TOOL_ITEM_MARKER}${call.toolUseId}:${call.sequence}`;
   const startedAt = DateTime.makeUnsafe(call.startedAt);
@@ -755,7 +761,7 @@ function toolEvents(
       id: cloudToolItemId(threadId, call),
       threadId,
       runId: null,
-      nodeId: null,
+      nodeId,
       providerThreadId: null,
       providerTurnId: null,
       nativeItemRef: null,
@@ -774,6 +780,7 @@ function toolEvents(
       id: EventId.make(`${EVENT_ID_PREFIX}:turn-item-event:${key}:${status}${progress}`),
       type: "turn-item.updated",
       threadId,
+      ...(nodeId === null ? {} : { nodeId }),
       occurredAt: updatedAt,
       payload: subagentTitle === undefined ? turnItem : { ...turnItem, title: subagentTitle },
     },
@@ -790,7 +797,8 @@ function cloudToolResultText(output: ClaudeNativeToolOutput): string {
 
 /**
  * A subagent launch as the local Claude flow records one: a subagent node, record and row in the
- * parent, linked to a read-only child thread that settles once the subagent ends.
+ * parent, linked to a read-only child thread that settles once the subagent ends. The child gets
+ * the prompt, then the subagent's text and tool calls not yet among `childItems` (null: no child).
  */
 export function cloudSubagentEvents(input: {
   readonly sessionId: string;
@@ -798,6 +806,9 @@ export function cloudSubagentEvents(input: {
   readonly launch: CloudToolCall;
   readonly ordinal: number;
   readonly running: boolean;
+  readonly writeLaunch: boolean;
+  readonly childItems: ReadonlyArray<OrchestrationV2TurnItem> | null;
+  readonly events: ReadonlyArray<CloudEvent>;
 }): ReadonlyArray<OrchestrationV2DomainEvent> {
   const { launch, parentThread } = input;
   const subagent = launch.subagent;
@@ -834,7 +845,110 @@ export function cloudSubagentEvents(input: {
     completedAt,
   };
   const scope = { driver, providerInstanceId, occurredAt: updatedAt };
+  const conversation = (
+    key: string,
+    role: "user" | "assistant",
+    text: string,
+    ordinal: number,
+    at: DateTime.Utc,
+  ): ReadonlyArray<OrchestrationV2DomainEvent> => {
+    const { message, turnItem } = makeSubagentConversationArtifacts({
+      messageId: MessageId.make(`${EVENT_ID_PREFIX}:message:${key}`),
+      ...(role === "user" ? { senderThreadId: threadId } : {}),
+      turnItemId: TurnItemId.make(`${EVENT_ID_PREFIX}:turn-item:${key}`),
+      threadId: childThreadId,
+      rootNodeId: childRootNodeId,
+      providerThreadId: null,
+      providerTurnId: null,
+      nativeItemRef: null,
+      role,
+      text,
+      ordinal,
+      now: at,
+    });
+    const common = { threadId: childThreadId, nodeId: childRootNodeId, occurredAt: at };
+    return [
+      {
+        ...common,
+        id: EventId.make(`${EVENT_ID_PREFIX}:message-event:${key}`),
+        type: "message.updated",
+        payload: message,
+      },
+      {
+        ...common,
+        id: EventId.make(`${EVENT_ID_PREFIX}:turn-item-event:${key}`),
+        type: "turn-item.updated",
+        payload: turnItem,
+      },
+    ];
+  };
+  const childKnown = new Map((input.childItems ?? []).map((item) => [String(item.id), item]));
+  const childRunning = status === "running";
+  const childEvents = [
+    ...cloudMessages(input.events, launch.toolUseId).flatMap((message) =>
+      childKnown.has(`${EVENT_ID_PREFIX}:turn-item:${childThreadId}:${message.sequence}`)
+        ? []
+        : conversation(
+            `${childThreadId}:${message.sequence}`,
+            "assistant",
+            message.text,
+            Number(message.sequence) * 100,
+            DateTime.makeUnsafe(message.createdAt),
+          ),
+    ),
+    ...cloudToolCalls(input.events, launch.toolUseId).flatMap((call) => {
+      const known = childKnown.get(cloudToolItemId(childThreadId, call));
+      const sync = { afterSequence: 0, lastRunEndedAt: 0, sessionRunning: childRunning };
+      return cloudToolCallNeedsWrite(call, known?.status, sync, known?.title)
+        ? toolEvents(
+            childThreadId,
+            call,
+            known?.ordinal ?? Number(call.sequence) * 100 + 1 + call.index,
+            childRunning,
+            childRootNodeId,
+          )
+        : [];
+    }),
+  ];
+  const childMissing = input.childItems === null;
+  if (!input.writeLaunch && !childMissing) return childEvents;
+  const created: ReadonlyArray<OrchestrationV2DomainEvent> = childMissing
+    ? [
+        {
+          id: EventId.make(`${EVENT_ID_PREFIX}:thread:${childThreadId}:created`),
+          type: "thread.created",
+          threadId: childThreadId,
+          providerInstanceId,
+          occurredAt: startedAt,
+          payload: {
+            ...makeSubagentChildThread({
+              parentThread,
+              childThreadId,
+              parentNodeId: nodeId,
+              activeProviderThreadId: null,
+              providerInstanceId,
+              modelSelection: parentThread.modelSelection,
+              title: subagentThreadTitle({
+                parentTitle: parentThread.title,
+                title: subagent.description,
+                prompt: subagent.prompt,
+                ordinal: 1,
+              }),
+              now: startedAt,
+              createdBy: "agent",
+              creationSource: "provider",
+            }),
+            // The child is not a cloud session of its own; its parent shows the cloud work.
+            cloudWorkStartedAt: null,
+          },
+        },
+        ...(subagent.prompt.trim().length === 0
+          ? []
+          : conversation(`${childThreadId}:prompt`, "user", subagent.prompt, 100, startedAt)),
+      ]
+    : [];
   return [
+    ...created,
     {
       ...scope,
       id: EventId.make(`${EVENT_ID_PREFIX}:node-event:${nodeId}:${suffix}`),
@@ -920,6 +1034,7 @@ export function cloudSubagentEvents(input: {
         result,
       },
     },
+    ...childEvents,
   ];
 }
 
@@ -1512,6 +1627,29 @@ const make = Effect.gen(function* () {
                 : Effect.succeed(event),
             ),
           );
+    const writingCalls = new Set(toolCalls.map((call) => call.toolUseId));
+    // Running launches stay open: their subagent can add text or finish without a new tool.
+    const launches = cloudToolCalls(events).filter(
+      (call) =>
+        call.subagent !== undefined &&
+        (writingCalls.has(call.toolUseId) ||
+          knownItems.get(cloudToolItemId(threadId, call))?.status === "running"),
+    );
+    const childItems = new Map(
+      yield* Effect.forEach(launches, (launch) =>
+        Effect.option(
+          orchestrator.getThreadRecords(
+            cloudSubagentIds(session.id, launch.toolUseId).childThreadId,
+            ["turnItems"],
+          ),
+        ).pipe(
+          Effect.map(
+            (child) =>
+              [launch.toolUseId, Option.isSome(child) ? child.value.turnItems : null] as const,
+          ),
+        ),
+      ),
+    );
     const requestItems = [...knownItems.values()];
     const requestWrites = permissionRequests.flatMap((request) => {
       const known = knownRequests.get(String(cloudRuntimeRequestId(threadId, request.requestId)));
@@ -1537,9 +1675,33 @@ const make = Effect.gen(function* () {
       ...events.map((event) => Number(event.sequence_num)),
     );
     const updatedAt = DateTime.makeUnsafe(session.last_event_at ?? session.created_at);
+    const ordinalBase = Option.isSome(existing) ? existing.value.turnItems.length : 0;
+    const subagentEvents = (parentThread: OrchestrationV2AppThread) =>
+      launches.flatMap((launch) =>
+        cloudSubagentEvents({
+          sessionId: session.id,
+          parentThread,
+          launch,
+          ordinal:
+            knownItems.get(cloudToolItemId(threadId, launch))?.ordinal ??
+            ordinalBase +
+              entries.findIndex(
+                (entry) => "call" in entry && entry.call.toolUseId === launch.toolUseId,
+              ) +
+              1,
+          running: callRunning(launch),
+          writeLaunch: writingCalls.has(launch.toolUseId),
+          childItems: childItems.get(launch.toolUseId) ?? null,
+          events,
+        }),
+      );
+    const existingSubagentEvents = Option.isSome(existing)
+      ? subagentEvents(existing.value.thread)
+      : [];
     // A prompt sent from T3 moves the thread's updatedAt without new cloud content; nothing to write.
     if (
       entries.length === 0 &&
+      existingSubagentEvents.length === 0 &&
       Option.isSome(existing) &&
       existing.value.thread.title === title &&
       existing.value.thread.branch === branch &&
@@ -1553,7 +1715,6 @@ const make = Effect.gen(function* () {
       }
       return;
     }
-    const ordinalBase = Option.isSome(existing) ? existing.value.turnItems.length : 0;
     const driver = ProviderDriverKind.make("claudeAgent");
     // The thread remembers its account so replies and archives go through the same login.
     const instanceId = account.instanceId;
@@ -1650,6 +1811,7 @@ const make = Effect.gen(function* () {
               entry.knownItem,
             );
           }
+          if (entry.call.subagent !== undefined) return [];
           return toolEvents(
             threadId,
             entry.call,
@@ -1658,6 +1820,11 @@ const make = Effect.gen(function* () {
             callRunning(entry.call),
           );
         }),
+        ...(Option.isSome(existing)
+          ? existingSubagentEvents
+          : threadEvent.type === "thread.created"
+            ? subagentEvents(threadEvent.payload)
+            : []),
       ],
     });
     syncedSequence.set(session.id, lastSequence);
