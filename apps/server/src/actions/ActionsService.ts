@@ -11,6 +11,7 @@ import {
   type ActionsRun,
   type ActionsRunDetail,
   type ActionsRunRef,
+  type RepositoryIdentity,
 } from "@t3tools/contracts";
 import type {
   SourceControlActionsApi,
@@ -53,6 +54,15 @@ export class ActionsService extends Context.Service<
   }
 >()("t3/actions/ActionsService") {}
 
+/** A fork's own pushes and checks run on the fork its `origin` names, not on the upstream. */
+export function actionsRepositoryOf(
+  identity: RepositoryIdentity | null | undefined,
+): ActionsRepositoryRef | null {
+  if (identity?.provider !== "github") return null;
+  const binding = sourceControlDefinitions.issueBindings(identity).at(-1);
+  return binding === undefined ? null : { host: binding.host, repository: binding.scope };
+}
+
 const repositoryKey = (ref: ActionsRepositoryRef) =>
   `${ref.host.toLowerCase()}\0${ref.repository.toLowerCase()}`;
 
@@ -93,14 +103,8 @@ const make = Effect.gen(function* () {
     const found = new Map<string, ActionsRepositoryRef>();
     for (const shell of shells) {
       const identity = shell.repositoryIdentity;
-      if (identity?.provider !== "github") continue;
-      const repository = sourceControlDefinitions.repositorySelector(identity);
-      if (repository === null) continue;
-      const ref = {
-        host: sourceControlDefinitions.changeRequestHost(identity, "github"),
-        repository,
-      };
-      found.set(identity.canonicalKey, ref);
+      const ref = actionsRepositoryOf(identity);
+      if (ref !== null) found.set(repositoryKey(ref), ref);
     }
     return [...found.values()];
   });
