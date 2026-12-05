@@ -29,6 +29,12 @@ import { act, render } from "../../../test/render";
 import { makeThreadProjectionFixture } from "../../test-fixtures";
 import { GuestPage } from "./GuestPage";
 
+vi.mock("./guestStream.logic", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./guestStream.logic")>()),
+  guestMediaUrl: (_shareId: string, path: string) =>
+    `data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=#${path}`,
+}));
+
 const SHARE_ID = "share-1";
 const encodeEvent = Schema.encodeSync(Schema.fromJsonString(Schema.toCodecJson(GuestStreamEvent)));
 const encodeHistoryPage = Schema.encodeSync(
