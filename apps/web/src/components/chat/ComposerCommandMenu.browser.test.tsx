@@ -136,6 +136,13 @@ it("closes a hovered row's description tooltip when the pointer leaves the menu"
 it("does not scroll the menu when the pointer lands on a partly hidden row", async () => {
   await using screen = await render(<HoverMenu />);
   const host = screen.getByTestId("menu-host");
+  // The menu's enter animation moves rows; measure them where the pointer will land.
+  await Promise.all(
+    host
+      .element()
+      .getAnimations({ subtree: true })
+      .map((animation) => animation.finished),
+  );
   const scrollViewport = viewport();
   expect(scrollViewport.scrollTop).toBe(0);
 
