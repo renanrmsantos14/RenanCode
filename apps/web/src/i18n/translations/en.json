@@ -18275,6 +18275,7 @@
   "e466d65f3252de93": ["Could not update ", ["provider"]],
   "f3d22b20bb1626fd": "The provider update command could not be started.",
   "bf8dc75bfb03ff52": "Could not update provider instance",
+  "1e152e52e1854268": "This environment does not support this setting. Update T3 Code on it.",
   "169deb753849aaea": ["Remove the ", ["provider"], " provider instance?"],
   "c7cbf68c5346e288": "Could not delete provider instance",
   "e2b388715f77b641": "Provider deleted, but managed files remain",
@@ -22353,6 +22354,7 @@
       "c": "Back to the runs"
     }
   ],
+  "7934a79b6cf5cf3e": "Back to the list",
   "783e616cb0476c17": [
     "A workflow ties agents, code, schedules and questions to you into one run that survives restarts. Write one under",
     " ",
@@ -22374,7 +22376,6 @@
   "3b0f1659172107e4": "All kinds",
   "33f61ceb98a7f91d": "Oldest first",
   "fafb84c35e1cd95d": "Newest first",
-  "7934a79b6cf5cf3e": "Back to the list",
   "5609160185fd6322": [
     "asked",
     " ",

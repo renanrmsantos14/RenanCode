@@ -19945,6 +19945,7 @@
   "e466d65f3252de93": ["Nie udało się zaktualizować ", ["provider"]],
   "f3d22b20bb1626fd": "Nie udało się uruchomić polecenia aktualizacji dostawcy.",
   "bf8dc75bfb03ff52": "Nie udało się zaktualizować instancji dostawcy",
+  "1e152e52e1854268": "To środowisko nie obsługuje tego ustawienia. Zaktualizuj na nim T3 Code.",
   "169deb753849aaea": ["Usunąć instancję dostawcy ", ["provider"], "?"],
   "c7cbf68c5346e288": "Nie udało się usunąć instancji dostawcy",
   "e2b388715f77b641": "Dostawca usunięty, ale zarządzane pliki pozostały",
@@ -24293,6 +24294,7 @@
       "c": "Powrót do uruchomień"
     }
   ],
+  "7934a79b6cf5cf3e": "Wróć do listy",
   "783e616cb0476c17": [
     "Workflow wiąże agentów, kod, harmonogramy i pytania do Ciebie w jedno uruchomienie, które przeżywa restarty. Napisz go w",
     " ",
@@ -24314,7 +24316,6 @@
   "3b0f1659172107e4": "Wszystkie rodzaje",
   "33f61ceb98a7f91d": "Od najstarszych",
   "fafb84c35e1cd95d": "Od najnowszych",
-  "7934a79b6cf5cf3e": "Wróć do listy",
   "5609160185fd6322": [
     "zadane",
     " ",
