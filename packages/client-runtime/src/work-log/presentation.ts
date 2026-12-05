@@ -500,7 +500,7 @@ function computeToolGroupAction(entry: WorkLogPresentationEntry): ToolGroupActio
   return workLogEntryIsToolLike(entry) ? "other" : "update";
 }
 
-export function workEntryViewedImagePath(entry: WorkLogPresentationEntry): string | null {
+function workEntryViewedImagePath(entry: WorkLogPresentationEntry): string | null {
   // The file may not exist until the call runs, and an open row never retries a failed asset URL.
   return entry.toolLifecycleStatus === "failed" || entry.toolLifecycleStatus === "inProgress"
     ? null
@@ -613,13 +613,6 @@ export function workEntriesViewedImages(
     }
   }
   return [...images.values()];
-}
-
-/** {@link workEntriesViewedImages} without the ones only a running Read has opened. */
-export function workEntriesViewedImagePaths(
-  entries: ReadonlyArray<WorkLogPresentationEntry>,
-): string[] {
-  return workEntriesViewedImages(entries).flatMap(({ path, pending }) => (pending ? [] : path));
 }
 
 export interface ViewedImageAsset {
@@ -920,6 +913,8 @@ function summaryActionPriority(action: ToolGroupAction | T3McpToolSummaryAction)
     case "project-clone":
     case "environment-update":
     case "theme-set":
+    case "mcp-server-update":
+    case "mcp-server-remove":
     case "attachment-prepare":
     case "attachment-discard":
     case "attachment-save":

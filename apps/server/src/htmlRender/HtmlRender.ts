@@ -79,6 +79,15 @@ export class HtmlRenderImagesNotFoundError extends Schema.TaggedError<HtmlRender
   }
 }
 
+export class HtmlRenderLocalImagesDeniedError extends Schema.TaggedError<HtmlRenderLocalImagesDeniedError>()(
+  "HtmlRenderLocalImagesDeniedError",
+  { paths: Schema.Array(Schema.String) },
+) {
+  override get message(): string {
+    return `Embed these images as data: URIs instead of local paths: ${this.paths.join(", ")}. Only full-access threads may pass a local image path.`;
+  }
+}
+
 export class HtmlRenderImageTooLargeError extends Schema.TaggedError<HtmlRenderImageTooLargeError>()(
   "HtmlRenderImageTooLargeError",
   { path: Schema.String, sizeBytes: Schema.Number },
@@ -174,6 +183,7 @@ export class HtmlRenderStoreError extends Schema.TaggedError<HtmlRenderStoreErro
 
 export type HtmlRenderPrepareError =
   | HtmlRenderImagesNotFoundError
+  | HtmlRenderLocalImagesDeniedError
   | HtmlRenderImageTooLargeError
   | HtmlRenderPageTooLargeError
   | HtmlRenderViewportHeightError;
@@ -192,12 +202,17 @@ export interface HtmlPreview {
 export class HtmlRender extends Context.Service<
   HtmlRender,
   {
-    readonly prepare: (html: string) => Effect.Effect<string, HtmlRenderPrepareError>;
+    /** `localImages`: whether the caller may have local image files read for it. */
+    readonly prepare: (
+      html: string,
+      localImages: boolean,
+    ) => Effect.Effect<string, HtmlRenderPrepareError>;
     readonly publish: (
       input: HtmlRenderSource & {
         readonly threadId: ThreadId;
         readonly title: string;
         readonly height: number;
+        readonly localImages: boolean;
       },
     ) => Effect.Effect<
       HtmlRenderReference,
@@ -208,6 +223,7 @@ export class HtmlRender extends Context.Service<
     >;
     readonly publishVariants: (input: {
       readonly threadId: ThreadId;
+      readonly localImages: boolean;
       readonly variants: ReadonlyArray<{
         readonly html: string;
         readonly title: string;
@@ -226,6 +242,7 @@ export class HtmlRender extends Context.Service<
         readonly threadId?: ThreadId | undefined;
         readonly width?: number | undefined;
         readonly appearance?: ThemeAppearance | undefined;
+        readonly localImages: boolean;
       },
     ) => Effect.Effect<
       HtmlPreview,
@@ -368,9 +385,18 @@ const afterDoctype = (text: string, from: number) => {
   return -1;
 };
 
-const inlineLocalImages = Effect.fn("HtmlRender.inlineLocalImages")(function* (html: string) {
+const inlineLocalImages = Effect.fn("HtmlRender.inlineLocalImages")(function* (
+  html: string,
+  localImages: boolean,
+) {
   const fileSystem = yield* FileSystem.FileSystem;
   const references = findLocalImages(html);
+  // Decided on the exact references read below, before any file is touched.
+  if (!localImages && references.length > 0) {
+    return yield* new HtmlRenderLocalImagesDeniedError({
+      paths: [...new Set(references.map((reference) => reference.path))],
+    });
+  }
   const files = yield* Effect.forEach(
     [...new Set(references.map((reference) => reference.path))],
     (path) =>
@@ -591,12 +617,14 @@ const make = Effect.gen(function* () {
     "path" in input ? readPageFile(input.path) : Effect.succeed(input.html);
 
   // The bootstrap goes in first so its head scan never runs over inlined image data.
-  const inline = (html: string) =>
-    inlineLocalImages(injectHtmlRenderBootstrap(html)).pipe(Effect.provideContext(services));
+  const inline = (html: string, localImages: boolean) =>
+    inlineLocalImages(injectHtmlRenderBootstrap(html), localImages).pipe(
+      Effect.provideContext(services),
+    );
 
-  const prepare = Effect.fn("HtmlRender.prepare")(function* (html: string) {
+  const prepare = Effect.fn("HtmlRender.prepare")(function* (html: string, localImages: boolean) {
     yield* rejectViewportHeight(html);
-    const inlined = yield* inline(html);
+    const inlined = yield* inline(html, localImages);
     if (inlined.missing.length > 0) {
       return yield* new HtmlRenderImagesNotFoundError({ paths: inlined.missing });
     }
@@ -608,10 +636,11 @@ const make = Effect.gen(function* () {
       readonly threadId: ThreadId;
       readonly title: string;
       readonly height: number;
+      readonly localImages: boolean;
     },
   ) {
     const source = yield* readSource(input);
-    const html = yield* prepare(source);
+    const html = yield* prepare(source, input.localImages);
     // The `-html` id suffix makes the asset route serve it as a sandboxed text/html document.
     const attachmentId = createAttachmentId(input.threadId, "html");
     const filePath =
@@ -666,6 +695,7 @@ const make = Effect.gen(function* () {
 
   const publishVariants = Effect.fn("HtmlRender.publishVariants")(function* (input: {
     readonly threadId: ThreadId;
+    readonly localImages: boolean;
     readonly variants: ReadonlyArray<{
       readonly html: string;
       readonly title: string;
@@ -679,7 +709,7 @@ const make = Effect.gen(function* () {
     });
     const published: Array<string> = [];
     return yield* Effect.forEach(input.variants, ({ label, ...page }, index) =>
-      publish({ threadId: input.threadId, ...page }).pipe(
+      publish({ threadId: input.threadId, localImages: input.localImages, ...page }).pipe(
         Effect.tap((reference) => Effect.sync(() => published.push(reference.attachmentId))),
         Effect.map((reference) => ({
           ...reference,
@@ -719,6 +749,7 @@ const make = Effect.gen(function* () {
       readonly threadId?: ThreadId | undefined;
       readonly width?: number | undefined;
       readonly appearance?: ThemeAppearance | undefined;
+      readonly localImages: boolean;
     },
   ) {
     const width = Math.min(
@@ -730,7 +761,7 @@ const make = Effect.gen(function* () {
     const appearance = input.appearance ?? viewerTheme?.appearance ?? "dark";
     const source = yield* readSource(input);
     yield* rejectViewportHeight(source);
-    const inlined = yield* inline(source);
+    const inlined = yield* inline(source, input.localImages);
     const executable = yield* previewBrowser.executable;
     const baseTheme = htmlRenderTheme(
       appearance === "light" ? T3_CODE_LIGHT_THEME_COLORS : T3_CODE_DARK_THEME_COLORS,

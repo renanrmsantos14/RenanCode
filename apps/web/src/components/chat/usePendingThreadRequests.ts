@@ -54,7 +54,9 @@ import {
   threadContextsReferencedByAnswer,
 } from "../../pendingUserInput";
 import {
+  moveDraftAttachments,
   questionAttachmentDraftId,
+  setQuestionAttachmentsAside,
   usePendingUserInputAnswers,
   usePendingUserInputQuestionIndex,
   useQuestionAttachmentPreparation,
@@ -329,7 +331,12 @@ export function usePendingThreadRequests(input: {
   const userInputResponsesInFlight = useRef(new Set<string>());
   // In the order the text went into the thread draft, which is how a copy is found again.
   const displacedAnswers = useRef<
-    Array<{ readonly draft: string; readonly key: string; readonly text: string }>
+    Array<{
+      readonly draft: string;
+      readonly key: string;
+      readonly text: string;
+      readonly attachmentIds: ReadonlyArray<string>;
+    }>
   >([]);
   // This hook outlives a thread switch, and each thread has its own draft.
   const displacedDraftKey =
@@ -568,8 +575,8 @@ export function usePendingThreadRequests(input: {
     if (!activePendingUserInput) {
       return;
     }
-    // The option replaces the custom answer. Anything typed there is the
-    // user's text, so it goes back to the thread draft instead of vanishing.
+    // The option replaces the custom answer. Anything typed there is the user's text, so it
+    // goes back to the thread draft instead of vanishing, with what was attached to it.
     const displacedAnswer = activeQuestionInSidePanel
       ? undefined
       : readPendingUserInputDraft(draftScope).activePendingDraftAnswers[questionId]?.customAnswer;
@@ -577,11 +584,26 @@ export function usePendingThreadRequests(input: {
       useComposerDraftStore.getState().getComposerDraft(composerDraftTarget)?.prompt ?? "";
     const nextPrompt = carryDisplacedCustomAnswerIntoPrompt(currentPrompt, displacedAnswer);
     if (nextPrompt !== currentPrompt) {
+      const questionTarget = activeThreadId
+        ? questionAttachmentDraftId(
+            environmentId,
+            activeThreadId,
+            activePendingUserInput.requestId,
+            questionId,
+          )
+        : null;
       setComposerDraftPrompt(composerDraftTarget, nextPrompt);
       displacedAnswers.current.push({
         draft: displacedDraftKey,
         key: `${activePendingRequestKey}:${questionId}`,
         text: displacedAnswer ?? "",
+        attachmentIds:
+          activeThreadId && questionTarget
+            ? setQuestionAttachmentsAside(questionTarget, composerDraftTarget, {
+                environmentId,
+                threadId: activeThreadId,
+              })
+            : [],
       });
       toastManager.add({
         type: "info",
@@ -589,14 +611,8 @@ export function usePendingThreadRequests(input: {
         description: m(msg("It will be back in the composer once the question is answered.")),
         data: { threadRef: activeThreadId ? { environmentId, threadId: activeThreadId } : null },
       });
-      if (activeThreadId) {
+      if (questionTarget) {
         const store = useComposerDraftStore.getState();
-        const questionTarget = questionAttachmentDraftId(
-          environmentId,
-          activeThreadId,
-          activePendingUserInput.requestId,
-          questionId,
-        );
         store.addThreadContexts(
           composerDraftTarget,
           threadContextsReferencedByAnswer(
@@ -661,6 +677,18 @@ export function usePendingThreadRequests(input: {
       later,
     );
     if (nextPrompt !== currentPrompt) setComposerDraftPrompt(composerDraftTarget, nextPrompt);
+    if (activeThreadId && activePendingUserInput && displaced.attachmentIds.length > 0) {
+      moveDraftAttachments(
+        composerDraftTarget,
+        questionAttachmentDraftId(
+          environmentId,
+          activeThreadId,
+          activePendingUserInput.requestId,
+          questionId,
+        ),
+        new Set(displaced.attachmentIds),
+      );
+    }
   });
   const onChangeActivePendingUserInputCustomAnswer = makePendingCustomAnswerSetter({
     activePendingUserInput,

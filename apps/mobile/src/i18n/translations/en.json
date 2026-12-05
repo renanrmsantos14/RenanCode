@@ -29,6 +29,8 @@
   "df7afcdf1b878813": "Choose an issue from the sidebar to read it.",
   "419f0d628cf40808": "Branch",
   "0311ad49db915a1c": "Repositories",
+  "727ca118d2b4c130": "Choose project",
+  "276c164b589875ce": "Environment",
   "0b03bc2c5d351a8e": "Files changed",
   "a979130bd6707a45": ["#", ["number"], " changes"],
   "6ed5a11175fd54c4": ["Stop ", ["position"]],
@@ -315,6 +317,17 @@
   "79be67c8885af022": "Reconnect",
   "d3525873a1d4f72a": "New tab",
   "25ac3bfd75b701a9": ["New device signed in to ", ["environment"]],
+  "eafabd7f251f7a5b": [
+    "New device signed in to ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " environment"],
+        "other": [["count"], " environments"]
+      }
+    ]
+  ],
   "dc169b011b0738a6": [
     ["device"],
     " connected through ",
@@ -333,6 +346,25 @@
     " connected through ",
     ["product"],
     ". If this was not you, remove them in Settings → Access in T3 Code on that computer."
+  ],
+  "264a434905bff2fe": [
+    ["device"],
+    " connected through ",
+    ["product"],
+    ". If this was not you, remove it in Settings → Access in T3 Code on each computer."
+  ],
+  "6d9f3fb9c7f97392": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " device"],
+        "other": [["count"], " devices"]
+      }
+    ],
+    " connected through ",
+    ["product"],
+    ". If this was not you, remove them in Settings → Access in T3 Code on each computer."
   ],
   "1b724aa461039271": "Deny",
   "24cb27df6ff1c9fc": "Approve",
@@ -889,7 +921,6 @@
   "1492ec5f1b946150": "The branch could not be checked out.",
   "53bd5713144c647c": "Base branch",
   "2c810fe24aa3cabc": "Find a branch",
-  "d29e9f753448b92b": "Fetches the base branch and starts the worktree from its remote.",
   "1e665270ce85b8a5": "Start from remote",
   "dad6d03305812b15": "This connection cannot switch branches.",
   "e2735f656cbb57ce": "Loading branches…",
@@ -898,27 +929,61 @@
   "cf7962a96a14d4ef": "No branches available",
   "7d57a302bcf7ca5d": "Switching…",
   "b36c9a25b2565d47": "Checked out in another worktree",
+  "63017a5a1c6eb4e8": "Offline",
+  "55393098bd856131": ["Next reconnect at ", ["time"]],
+  "25182e5ca205e3b4": "Reconnect now",
+  "55c4f96cd01df89e": "Runs on the machine with the most free resources",
+  "d2169367d26de64e": "Runs here or in a Claude cloud session",
+  "af63d97831b561d3": "Claude cloud",
+  "96a7ed8599154162": "Runs in a Claude Code cloud session",
+  "d485924edc843cf7": "Could not start without a project",
+  "e899c19bd86a5f78": "The folder for threads without a project could not be created.",
+  "985e9f1dac7c604e": "Search projects",
+  "6a34c0d17c259cc9": "No project",
+  "b9a1a613925b45ad": "Start a task without a project",
+  "784b49560c5d717d": "No projects yet",
+  "331454758e2521c6": "Add new project",
+  "63c57b7d07576ea9": "Start without a project",
+  "fb17f286078b53e1": "No matching projects",
+  "494dc2579df043ac": "Try a different project name or workspace path.",
+  "57068f635a61dfa4": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " workspaces"]
+      }
+    ]
+  ],
   "c06519791743846f": "Loading repositories…",
   "93d59b8f1587be26": "This project tracks no repositories",
   "327bba2f0381e93b": "Choose the repositories this thread works on.",
   "d8a076d180a42eeb": "Each gets its own worktree on the thread's branch.",
   "9dd213c5175c8eca": "Select all",
   "7a06c344a44a1337": "Select none",
-  "d485924edc843cf7": "Could not start without a project",
-  "e899c19bd86a5f78": "The folder for threads without a project could not be created.",
-  "6a34c0d17c259cc9": "No project",
-  "ae9e5bc012cf5d72": "Add project…",
-  "727ca118d2b4c130": "Choose project",
-  "276c164b589875ce": "Environment",
   "92be104537cb5f65": "Starting the thread…",
   "7787148f1b8bc2dd": "Wait for the project clone to finish.",
   "ff8f9123d05a95f9": "Still reading the project's branches.",
   "90f531e74be9f1ea": ["What should we build in ", ["project"], "?"],
+  "4cea84cc88f5c326": [
+    [
+      "term",
+      "select",
+      {
+        "cr": ["From change request #", ["number"]],
+        "mr": ["From MR #", ["number"]],
+        "other": ["From PR #", ["number"]]
+      }
+    ]
+  ],
+  "d7d9a6b08c864eaf": "Choose branch",
+  "9b49799013d1999f": ["From ", ["branchName"], " (remote)"],
+  "9f1dabe030d1d7d5": ["From ", ["branchName"]],
+  "f164c9289b344ca4": ["on ", ["label"]],
   "688481c7d3782a33": "New worktree",
   "83a00a8b00f571db": "Current checkout",
-  "9f1dabe030d1d7d5": ["From ", ["branchName"]],
-  "8731715f1dd2fde8": "Detached HEAD",
-  "e328d0571b97557b": "Each from its default branch",
+  "715bb3406a22f84d": "Each repository starts from its own default branch",
+  "5f0a36b3db7db055": "Open files",
   "265adff271fa10c4": "Connect an environment in Settings to start a thread.",
   "428b15e099f9b590": "Choose a project to start a new thread.",
   "3d7a303d3e2151e2": "Starting…",
@@ -933,6 +998,18 @@
   "870b48c4ace8376f": ["Cancelled cloning ", ["name"]],
   "0d56a11efaf66ce6": ["Failed to clone ", ["name"]],
   "006696ad3b4cd3fd": "Remove project",
+  "a788b88c997a29aa": "Git unavailable",
+  "776aa8e1314f266d": "This workspace is not a git repository.",
+  "9ca614fdc51fd59d": "This connection cannot change source control.",
+  "31e290fc869d43cb": "Git action failed",
+  "cf20397fb465d00d": "Choose a feature branch",
+  "94518658fce7d46b": "Switch branches before publishing changes from this draft.",
+  "322dea180d49cfa8": "sends directly",
+  "36dae310b3c1b364": "Available after the first message",
+  "71c90c732af1b506": "Git controls",
+  "8731715f1dd2fde8": "Detached HEAD",
+  "4c90a3a03d1720a2": "This action is unavailable.",
+  "40676cb9dd979252": "More",
   "8d24ceefd60e376d": [["url"], " failed: ", ["detail"]],
   "8644905e6409f91f": [["url"], " failed"],
   "8312a274eac915b3": ["Environment returned HTTP ", ["status"], "."],
@@ -1416,6 +1493,8 @@
   "aab252b6f21fd9e3": "Edit",
   "a23adc330fb9a3a3": "Show less",
   "c269e209043238c5": "Show more",
+  "7c8d8879807f87f4": "Show less",
+  "31339673e5f0d894": "Show more",
   "9ff8fea51677383d": "Checks completed",
   "157fff4c984665e4": "Checks failing",
   "e4069c27c3532b77": "Checks running",
@@ -2390,7 +2469,6 @@
   "6fd8b0f580e69288": "Shortcuts",
   "3dd3065dbcc29dd1": "Open command palette",
   "3c5d787d0d7f483a": "Jump to thread",
-  "5f0a36b3db7db055": "Open files",
   "20651692094c6a10": "Next machine",
   "e98b74aba820f414": "Group by repository",
   "ce4805a94237702f": "Matching repositories appear as one project.",
@@ -2490,6 +2568,7 @@
   "e0aa6fd386bfdbbc": "New thread each run",
   "8ff45796457632f4": ["Thread ", ["id"]],
   "5d6900d755d9f5f0": "Open a scheduled task form first.",
+  "d29e9f753448b92b": "Fetches the base branch and starts the worktree from its remote.",
   "1d682d16a7fd7437": "This project is no longer available.",
   "715e17fded39a77a": "No branches found",
   "1a1bbef01a4c2aaf": "Destination",
@@ -3520,7 +3599,6 @@
   "dbdf2bf688ab29ef": "Stop",
   "82da957e7e4f0b27": "Could not stop workflow",
   "00dc6c25d399e444": "Could not stop agent",
-  "f164c9289b344ca4": ["on ", ["label"]],
   "db457aeeb32629cc": "No agents in this turn.",
   "c0ba1ec68e4e3faf": "Command",
   "56a4f42d7088ad75": "Monitor",
@@ -4102,7 +4180,6 @@
   "63a7449d504a9ef5": "Run action on default branch?",
   "8194c737edcbe310": "Choose how to continue.",
   "35c210355b70166d": "Feature branch & continue",
-  "9ca614fdc51fd59d": "This connection cannot change source control.",
   "6a502a32df5c6bd4": [
     [
       "count",
@@ -4183,7 +4260,6 @@
   "bdb94d9f79978c6b": "View branches and worktrees",
   "cd3933c4d1740135": "Worktree",
   "37266f9174b14d46": "View",
-  "31e290fc869d43cb": "Git action failed",
   "0fa16fcdb2476ac4": "Refreshing source control status",
   "b743103d5dc5c071": "Couldn't refresh",
   "86d82205f1fe5f7b": "Failed to refresh git status.",
@@ -4264,19 +4340,14 @@
       }
     ]
   ],
-  "a788b88c997a29aa": "Git unavailable",
-  "776aa8e1314f266d": "This workspace is not a git repository.",
   "02cf4a61e9322e9f": "Couldn't merge back",
   "84d24bf68d37e3e5": "Repository worktrees",
-  "4c90a3a03d1720a2": "This action is unavailable.",
   "724655f2f371ad8d": "Turn diffs",
   "6903fa29c0537efd": "Turn diffs and worktree changes",
   "95f83c7a8fca3def": "Merge back to source",
   "4cdb2df34a972b7a": "Bring this thread's latest turn into its source",
-  "40676cb9dd979252": "More",
   "2a91e070e09c10f2": "Commit, branches, repositories",
   "0bd50ddaa62021e1": "Commit, files, branches",
-  "71c90c732af1b506": "Git controls",
   "ee478f4526b4ca8f": "Thread",
   "e059497cb4d3306a": ["Thread on ", ["machine"]],
   "921d084f1108785b": "Machine",
@@ -5822,46 +5893,6 @@
       {
         "one": ["Tried to save ", ["count"], " file to Downloads"],
         "other": ["Tried to save ", ["count"], " files to Downloads"]
-      }
-    ]
-  ],
-  "79d29ded1c1edcd8": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Read ", ["count"], " file"],
-        "other": ["Read ", ["count"], " files"]
-      }
-    ]
-  ],
-  "f8cc50de1a73765c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to read ", ["count"], " file"],
-        "other": ["Tried to read ", ["count"], " files"]
-      }
-    ]
-  ],
-  "4a0aa59ac55f4c18": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Sent ", ["count"], " file to a linked environment"],
-        "other": ["Sent ", ["count"], " files to a linked environment"]
-      }
-    ]
-  ],
-  "08e79462c476a09f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to send ", ["count"], " file to a linked environment"],
-        "other": ["Tried to send ", ["count"], " files to a linked environment"]
       }
     ]
   ],
@@ -8064,6 +8095,46 @@
       }
     ]
   ],
+  "79d29ded1c1edcd8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Read ", ["count"], " file"],
+        "other": ["Read ", ["count"], " files"]
+      }
+    ]
+  ],
+  "f8cc50de1a73765c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to read ", ["count"], " file"],
+        "other": ["Tried to read ", ["count"], " files"]
+      }
+    ]
+  ],
+  "4a0aa59ac55f4c18": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Sent ", ["count"], " file to a linked environment"],
+        "other": ["Sent ", ["count"], " files to a linked environment"]
+      }
+    ]
+  ],
+  "08e79462c476a09f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to send ", ["count"], " file to a linked environment"],
+        "other": ["Tried to send ", ["count"], " files to a linked environment"]
+      }
+    ]
+  ],
   "edfda0363ba491fd": [
     [
       "count",
@@ -10140,6 +10211,7 @@
   "11d80d67a8861a8c": "Beta",
   "72204cfcf2944f48": "Mobile control surface for your live coding environments",
   "187f12802e81f668": "RenanCode, Threads",
+  "4dff75c6cde64b6e": "T3 Code, Threads",
   "fef8fba3d31d6e90": ["Retry uploading ", ["name"]],
   "c487d01b5d9e8bf4": ["Uploading ", ["name"], ", ", ["percent"], "%"],
   "b7fc3c8b11777d62": ["Open ", ["name"]],
@@ -10694,7 +10766,6 @@
   "c10c63f28bc019af": "Could not restore queued messages.",
   "25ea9413fd563724": "Failed to pair with the environment.",
   "ba2b444c4aebc6ec": "This connection cannot update the thread's branch.",
-  "a78c8455ab1af621": "Failed to submit approval decision.",
   "9ca21d8f7622f31a": "Attachments are not ready",
   "e8e508394f9ae7ab": "Wait for uploads to finish, or retry failed uploads.",
   "519824ce2f378ab0": "Failed to submit answer.",
@@ -11082,7 +11153,6 @@
       ]
     }
   ],
-  "4dff75c6cde64b6e": "T3 Code, Threads",
   "da26d922c7e1895b": ["Force stop ", ["name"]],
   "afeb96b1915891af": [
     ["free"],
@@ -12114,6 +12184,7 @@
   "bb5a5ea74c0d66a4": "Fast and Ultrafast are unavailable with this ChatGPT connection. Use an existing Codex CLI login for speed options your account supports.",
   "5c0eb4217bb673bd": "Using ChatGPT plan",
   "6df4c22a9ae17336": "Manage usage",
+  "a78c8455ab1af621": "Failed to submit approval decision.",
   "9230d94c079eb365": [
     "Approval from ",
     {
@@ -12145,7 +12216,6 @@
       "v": "v"
     }
   ],
-  "36dae310b3c1b364": "Available after the first message",
   "cd33167e7c49cac0": "This action needs a saved thread.",
   "bd011a70a5d3a000": "Could not pull",
   "4e0710d19dfc2e7e": "Send this report to the T3 team?",
@@ -12329,14 +12399,8 @@
   "292cccd1075abd6e": "The provider has no record of which subagents this call started.",
   "9c1ae7fa9c9b2d0d": "Earlier steps are not shown.",
   "19074843c7d134dc": "No transcript yet.",
-  "63017a5a1c6eb4e8": "Offline",
   "49c9b8a07b7e7cf2": ["Hide connection details for ", ["title"]],
   "c13537d20c3ff6a9": ["Show connection details for ", ["title"]],
-  "25182e5ca205e3b4": "Reconnect now",
-  "55c4f96cd01df89e": "Runs on the machine with the most free resources",
-  "d2169367d26de64e": "Runs here or in a Claude cloud session",
-  "af63d97831b561d3": "Claude cloud",
-  "96a7ed8599154162": "Runs in a Claude Code cloud session",
   "dd4665158847ac53": "Clear branch search",
   "7428cee66ea1309a": [
     "Next reconnect at ",
@@ -12399,7 +12463,6 @@
   "3a3930717d8d73b4": "Your draft is saved on this device. Connect to an environment to choose its first model.",
   "8110118e77641eb1": "Add an environment before creating a task.",
   "bcac0eb9a240997a": "Loading projects from the saved environment.",
-  "985e9f1dac7c604e": "Search projects",
   "ead55509946ea5e7": "Choose a project for what you shared",
   "993aae06fd910ae5": "Choose a project for the image you shared",
   "220234895929e582": "Choose a project for the file you shared",
@@ -12425,18 +12488,6 @@
   "c8167d85aa7c6334": "Could not change project",
   "37f13f7bf80e0cb6": "The shared content reservation could not be updated.",
   "65981672e5826f72": "Saved drafts could not be loaded. Try again.",
-  "b9a1a613925b45ad": "Start a task without a project",
-  "331454758e2521c6": "Add new project",
-  "63c57b7d07576ea9": "Start without a project",
-  "57068f635a61dfa4": [
-    [
-      "count",
-      "plural",
-      {
-        "other": [["count"], " workspaces"]
-      }
-    ]
-  ],
   "cf13d3cec58613fb": "No project",
   "f2114d3e53c54952": "Start a task without a project",
   "7299e21472c048ce": "No matching projects",
@@ -12596,9 +12647,6 @@
   "7635dd64bbbe10ec": "Open automation",
   "36e611becc48c0fc": "No project scripts",
   "e4cc0c9d2dab4b7a": "This project has no saved scripts yet",
-  "cf20397fb465d00d": "Choose a feature branch",
-  "94518658fce7d46b": "Switch branches before publishing changes from this draft.",
-  "322dea180d49cfa8": "sends directly",
   "ff14af278ec777a8": ["Dismiss message from ", ["guestName"]],
   "8f08cbfce09b2162": ["Send message from ", ["guestName"]],
   "fc276e57fc0e5c99": "Could not share the link",
@@ -12674,8 +12722,6 @@
   "a7a253c5faa4cd0d": "Set up this provider on web or desktop, or select another model.",
   "eb063890f20c2cbb": "Catalog",
   "a146ee1d9ef69ff7": "Manage hidden models",
-  "c40dd083ef2241c1": "Show fewer",
-  "e732fd8e55a91206": ["More servers (", ["count"], ")"],
   "645c4ef157beeaf7": "Could not refresh models",
   "8f650c2c0ab967fd": "Reasoning controlled by prompt",
   "0492d000917ad57f": "Your prompt contains \"ultrathink\" in the text. Remove it to change this option.",
@@ -12782,19 +12828,6 @@
     ]
   ],
   "3156e97be5954f86": "Current worktree",
-  "4cea84cc88f5c326": [
-    [
-      "term",
-      "select",
-      {
-        "cr": ["From change request #", ["number"]],
-        "mr": ["From MR #", ["number"]],
-        "other": ["From PR #", ["number"]]
-      }
-    ]
-  ],
-  "d7d9a6b08c864eaf": "Choose branch",
-  "9b49799013d1999f": ["From ", ["branchName"], " (remote)"],
   "f7f2709e6c390635": "Could not switch machine",
   "432b9348e3be0d06": "The server could not prepare triage.",
   "d709f5b9ca38b7d9": "Sending…",
@@ -12995,12 +13028,12 @@
   "2fb50136186574af": "Triage",
   "bc180ba81f137d59": "Update available",
   "e8dd06cd212453b0": ["Version ", ["version"], " is ready to install."],
-  "e821adbeb7085e2f": "Later",
-  "c32ff1d024f848ea": "Update",
   "ca910cc23088a216": "Could not download the update.",
   "2c04f3c4fc32a199": "Could not save pending state.",
   "e73066565ec617af": "Downloaded, but could not restart the app.",
   "33ceaf55cd028504": "A new version has been downloaded and installs automatically the next time you leave the app. Install it now instead?",
+  "e821adbeb7085e2f": "Later",
+  "c32ff1d024f848ea": "Update",
   "f6b7dae49b652100": "Install Now",
   "6753deea17e91bf5": "ChatGPT shared usage",
   "6548d89073d94bb4": [
@@ -13014,8 +13047,6 @@
   "5159cde0cd77146c": "Opens usage limits",
   "6f63f5595ad55a79": ["Resets ", ["time"], " · in ", ["duration"]],
   "15d35431acfaff37": "No weekly reading yet",
-  "79846f578813afa9": "Hide account label",
-  "405bf172f0f71621": "Reveal account label",
   "1f8486f9b5a75976": "Could not save usage access",
   "411d9136c9e0dae3": "Show agent usage?",
   "d5a6dc74bc2041e3": "RenanCode reads these from each agent, system-wide. Pick which agents to allow.",
@@ -13146,6 +13177,8 @@
     },
     "% used"
   ],
+  "79846f578813afa9": "Hide account label",
+  "405bf172f0f71621": "Reveal account label",
   "fd121a8a212b5242": "This connection cannot manage provider accounts.",
   "808c9b0a602e6e89": "Past 24 hours",
   "dffc5fdf9ef947ab": "Past 7 days",
@@ -13436,6 +13469,8 @@
   "dc702d4d869058ac": ["Could not add ", ["name"]],
   "649cf2b56d20bc6c": "Repositories appear here once this thread changes them.",
   "712008dc3d24f18f": "This thread has no repository worktrees yet.",
+  "c40dd083ef2241c1": "Show fewer",
+  "e732fd8e55a91206": ["More servers (", ["count"], ")"],
   "97979066245a093e": ["Show ", ["count"], " more"],
   "969c326dfa29e816": "Other repositories…",
   "81b1680c7d256484": ["Adding a worktree of ", ["name"], "…"],
@@ -13452,5 +13487,110 @@
   "1ab119761e56e578": "Sets both light and dark appearances",
   "24acaf6376f08666": [["theme"], " theme"],
   "fc81bc22e1922b68": [["mode"], " appearance"],
-  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show."
+  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show.",
+  "8c543c73a3b7c3f5": "Remove an MCP server",
+  "97c5edf5963a188d": "List MCP servers",
+  "aef5df95b3f3c660": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Checked MCP servers ", ["count"], " time"],
+        "other": ["Checked MCP servers ", ["count"], " times"]
+      }
+    ]
+  ],
+  "51963f5d0bd9ccdf": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Listed MCP servers",
+        "declined": "Declined to list MCP servers",
+        "failed": "Failed to list MCP servers",
+        "inProgress": "Listing MCP servers",
+        "other": "Listing MCP servers",
+        "stopped": "Stopped listing MCP servers"
+      }
+    ]
+  ],
+  "b4bd920198f2446f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Removed ", ["count"], " MCP server"],
+        "other": ["Removed ", ["count"], " MCP servers"]
+      }
+    ]
+  ],
+  "eb9a5eca00ab1289": "Set up an MCP server",
+  "e6cda34a73899236": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Set up an MCP server",
+        "declined": "Declined to set up an MCP server",
+        "failed": "Failed to set up an MCP server",
+        "inProgress": "Setting up an MCP server",
+        "other": "Setting up an MCP server",
+        "stopped": "Stopped setting up an MCP server"
+      }
+    ]
+  ],
+  "e9b9f9db57cc859f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Set up ", ["count"], " MCP server"],
+        "other": ["Set up ", ["count"], " MCP servers"]
+      }
+    ]
+  ],
+  "5ab61492f25b40ff": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Removed an MCP server",
+        "declined": "Declined to remove an MCP server",
+        "failed": "Failed to remove an MCP server",
+        "inProgress": "Removing an MCP server",
+        "other": "Removing an MCP server",
+        "stopped": "Stopped removing an MCP server"
+      }
+    ]
+  ],
+  "f80b4b6d124f8863": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to set up ", ["count"], " MCP server"],
+        "other": ["Tried to set up ", ["count"], " MCP servers"]
+      }
+    ]
+  ],
+  "b9a1b086b2f18ed6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to remove ", ["count"], " MCP server"],
+        "other": ["Tried to remove ", ["count"], " MCP servers"]
+      }
+    ]
+  ],
+  "888e374f90f72c5c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to check MCP servers ", ["count"], " time"],
+        "other": ["Tried to check MCP servers ", ["count"], " times"]
+      }
+    ]
+  ]
 }
