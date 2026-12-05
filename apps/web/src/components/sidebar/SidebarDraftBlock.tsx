@@ -23,7 +23,7 @@ import { useTerminalLabelsByThreadKey } from "~/state/terminalSessions";
 import { resolveSidebarRowAccessibility } from "../Sidebar.logic";
 import { preparingStageLabel } from "../chat/composerSend.logic";
 import { Spinner } from "../ui/spinner";
-import { useEnvironmentPresentation } from "~/state/presentation";
+import { useEnvironmentPresentationValue } from "~/state/presentation";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 import {
   composerDraftHasUserContent,
@@ -149,9 +149,11 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
   const gt = useGT();
   const resolve = useMessages();
   const preparing = useComposerDraftStore((store) => store.preparingDrafts[draftId]);
+  // Only a preparing row needs the machine name; subscribing always re-renders idle rows.
   const preparingMachineLabel =
-    useEnvironmentPresentation(preparing?.machineEnvironmentId ?? props.environmentId).presentation
-      ?.entry.target.label ?? null;
+    useEnvironmentPresentationValue(
+      preparing ? (preparing.machineEnvironmentId ?? props.environmentId) : null,
+    )?.entry.target.label ?? null;
   const preparingLabel = preparing
     ? preparingStageLabel(preparing, preparingMachineLabel, resolve)
     : null;

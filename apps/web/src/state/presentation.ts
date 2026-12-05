@@ -68,6 +68,15 @@ export const environmentUnreachableAtom = Atom.family((environmentId: Environmen
   }),
 );
 
+/** Presentation only, without subscribing to catalog readiness; null skips the subscription. */
+export function useEnvironmentPresentationValue(environmentId: EnvironmentId | null) {
+  return useAtomValue(
+    environmentId === null
+      ? EMPTY_ENVIRONMENT_PRESENTATION_ATOM
+      : environmentPresentations.presentationAtom(environmentId),
+  );
+}
+
 export function useEnvironmentPresentation(environmentId: EnvironmentId | null) {
   const catalog = useAtomValue(environmentCatalog.catalogValueAtom);
   const presentation = useAtomValue(
