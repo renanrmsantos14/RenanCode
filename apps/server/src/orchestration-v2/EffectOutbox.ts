@@ -157,6 +157,7 @@ export const OrchestrationEffectRequestV2 = Schema.Union([
     reason: Schema.optional(Schema.String),
   }),
   Schema.Struct({ type: Schema.Literal("claude-cloud.archive") }),
+  Schema.Struct({ type: Schema.Literal("claude-cloud.respond"), requestId: RuntimeRequestId }),
 ]);
 export type OrchestrationEffectRequestV2 = typeof OrchestrationEffectRequestV2.Type;
 
@@ -411,6 +412,12 @@ export const layer: Layer.Layer<EffectOutboxV2, never, SqlClient.SqlClient> = La
               candidate.effect_type = 'provider-thread.rollback'
               AND COALESCE(json_extract(candidate.payload_json, '$.restoreFiles'), 1) = 0
               AND active.effect_type = 'checkpoint.capture'
+            )
+            -- A provider can hold a steer for minutes (Cursor while subagents run); Stop must
+            -- not wait for it. A steer the interrupt overtakes is requeued as unread.
+            AND NOT (
+              candidate.effect_type = 'provider-turn.interrupt'
+              AND active.effect_type = 'provider-turn.steer'
             )
         )
         AND ${

@@ -84,6 +84,7 @@ export type EnvironmentSubscriptionRpcTag =
   | typeof WS_METHODS.subscribeResourceTelemetry
   | typeof WS_METHODS.pullRequestsSubscribeRefreshes
   | typeof WS_METHODS.pullRequestsSubscribeLinkedThreadRefreshes
+  | typeof WS_METHODS.actionsSubscribeRefreshes
   | typeof WS_METHODS.subscribeVcsStatus
   | typeof WS_METHODS.subscribeVcsBranch
   | typeof WS_METHODS.subscribeWorktreeSetup
@@ -298,6 +299,8 @@ interface SubscriptionOptions<TTag extends EnvironmentSubscriptionRpcTag> {
   readonly onExpectedFailure?: (
     cause: Cause.Cause<EnvironmentRpcStreamFailure<TTag>>,
   ) => Effect.Effect<void, never, never>;
+  /** Runs when the inner subscription stream ends cleanly without failing or being interrupted. */
+  readonly onComplete?: (session: RpcSession) => Effect.Effect<void, never, never>;
   readonly retryExpectedFailureAfter?: Duration.Input;
   readonly resubscribe?: Stream.Stream<unknown, never, never>;
   /** Start subscribing while the socket is synchronizing initial config, before `session` publishes. */
@@ -385,7 +388,14 @@ function subscribeDynamicMapped<TTag extends EnvironmentSubscriptionRpcTag, A>(
                           }),
                         ),
                       );
-                      return stream.pipe(Stream.ensuring(completeObservation));
+                      const completedStream =
+                        options?.onComplete === undefined
+                          ? stream
+                          : Stream.concat(
+                              stream,
+                              Stream.fromEffect(options.onComplete(session)).pipe(Stream.drain),
+                            );
+                      return completedStream.pipe(Stream.ensuring(completeObservation));
                     }),
                   ).pipe(
                     Stream.tapCause((cause) =>

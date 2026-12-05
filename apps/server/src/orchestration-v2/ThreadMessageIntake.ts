@@ -171,20 +171,26 @@ export const dispatchCommand = Effect.fn("ThreadMessageIntake.dispatchCommand")(
               }),
           ),
         );
-      const answersByMessage =
-        runtimeRequests.find((request) => request.id === command.requestId)?.responseCapability
-          .type === "message";
-      const answers = answersByMessage
-        ? (command.answers ?? {})
-        : yield* appendUserInputAttachmentPaths({
-            answers: command.answers ?? {},
-            attachmentsByQuestionId,
-            attachmentsDir: config.attachmentsDir,
-          }).pipe(
-            Effect.mapError(
-              (cause) => new AttachmentClaims.AttachmentClaimError({ message: cause.issue }),
-            ),
-          );
+      const capability = runtimeRequests.find((request) => request.id === command.requestId)
+        ?.responseCapability.type;
+      // The answer is posted to the cloud session's log, which cannot reach files on this machine.
+      if (capability === "claude_cloud" && Object.values(incomingByQuestionId).flat().length > 0) {
+        return yield* new AttachmentClaims.AttachmentClaimError({
+          message: "Answers to a Claude cloud session cannot carry attachments.",
+        });
+      }
+      const answers =
+        capability === "message"
+          ? (command.answers ?? {})
+          : yield* appendUserInputAttachmentPaths({
+              answers: command.answers ?? {},
+              attachmentsByQuestionId,
+              attachmentsDir: config.attachmentsDir,
+            }).pipe(
+              Effect.mapError(
+                (cause) => new AttachmentClaims.AttachmentClaimError({ message: cause.issue }),
+              ),
+            );
       return { answers, attachmentsByQuestionId };
     }).pipe(Effect.onError(() => AttachmentClaims.releaseClaimedAttachments(claimedPaths)));
     return yield* threads

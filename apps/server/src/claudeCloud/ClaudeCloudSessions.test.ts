@@ -1,26 +1,62 @@
 import { describe, expect, it } from "@effect/vitest";
-import { CALM_HOST_PRESSURE, type OrchestrationProjectShell } from "@t3tools/contracts";
+import {
+  CALM_HOST_PRESSURE,
+  EventId,
+  ProjectId,
+  ProviderInstanceId,
+  type OrchestrationProjectShell,
+  type OrchestrationV2AppThread,
+  type OrchestrationV2DomainEvent,
+  type OrchestrationV2RuntimeRequest,
+  type OrchestrationV2TurnItem,
+  ProviderSessionId,
+  ThreadId,
+} from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
 import {
+  archivedSessionRequestEvents,
+  archivedSubagentEvents,
   branchNeedsPush,
   chooseCloudEnvironment,
+  cloudCallsAwaitingAsks,
+  cloudCreatedPullRequestUrls,
+  cloudFramesByLaunch,
+  cloudLastTurnEnd,
+  cloudLaunchesAwaitingAsks,
+  cloudLogUnchanged,
   cloudMessages,
+  cloudPermissionResponse,
+  cloudResponseUuid,
+  cloudRevision,
+  cloudRuntimeRequestId,
   cloudSessionBranch,
   cloudSessionRepository,
   cloudSessionSources,
+  cloudSubagentEvents,
+  cloudSubagentIds,
+  cloudSubagentTitle,
+  cloudThreadUpdatedEventId,
   cloudToolCallNeedsWrite,
   cloudToolCalls,
   cloudToolItemSequence,
+  foreignResolutionEvents,
   isMirroredCloudSession,
+  permissionRequestEvents,
   localOnlyReason,
+  orNullWhenThreadMissing,
   placeTask,
   placementPushRequired,
   projectForRepository,
   remoteBaseBranchName,
   shouldStreamCloudSession,
+  undefangCloudPullRequestImages,
   type CloudSession,
 } from "./ClaudeCloudSessions.ts";
+import { cloudPermissionRequests } from "./ClaudeCloudPermissions.ts";
+import { OrchestratorProjectionError } from "../orchestration-v2/Orchestrator.ts";
+import { ProjectionStoreThreadNotFoundError } from "../orchestration-v2/ProjectionStore.ts";
 
 const session = (overrides: Partial<CloudSession> = {}): CloudSession => ({
   id: "session_1",
@@ -280,20 +316,871 @@ describe("Claude cloud session mirroring", () => {
       expect(cloudToolCallNeedsWrite(answered!, "completed", sync)).toBe(false);
     });
 
-    it("leaves out subagents, background-task tools and sidechain traffic", () => {
+    it("finds the pull requests the agent opened, by gh or a GitHub tool, not ones it read", () => {
+      const urls = cloudCreatedPullRequestUrls([
+        event(1, toolUse("a", "Bash", { command: "gh pr create --fill" })),
+        event(2, toolResult("a", "https://github.com/o/r/pull/19\n")),
+        event(3, toolUse("b", "mcp__github__create_pull_request", { title: "x" })),
+        event(
+          4,
+          toolResult(
+            "b",
+            '{"html_url":"https://github.com/o/r/pull/20","url":"https://api.github.com/repos/o/r/pulls/20"}',
+          ),
+        ),
+        event(5, toolUse("c", "Bash", { command: "gh pr view 7" })),
+        event(6, toolResult("c", "https://github.com/o/r/pull/7")),
+        event(7, toolUse("d", "Bash", { command: "gh pr create" })),
+        event(8, toolResult("d", "https://github.com/o/r/pull/8", true)),
+        event(9, toolUse("e", "mcp__github__create_pull_request_review", { pullNumber: 9 })),
+        event(10, toolResult("e", '{"html_url":"https://github.com/o/r/pull/9"}')),
+        event(11, toolUse("f", "Bash", { command: "gh pr create --fill" })),
+        event(
+          12,
+          toolResult("f", "see https://github.com/o/r/pull/3\nhttps://github.com/o/r/pull/21\n"),
+        ),
+      ]);
+      expect(urls).toEqual([
+        "https://github.com/o/r/pull/19",
+        "https://github.com/o/r/pull/20",
+        "https://github.com/o/r/pull/21",
+      ]);
+    });
+
+    it("shows subagent launches but leaves out background-task tools and sidechain calls", () => {
       const calls = cloudToolCalls([
         event(1, toolUse("a", "Agent", { prompt: "x" })),
         event(2, toolUse("b", "Task", { prompt: "x" })),
         event(3, { ...toolUse("c", "Bash", { command: "ls" }), parent_tool_use_id: "a" }),
         event(4, { ...toolUse("d", "Bash", { command: "ls" }), isSidechain: true }),
         event(5, toolUse("e", "Grep", { pattern: "x" })),
+        event(6, toolUse("f", "TaskStop", { task_id: "a" })),
+        event(7, toolUse("g", "Monitor", {})),
       ]);
-      expect(calls.map((call) => call.toolUseId)).toEqual(["e"]);
+      expect(calls.map((call) => call.toolUseId)).toEqual(["a", "b", "e"]);
     });
+
+    it("titles a cloud subagent with its task and progress, and rewrites it as it works", () => {
+      const launch = event(
+        1,
+        toolUse("a", "Agent", { description: "Review the diff", prompt: "x", subagent_type: "x" }),
+      );
+      const inner = (sequence: number, id: string, name: string) =>
+        event(sequence, { ...toolUse(id, name, {}), parent_tool_use_id: "a" });
+      const [started] = cloudToolCalls([launch]);
+      const [working] = cloudToolCalls([launch, inner(2, "c1", "Read"), inner(3, "c2", "Bash")]);
+      const [done] = cloudToolCalls([
+        launch,
+        inner(2, "c1", "Read"),
+        inner(3, "c2", "Bash"),
+        event(4, toolResult("a", "All good.")),
+      ]);
+      expect([started, working, done].map((call) => cloudSubagentTitle(call!))).toEqual([
+        "Agent: Review the diff",
+        "Agent: Review the diff · 2 tools · Bash",
+        "Agent: Review the diff · 2 tools",
+      ]);
+      const sync = { afterSequence: 0, lastRunEndedAt: 0, sessionRunning: true };
+      expect(cloudToolCallNeedsWrite(working!, "running", sync, "Agent: Review the diff")).toBe(
+        true,
+      );
+      expect(cloudToolCallNeedsWrite(working!, "running", sync, cloudSubagentTitle(working!))).toBe(
+        false,
+      );
+      expect(cloudSubagentTitle(cloudToolCalls([event(5, toolUse("e", "Grep", {}))])[0]!)).toBe(
+        undefined,
+      );
+    });
+
+    it("splits a subagent's frames into its own messages and tool calls", () => {
+      const events = [
+        event(1, toolUse("a", "Agent", { description: "Review", prompt: "Look at the diff" })),
+        event(2, {
+          type: "user",
+          parent_tool_use_id: "a",
+          message: { content: [{ type: "text", text: "Look at the diff" }] },
+        }),
+        event(3, {
+          type: "assistant",
+          parent_tool_use_id: "a",
+          message: {
+            content: [
+              { type: "text", text: "Reading it." },
+              { type: "tool_use", id: "r1", name: "Read", input: { file_path: "/repo/a.ts" } },
+            ],
+          },
+        }),
+        event(4, { ...toolResult("r1", "code"), parent_tool_use_id: "a" }),
+      ];
+      expect(cloudMessages(events)).toEqual([]);
+      expect(cloudToolCalls(events).map((call) => [call.toolUseId, call.subagent?.prompt])).toEqual(
+        [["a", "Look at the diff"]],
+      );
+      expect(
+        cloudMessages(events, "a").map(({ sequence, role, text }) => [sequence, role, text]),
+      ).toEqual([["3", "assistant", "Reading it."]]);
+      expect(
+        cloudToolCalls(events, "a").map((call) => [
+          call.toolUseId,
+          call.sequence,
+          call.index,
+          call.result?.failed,
+        ]),
+      ).toEqual([["r1", "3", 0, false]]);
+    });
+
+    const cloudParent: OrchestrationV2AppThread = {
+      createdBy: "system",
+      creationSource: "server",
+      id: ThreadId.make("claude-cloud:session_1"),
+      projectId: ProjectId.make("project_1"),
+      title: "Cloud task",
+      providerInstanceId: ProviderInstanceId.make("claudeAgent"),
+      modelSelection: { instanceId: ProviderInstanceId.make("claudeAgent"), model: "opus" },
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      branch: null,
+      worktreePath: null,
+      activeProviderThreadId: null,
+      lineage: {
+        parentThreadId: null,
+        relationshipToParent: null,
+        rootThreadId: ThreadId.make("claude-cloud:session_1"),
+      },
+      forkedFrom: null,
+      createdAt: DateTime.makeUnsafe("2026-11-05T10:00:00Z"),
+      updatedAt: DateTime.makeUnsafe("2026-11-05T10:00:00Z"),
+      archivedAt: null,
+      settledOverride: null,
+      settledAt: null,
+      lastVisitedAt: null,
+      snoozedUntil: null,
+      snoozedAt: null,
+      cloudWorkStartedAt: DateTime.makeUnsafe("2026-11-05T10:00:00Z"),
+      deletedAt: null,
+    };
+    const ofType = <T extends OrchestrationV2DomainEvent["type"]>(
+      events: ReadonlyArray<OrchestrationV2DomainEvent>,
+      type: T,
+    ) =>
+      events.filter(
+        (entry): entry is Extract<OrchestrationV2DomainEvent, { type: T }> => entry.type === type,
+      );
+
+    it("links a subagent launch to its deterministic child thread", () => {
+      const [launch] = cloudToolCalls([
+        event(7, toolUse("a", "Agent", { description: "Review", prompt: "Look at the diff" })),
+      ]);
+      const write = () =>
+        cloudSubagentEvents({
+          sessionId: "session_1",
+          parentThread: cloudParent,
+          launch: launch!,
+          ordinal: 4,
+          running: true,
+          writeLaunch: true,
+          revision: "",
+          nonce: 1,
+          childItems: null,
+          events: [],
+        });
+      const ids = cloudSubagentIds("session_1", "a");
+      expect(write()).toEqual(write());
+      expect(cloudSubagentIds("session_1", "a")).toEqual(ids);
+      expect(cloudSubagentIds("session_2", "a").childThreadId).not.toBe(ids.childThreadId);
+      expect(ids.childThreadId.startsWith("claude-cloud:")).toBe(false);
+
+      const [item] = ofType(write(), "turn-item.updated").filter(
+        (entry) => entry.threadId === cloudParent.id,
+      );
+      expect(item?.payload).toMatchObject({
+        id: "claude-cloud:turn-item:claude-cloud:session_1:tool:a:7",
+        ordinal: 4,
+        type: "subagent",
+        status: "running",
+        subagentId: ids.nodeId,
+        childThreadId: ids.childThreadId,
+        prompt: "Look at the diff",
+        title: "Agent: Review",
+      });
+      expect(ofType(write(), "subagent.updated").map((entry) => entry.payload)).toMatchObject([
+        {
+          id: ids.nodeId,
+          childThreadId: ids.childThreadId,
+          status: "running",
+          origin: "provider_native",
+        },
+      ]);
+      expect(
+        ofType(write(), "node.updated").map(({ payload }) => [payload.id, payload.kind]),
+      ).toEqual([
+        [ids.nodeId, "subagent"],
+        [ids.childRootNodeId, "root_turn"],
+      ]);
+    });
+
+    const subagentLog = [
+      event(7, toolUse("a", "Agent", { description: "Review", prompt: "Look at the diff" })),
+      event(8, {
+        type: "assistant",
+        parent_tool_use_id: "a",
+        message: {
+          content: [
+            { type: "text", text: "Reading it." },
+            { type: "tool_use", id: "r1", name: "Read", input: { file_path: "/repo/a.ts" } },
+          ],
+        },
+      }),
+      event(9, { ...toolResult("r1", "code"), parent_tool_use_id: "a" }, "2026-11-05T10:00:09Z"),
+    ];
+    const itemsOf = (events: ReadonlyArray<OrchestrationV2DomainEvent>, threadId: string) => [
+      ...new Map(
+        ofType(events, "turn-item.updated")
+          .filter((entry) => entry.threadId === threadId)
+          .map((entry) => [entry.payload.id, entry.payload]),
+      ).values(),
+    ];
+    const poll = (
+      events: ReadonlyArray<ReturnType<typeof event>>,
+      known: ReadonlyArray<OrchestrationV2DomainEvent> | null,
+      running = true,
+      nonce = 1,
+    ) => {
+      const launch = cloudToolCalls(events)[0]!;
+      const knownLaunch = known === null ? undefined : itemsOf(known, cloudParent.id)[0];
+      return cloudSubagentEvents({
+        sessionId: "session_1",
+        parentThread: cloudParent,
+        launch,
+        ordinal: knownLaunch?.ordinal ?? 4,
+        running,
+        writeLaunch: cloudToolCallNeedsWrite(
+          launch,
+          knownLaunch?.status,
+          { afterSequence: 6, lastRunEndedAt: 0, sessionRunning: running },
+          knownLaunch?.title,
+        ),
+        revision: cloudRevision(knownLaunch, nonce),
+        nonce,
+        childItems:
+          known === null ? null : itemsOf(known, cloudSubagentIds("session_1", "a").childThreadId),
+        events,
+      });
+    };
+
+    it("writes each child message and tool once across polls and machines", () => {
+      const { childThreadId } = cloudSubagentIds("session_1", "a");
+      const first = poll(subagentLog.slice(0, 2), null);
+      expect(ofType(first, "thread.created").map((entry) => entry.payload.id)).toEqual([
+        childThreadId,
+      ]);
+      expect(itemsOf(first, childThreadId).map((item) => [item.ordinal, item.status])).toEqual([
+        [100, "completed"],
+        [800, "completed"],
+        [801, "running"],
+      ]);
+      expect(
+        itemsOf(first, childThreadId)
+          .map((item) => item.type)
+          .slice(0, 2),
+      ).toEqual(["user_message", "assistant_message"]);
+
+      const second = poll(subagentLog, first);
+      expect(ofType(second, "thread.created")).toEqual([]);
+      expect(second.map((entry) => entry.type)).toEqual(["turn-item.updated"]);
+      expect(itemsOf(second, childThreadId).map((item) => [item.id, item.status])).toEqual([
+        [`claude-cloud:turn-item:${childThreadId}:tool:r1:8`, "completed"],
+      ]);
+      const ids = [...first, ...second].map((entry) => entry.id);
+      expect(new Set(ids).size).toBe(ids.length);
+      expect(poll(subagentLog, [...first, ...second])).toEqual([]);
+      // Another machine mirroring the same log derives the same child and the same events.
+      expect(poll(subagentLog, null)).toEqual(poll(subagentLog, null));
+      expect(itemsOf(poll(subagentLog, null), childThreadId).map((item) => item.id)).toEqual(
+        itemsOf([...first, ...second], childThreadId).map((item) => item.id),
+      );
+    });
+
+    it.effect(
+      "settles the child with the subagent's result and interrupts it when the session stops",
+      () =>
+        Effect.gen(function* () {
+          const { childThreadId, nodeId, childRootNodeId } = cloudSubagentIds("session_1", "a");
+          const statusOf = (events: ReadonlyArray<OrchestrationV2DomainEvent>) => ({
+            subagent: ofType(events, "subagent.updated").map(({ payload }) => [
+              payload.status,
+              payload.result,
+            ]),
+            nodes: ofType(events, "node.updated").map(({ payload }) => [
+              payload.id,
+              payload.status,
+            ]),
+            child: itemsOf(events, childThreadId).map((item) => [item.ordinal, item.status]),
+          });
+          const first = poll(subagentLog.slice(0, 2), null);
+          const second = poll(subagentLog, first);
+
+          const finished = poll(
+            [...subagentLog, event(10, toolResult("a", "All good."), "2026-11-05T10:00:10Z")],
+            [...first, ...second],
+          );
+          expect(statusOf(finished)).toEqual({
+            subagent: [["completed", "All good."]],
+            nodes: [
+              [nodeId, "completed"],
+              [childRootNodeId, "completed"],
+            ],
+            child: [[1099, "completed"]],
+          });
+          expect(itemsOf(finished, cloudParent.id).map((item) => item.status)).toEqual([
+            "completed",
+          ]);
+          // The result repeating the subagent's last message is not shown twice.
+          const repeated = poll(
+            [...subagentLog, event(10, toolResult("a", "Reading it."), "2026-11-05T10:00:10Z")],
+            [...first, ...second],
+          );
+          expect(itemsOf(repeated, childThreadId)).toEqual([]);
+
+          const stopped = poll(subagentLog.slice(0, 2), first, false);
+          expect(statusOf(stopped)).toEqual({
+            subagent: [["interrupted", null]],
+            nodes: [
+              [nodeId, "interrupted"],
+              [childRootNodeId, "interrupted"],
+            ],
+            child: [[801, "interrupted"]],
+          });
+
+          const latest = <T extends { readonly id: string }>(payloads: ReadonlyArray<T>) => [
+            ...new Map(payloads.map((payload) => [payload.id, payload])).values(),
+          ];
+          const nodesOf = (threadId: string) =>
+            latest(
+              ofType(first, "node.updated")
+                .filter((entry) => entry.threadId === threadId)
+                .map((entry) => entry.payload),
+            );
+          const archived = yield* archivedSubagentEvents({
+            threadId: cloudParent.id,
+            parent: {
+              nodes: nodesOf(cloudParent.id),
+              subagents: latest(ofType(first, "subagent.updated").map((entry) => entry.payload)),
+              turnItems: itemsOf(first, cloudParent.id),
+            },
+            children: new Map([
+              [
+                String(childThreadId),
+                {
+                  nodes: nodesOf(childThreadId),
+                  providerTurns: [],
+                  turnItems: itemsOf(first, childThreadId),
+                },
+              ],
+            ]),
+            now: DateTime.makeUnsafe("2026-11-05T11:00:00Z"),
+          });
+          expect(statusOf(archived)).toEqual({
+            subagent: [["interrupted", null]],
+            nodes: [
+              [nodeId, "interrupted"],
+              [childRootNodeId, "interrupted"],
+            ],
+            child: [[801, "interrupted"]],
+          });
+          expect(itemsOf(archived, cloudParent.id).map((item) => item.status)).toEqual([
+            "interrupted",
+          ]);
+        }),
+    );
+
+    it("rewrites a cloud subagent that restart recovery cancelled", () => {
+      const { childThreadId } = cloudSubagentIds("session_1", "a");
+      const first = poll(subagentLog.slice(0, 2), null);
+      const recoveredAt = DateTime.makeUnsafe("2026-11-05T10:30:00Z");
+      const cancelled = [...itemsOf(first, cloudParent.id), ...itemsOf(first, childThreadId)]
+        .filter((item) => item.status === "running")
+        .map((item): OrchestrationV2DomainEvent => ({
+          id: EventId.make(`recovery:${item.id}`),
+          type: "turn-item.updated",
+          threadId: item.threadId,
+          occurredAt: recoveredAt,
+          payload: { ...item, status: "cancelled", updatedAt: recoveredAt },
+        }));
+      expect(cancelled).toHaveLength(2);
+
+      const revived = poll(subagentLog.slice(0, 2), [...first, ...cancelled]);
+      expect(ofType(revived, "subagent.updated").map(({ payload }) => payload.status)).toEqual([
+        "running",
+      ]);
+      expect(itemsOf(revived, cloudParent.id).map((item) => item.status)).toEqual(["running"]);
+      expect(itemsOf(revived, childThreadId).map((item) => [item.ordinal, item.status])).toEqual([
+        [801, "running"],
+      ]);
+      const ids = [...first, ...revived].map((entry) => entry.id);
+      expect(new Set(ids).size).toBe(ids.length);
+
+      // A session that stopped meanwhile is not backfilled; its rows stay cancelled.
+      expect(poll(subagentLog.slice(0, 2), [...first, ...cancelled], false)).toEqual([]);
+      const [call] = cloudToolCalls([event(3, toolUse("t1", "Bash", { command: "ls" }))]);
+      const sync = { afterSequence: 5, lastRunEndedAt: 0, sessionRunning: true };
+      expect(cloudToolCallNeedsWrite(call!, "cancelled", sync)).toBe(true);
+      expect(cloudToolCallNeedsWrite(call!, "cancelled", { ...sync, sessionRunning: false })).toBe(
+        false,
+      );
+    });
+
+    it("keeps a launch running while its subagent waits on an ask and revives an interrupted one", () => {
+      const { childThreadId } = cloudSubagentIds("session_1", "a");
+      const frames = cloudFramesByLaunch(subagentLog);
+      expect([...frames.keys()]).toEqual(["a"]);
+      expect(cloudLaunchesAwaitingAsks(frames, new Set(["r1"]))).toEqual(new Set(["a"]));
+      expect(cloudLaunchesAwaitingAsks(frames, new Set(["other"]))).toEqual(new Set());
+
+      const log = subagentLog.slice(0, 2);
+      const first = poll(log, null);
+      const stopped = poll(log, first, false, 2);
+      expect(itemsOf(stopped, cloudParent.id).map((item) => item.status)).toEqual(["interrupted"]);
+      // The worker reads busy again: the launch, its subagent and the child's tool run again.
+      const revived = poll(log, [...first, ...stopped], true, 3);
+      expect(itemsOf(revived, cloudParent.id).map((item) => item.status)).toEqual(["running"]);
+      expect(ofType(revived, "subagent.updated").map(({ payload }) => payload.status)).toEqual([
+        "running",
+      ]);
+      expect(itemsOf(revived, childThreadId).map((item) => [item.ordinal, item.status])).toEqual([
+        [801, "running"],
+      ]);
+      const again = poll(log, [...first, ...stopped, ...revived], false, 4);
+      expect(itemsOf(again, cloudParent.id).map((item) => item.status)).toEqual(["interrupted"]);
+      const ids = [...first, ...stopped, ...revived, ...again].map((entry) => entry.id);
+      expect(new Set(ids).size).toBe(ids.length);
+
+      // A result still completes an interrupted launch, even once the worker idles.
+      const finished = poll(
+        [...subagentLog, event(10, toolResult("a", "All good."), "2026-11-05T10:00:10Z")],
+        [...first, ...stopped],
+        false,
+        5,
+      );
+      expect(itemsOf(finished, cloudParent.id).map((item) => item.status)).toEqual(["completed"]);
+    });
+
+    it("revives only the stopped rows of the current turn", () => {
+      expect(
+        cloudLastTurnEnd([
+          event(4, { type: "result" }),
+          event(6, { type: "result" }),
+          event(7, toolUse("t1", "Bash", { command: "ls" })),
+        ]),
+      ).toBe(6);
+      expect(cloudLastTurnEnd([])).toBe(-Infinity);
+      const [call] = cloudToolCalls([event(3, toolUse("t1", "Bash", { command: "ls" }))]);
+      const [answered] = cloudToolCalls([
+        event(3, toolUse("t1", "Bash", { command: "ls" })),
+        event(4, toolResult("t1", "a.ts")),
+      ]);
+      const sync = { afterSequence: 5, lastRunEndedAt: 0, sessionRunning: true };
+      for (const status of ["cancelled", "interrupted"]) {
+        expect(cloudToolCallNeedsWrite(call!, status, { ...sync, turnEndSequence: 2 })).toBe(true);
+        expect(cloudToolCallNeedsWrite(call!, status, { ...sync, turnEndSequence: 5 })).toBe(false);
+        expect(
+          cloudToolCallNeedsWrite(answered!, status, {
+            ...sync,
+            sessionRunning: false,
+            turnEndSequence: 5,
+          }),
+        ).toBe(true);
+      }
+    });
+
+    it("gives a metadata write without new cloud events its own event id", () => {
+      const input = {
+        threadId: cloudParent.id,
+        lastSequence: 9,
+        afterSequence: 9,
+        updatedAt: DateTime.makeUnsafe("2026-11-05T10:00:09Z"),
+        branch: "main",
+        working: true,
+        nonce: 1,
+      };
+      expect(cloudThreadUpdatedEventId(input)).not.toBe(
+        cloudThreadUpdatedEventId({ ...input, nonce: 2 }),
+      );
+      const advanced = { ...input, afterSequence: 8 };
+      expect(cloudThreadUpdatedEventId(advanced)).toBe(
+        cloudThreadUpdatedEventId({ ...advanced, nonce: 2 }),
+      );
+    });
+
+    it.effect("treats only a missing child thread as missing", () =>
+      Effect.gen(function* () {
+        const threadId = cloudSubagentIds("session_1", "a").childThreadId;
+        const missing = yield* orNullWhenThreadMissing(
+          Effect.fail(
+            new OrchestratorProjectionError({
+              threadId,
+              cause: new ProjectionStoreThreadNotFoundError({ threadId }),
+            }),
+          ),
+        );
+        expect(missing).toBeNull();
+        const failure = yield* Effect.flip(
+          orNullWhenThreadMissing(
+            Effect.fail(new OrchestratorProjectionError({ threadId, cause: new Error("disk") })),
+          ),
+        );
+        expect(failure).toBeInstanceOf(OrchestratorProjectionError);
+      }),
+    );
 
     it("recovers the event sequence from tool item ids only", () => {
       expect(cloudToolItemSequence("claude-cloud:turn-item:claude-cloud:s1:tool:t1:42")).toBe(42);
       expect(cloudToolItemSequence("claude-cloud:turn-item:claude-cloud:s1:42")).toBeNull();
+    });
+  });
+});
+
+// Shapes copied from a real claude.ai session log, with ids and text anonymised.
+describe("cloud permission asks", () => {
+  const threadId = ThreadId.make("claude-cloud:session_ask");
+  const event = (sequence: number, payload: unknown, created_at = "2026-12-03T10:00:00Z") => ({
+    sequence_num: String(sequence),
+    created_at,
+    payload,
+  });
+  const question = {
+    question: "Qual banco usar nos testes?",
+    header: "Banco",
+    multiSelect: false,
+    options: [
+      { label: "SQLite em memória", description: "Rápido, sem arquivo." },
+      { label: "Cópia do statev2", description: "Dados reais." },
+    ],
+  };
+  const ask = (requestId: string, toolName: string, input: unknown, toolUseId: string) => ({
+    type: "control_request",
+    request_id: requestId,
+    request: {
+      subtype: "can_use_tool",
+      tool_name: toolName,
+      input,
+      tool_use_id: toolUseId,
+      permission_suggestions: [],
+    },
+  });
+  const answer = (requestId: string, response: unknown) => ({
+    type: "control_response",
+    uuid: "00000000-0000-4000-8000-000000000001",
+    response: { subtype: "success", request_id: requestId, response },
+  });
+  const askQuestion = ask("req-q", "AskUserQuestion", { questions: [question] }, "toolu_q");
+  const askBash = ask("req-b", "Bash", { command: "rm -rf dist", description: "x" }, "toolu_b");
+
+  it("keeps an unanswered ask open and closes it on any way the cloud ends it", () => {
+    const requests = cloudPermissionRequests([
+      event(10, askQuestion),
+      event(11, askBash),
+      // The session's state snapshot lists pending asks; it answers none of them.
+      event(
+        12,
+        answer("req-q", {
+          pending_permission_requests: [{ request_id: "req-q" }, { request_id: "req-b" }],
+        }),
+      ),
+      event(13, ask("req-c", "Edit", { file_path: "/repo/a.ts" }, "toolu_c")),
+      event(14, ask("req-r", "Write", { file_path: "/repo/b.ts" }, "toolu_r")),
+      event(15, { type: "control_cancel_request", request_id: "req-c" }),
+      event(16, {
+        type: "user",
+        message: { content: [{ type: "tool_result", tool_use_id: "toolu_r", content: "ok" }] },
+      }),
+      event(17, answer("req-b", { behavior: "deny", toolUseID: "toolu_b", message: "no" })),
+      // A later answer does not reopen or change one already ended.
+      event(18, answer("req-b", { behavior: "allow", toolUseID: "toolu_b" })),
+    ]);
+    expect(
+      requests.map((request) => [request.requestId, request.toolName, request.resolution?.type]),
+    ).toEqual([
+      ["req-q", "AskUserQuestion", undefined],
+      ["req-b", "Bash", "deny"],
+      ["req-c", "Edit", "cancel"],
+      ["req-r", "Write", "tool_result"],
+    ]);
+  });
+
+  it("mirrors a question as a native card and an ask for a tool as an approval", () => {
+    const [question] = cloudPermissionRequests([event(10, askQuestion)]);
+    const [request, item] = permissionRequestEvents(threadId, question!, 4, undefined, undefined);
+    expect(request?.type).toBe("runtime-request.updated");
+    const pending = request!.payload as OrchestrationV2RuntimeRequest;
+    expect(pending.id).toBe(cloudRuntimeRequestId(threadId, "req-q"));
+    expect(pending.kind).toBe("user_input");
+    expect(pending.status).toBe("pending");
+    expect(pending.responseCapability).toEqual({ type: "claude_cloud" });
+    const card = item!.payload as OrchestrationV2TurnItem;
+    expect(card.type).toBe("user_input_request");
+    expect(card.status).toBe("waiting");
+    expect(card.type === "user_input_request" && card.questions.map((q) => q.id)).toEqual([
+      "Qual banco usar nos testes?",
+    ]);
+
+    const [bash] = cloudPermissionRequests([event(11, askBash)]);
+    const approval = permissionRequestEvents(threadId, bash!, 5, undefined, undefined);
+    const approvalItem = approval[1]!.payload as OrchestrationV2TurnItem;
+    expect((approval[0]!.payload as OrchestrationV2RuntimeRequest).kind).toBe("command");
+    expect(approvalItem.type === "approval_request" && approvalItem.prompt).toBe("rm -rf dist");
+  });
+
+  it("writes each ask once and closes it once, whichever client answered", () => {
+    const [open] = cloudPermissionRequests([event(10, askQuestion)]);
+    const [request, item] = permissionRequestEvents(threadId, open!, 4, undefined, undefined);
+    const known = request!.payload as OrchestrationV2RuntimeRequest;
+    const knownItem = item!.payload as OrchestrationV2TurnItem;
+    // Still open: a resync writes nothing.
+    expect(permissionRequestEvents(threadId, open!, 4, known, knownItem)).toEqual([]);
+
+    const [answered] = cloudPermissionRequests([
+      event(10, askQuestion),
+      event(
+        20,
+        answer("req-q", {
+          behavior: "allow",
+          toolUseID: "toolu_q",
+          updatedInput: {
+            questions: [question],
+            answers: { "Qual banco usar nos testes?": "SQLite em memória" },
+          },
+        }),
+        "2026-12-03T10:01:00Z",
+      ),
+    ]);
+    const closed = permissionRequestEvents(threadId, answered!, 4, known, knownItem);
+    const resolved = closed[0]!.payload as OrchestrationV2RuntimeRequest;
+    expect(resolved.status).toBe("resolved");
+    expect(resolved.answers).toEqual({ "Qual banco usar nos testes?": "SQLite em memória" });
+    const done = closed[1]!.payload as OrchestrationV2TurnItem;
+    expect(done.status).toBe("completed");
+    expect(done.type === "user_input_request" && done.questionAnswer?.answers).toEqual({
+      "Qual banco usar nos testes?": "SQLite em memória",
+    });
+    // Answered here first: the cloud's echo of that answer changes nothing.
+    expect(permissionRequestEvents(threadId, answered!, 4, resolved, done)).toEqual([]);
+    // An ask that ended before this machine saw it gets no card.
+    expect(permissionRequestEvents(threadId, answered!, 4, undefined, undefined)).toEqual([]);
+  });
+
+  it("expires an ask the session's latest snapshot no longer lists", () => {
+    const snapshot = (sequence: number, pending: ReadonlyArray<string>) =>
+      event(
+        sequence,
+        answer("state", {
+          pending_permission_requests: pending.map((request_id) => ({ request_id })),
+        }),
+      );
+    const requests = cloudPermissionRequests([
+      event(10, askQuestion),
+      event(11, askBash),
+      snapshot(12, ["req-q", "req-b"]),
+      // req-b left the list without an answer in the log: the session dropped it.
+      snapshot(13, ["req-q"]),
+      // An ask newer than the snapshot is not judged by it.
+      event(14, ask("req-c", "Edit", { file_path: "/repo/a.ts" }, "toolu_c")),
+      snapshot(15, ["req-q"]),
+    ]);
+    expect(requests.map((request) => [request.requestId, request.resolution?.type])).toEqual([
+      ["req-q", undefined],
+      ["req-b", "expired"],
+      ["req-c", "expired"],
+    ]);
+
+    const [, bash] = requests;
+    const [open] = cloudPermissionRequests([event(11, askBash)]);
+    const [request, item] = permissionRequestEvents(threadId, open!, 5, undefined, undefined);
+    const closed = permissionRequestEvents(
+      threadId,
+      bash!,
+      5,
+      request!.payload as OrchestrationV2RuntimeRequest,
+      item!.payload as OrchestrationV2TurnItem,
+    );
+    expect((closed[0]!.payload as OrchestrationV2RuntimeRequest).status).toBe("expired");
+    expect((closed[1]!.payload as OrchestrationV2TurnItem).status).toBe("cancelled");
+  });
+
+  it("expires the open asks of an archived session, once", () => {
+    const [open] = cloudPermissionRequests([event(10, askQuestion)]);
+    const [request, item] = permissionRequestEvents(threadId, open!, 4, undefined, undefined);
+    const known = request!.payload as OrchestrationV2RuntimeRequest;
+    const knownItem = item!.payload as OrchestrationV2TurnItem;
+    const at = DateTime.makeUnsafe("2026-12-03T11:00:00Z");
+    const [expired, cancelled] = archivedSessionRequestEvents(threadId, [known], [knownItem], at);
+    const closedRequest = expired!.payload as OrchestrationV2RuntimeRequest;
+    expect(closedRequest.status).toBe("expired");
+    expect((cancelled!.payload as OrchestrationV2TurnItem).status).toBe("cancelled");
+    expect(archivedSessionRequestEvents(threadId, [closedRequest], [], at)).toEqual([]);
+    // Local provider asks are not the cloud's to expire.
+    expect(
+      archivedSessionRequestEvents(
+        threadId,
+        [
+          {
+            ...known,
+            responseCapability: {
+              type: "live",
+              providerSessionId: ProviderSessionId.make("local"),
+            },
+          },
+        ],
+        [],
+        at,
+      ),
+    ).toEqual([]);
+  });
+
+  it("skips refetching an idle log that has not moved, even with an ask open", () => {
+    const idle = {
+      sessionRunning: false,
+      wasRunning: false,
+      syncedEventAt: "2026-12-03T10:00:00Z",
+      lastEventAt: "2026-12-03T10:00:00Z",
+    };
+    expect(cloudLogUnchanged(idle)).toBe(true);
+    expect(cloudLogUnchanged({ ...idle, lastEventAt: "2026-12-03T10:00:05Z" })).toBe(false);
+    expect(cloudLogUnchanged({ ...idle, sessionRunning: true })).toBe(false);
+    expect(cloudLogUnchanged({ ...idle, wasRunning: true })).toBe(false);
+    expect(cloudLogUnchanged({ ...idle, syncedEventAt: undefined })).toBe(false);
+  });
+
+  it("keeps an allowed call running until its result, even while the worker idles", () => {
+    const bashCall = {
+      type: "assistant",
+      message: {
+        content: [{ type: "tool_use", id: "toolu_b", name: "Bash", input: { command: "ls" } }],
+      },
+    };
+    const allowed = [
+      event(10, bashCall),
+      event(11, askBash),
+      event(12, answer("req-b", { behavior: "allow", toolUseID: "toolu_b" })),
+    ];
+    const idle = { afterSequence: 10, lastRunEndedAt: 0 };
+    const needsWrite = (events: typeof allowed) => {
+      const awaiting = cloudCallsAwaitingAsks(events, cloudPermissionRequests(events));
+      const [call] = cloudToolCalls(events);
+      return cloudToolCallNeedsWrite(call!, "running", {
+        ...idle,
+        sessionRunning: awaiting.has(call!.toolUseId),
+      });
+    };
+    // The session status lags the answer: writing now would mark the call interrupted.
+    expect(needsWrite(allowed)).toBe(false);
+    expect(
+      needsWrite([
+        ...allowed,
+        event(13, {
+          type: "user",
+          message: { content: [{ type: "tool_result", tool_use_id: "toolu_b", content: "a" }] },
+        }),
+      ]),
+    ).toBe(true);
+    // The turn ended without a result: the call stopped.
+    expect(needsWrite([...allowed, event(13, { type: "result", subtype: "success" })])).toBe(true);
+    // A denied call does not run, so nothing holds it.
+    expect(
+      needsWrite([
+        event(10, bashCall),
+        event(11, askBash),
+        event(12, answer("req-b", { behavior: "deny", toolUseID: "toolu_b", message: "no" })),
+      ]),
+    ).toBe(true);
+  });
+
+  it("replaces T3's answer with the one the cloud acted on", () => {
+    const [open] = cloudPermissionRequests([event(10, askQuestion)]);
+    const [request, item] = permissionRequestEvents(threadId, open!, 4, undefined, undefined);
+    const ours: OrchestrationV2RuntimeRequest = {
+      ...(request!.payload as OrchestrationV2RuntimeRequest),
+      status: "resolved",
+      resolvedAt: DateTime.makeUnsafe("2026-12-03T10:00:30Z"),
+      answers: { "Qual banco usar nos testes?": "Cópia do statev2" },
+    };
+    const knownItem = item!.payload as OrchestrationV2TurnItem;
+    const answeredWith = (uuid: string) =>
+      cloudPermissionRequests([
+        event(10, askQuestion),
+        event(20, {
+          ...answer("req-q", {
+            behavior: "allow",
+            toolUseID: "toolu_q",
+            updatedInput: {
+              questions: [question],
+              answers: { "Qual banco usar nos testes?": "SQLite em memória" },
+            },
+          }),
+          uuid,
+        }),
+      ])[0]!;
+    expect(
+      foreignResolutionEvents(threadId, answeredWith(cloudResponseUuid("req-q")), ours, knownItem),
+    ).toBeNull();
+    const swapped = foreignResolutionEvents(
+      threadId,
+      answeredWith("11111111-1111-4111-8111-111111111111"),
+      ours,
+      knownItem,
+    );
+    expect((swapped![0]!.payload as OrchestrationV2RuntimeRequest).answers).toEqual({
+      "Qual banco usar nos testes?": "SQLite em memória",
+    });
+    const card = swapped![1]!.payload as OrchestrationV2TurnItem;
+    expect(card.type === "user_input_request" && card.questionAnswer?.answers).toEqual({
+      "Qual banco usar nos testes?": "SQLite em memória",
+    });
+  });
+
+  it("answers the way the claude.ai app does, with one uuid per ask", () => {
+    const [questionAsk, bashAsk] = cloudPermissionRequests([
+      event(10, askQuestion),
+      event(11, askBash),
+    ]);
+    const answered = cloudPermissionResponse(questionAsk!, {
+      answers: { "Qual banco usar nos testes?": "SQLite em memória" },
+    }) as { uuid: string; type: string; response: unknown };
+    expect(answered.type).toBe("control_response");
+    expect(answered.uuid).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
+    expect(answered.response).toEqual({
+      subtype: "success",
+      request_id: "req-q",
+      response: {
+        behavior: "allow",
+        toolUseID: "toolu_q",
+        tool_name: "AskUserQuestion",
+        updatedInput: {
+          questions: [question],
+          answers: { "Qual banco usar nos testes?": "SQLite em memória" },
+        },
+      },
+    });
+    expect(cloudPermissionResponse(questionAsk!, { decision: "cancel" })).toMatchObject({
+      uuid: answered.uuid,
+      response: {
+        response: { behavior: "deny", message: "User cancelled tool execution." },
+      },
+    });
+    expect(cloudPermissionResponse(bashAsk!, { decision: "accept" })).toMatchObject({
+      response: {
+        request_id: "req-b",
+        response: {
+          behavior: "allow",
+          tool_name: "Bash",
+          updatedInput: { command: "rm -rf dist", description: "x" },
+        },
+      },
+    });
+    expect(cloudPermissionResponse(bashAsk!, { decision: "decline" })).toMatchObject({
+      response: { response: { behavior: "deny", message: "User declined tool execution." } },
     });
   });
 });
@@ -362,4 +1249,32 @@ describe("placing a task on an overloaded machine", () => {
       expect(cloud).toMatchObject({ placement: "cloud", pushRequired: true });
     }),
   );
+});
+
+describe("cloud PR image links", () => {
+  const repo = "https://github.com/Acme/App/blob";
+  const sha = "440a2c308127dfb852ef01b8d805cbd9d08af2e1";
+  const head = { repository: "acme/app", branch: "claude/feat-x", sha };
+
+  it("turns the code spans the cloud wraps around its own images back into pinned images", () => {
+    const body = [
+      `- [Lista](\`\` ${repo}/claude/feat-x/docs/lista.png \`\`)`,
+      `| [ficha](\`\`\` ${repo}/${sha}/docs/ficha.png?raw=true) \`\`\` |`,
+    ].join("\n");
+    expect(undefangCloudPullRequestImages(body, head)).toBe(
+      [
+        `- ![Lista](${repo}/${sha}/docs/lista.png?raw=true)`,
+        `| ![ficha](${repo}/${sha}/docs/ficha.png?raw=true) |`,
+      ].join("\n"),
+    );
+  });
+
+  it("leaves other repositories, non-image files and plain links alone", () => {
+    const body = [
+      "[outro](`` https://github.com/other/repo/blob/main/a.png ``)",
+      `[log](\`\` ${repo}/main/run.log \`\`)`,
+      `[ok](${repo}/main/a.png)`,
+    ].join("\n");
+    expect(undefangCloudPullRequestImages(body, head)).toBe(body);
+  });
 });

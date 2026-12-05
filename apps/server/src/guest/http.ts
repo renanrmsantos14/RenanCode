@@ -101,7 +101,7 @@ const queryParam = (name: string) =>
 const itemParam = queryParam("item");
 
 /** The `?variant=` a render request names: undefined when absent, null when not a variant index. */
-export const parseVariant = (value: string | null) =>
+const parseVariant = (value: string | null) =>
   value === null ? undefined : /^[0-3]$/.test(value) ? Number(value) : null;
 
 // Guest JSON bodies are a name or one message; anyone who can reach the tunnel can post them.
@@ -152,7 +152,7 @@ const UPLOAD_LIMITS = Multipart.limitsServices({
 });
 
 /** A message as JSON (text only), or as multipart form data with `file` parts. */
-export const readSubmission = Effect.gen(function* () {
+const readSubmission = Effect.gen(function* () {
   const request = yield* HttpServerRequest.HttpServerRequest;
   if (!request.headers["content-type"]?.startsWith("multipart/form-data")) {
     const body = yield* readJson.pipe(Effect.flatMap(decodeSubmit), Effect.option);

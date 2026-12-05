@@ -8,16 +8,22 @@ import {
   DEFAULT_RUNTIME_MODE,
   EventId,
   MessageId,
+  NodeId,
   ProviderDriverKind,
   ProviderInstanceId,
+  RuntimeRequestId,
   ThreadId,
   TurnItemId,
   defaultInstanceIdForDriver,
   isClaudeCloudThreadId,
+  isOrchestrationV2WorkActive,
   type OrchestrationProjectShell,
   type OrchestrationV2AppThread,
   type OrchestrationV2DomainEvent,
+  type OrchestrationV2RuntimeRequest,
+  type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
+  type ProviderUserInputAnswers,
   type ProjectId,
   ClaudeCloudStartSessionError,
   type ClaudeCloudPlacementInput,
@@ -26,6 +32,13 @@ import {
   type HostPressure,
   CALM_HOST_PRESSURE,
 } from "@t3tools/contracts";
+import {
+  endOrphanedNativeSubagent,
+  endRunlessRootTurns,
+  makeSubagentChildThread,
+  makeSubagentConversationArtifacts,
+  subagentThreadTitle,
+} from "@t3tools/provider-core/server/subagentProjection";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
@@ -41,30 +54,42 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as HttpClientError from "effect/http/HttpClientError";
 import * as Path from "effect/Path";
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- the ask uuid is derived synchronously from a hash.
+import * as NodeCrypto from "node:crypto";
 
 import {
   type ClaudeNativeToolInput,
   type ClaudeNativeToolOutput,
   type ClaudeToolPresentation,
+  answeredQuestionCard,
   claudeNativeToolInputFromUnknown,
   claudeToolPresentationsFromAssistantMessage,
   claudeToolResultEntriesFromMessage,
   claudeToolTurnItem,
   claudeToolUseBlocksFromAssistantMessage,
   classifyClaudeNativeTool,
+  claudeSdkUserInputAnswers,
+  claudeUserInputQuestions,
   isClaudeToolResultError,
+  providerRequestKindFromClaudeTool,
+  summarizeClaudeToolRequest,
 } from "../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
 import * as ServerConfig from "../config.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
+import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as HostResources from "../resourceTelemetry/HostResources.ts";
+import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import { resolveTarget } from "../pullRequest/pullRequestTarget.ts";
 import { resolveClaudeHomePath } from "../provider/Drivers/ClaudeHome.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as SourceControlProviderRegistry from "../sourceControl/SourceControlProviderRegistry.ts";
-import { threadPullRequestsOf } from "../sourceControl/threadPullRequests.ts";
+import {
+  threadPullRequestKeyOf,
+  threadPullRequestsOf,
+} from "../sourceControl/threadPullRequests.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsStatusBroadcaster from "../vcs/VcsStatusBroadcaster.ts";
@@ -72,9 +97,18 @@ import {
   API_BASE,
   API_ROOT,
   ClaudeCloudSessionsError,
+  eventsBody,
   makeClaudeCloudHttp,
   type ClaudeAccountRef,
 } from "./ClaudeCloudHttp.ts";
+import {
+  cloudPermissionRequests,
+  cloudResolutionOutcome,
+  cloudToolResultIds,
+  isCloudUserInputRequest,
+  recordOf,
+  type CloudPermissionRequest,
+} from "./ClaudeCloudPermissions.ts";
 import { downloadSentFiles } from "./ClaudeCloudQueryRunner.ts";
 
 const IDLE_INTERVAL = Duration.seconds(60);
@@ -89,6 +123,9 @@ const STREAM_RECONNECT_DELAY = Duration.seconds(5);
 const SESSION_PAGE_LIMIT = 50;
 const EVENT_PAGE_LIMIT = 200;
 const EVENT_ID_PREFIX = "claude-cloud";
+const isProjectionStoreThreadNotFoundError = Schema.is(
+  ProjectionStore.ProjectionStoreThreadNotFoundError,
+);
 const TERMINAL_RUN_STATUSES = new Set([
   "completed",
   "interrupted",
@@ -374,6 +411,39 @@ export function cloudSessionBranch(session: CloudSession): string | null {
   return outcome?.git_info?.branches?.[0]?.trim() || null;
 }
 
+const CLOUD_PR_IMAGE_PATTERN = /\[([^\]\n]*)\]\((`{2,}) (https:\/\/github\.com\/\S+?)\)? \2\)?/gu;
+const IMAGE_FILE_PATTERN = /\.(?:png|jpe?g|gif|webp|svg)$/iu;
+const COMMIT_SHA_PATTERN = /^[0-9a-f]{40}$/u;
+
+/**
+ * Image links a cloud agent writes into its PR reach GitHub as ``[alt](`` url ``)``, a code span
+ * GitHub shows as text. Only files in the PR's own repository are turned back into images, pinned
+ * to the head commit so they survive the branch being deleted on merge.
+ */
+export function undefangCloudPullRequestImages(
+  body: string,
+  head: { readonly repository: string; readonly branch: string; readonly sha?: string | undefined },
+): string {
+  const ownFiles = `/${head.repository.toLowerCase()}/blob/`;
+  const branchPath = `/blob/${head.branch}/`;
+  return body.replace(CLOUD_PR_IMAGE_PATTERN, (match, alt: string, _ticks: string, raw: string) => {
+    const url = URL.parse(raw);
+    if (
+      url === null ||
+      !url.pathname.toLowerCase().startsWith(ownFiles) ||
+      !IMAGE_FILE_PATTERN.test(url.pathname)
+    ) {
+      return match;
+    }
+    const pathname =
+      head.sha !== undefined && COMMIT_SHA_PATTERN.test(head.sha)
+        ? url.pathname.replace(branchPath, `/blob/${head.sha}/`)
+        : url.pathname;
+    if (!url.searchParams.has("raw")) url.searchParams.set("raw", "true");
+    return `![${alt}](${url.origin}${pathname}${url.search})`;
+  });
+}
+
 type MatchableProject = Pick<OrchestrationProjectShell, "id" | "archivedAt" | "repositoryIdentity">;
 
 /** A fork's identity prefers `upstream`, while cloud sessions run on `origin`, so either matches. */
@@ -407,8 +477,14 @@ function textOf(content: unknown): string {
     .join("\n");
 }
 
-/** Keeps the visible conversation: user prompts and assistant text, not tool traffic. */
-export function cloudMessages(events: ReadonlyArray<CloudEvent>): ReadonlyArray<CloudMessage> {
+/**
+ * Keeps the visible conversation: user prompts and assistant text, not tool traffic. With a
+ * launch's tool use id, keeps that subagent's text instead; its prompt comes from the launch.
+ */
+export function cloudMessages(
+  events: ReadonlyArray<CloudEvent>,
+  scope: string | null = null,
+): ReadonlyArray<CloudMessage> {
   return events.flatMap((event) => {
     const payload = event.payload as
       | {
@@ -423,10 +499,14 @@ export function cloudMessages(events: ReadonlyArray<CloudEvent>): ReadonlyArray<
       | undefined;
     if (payload?.type !== "user" && payload?.type !== "assistant") return [];
     // Synthetic user frames are harness notes (image resize hints, hook feedback), not prompts.
-    if (payload.isSidechain === true || payload.isMeta === true || payload.isSynthetic === true) {
+    if (payload.isMeta === true || payload.isSynthetic === true) return [];
+    if (
+      scope === null
+        ? payload.isSidechain === true || payload.parent_tool_use_id != null
+        : payload.parent_tool_use_id !== scope || payload.type !== "assistant"
+    ) {
       return [];
     }
-    if (payload.parent_tool_use_id != null) return [];
     const text = textOf(payload.message?.content);
     if (text.length === 0) return [];
     return [
@@ -514,47 +594,98 @@ function messageEvents(
 }
 
 const CLOUD_TOOL_ITEM_MARKER = ":tool:";
-// Subagent and background-task tools have their own surfaces; the mirror leaves them out.
-const CLOUD_HIDDEN_TOOLS = new Set(["agent", "task", "taskstop", "sendmessage", "monitor"]);
+const CLOUD_REQUEST_ITEM_MARKER = ":request:";
+// Background-task controls have no useful row of their own; the mirror leaves them out.
+const CLOUD_HIDDEN_TOOLS = new Set(["taskstop", "sendmessage", "monitor"]);
+const CLOUD_SUBAGENT_TOOLS = new Set(["agent", "task"]);
 
 type CloudSdkMessage = Parameters<typeof claudeToolResultEntriesFromMessage>[0];
 
 interface CloudToolCall {
   readonly sequence: string;
+  /** Position among the tool uses of its frame. */
+  readonly index: number;
   readonly toolUseId: string;
   readonly toolName: string;
   readonly input: ClaudeNativeToolInput;
   readonly presentation: ClaudeToolPresentation | undefined;
   readonly startedAt: string;
   readonly result: {
+    readonly sequence: string;
     readonly output: ClaudeNativeToolOutput;
     readonly failed: boolean;
     readonly completedAt: string;
   } | null;
+  /** Set on subagent launches: what the subagent has done so far, from its sidechain frames. */
+  readonly subagent?: {
+    readonly description: string;
+    readonly prompt: string;
+    readonly toolCount: number;
+    readonly lastTool: string | null;
+  };
 }
 
-/** Tool calls of the main conversation, each paired with its result when one has arrived. */
-export function cloudToolCalls(events: ReadonlyArray<CloudEvent>): ReadonlyArray<CloudToolCall> {
+/**
+ * Tool calls of the main conversation, or with a launch's tool use id of that subagent, each
+ * paired with its result when one has arrived.
+ */
+export function cloudToolCalls(
+  events: ReadonlyArray<CloudEvent>,
+  scope: string | null = null,
+): ReadonlyArray<CloudToolCall> {
   const calls = new Map<string, CloudToolCall>();
   for (const event of events) {
     const payload = event.payload as
       | { type?: unknown; isSidechain?: unknown; parent_tool_use_id?: unknown }
       | undefined;
     if (payload?.type !== "user" && payload?.type !== "assistant") continue;
-    if (payload.isSidechain === true || payload.parent_tool_use_id != null) continue;
+    const parentToolUseId =
+      typeof payload.parent_tool_use_id === "string" ? payload.parent_tool_use_id : null;
+    if (parentToolUseId !== scope) {
+      const launch = parentToolUseId === null ? undefined : calls.get(parentToolUseId);
+      if (launch?.subagent === undefined || payload.type !== "assistant") continue;
+      const used = claudeToolUseBlocksFromAssistantMessage(payload as unknown as CloudSdkMessage);
+      if (used.length === 0) continue;
+      calls.set(launch.toolUseId, {
+        ...launch,
+        subagent: {
+          ...launch.subagent,
+          toolCount: launch.subagent.toolCount + used.length,
+          lastTool: used.at(-1)!.name,
+        },
+      });
+      continue;
+    }
+    if (scope === null && payload.isSidechain === true) continue;
     const message = payload as unknown as CloudSdkMessage;
     if (payload.type === "assistant") {
       const presentations = claudeToolPresentationsFromAssistantMessage(message);
-      for (const block of claudeToolUseBlocksFromAssistantMessage(message)) {
-        if (CLOUD_HIDDEN_TOOLS.has(classifyClaudeNativeTool(block.name).normalizedName)) continue;
+      for (const [index, block] of claudeToolUseBlocksFromAssistantMessage(message).entries()) {
+        const normalizedName = classifyClaudeNativeTool(block.name).normalizedName;
+        if (CLOUD_HIDDEN_TOOLS.has(normalizedName)) continue;
+        const input = recordOf(block.input);
+        const description = [input?.description, input?.subagent_type].find(
+          (value): value is string => typeof value === "string" && value.trim().length > 0,
+        );
         calls.set(block.id, {
           sequence: String(event.sequence_num),
+          index,
           toolUseId: block.id,
           toolName: block.name,
           input: claudeNativeToolInputFromUnknown(block.input),
           presentation: presentations.get(block.id),
           startedAt: event.created_at,
           result: null,
+          ...(CLOUD_SUBAGENT_TOOLS.has(normalizedName)
+            ? {
+                subagent: {
+                  description: description?.trim() ?? block.name,
+                  prompt: typeof input?.prompt === "string" ? input.prompt : "",
+                  toolCount: 0,
+                  lastTool: null,
+                },
+              }
+            : {}),
         });
       }
     }
@@ -564,6 +695,7 @@ export function cloudToolCalls(events: ReadonlyArray<CloudEvent>): ReadonlyArray
       calls.set(call.toolUseId, {
         ...call,
         result: {
+          sequence: String(event.sequence_num),
           output,
           failed: isClaudeToolResultError(toolResult),
           completedAt: event.created_at,
@@ -574,38 +706,177 @@ export function cloudToolCalls(events: ReadonlyArray<CloudEvent>): ReadonlyArray
   return [...calls.values()];
 }
 
-function cloudToolResultIds(event: CloudEvent): ReadonlyArray<string> {
-  const payload = event.payload as { type?: unknown; message?: { content?: unknown } } | undefined;
-  const content = payload?.type === "user" ? payload.message?.content : undefined;
-  if (!Array.isArray(content)) return [];
-  return content.flatMap((block) =>
-    typeof block === "object" &&
-    block !== null &&
-    (block as { type?: unknown }).type === "tool_result" &&
-    typeof (block as { tool_use_id?: unknown }).tool_use_id === "string"
-      ? [(block as { tool_use_id: string }).tool_use_id]
-      : [],
-  );
-}
-
 export function cloudToolItemSequence(itemId: string): number | null {
-  if (!itemId.includes(CLOUD_TOOL_ITEM_MARKER)) return null;
+  if (!itemId.includes(CLOUD_TOOL_ITEM_MARKER) && !itemId.includes(CLOUD_REQUEST_ITEM_MARKER)) {
+    return null;
+  }
   const sequence = Number(itemId.split(":").at(-1));
   return Number.isFinite(sequence) ? sequence : null;
 }
 
-/** New calls past the synced point, and known running ones whose status changed (their event id carries it). */
+/** The row title of a subagent launch: its task, then how far it got while it runs. */
+export function cloudSubagentTitle(call: CloudToolCall): string | undefined {
+  if (call.subagent === undefined) return undefined;
+  const title = `Agent: ${call.subagent.description}`;
+  const progress = cloudSubagentProgress(call);
+  return progress === undefined ? title : `${title} · ${progress}`;
+}
+
+function cloudSubagentProgress(call: CloudToolCall): string | undefined {
+  const subagent = call.subagent;
+  if (subagent === undefined || subagent.toolCount === 0) return undefined;
+  const tools = `${subagent.toolCount} ${subagent.toolCount === 1 ? "tool" : "tools"}`;
+  return call.result === null && subagent.lastTool !== null
+    ? `${tools} · ${subagent.lastTool}`
+    : tools;
+}
+
+function cloudToolItemId(threadId: ThreadId, call: CloudToolCall): TurnItemId {
+  return TurnItemId.make(
+    `${EVENT_ID_PREFIX}:turn-item:${threadId}${CLOUD_TOOL_ITEM_MARKER}${call.toolUseId}:${call.sequence}`,
+  );
+}
+
+/**
+ * A row's first write keeps a fixed event id; rewrites can return to an earlier status (running,
+ * interrupted, running again), so each poll's nonce keeps their ids unused.
+ */
+export function cloudRevision(known: OrchestrationV2TurnItem | undefined, nonce: number): string {
+  return known === undefined ? "" : `:r${nonce}`;
+}
+
+/**
+ * A write with no new cloud event (a revival or status change only) would repeat the last
+ * metadata event id, so it takes the poll's nonce.
+ */
+export function cloudThreadUpdatedEventId(input: {
+  readonly threadId: ThreadId;
+  readonly lastSequence: number;
+  readonly afterSequence: number;
+  readonly updatedAt: DateTime.Utc;
+  readonly branch: string | null;
+  readonly working: boolean;
+  readonly nonce: number;
+}): EventId {
+  const base = `${EVENT_ID_PREFIX}:thread:${input.threadId}:updated:${input.lastSequence}`;
+  const state = `${DateTime.toEpochMillis(input.updatedAt)}:${input.branch ?? ""}:${input.working ? "working" : "idle"}`;
+  const revision = input.lastSequence > input.afterSequence ? "" : `:r${input.nonce}`;
+  return EventId.make(`${base}:${state}${revision}`);
+}
+
+/** A thread read that finds no thread yields null; any other failure still fails. */
+export function orNullWhenThreadMissing<A>(
+  read: Effect.Effect<A, Orchestrator.OrchestratorV2Error>,
+): Effect.Effect<A | null, Orchestrator.OrchestratorV2Error> {
+  return read.pipe(
+    Effect.catchIf(
+      (error) => isProjectionStoreThreadNotFoundError(error.cause),
+      () => Effect.succeed(null),
+    ),
+  );
+}
+
+/** The sequence of the last turn end (`result` frame) in `events`, or -Infinity. */
+export function cloudLastTurnEnd(events: ReadonlyArray<CloudEvent>): number {
+  return events.reduce(
+    (latest, event) =>
+      recordOf(event.payload)?.type === "result"
+        ? Math.max(latest, Number(event.sequence_num))
+        : latest,
+    -Infinity,
+  );
+}
+
+/** Each subagent's frames, keyed by its launch's tool use id. */
+export function cloudFramesByLaunch(
+  events: ReadonlyArray<CloudEvent>,
+): ReadonlyMap<string, ReadonlyArray<CloudEvent>> {
+  const frames = new Map<string, Array<CloudEvent>>();
+  for (const event of events) {
+    const launchId = recordOf(event.payload)?.parent_tool_use_id;
+    if (typeof launchId !== "string") continue;
+    const list = frames.get(launchId);
+    if (list === undefined) frames.set(launchId, [event]);
+    else list.push(event);
+  }
+  return frames;
+}
+
+/** Launches whose subagent has a call waiting on an ask: the launch has not stopped either. */
+export function cloudLaunchesAwaitingAsks(
+  framesByLaunch: ReadonlyMap<string, ReadonlyArray<CloudEvent>>,
+  awaitingAsks: ReadonlySet<string>,
+): ReadonlySet<string> {
+  if (awaitingAsks.size === 0) return new Set();
+  return new Set(
+    [...framesByLaunch].flatMap(([launchId, frames]) =>
+      cloudToolCalls(frames, launchId).some((call) => awaitingAsks.has(call.toolUseId))
+        ? [launchId]
+        : [],
+    ),
+  );
+}
+
+// A call without a result in a session that stopped will never get one.
+function cloudToolStatus(call: CloudToolCall, running: boolean) {
+  return call.result
+    ? call.result.failed
+      ? ("failed" as const)
+      : ("completed" as const)
+    : running
+      ? ("running" as const)
+      : ("interrupted" as const);
+}
+
+/**
+ * The child thread, subagent node and child root of a cloud subagent launch. Hashed so the id
+ * stays short and never starts with the cloud thread prefix; every machine derives the same ones.
+ */
+export function cloudSubagentIds(sessionId: string, toolUseId: string) {
+  const hash = NodeCrypto.createHash("sha256")
+    .update(`${EVENT_ID_PREFIX}:${sessionId}:agent:${toolUseId}`)
+    .digest("hex")
+    .slice(0, 16);
+  return {
+    childThreadId: ThreadId.make(`thread:claude-cloud-agent:${hash}`),
+    nodeId: NodeId.make(`node:claude-cloud-agent:${hash}`),
+    childRootNodeId: NodeId.make(`node:claude-cloud-agent-root:${hash}`),
+  };
+}
+
+/**
+ * New calls past the synced point, and known running ones whose status changed, or whose
+ * subagent made progress (their event id carries both).
+ */
 export function cloudToolCallNeedsWrite(
   call: CloudToolCall,
   knownStatus: string | undefined,
-  sync: { afterSequence: number; lastRunEndedAt: number; sessionRunning: boolean },
+  sync: {
+    afterSequence: number;
+    lastRunEndedAt: number;
+    sessionRunning: boolean;
+    /** The last turn end seen; rows before it belong to a finished turn. */
+    turnEndSequence?: number;
+  },
+  knownTitle?: string | null,
 ): boolean {
   if (knownStatus === undefined) {
     return (
       Number(call.sequence) > sync.afterSequence && Date.parse(call.startedAt) > sync.lastRunEndedAt
     );
   }
-  return knownStatus === "running" && (call.result !== null || !sync.sessionRunning);
+  // Restart recovery cancels rows and an idle worker_status blip interrupts them: a result still
+  // completes them, and while the session runs the current turn's rows run again.
+  if (knownStatus === "cancelled" || knownStatus === "interrupted") {
+    return (
+      call.result !== null ||
+      (sync.sessionRunning && Number(call.sequence) > (sync.turnEndSequence ?? 0))
+    );
+  }
+  if (knownStatus !== "running") return false;
+  if (call.result !== null || !sync.sessionRunning) return true;
+  const title = cloudSubagentTitle(call);
+  return title !== undefined && title !== knownTitle;
 }
 
 function toolEvents(
@@ -613,17 +884,12 @@ function toolEvents(
   call: CloudToolCall,
   ordinal: number,
   sessionRunning: boolean,
+  nodeId: NodeId | null = null,
+  revision = "",
 ): ReadonlyArray<OrchestrationV2DomainEvent> {
   const key = `${threadId}${CLOUD_TOOL_ITEM_MARKER}${call.toolUseId}:${call.sequence}`;
   const startedAt = DateTime.makeUnsafe(call.startedAt);
-  // A call without a result in a session that stopped will never get one.
-  const status = call.result
-    ? call.result.failed
-      ? ("failed" as const)
-      : ("completed" as const)
-    : sessionRunning
-      ? ("running" as const)
-      : ("interrupted" as const);
+  const status = cloudToolStatus(call, sessionRunning);
   const finishedAt =
     status === "running" ? null : DateTime.makeUnsafe(call.result?.completedAt ?? call.startedAt);
   const updatedAt = finishedAt ?? startedAt;
@@ -634,10 +900,10 @@ function toolEvents(
     output: call.result?.output ?? { type: "none" },
     presentation: call.presentation,
     base: {
-      id: TurnItemId.make(`${EVENT_ID_PREFIX}:turn-item:${key}`),
+      id: cloudToolItemId(threadId, call),
       threadId,
       runId: null,
-      nodeId: null,
+      nodeId,
       providerThreadId: null,
       providerTurnId: null,
       nativeItemRef: null,
@@ -649,15 +915,675 @@ function toolEvents(
       updatedAt,
     },
   });
+  const subagentTitle = cloudSubagentTitle(call);
+  const progress = call.subagent === undefined ? "" : `:${call.subagent.toolCount}`;
   return [
     {
-      id: EventId.make(`${EVENT_ID_PREFIX}:turn-item-event:${key}:${status}`),
+      id: EventId.make(`${EVENT_ID_PREFIX}:turn-item-event:${key}:${status}${progress}${revision}`),
       type: "turn-item.updated",
       threadId,
+      ...(nodeId === null ? {} : { nodeId }),
       occurredAt: updatedAt,
-      payload: turnItem,
+      payload: subagentTitle === undefined ? turnItem : { ...turnItem, title: subagentTitle },
     },
   ];
+}
+
+function cloudToolResultText(output: ClaudeNativeToolOutput): string {
+  if (output.type === "content_block") return textOf(output.value);
+  if (output.type === "structured_tool_use_result") {
+    return textOf(recordOf(output.value)?.content) || textOf(output.fallbackValue);
+  }
+  return "";
+}
+
+const GITHUB_PULL_REQUEST_URL = /https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+/g;
+
+/** Pull requests the cloud agent opened in these events, by `gh pr create` or a GitHub tool. */
+export function cloudCreatedPullRequestUrls(events: ReadonlyArray<CloudEvent>): string[] {
+  const urls = new Set<string>();
+  for (const call of cloudToolCalls(events)) {
+    if (call.result === null || call.result.failed) continue;
+    const command =
+      call.input.type === "record" && typeof call.input.value.command === "string"
+        ? call.input.value.command
+        : "";
+    const opensPullRequest =
+      /(?:^|__)create_pull_request$/i.test(call.toolName) ||
+      (classifyClaudeNativeTool(call.toolName).normalizedName === "bash" &&
+        /\bgh\s+pr\s+create\b/.test(command));
+    if (!opensPullRequest) continue;
+    const text = cloudToolResultText(call.result.output);
+    // `gh pr create` prints the new PR's URL last; earlier matches can be other PRs it mentions.
+    const url = text.match(GITHUB_PULL_REQUEST_URL)?.at(-1);
+    if (url !== undefined) urls.add(url);
+  }
+  return [...urls];
+}
+
+/**
+ * A subagent launch as the local Claude flow records one: a subagent node, record and row in the
+ * parent, linked to a read-only child thread that settles once the subagent ends. The child gets
+ * the prompt, then the subagent's text and tool calls not yet among `childItems` (null: no child).
+ */
+export function cloudSubagentEvents(input: {
+  readonly sessionId: string;
+  readonly parentThread: OrchestrationV2AppThread;
+  readonly launch: CloudToolCall;
+  readonly ordinal: number;
+  readonly running: boolean;
+  readonly writeLaunch: boolean;
+  /** From `cloudRevision` of the launch row as last written. */
+  readonly revision: string;
+  /** This poll's `cloudRevision` nonce, for the child's rows. */
+  readonly nonce: number;
+  readonly childItems: ReadonlyArray<OrchestrationV2TurnItem> | null;
+  readonly events: ReadonlyArray<CloudEvent>;
+}): ReadonlyArray<OrchestrationV2DomainEvent> {
+  const { launch, parentThread } = input;
+  const subagent = launch.subagent;
+  if (subagent === undefined) return [];
+  const threadId = parentThread.id;
+  const { childThreadId, nodeId, childRootNodeId } = cloudSubagentIds(
+    input.sessionId,
+    launch.toolUseId,
+  );
+  const driver = ProviderDriverKind.make("claudeAgent");
+  const providerInstanceId = parentThread.providerInstanceId;
+  const status = cloudToolStatus(launch, input.running);
+  const startedAt = DateTime.makeUnsafe(launch.startedAt);
+  const completedAt =
+    status === "running"
+      ? null
+      : DateTime.makeUnsafe(launch.result?.completedAt ?? launch.startedAt);
+  const updatedAt = completedAt ?? startedAt;
+  const progress = cloudSubagentProgress(launch);
+  const resultText = launch.result === null ? "" : cloudToolResultText(launch.result.output);
+  const result = resultText.length === 0 ? null : resultText;
+  const suffix = `${status}:${subagent.toolCount}${input.revision}`;
+  const node = {
+    runId: null,
+    parentNodeId: null,
+    status,
+    countsForRun: false,
+    providerThreadId: null,
+    providerTurnId: null,
+    nativeItemRef: null,
+    runtimeRequestId: null,
+    checkpointScopeId: null,
+    startedAt,
+    completedAt,
+  };
+  const scope = { driver, providerInstanceId, occurredAt: updatedAt };
+  const conversation = (
+    key: string,
+    role: "user" | "assistant",
+    text: string,
+    ordinal: number,
+    at: DateTime.Utc,
+  ): ReadonlyArray<OrchestrationV2DomainEvent> => {
+    const { message, turnItem } = makeSubagentConversationArtifacts({
+      messageId: MessageId.make(`${EVENT_ID_PREFIX}:message:${key}`),
+      ...(role === "user" ? { senderThreadId: threadId } : {}),
+      turnItemId: TurnItemId.make(`${EVENT_ID_PREFIX}:turn-item:${key}`),
+      threadId: childThreadId,
+      rootNodeId: childRootNodeId,
+      providerThreadId: null,
+      providerTurnId: null,
+      nativeItemRef: null,
+      role,
+      text,
+      ordinal,
+      now: at,
+    });
+    const common = { threadId: childThreadId, nodeId: childRootNodeId, occurredAt: at };
+    return [
+      {
+        ...common,
+        id: EventId.make(`${EVENT_ID_PREFIX}:message-event:${key}`),
+        type: "message.updated",
+        payload: message,
+      },
+      {
+        ...common,
+        id: EventId.make(`${EVENT_ID_PREFIX}:turn-item-event:${key}`),
+        type: "turn-item.updated",
+        payload: turnItem,
+      },
+    ];
+  };
+  const childKnown = new Map((input.childItems ?? []).map((item) => [String(item.id), item]));
+  const childRunning = status === "running";
+  const childEvents = [
+    ...cloudMessages(input.events, launch.toolUseId).flatMap((message) =>
+      childKnown.has(`${EVENT_ID_PREFIX}:turn-item:${childThreadId}:${message.sequence}`)
+        ? []
+        : conversation(
+            `${childThreadId}:${message.sequence}`,
+            "assistant",
+            message.text,
+            Number(message.sequence) * 100,
+            DateTime.makeUnsafe(message.createdAt),
+          ),
+    ),
+    ...cloudToolCalls(input.events, launch.toolUseId).flatMap((call) => {
+      const known = childKnown.get(cloudToolItemId(childThreadId, call));
+      const sync = { afterSequence: 0, lastRunEndedAt: 0, sessionRunning: childRunning };
+      return cloudToolCallNeedsWrite(call, known?.status, sync, known?.title)
+        ? toolEvents(
+            childThreadId,
+            call,
+            known?.ordinal ?? Number(call.sequence) * 100 + 1 + call.index,
+            childRunning,
+            childRootNodeId,
+            cloudRevision(known, input.nonce),
+          )
+        : [];
+    }),
+  ];
+  const childMissing = input.childItems === null;
+  if (!input.writeLaunch && !childMissing) return childEvents;
+  const childTexts = new Set([
+    ...(input.childItems ?? []).flatMap((item) =>
+      item.type === "assistant_message" ? [item.text] : [],
+    ),
+    ...cloudMessages(input.events, launch.toolUseId).map((message) => message.text),
+  ]);
+  // The result usually repeats the subagent's last message; the child shows it once.
+  const resultEvents =
+    launch.result === null ||
+    completedAt === null ||
+    result === null ||
+    childTexts.has(result) ||
+    childKnown.has(`${EVENT_ID_PREFIX}:turn-item:${childThreadId}:result`)
+      ? []
+      : conversation(
+          `${childThreadId}:result`,
+          "assistant",
+          result,
+          Number(launch.result.sequence) * 100 + 99,
+          completedAt,
+        );
+  const created: ReadonlyArray<OrchestrationV2DomainEvent> = childMissing
+    ? [
+        {
+          id: EventId.make(`${EVENT_ID_PREFIX}:thread:${childThreadId}:created`),
+          type: "thread.created",
+          threadId: childThreadId,
+          providerInstanceId,
+          occurredAt: startedAt,
+          payload: {
+            ...makeSubagentChildThread({
+              parentThread,
+              childThreadId,
+              parentNodeId: nodeId,
+              activeProviderThreadId: null,
+              providerInstanceId,
+              modelSelection: parentThread.modelSelection,
+              title: subagentThreadTitle({
+                parentTitle: parentThread.title,
+                title: subagent.description,
+                prompt: subagent.prompt,
+                ordinal: 1,
+              }),
+              now: startedAt,
+              createdBy: "agent",
+              creationSource: "provider",
+            }),
+            // The child is not a cloud session of its own; its parent shows the cloud work.
+            cloudWorkStartedAt: null,
+          },
+        },
+        ...(subagent.prompt.trim().length === 0
+          ? []
+          : conversation(`${childThreadId}:prompt`, "user", subagent.prompt, 100, startedAt)),
+      ]
+    : [];
+  return [
+    ...created,
+    {
+      ...scope,
+      id: EventId.make(`${EVENT_ID_PREFIX}:node-event:${nodeId}:${suffix}`),
+      type: "node.updated",
+      threadId,
+      nodeId,
+      payload: { ...node, id: nodeId, threadId, rootNodeId: nodeId, kind: "subagent" },
+    },
+    {
+      ...scope,
+      id: EventId.make(`${EVENT_ID_PREFIX}:subagent-event:${nodeId}:${suffix}`),
+      type: "subagent.updated",
+      threadId,
+      nodeId,
+      payload: {
+        id: nodeId,
+        threadId,
+        runId: null,
+        parentNodeId: nodeId,
+        origin: "provider_native",
+        createdBy: "agent",
+        driver,
+        providerInstanceId,
+        providerThreadId: null,
+        childThreadId,
+        nativeTaskRef: null,
+        prompt: subagent.prompt,
+        title: subagent.description,
+        model: null,
+        status,
+        ...(progress === undefined ? {} : { progress }),
+        result,
+        startedAt,
+        completedAt,
+        updatedAt,
+      },
+    },
+    {
+      ...scope,
+      id: EventId.make(`${EVENT_ID_PREFIX}:node-event:${childRootNodeId}:${suffix}`),
+      type: "node.updated",
+      threadId: childThreadId,
+      nodeId: childRootNodeId,
+      payload: {
+        ...node,
+        id: childRootNodeId,
+        threadId: childThreadId,
+        rootNodeId: childRootNodeId,
+        kind: "root_turn",
+      },
+    },
+    {
+      ...scope,
+      id: EventId.make(
+        `${EVENT_ID_PREFIX}:subagent-item-event:${cloudToolItemId(threadId, launch)}:${suffix}`,
+      ),
+      type: "turn-item.updated",
+      threadId,
+      nodeId,
+      payload: {
+        id: cloudToolItemId(threadId, launch),
+        threadId,
+        runId: null,
+        nodeId,
+        providerThreadId: null,
+        providerTurnId: null,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal: input.ordinal,
+        status,
+        title: cloudSubagentTitle(launch) ?? null,
+        startedAt,
+        completedAt,
+        updatedAt,
+        type: "subagent",
+        subagentId: nodeId,
+        origin: "provider_native",
+        driver,
+        providerInstanceId,
+        childThreadId,
+        prompt: subagent.prompt,
+        ...(progress === undefined ? {} : { progress }),
+        result,
+      },
+    },
+    ...childEvents,
+    ...resultEvents,
+  ];
+}
+
+/** Ends the subagents an archived session left running, and the work open in their children. */
+export const archivedSubagentEvents = Effect.fn("ClaudeCloudSessions.archivedSubagentEvents")(
+  function* (input: {
+    readonly threadId: ThreadId;
+    readonly parent: Pick<OrchestrationV2ThreadProjection, "nodes" | "subagents" | "turnItems">;
+    readonly children: ReadonlyMap<
+      string,
+      Pick<OrchestrationV2ThreadProjection, "nodes" | "providerTurns" | "turnItems">
+    >;
+    readonly now: DateTime.Utc;
+  }) {
+    let next = 0;
+    const allocateEventId = () =>
+      Effect.succeed(
+        EventId.make(
+          `${EVENT_ID_PREFIX}:archived:${input.threadId}:${DateTime.toEpochMillis(input.now)}:${next++}`,
+        ),
+      );
+    const events: Array<OrchestrationV2DomainEvent> = [];
+    for (const subagent of input.parent.subagents) {
+      if (!isOrchestrationV2WorkActive(subagent.status)) continue;
+      const common = { status: "interrupted" as const, now: input.now, allocateEventId };
+      events.push(
+        ...(yield* endOrphanedNativeSubagent({
+          ...common,
+          projection: input.parent,
+          subagentId: subagent.id,
+          emitted: events,
+        })),
+      );
+      const child =
+        subagent.childThreadId === null ? undefined : input.children.get(subagent.childThreadId);
+      if (subagent.childThreadId === null || child === undefined) continue;
+      events.push(
+        ...(yield* endRunlessRootTurns({
+          ...common,
+          threadId: subagent.childThreadId,
+          providerInstanceId: subagent.providerInstanceId,
+          projection: child,
+          emitted: events,
+        })),
+      );
+    }
+    return events;
+  },
+);
+
+/**
+ * Tool calls still in progress whatever the worker status says: an ask still open, or one
+ * allowed whose result has not arrived and whose turn has not ended since. The session read at
+ * the start of a poll can lag the log, so an idle worker alone does not end an allowed call.
+ */
+export function cloudCallsAwaitingAsks(
+  events: ReadonlyArray<CloudEvent>,
+  requests: ReadonlyArray<CloudPermissionRequest>,
+): ReadonlySet<string> {
+  const lastTurnEnd = cloudLastTurnEnd(events);
+  return new Set(
+    requests.flatMap((request) =>
+      request.toolUseId !== null &&
+      (request.resolution === null ||
+        (request.resolution.type === "allow" && lastTurnEnd < Number(request.resolution.sequence)))
+        ? [request.toolUseId]
+        : [],
+    ),
+  );
+}
+
+export function cloudRuntimeRequestId(threadId: ThreadId, requestId: string): RuntimeRequestId {
+  return RuntimeRequestId.make(`${EVENT_ID_PREFIX}:runtime-request:${threadId}:${requestId}`);
+}
+
+function cloudRequestItemId(threadId: ThreadId, request: CloudPermissionRequest): TurnItemId {
+  return TurnItemId.make(
+    `${EVENT_ID_PREFIX}:turn-item:${threadId}${CLOUD_REQUEST_ITEM_MARKER}${request.requestId}:${request.sequence}`,
+  );
+}
+
+/** A new ask becomes a pending request and its card; a known pending one is closed once it ends. */
+export function permissionRequestEvents(
+  threadId: ThreadId,
+  request: CloudPermissionRequest,
+  ordinal: number,
+  known: OrchestrationV2RuntimeRequest | undefined,
+  knownItem: OrchestrationV2TurnItem | undefined,
+): ReadonlyArray<OrchestrationV2DomainEvent> {
+  const id = cloudRuntimeRequestId(threadId, request.requestId);
+  const nodeId = NodeId.make(id);
+  const createdAt = DateTime.makeUnsafe(request.createdAt);
+  const userInput = isCloudUserInputRequest(request);
+  const key = `${threadId}:${request.requestId}`;
+  if (known === undefined) {
+    // Only an ask still open is worth a card; one already answered stays in the tool call.
+    if (request.resolution !== null) return [];
+    const nativeRef = {
+      driver: ProviderDriverKind.make("claudeAgent"),
+      nativeId: request.requestId,
+      strength: "strong" as const,
+    };
+    const toolInput = claudeNativeToolInputFromUnknown(request.input);
+    const command = request.input.command;
+    const prompt =
+      (typeof command === "string" && command.trim() !== "" ? command : undefined) ??
+      request.summary ??
+      summarizeClaudeToolRequest(request.toolName, toolInput);
+    const runtimeRequest: OrchestrationV2RuntimeRequest = {
+      id,
+      nodeId,
+      providerTurnId: null,
+      nativeRequestRef: nativeRef,
+      kind: userInput ? "user_input" : providerRequestKindFromClaudeTool(request.toolName),
+      status: "pending",
+      responseCapability: { type: "claude_cloud" },
+      createdAt,
+      resolvedAt: null,
+    };
+    const base = {
+      id: cloudRequestItemId(threadId, request),
+      threadId,
+      runId: null,
+      nodeId,
+      providerThreadId: null,
+      providerTurnId: null,
+      nativeItemRef: nativeRef,
+      parentItemId: null,
+      ordinal,
+      status: "waiting" as const,
+      title: null,
+      startedAt: createdAt,
+      completedAt: null,
+      updatedAt: createdAt,
+    };
+    const turnItem: OrchestrationV2TurnItem = userInput
+      ? {
+          ...base,
+          type: "user_input_request",
+          requestId: id,
+          questions: [...claudeUserInputQuestions(request.input)],
+        }
+      : {
+          ...base,
+          type: "approval_request",
+          requestId: id,
+          requestKind: providerRequestKindFromClaudeTool(request.toolName),
+          prompt,
+        };
+    return [
+      {
+        id: EventId.make(`${EVENT_ID_PREFIX}:runtime-request-event:${key}:pending`),
+        type: "runtime-request.updated",
+        threadId,
+        nodeId,
+        occurredAt: createdAt,
+        payload: runtimeRequest,
+      },
+      {
+        id: EventId.make(`${EVENT_ID_PREFIX}:turn-item-event:${key}:waiting`),
+        type: "turn-item.updated",
+        threadId,
+        nodeId,
+        occurredAt: createdAt,
+        payload: turnItem,
+      },
+    ];
+  }
+  const resolution = request.resolution;
+  // Answered here already, or still open: either way the cloud log has nothing new to apply.
+  if (resolution === null || known.status !== "pending") return [];
+  return closedRequestEvents(threadId, request.requestId, known, knownItem, {
+    status:
+      resolution.type === "cancel"
+        ? "cancelled"
+        : resolution.type === "expired"
+          ? "expired"
+          : "resolved",
+    declined:
+      resolution.type === "deny" || resolution.type === "cancel" || resolution.type === "expired",
+    at: DateTime.makeUnsafe(resolution.at),
+    suffix: `${resolution.type}:${resolution.sequence}`,
+    ...cloudResolutionOutcome(request, resolution),
+  });
+}
+
+function closedRequestEvents(
+  threadId: ThreadId,
+  nativeRequestId: string,
+  known: OrchestrationV2RuntimeRequest,
+  knownItem: OrchestrationV2TurnItem | undefined,
+  close: {
+    readonly status: "resolved" | "cancelled" | "expired";
+    readonly declined: boolean;
+    readonly at: DateTime.Utc;
+    readonly suffix: string;
+    readonly decision?: OrchestrationV2RuntimeRequest["decision"];
+    readonly answers?: ProviderUserInputAnswers | undefined;
+  },
+): ReadonlyArray<OrchestrationV2DomainEvent> {
+  const key = `${threadId}:${nativeRequestId}`;
+  const { at, answers } = close;
+  const resolved: OrchestrationV2RuntimeRequest = {
+    ...known,
+    status: close.status,
+    resolvedAt: at,
+    ...(close.decision === undefined ? {} : { decision: close.decision }),
+    ...(answers === undefined ? {} : { answers }),
+  };
+  return [
+    {
+      id: EventId.make(`${EVENT_ID_PREFIX}:runtime-request-event:${key}:${close.suffix}`),
+      type: "runtime-request.updated",
+      threadId,
+      nodeId: known.nodeId,
+      occurredAt: at,
+      payload: resolved,
+    },
+    ...(knownItem === undefined
+      ? []
+      : [
+          {
+            id: EventId.make(`${EVENT_ID_PREFIX}:turn-item-event:${key}:${close.suffix}`),
+            type: "turn-item.updated" as const,
+            threadId,
+            nodeId: known.nodeId,
+            occurredAt: at,
+            payload: {
+              ...knownItem,
+              ...(knownItem.type === "user_input_request" && answers !== undefined
+                ? {
+                    questionAnswer: answeredQuestionCard(knownItem, known.id, answers),
+                  }
+                : {}),
+              status: close.declined ? ("cancelled" as const) : ("completed" as const),
+              completedAt: at,
+              updatedAt: at,
+            },
+          },
+        ]),
+  ];
+}
+
+/** An archived session answers nothing more, so its open asks expire with it. */
+export function archivedSessionRequestEvents(
+  threadId: ThreadId,
+  requests: ReadonlyArray<OrchestrationV2RuntimeRequest>,
+  items: ReadonlyArray<OrchestrationV2TurnItem>,
+  at: DateTime.Utc,
+): ReadonlyArray<OrchestrationV2DomainEvent> {
+  return requests.flatMap((request) => {
+    const nativeId = request.nativeRequestRef?.nativeId;
+    if (
+      request.status !== "pending" ||
+      request.responseCapability.type !== "claude_cloud" ||
+      nativeId == null
+    ) {
+      return [];
+    }
+    const item = items.find(
+      (candidate) =>
+        (candidate.type === "user_input_request" || candidate.type === "approval_request") &&
+        candidate.requestId === request.id,
+    );
+    return closedRequestEvents(threadId, nativeId, request, item, {
+      status: "expired",
+      declined: true,
+      at,
+      suffix: "archived",
+    });
+  });
+}
+
+/**
+ * Another client answered before T3's post: the cloud acted on that answer, so T3 swaps its own
+ * for it. Null when the log's resolution is T3's own post.
+ */
+export function foreignResolutionEvents(
+  threadId: ThreadId,
+  asked: CloudPermissionRequest,
+  known: OrchestrationV2RuntimeRequest,
+  knownItem: OrchestrationV2TurnItem | undefined,
+): ReadonlyArray<OrchestrationV2DomainEvent> | null {
+  const resolution = asked.resolution;
+  if (resolution === null) return null;
+  if ("uuid" in resolution && resolution.uuid === cloudResponseUuid(asked.requestId)) return null;
+  const { decision: _decision, feedback: _feedback, answers: _answers, ...open } = known;
+  const openItem =
+    knownItem?.type === "user_input_request"
+      ? (({ questionAnswer: _questionAnswer, ...rest }) => rest)(knownItem)
+      : knownItem;
+  return permissionRequestEvents(
+    threadId,
+    asked,
+    knownItem?.ordinal ?? 0,
+    { ...open, status: "pending", resolvedAt: null },
+    openItem,
+  );
+}
+
+/**
+ * An idle session whose log has not moved since the last sync has nothing new to mirror. Calls
+ * and asks still open then wait only on the cloud, and refetching their log every tick finds the
+ * same events: the first event after them moves `last_event_at`.
+ */
+export function cloudLogUnchanged(input: {
+  readonly sessionRunning: boolean;
+  readonly wasRunning: boolean;
+  readonly syncedEventAt: string | undefined;
+  readonly lastEventAt: string;
+}): boolean {
+  return !input.sessionRunning && !input.wasRunning && input.syncedEventAt === input.lastEventAt;
+}
+
+/** One uuid per ask, so a retried or racing answer is the same event to claude.ai. */
+export function cloudResponseUuid(requestId: string): string {
+  const hex = NodeCrypto.createHash("sha256").update(`t3-cloud-answer:${requestId}`).digest("hex");
+  const variant = ((Number.parseInt(hex[16] ?? "0", 16) & 0x3) | 0x8).toString(16);
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-5${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
+/** The `control_response` event the claude.ai app posts for an answered ask. */
+export function cloudPermissionResponse(
+  asked: CloudPermissionRequest,
+  answer: Pick<OrchestrationV2RuntimeRequest, "decision" | "answers">,
+): unknown {
+  const toolUseID = asked.toolUseId ?? asked.requestId;
+  const userInput = isCloudUserInputRequest(asked);
+  const declined = answer.decision === "decline" || answer.decision === "cancel";
+  const response =
+    !declined && userInput && answer.answers !== undefined
+      ? {
+          behavior: "allow",
+          toolUseID,
+          tool_name: asked.toolName,
+          updatedInput: {
+            questions: asked.input.questions,
+            answers: claudeSdkUserInputAnswers(answer.answers),
+          },
+        }
+      : !declined && !userInput
+        ? { behavior: "allow", toolUseID, tool_name: asked.toolName, updatedInput: asked.input }
+        : {
+            behavior: "deny",
+            toolUseID,
+            tool_name: asked.toolName,
+            message:
+              userInput || answer.decision === "cancel"
+                ? "User cancelled tool execution."
+                : "User declined tool execution.",
+          };
+  return {
+    uuid: cloudResponseUuid(asked.requestId),
+    type: "control_response",
+    response: { subtype: "success", request_id: asked.requestId, response },
+  };
 }
 
 function cloudThreadTitle(session: CloudSession): string {
@@ -678,6 +1604,7 @@ const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const { attachmentsDir } = yield* ServerConfig.ServerConfig;
   const sourceControlProviders = yield* SourceControlProviderRegistry.SourceControlProviderRegistry;
+  const pullRequests = yield* PullRequestService.PullRequestService;
   const { eventNames, fileBytes, getJson, post, postJson, toCloudError } =
     yield* makeClaudeCloudHttp;
 
@@ -686,6 +1613,8 @@ const make = Effect.gen(function* () {
   // The thread's updatedAt also moves for T3-side events, so it cannot tell whether the cloud changed.
   // last_event_at itself lags while a turn runs, so it only vouches for idle sessions.
   const syncedEventAt = new Map<string, string>();
+  // The last turn end seen per session: rows before it are not revived, nor fetched again for that.
+  const turnEnds = new Map<string, number>();
   const projectBySession = new Map<string, ProjectId>();
   // The last event each idle session was checked for a pull request at, so a quiet poll skips it.
   const pullRequestCheckedAt = new Map<string, string>();
@@ -759,6 +1688,66 @@ const make = Effect.gen(function* () {
     return events.reverse();
   });
 
+  // Runs once, when the thread first links the PR; later edits on GitHub are the author's.
+  const repairPullRequestImages = Effect.fn("ClaudeCloudSessions.repairPullRequestImages")(
+    function* (
+      projectId: ProjectId,
+      target: { readonly host: string; readonly repository: string; readonly number: number },
+    ) {
+      const ref = {
+        projectId,
+        host: target.host,
+        repository: target.repository,
+        number: target.number,
+      };
+      const detail = yield* pullRequests.detail(ref);
+      const body = undefangCloudPullRequestImages(detail.body, {
+        repository: target.repository,
+        branch: detail.headBranch,
+        sha: detail.headSha,
+      });
+      if (body !== detail.body) yield* pullRequests.update({ ...ref, body });
+    },
+    (effect) =>
+      effect.pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("Claude cloud PR image repair failed", { cause: Cause.pretty(cause) }),
+        ),
+      ),
+  );
+
+  const linkPullRequest = Effect.fn("ClaudeCloudSessions.linkPullRequest")(
+    function* (session: CloudSession, projectId: ProjectId, url: string) {
+      const threadId = cloudThreadId(session.id);
+      const target = yield* resolveTarget({ url }, undefined);
+      const { thread } = yield* orchestrator.getThreadRecords(threadId, []);
+      const key = threadPullRequestKeyOf(target);
+      if (threadPullRequestsOf(thread).some((link) => threadPullRequestKeyOf(link) === key)) return;
+      yield* orchestrator.dispatch({
+        type: "thread.pull-request.link",
+        // One id per PR: the receipt keeps a later unlink from being undone by the next poll.
+        commandId: CommandId.make(`server:claude-cloud-pr:${session.id}:${target.number}`),
+        threadId,
+        host: target.host,
+        repository: target.repository,
+        number: target.number,
+        url: target.url,
+        source: "agent",
+      });
+      yield* repairPullRequestImages(projectId, target);
+    },
+    (effect, session, _projectId, url) =>
+      effect.pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("Claude cloud session PR link failed", {
+            sessionId: session.id,
+            url,
+            cause: Cause.pretty(cause),
+          }),
+        ),
+      ),
+  );
+
   // The cloud agent opens its PR without T3's tools, so the thread links its branch's PR itself.
   const linkSessionPullRequest = Effect.fn("ClaudeCloudSessions.linkSessionPullRequest")(
     function* (session: CloudSession, projectId: ProjectId, branch: string) {
@@ -775,19 +1764,7 @@ const make = Effect.gen(function* () {
       const provider = yield* sourceControlProviders.resolve({ cwd });
       const open = yield* provider.listChangeRequests({ cwd, headSelector: branch, state: "open" });
       const pr = open.find((candidate) => candidate.headRefName === branch);
-      if (pr === undefined) return;
-      const target = yield* resolveTarget({ url: pr.url }, undefined);
-      yield* orchestrator.dispatch({
-        type: "thread.pull-request.link",
-        // One id per PR: the receipt keeps a later unlink from being undone by the next poll.
-        commandId: CommandId.make(`server:claude-cloud-pr:${session.id}:${target.number}`),
-        threadId,
-        host: target.host,
-        repository: target.repository,
-        number: target.number,
-        url: target.url,
-        source: "agent",
-      });
+      if (pr !== undefined) yield* linkPullRequest(session, projectId, pr.url);
     },
     (effect, session) =>
       effect.pipe(
@@ -808,7 +1785,7 @@ const make = Effect.gen(function* () {
   ) {
     const threadId = cloudThreadId(session.id);
     const existing = yield* Effect.option(
-      orchestrator.getThreadRecords(threadId, ["turnItems", "runs"]),
+      orchestrator.getThreadRecords(threadId, ["turnItems", "runs", "runtimeRequests"]),
     );
     const runs = Option.isSome(existing) ? existing.value.runs : [];
     // While T3 runs a turn here the Claude adapter streams it; the mirror would only duplicate it.
@@ -827,12 +1804,27 @@ const make = Effect.gen(function* () {
         ? existing.value.turnItems.map((item) => [String(item.id), item])
         : [],
     );
-    // A tool still running when last synced needs the events after its call, not only new ones.
+    const knownRequests = new Map(
+      Option.isSome(existing)
+        ? existing.value.runtimeRequests.map((request) => [String(request.id), request])
+        : [],
+    );
+    // A tool still running or an ask still waiting needs the events after it, not only new ones;
+    // so does a stopped row of the current turn while the session runs, to run again.
+    const knownTurnEnd = turnEnds.get(session.id) ?? 0;
     const pendingToolSequence = Math.min(
       Infinity,
-      ...[...knownItems.values()].flatMap((item) =>
-        item.status === "running" ? [cloudToolItemSequence(String(item.id)) ?? Infinity] : [],
-      ),
+      ...[...knownItems.values()].flatMap((item) => {
+        const sequence = cloudToolItemSequence(String(item.id)) ?? Infinity;
+        return item.status === "running" ||
+          item.status === "waiting" ||
+          ((item.status === "cancelled" || item.status === "interrupted") &&
+            sessionRunning &&
+            String(item.id).includes(CLOUD_TOOL_ITEM_MARKER) &&
+            sequence > knownTurnEnd)
+          ? [sequence]
+          : [];
+      }),
     );
     const known = syncedSequence.get(session.id);
     const afterSequence =
@@ -849,14 +1841,16 @@ const make = Effect.gen(function* () {
     const title = cloudThreadTitle(session);
     const unchanged =
       known !== undefined &&
-      !sessionRunning &&
       Option.isSome(existing) &&
       existing.value.thread.title === title &&
       (cloudSessionBranch(session) ?? existing.value.thread.branch) ===
         existing.value.thread.branch &&
-      (existing.value.thread.cloudWorkStartedAt != null) === sessionRunning &&
-      pendingToolSequence === Infinity &&
-      syncedEventAt.get(session.id) === (session.last_event_at ?? session.created_at);
+      cloudLogUnchanged({
+        sessionRunning,
+        wasRunning: existing.value.thread.cloudWorkStartedAt != null,
+        syncedEventAt: syncedEventAt.get(session.id),
+        lastEventAt: session.last_event_at ?? session.created_at,
+      });
     if (unchanged) return;
 
     // The CLI's teleport reads the branch from a single session; the list may leave it out.
@@ -872,6 +1866,9 @@ const make = Effect.gen(function* () {
       session.id,
       Math.min(afterSequence, pendingToolSequence - 1),
     );
+    const turnEndSequence = Math.max(knownTurnEnd, cloudLastTurnEnd(events));
+    turnEnds.set(session.id, turnEndSequence);
+    const nonce = DateTime.toEpochMillis(yield* DateTime.now);
     const sentFromT3 = new Set(
       Option.isSome(existing)
         ? existing.value.turnItems.flatMap((item) =>
@@ -885,14 +1882,27 @@ const make = Effect.gen(function* () {
         (message.uuid === null || !sentFromT3.has(message.uuid)) &&
         Date.parse(message.createdAt) > lastRunEndedAt,
     );
+    const permissionRequests = cloudPermissionRequests(events).filter(
+      (request) =>
+        knownRequests.has(String(cloudRuntimeRequestId(threadId, request.requestId))) ||
+        (Number(request.sequence) > afterSequence &&
+          Date.parse(request.createdAt) > lastRunEndedAt),
+    );
+    // A call waiting on an ask has not stopped, even while the cloud worker idles.
+    const awaitingAsks = cloudCallsAwaitingAsks(events, permissionRequests);
+    const framesByLaunch = cloudFramesByLaunch(events);
+    const launchesAwaiting = cloudLaunchesAwaitingAsks(framesByLaunch, awaitingAsks);
+    const callRunning = (call: CloudToolCall) =>
+      sessionRunning || awaitingAsks.has(call.toolUseId) || launchesAwaiting.has(call.toolUseId);
     const callsToWrite = (from: ReadonlyArray<CloudEvent>) =>
       cloudToolCalls(from).filter((call) => {
-        const id = `${EVENT_ID_PREFIX}:turn-item:${threadId}${CLOUD_TOOL_ITEM_MARKER}${call.toolUseId}:${call.sequence}`;
-        return cloudToolCallNeedsWrite(call, knownItems.get(id)?.status, {
-          afterSequence,
-          lastRunEndedAt,
-          sessionRunning,
-        });
+        const known = knownItems.get(cloudToolItemId(threadId, call));
+        return cloudToolCallNeedsWrite(
+          call,
+          known?.status,
+          { afterSequence, lastRunEndedAt, sessionRunning: callRunning(call), turnEndSequence },
+          known?.title,
+        );
       });
     const firstCalls = callsToWrite(events);
     // Sent images live in the cloud's file store; only calls about to be written fetch them.
@@ -917,18 +1927,78 @@ const make = Effect.gen(function* () {
                 : Effect.succeed(event),
             ),
           );
+    const writingCalls = new Set(toolCalls.map((call) => call.toolUseId));
+    // Running launches stay open: their subagent can add text or finish without a new tool.
+    const launches = cloudToolCalls(events).filter(
+      (call) =>
+        call.subagent !== undefined &&
+        (writingCalls.has(call.toolUseId) ||
+          knownItems.get(cloudToolItemId(threadId, call))?.status === "running"),
+    );
+    const childItems = new Map(
+      yield* Effect.forEach(launches, (launch) =>
+        orNullWhenThreadMissing(
+          orchestrator.getThreadRecords(
+            cloudSubagentIds(session.id, launch.toolUseId).childThreadId,
+            ["turnItems"],
+          ),
+        ).pipe(Effect.map((child) => [launch.toolUseId, child?.turnItems ?? null] as const)),
+      ),
+    );
+    const requestItems = [...knownItems.values()];
+    const requestWrites = permissionRequests.flatMap((request) => {
+      const known = knownRequests.get(String(cloudRuntimeRequestId(threadId, request.requestId)));
+      const needsWrite =
+        known === undefined
+          ? request.resolution === null
+          : request.resolution !== null && known.status === "pending";
+      if (!needsWrite) return [];
+      const knownItem = requestItems.find(
+        (item) =>
+          (item.type === "user_input_request" || item.type === "approval_request") &&
+          item.requestId === known?.id,
+      );
+      return [{ sequence: Number(request.sequence), request, known, knownItem }];
+    });
     const entries = [
       ...messages.map((message) => ({ sequence: Number(message.sequence), message })),
       ...toolCalls.map((call) => ({ sequence: Number(call.sequence), call })),
+      ...requestWrites,
     ].toSorted((left, right) => left.sequence - right.sequence);
     const lastSequence = Math.max(
       afterSequence,
       ...events.map((event) => Number(event.sequence_num)),
     );
     const updatedAt = DateTime.makeUnsafe(session.last_event_at ?? session.created_at);
+    const ordinalBase = Option.isSome(existing) ? existing.value.turnItems.length : 0;
+    const subagentEvents = (parentThread: OrchestrationV2AppThread) =>
+      launches.flatMap((launch) =>
+        cloudSubagentEvents({
+          sessionId: session.id,
+          parentThread,
+          launch,
+          ordinal:
+            knownItems.get(cloudToolItemId(threadId, launch))?.ordinal ??
+            ordinalBase +
+              entries.findIndex(
+                (entry) => "call" in entry && entry.call.toolUseId === launch.toolUseId,
+              ) +
+              1,
+          running: callRunning(launch),
+          writeLaunch: writingCalls.has(launch.toolUseId),
+          revision: cloudRevision(knownItems.get(cloudToolItemId(threadId, launch)), nonce),
+          nonce,
+          childItems: childItems.get(launch.toolUseId) ?? null,
+          events: framesByLaunch.get(launch.toolUseId) ?? [],
+        }),
+      );
+    const existingSubagentEvents = Option.isSome(existing)
+      ? subagentEvents(existing.value.thread)
+      : [];
     // A prompt sent from T3 moves the thread's updatedAt without new cloud content; nothing to write.
     if (
       entries.length === 0 &&
+      existingSubagentEvents.length === 0 &&
       Option.isSome(existing) &&
       existing.value.thread.title === title &&
       existing.value.thread.branch === branch &&
@@ -942,7 +2012,6 @@ const make = Effect.gen(function* () {
       }
       return;
     }
-    const ordinalBase = Option.isSome(existing) ? existing.value.turnItems.length : 0;
     const driver = ProviderDriverKind.make("claudeAgent");
     // The thread remembers its account so replies and archives go through the same login.
     const instanceId = account.instanceId;
@@ -960,9 +2029,15 @@ const make = Effect.gen(function* () {
       : null;
     const threadEvent: OrchestrationV2DomainEvent = current
       ? {
-          id: EventId.make(
-            `${EVENT_ID_PREFIX}:thread:${threadId}:updated:${lastSequence}:${DateTime.toEpochMillis(updatedAt)}:${branch ?? ""}:${cloudWorkStartedAt === null ? "idle" : "working"}`,
-          ),
+          id: cloudThreadUpdatedEventId({
+            threadId,
+            lastSequence,
+            afterSequence,
+            updatedAt,
+            branch,
+            working: cloudWorkStartedAt !== null,
+            nonce,
+          }),
           type: "thread.metadata-updated",
           threadId,
           occurredAt: updatedAt,
@@ -1030,18 +2105,41 @@ const make = Effect.gen(function* () {
           if ("message" in entry) {
             return messageEvents(threadId, entry.message, ordinalBase + index + 1);
           }
-          const id = `${EVENT_ID_PREFIX}:turn-item:${threadId}${CLOUD_TOOL_ITEM_MARKER}${entry.call.toolUseId}:${entry.call.sequence}`;
+          if ("request" in entry) {
+            return permissionRequestEvents(
+              threadId,
+              entry.request,
+              entry.knownItem?.ordinal ?? ordinalBase + index + 1,
+              entry.known,
+              entry.knownItem,
+            );
+          }
+          if (entry.call.subagent !== undefined) return [];
+          const known = knownItems.get(cloudToolItemId(threadId, entry.call));
           return toolEvents(
             threadId,
             entry.call,
-            knownItems.get(id)?.ordinal ?? ordinalBase + index + 1,
-            sessionRunning,
+            known?.ordinal ?? ordinalBase + index + 1,
+            callRunning(entry.call),
+            null,
+            cloudRevision(known, nonce),
           );
         }),
+        ...(Option.isSome(existing)
+          ? existingSubagentEvents
+          : threadEvent.type === "thread.created"
+            ? subagentEvents(threadEvent.payload)
+            : []),
       ],
     });
     syncedSequence.set(session.id, lastSequence);
     syncedEventAt.set(session.id, session.last_event_at ?? session.created_at);
+    // Read from the session's own log, so every machine mirroring it links the same PRs.
+    yield* Effect.forEach(
+      cloudCreatedPullRequestUrls(events),
+      (url) => linkPullRequest(session, projectId, url),
+      { discard: true },
+    );
     if (!sessionRunning && branch !== null) {
       yield* linkSessionPullRequest(session, projectId, branch);
     }
@@ -1052,8 +2150,48 @@ const make = Effect.gen(function* () {
     session: CloudSession,
   ) {
     const threadId = cloudThreadId(session.id);
-    const existing = yield* Effect.option(orchestrator.getThreadRecords(threadId, []));
-    if (Option.isNone(existing) || existing.value.thread.archivedAt !== null) return;
+    const existing = yield* Effect.option(
+      orchestrator.getThreadRecords(threadId, [
+        "runtimeRequests",
+        "turnItems",
+        "subagents",
+        "nodes",
+      ]),
+    );
+    if (Option.isNone(existing)) return;
+    const now = yield* DateTime.now;
+    const children = yield* Effect.forEach(existing.value.subagents, (subagent) =>
+      subagent.childThreadId === null || !isOrchestrationV2WorkActive(subagent.status)
+        ? Effect.succeed([])
+        : Effect.option(
+            orchestrator.getThreadRecords(subagent.childThreadId, [
+              "nodes",
+              "providerTurns",
+              "turnItems",
+            ]),
+          ).pipe(
+            Effect.map((child) =>
+              Option.isSome(child) ? [[String(subagent.childThreadId), child.value] as const] : [],
+            ),
+          ),
+    );
+    // Checked even on a thread already archived: an ask left open there would wait forever.
+    const expired = [
+      ...archivedSessionRequestEvents(
+        threadId,
+        existing.value.runtimeRequests,
+        existing.value.turnItems,
+        now,
+      ),
+      ...(yield* archivedSubagentEvents({
+        threadId,
+        parent: existing.value,
+        children: new Map(children.flat()),
+        now,
+      })),
+    ];
+    if (expired.length > 0) yield* eventSink.write({ events: expired });
+    if (existing.value.thread.archivedAt !== null) return;
     yield* orchestrator.dispatch({
       type: "thread.archive",
       commandId: CommandId.make(`server:claude-cloud-archive:${session.id}`),
@@ -1208,6 +2346,11 @@ const make = Effect.gen(function* () {
     return { sessionId, account };
   });
 
+  const isConflict = (error: ClaudeCloudSessionsError) =>
+    HttpClientError.isHttpClientError(error.cause) &&
+    error.cause.reason._tag === "StatusCodeError" &&
+    error.cause.reason.response.status === 409;
+
   const archive = Effect.fn("ClaudeCloudSessions.archive")(function* (threadId: ThreadId) {
     const { sessionId, account } = yield* resolveThreadSession(threadId);
     yield* post(
@@ -1217,14 +2360,54 @@ const make = Effect.gen(function* () {
       "archive",
     ).pipe(
       // 409: already archived, for example on claude.ai first.
-      Effect.catchIf(
-        (error) =>
-          HttpClientError.isHttpClientError(error.cause) &&
-          error.cause.reason._tag === "StatusCodeError" &&
-          error.cause.reason.response.status === 409,
-        () => Effect.void,
-      ),
+      Effect.catchIf(isConflict, () => Effect.void),
     );
+  });
+
+  /**
+   * Posts the answer to a mirrored ask. The request is already resolved in T3; reading the log
+   * first turns another client's answer (or a retry) into a no-op instead of a second post.
+   */
+  const respond = Effect.fn("ClaudeCloudSessions.respond")(function* (
+    threadId: ThreadId,
+    requestId: RuntimeRequestId,
+  ) {
+    const { sessionId, account } = yield* resolveThreadSession(threadId);
+    const records = yield* orchestrator
+      .getThreadRecords(threadId, ["runtimeRequests", "turnItems"])
+      .pipe(Effect.mapError(toCloudError("respond")));
+    const request = records.runtimeRequests.find((candidate) => candidate.id === requestId);
+    const nativeId = request?.nativeRequestRef?.nativeId;
+    if (request === undefined || nativeId == null) {
+      return yield* new ClaudeCloudSessionsError({ operation: "respond", cause: requestId });
+    }
+    const item = records.turnItems.find(
+      (candidate) =>
+        (candidate.type === "user_input_request" || candidate.type === "approval_request") &&
+        candidate.requestId === requestId,
+    );
+    const sequence = item === undefined ? null : cloudToolItemSequence(String(item.id));
+    const events = yield* listEventsAfter(account, sessionId, Math.max(0, (sequence ?? 1) - 1));
+    const asked = cloudPermissionRequests(events).find(
+      (candidate) => candidate.requestId === nativeId,
+    );
+    if (asked === undefined) {
+      return yield* new ClaudeCloudSessionsError({ operation: "respond", cause: nativeId });
+    }
+    if (asked.resolution !== null) {
+      // T3 marked its own answer before posting; the cloud acted on whichever came first.
+      const foreign = foreignResolutionEvents(threadId, asked, request, item);
+      if (foreign !== null && foreign.length > 0) {
+        yield* eventSink.write({ events: foreign }).pipe(Effect.mapError(toCloudError("respond")));
+      }
+      return;
+    }
+    yield* post(
+      account,
+      `${API_BASE}/${encodeURIComponent(sessionId)}/events`,
+      eventsBody(cloudPermissionResponse(asked, request)),
+      "respond",
+    ).pipe(Effect.catchIf(isConflict, () => Effect.void));
   });
 
   const startError = (
@@ -1424,7 +2607,7 @@ const make = Effect.gen(function* () {
     return { threadId };
   });
 
-  return { archive, start, suggestPlacement };
+  return { archive, respond, start, suggestPlacement };
 });
 
 /**

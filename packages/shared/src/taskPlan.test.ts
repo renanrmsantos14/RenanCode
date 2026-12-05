@@ -94,11 +94,13 @@ describe("applyTaskPlanUpdate", () => {
     ]);
   });
 
-  it("start refuses to leave two steps running", () => {
-    expect(applyTaskPlanUpdate(plan, { start: 4 })).toEqual({
-      ok: false,
-      error: "At most one step can be in_progress.",
-    });
+  it("start moves the running step back to pending unless it is marked done", () => {
+    expect(statuses(applyTaskPlanUpdate(plan, { done: [3], start: 4 }))).toEqual([
+      "completed",
+      "pending",
+      "completed",
+      "in_progress",
+    ]);
   });
 
   it("rejects out-of-range steps, mixed forms, and updates without a plan", () => {

@@ -13,7 +13,8 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 
-import { EnvironmentHttpApi, EnvironmentId } from "@t3tools/contracts";
+import { type ActionsRefreshEvent, EnvironmentHttpApi, EnvironmentId } from "@t3tools/contracts";
+import * as ActionsRefreshes from "../actions/ActionsRefreshes.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as PullRequestWatchReactor from "../orchestration-v2/PullRequestWatchReactor.ts";
@@ -84,6 +85,40 @@ describe("translateGitHubEvent", () => {
   });
 });
 
+describe("translateActionsEvent", () => {
+  const translate = (event: string, body: unknown) =>
+    Option.getOrUndefined(
+      GitHubPullRequestWebhook.translateActionsEvent(event, JSON.stringify(body)),
+    );
+
+  it("names the run for workflow_run and workflow_job events", () => {
+    const expected = { host: "github.com", repository: "Acme/Widgets", runId: 42 };
+    expect(translate("workflow_run", { repository, workflow_run: { id: 42 } })).toEqual(expected);
+    expect(translate("workflow_job", { repository, workflow_job: { run_id: 42 } })).toEqual(
+      expected,
+    );
+  });
+
+  it("ignores other and malformed events", () => {
+    expect(translate("check_run", { repository })).toBeUndefined();
+    expect(translate("workflow_job", { repository, workflow_job: {} })).toBeUndefined();
+    expect(
+      Option.isNone(GitHubPullRequestWebhook.translateActionsEvent("workflow_run", "not json")),
+    ).toBe(true);
+  });
+
+  it("leaves workflow_job out of the pull request refresh", () => {
+    expect(
+      Option.isNone(
+        GitHubPullRequestWebhook.translateGitHubEvent(
+          "workflow_job",
+          JSON.stringify({ repository, workflow_job: { run_id: 42 } }),
+        ),
+      ),
+    ).toBe(true);
+  });
+});
+
 const environmentId = EnvironmentId.make("env-1");
 
 const TOKEN = "01".repeat(32);
@@ -91,7 +126,7 @@ const SECRET = "02".repeat(32);
 
 type Refreshes = Queue.Queue<PullRequestWatchReactor.PullRequestWatchRefresh>;
 
-const makeHandler = (refreshes: Refreshes) => {
+const makeHandler = (refreshes: Refreshes, actionsRefreshes?: Queue.Queue<ActionsRefreshEvent>) => {
   const secrets = Layer.mock(ServerSecretStore.ServerSecretStore)({
     get: () => Effect.succeedNone,
     getOrCreateRandom: (name, bytes) =>
@@ -100,6 +135,12 @@ const makeHandler = (refreshes: Refreshes) => {
   const reactor = Layer.mock(PullRequestWatchReactor.PullRequestWatchReactor)({
     refresh: (input) => Queue.offer(refreshes, input).pipe(Effect.as(1)),
   });
+  const actions = Layer.mock(ActionsRefreshes.ActionsRefreshes)({
+    publish: (event) =>
+      actionsRefreshes === undefined
+        ? Effect.void
+        : Queue.offer(actionsRefreshes, event).pipe(Effect.asVoid),
+  });
   return HttpRouter.toWebHandler(
     HttpApiBuilder.layer(WebhookTestApi).pipe(
       Layer.provide(WebhookRoute.layer),
@@ -107,7 +148,7 @@ const makeHandler = (refreshes: Refreshes) => {
       Layer.provide(GitHubPullRequestWebhook.layer),
       Layer.provide(Layer.mock(ScheduledTaskService.ScheduledTaskService)({})),
       Layer.provide([Layer.mock(Workflows.Workflows)({}), ManagedPolicy.layerTest()]),
-      Layer.provide([secrets, reactor]),
+      Layer.provide([secrets, reactor, actions]),
       Layer.provide(
         Layer.mock(ServerEnvironment.ServerEnvironment)({
           getEnvironmentId: Effect.succeed(environmentId),
@@ -228,6 +269,41 @@ describe("gh-pr webhook route", () => {
       expect(yield* Effect.promise(() => push.json())).toEqual({ status: "ignored" });
       expect(yield* Effect.promise(() => other.json())).toEqual({ status: "accepted" });
       expect(refreshed.repository).toBe("Acme/Other");
+      expect(yield* Queue.size(refreshes)).toBe(0);
+    }),
+  );
+
+  it.live("tells the pull request watch and the Actions panel about a workflow_run (A5)", () =>
+    Effect.gen(function* () {
+      const refreshes = yield* Queue.unbounded<PullRequestWatchReactor.PullRequestWatchRefresh>();
+      const actionsRefreshes = yield* Queue.unbounded<ActionsRefreshEvent>();
+      const { handler, dispose } = makeHandler(refreshes, actionsRefreshes);
+      const response = yield* deliver(handler, {
+        event: "workflow_run",
+        payload: { repository, workflow_run: { id: 42, head_sha: "123" } },
+      });
+      const refreshed = yield* Queue.take(refreshes);
+      const announced = yield* Queue.take(actionsRefreshes);
+      yield* Effect.promise(dispose);
+      expect(response.status).toBe(202);
+      expect(refreshed).toEqual({ host: "github.com", repository: "Acme/Widgets", headSha: "123" });
+      expect(announced).toEqual({ host: "github.com", repository: "Acme/Widgets", runId: 42 });
+    }),
+  );
+
+  it.live("tells only the Actions panel about a workflow_job (A6)", () =>
+    Effect.gen(function* () {
+      const refreshes = yield* Queue.unbounded<PullRequestWatchReactor.PullRequestWatchRefresh>();
+      const actionsRefreshes = yield* Queue.unbounded<ActionsRefreshEvent>();
+      const { handler, dispose } = makeHandler(refreshes, actionsRefreshes);
+      const response = yield* deliver(handler, {
+        event: "workflow_job",
+        payload: { repository, workflow_job: { run_id: 42 } },
+      });
+      const announced = yield* Queue.take(actionsRefreshes);
+      yield* Effect.promise(dispose);
+      expect(response.status).toBe(202);
+      expect(announced).toEqual({ host: "github.com", repository: "Acme/Widgets", runId: 42 });
       expect(yield* Queue.size(refreshes)).toBe(0);
     }),
   );

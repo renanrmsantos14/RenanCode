@@ -189,3 +189,80 @@ it("closes an open menu when the branch picker shortcut opens and keeps an open 
   await expect.element(searchInput).toHaveFocus();
   await expect.element(searchInput).toHaveValue("feat");
 });
+
+it("shows a cloud session's own branch, not the project root's checkout, and offers no switch", async () => {
+  const environmentId = EnvironmentId.make("branch-cloud-env");
+  const projectId = ProjectId.make("branch-cloud-project");
+  const threadId = ThreadId.make("claude-cloud:cse_branch_cloud");
+  const draftId = DraftId.make("branch-cloud-draft");
+  const projectRef = scopeProjectRef(environmentId, projectId);
+  const threadRef = scopeThreadRef(environmentId, threadId);
+
+  useComposerDraftStore.getState().setProjectDraftThreadId(projectRef, draftId, {
+    threadId,
+    branch: "claude/cloud-session-branch",
+    worktreePath: null,
+    envMode: "local",
+  });
+  using _clearDraft = {
+    [Symbol.dispose]() {
+      useComposerDraftStore.getState().clearProjectDraftThreadId(projectRef);
+      useComposerDraftStore.getState().clearDraftThread(threadRef);
+    },
+  };
+
+  const sessionAtom = Atom.make(
+    AsyncResult.success({
+      authenticated: true,
+      scopes: [AuthSourceControlWriteScope, AuthOrchestrationOperateScope],
+    }),
+  );
+  const projectAtom = Atom.make({
+    id: projectId,
+    environmentId,
+    title: "Demo Repo",
+    workspaceRoot: "/repo",
+    scripts: [],
+  });
+  const rootStatusAtom = Atom.make(
+    AsyncResult.success({
+      isRepo: true,
+      hasPrimaryRemote: true,
+      isDefaultRef: false,
+      refName: "chore/root-checkout",
+      hasWorkingTreeChanges: false,
+      workingTree: { files: [], insertions: 0, deletions: 0 },
+      hasUpstream: true,
+      aheadCount: 0,
+      behindCount: 0,
+      aheadOfDefaultCount: 0,
+      pr: null,
+    }),
+  );
+
+  using _session = vi
+    .spyOn(environmentSession, "sessionStateAtom")
+    .mockReturnValue(sessionAtom as never);
+  using _project = vi
+    .spyOn(environmentProjects, "projectAtom")
+    .mockReturnValue(projectAtom as never);
+  using _status = vi.spyOn(vcsEnvironment, "status").mockReturnValue(rootStatusAtom as never);
+
+  await using _screen = await render(
+    <AppAtomRegistryProvider>
+      <BranchToolbarBranchSelector
+        environmentId={environmentId}
+        threadId={threadId}
+        draftId={draftId}
+        envLocked={false}
+        effectiveEnvModeOverride="local"
+        startFromOrigin={false}
+        onStartFromOriginChange={() => {}}
+      />
+    </AppAtomRegistryProvider>,
+  );
+
+  const trigger = page.getByRole("combobox", { name: "Branch: claude/cloud-session-branch" });
+  await expect.element(trigger).toBeVisible();
+  await expect.element(trigger).toBeDisabled();
+});

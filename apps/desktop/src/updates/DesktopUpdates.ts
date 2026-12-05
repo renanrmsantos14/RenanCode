@@ -41,6 +41,7 @@ import * as IpcChannels from "../ipc/channels.ts";
 import * as DesktopAppSettings from "../settings/DesktopAppSettings.ts";
 import * as DesktopSshEnvironment from "../ssh/DesktopSshEnvironment.ts";
 import * as DesktopUpdatePolicy from "./DesktopUpdatePolicy.ts";
+import { showWindowsUpdateSplash } from "./updateSplash.ts";
 import {
   normalizeDesktopUpdateReleaseNotes,
   releaseNotesOfOfferedVersion,
@@ -693,9 +694,15 @@ export const make = Effect.gen(function* () {
         );
   });
 
+  const failDownload = Effect.fn("desktop.updates.failDownload")(function* (message: string) {
+    yield* updateState((current) => reduceDesktopUpdateStateOnDownloadFailure(current, message));
+    yield* logUpdaterWarning(message);
+  });
+
   // Install refreshes before downloading, and a second check could pick a stale, older release.
   const downloadAvailableUpdate = Effect.fn("desktop.updates.downloadAvailableUpdate")(function* (
     refresh: boolean,
+    minimumVersion?: string,
   ) {
     const admission = yield* Effect.scoped(
       admitAfterCheck(
@@ -726,20 +733,35 @@ export const make = Effect.gen(function* () {
       if (refresh) {
         // electron-updater downloads what its last check found, which can be hours old.
         yield* logUpdaterInfo("checking for updates", { reason: "download" });
-        yield* runUpdaterCheck(
+        const checked = yield* runUpdaterCheck(
           offered.channel !== desktopUpdateChannelOf(environment.appVersion),
         ).pipe(
+          Effect.as(true),
           // A failed check keeps electron-updater's earlier result, so the known offer still downloads.
           Effect.catchTags({
             ElectronUpdaterCheckForUpdatesError: (error) =>
               logUpdaterWarning(error.message, {
                 errorTag: error._tag,
                 cause: describeUpdateErrorCause(error.cause),
-              }),
+              }).pipe(Effect.as(false)),
           }),
         );
+        // That earlier result can be older than the version a recovery must restore.
+        if (!checked && minimumVersion !== undefined) {
+          yield* failDownload(`Could not check for ${minimumVersion} again.`);
+          return { accepted: true, completed: false };
+        }
       }
       state = yield* Ref.get(updateStateRef);
+      if (
+        minimumVersion !== undefined &&
+        (state.status !== "available" ||
+          state.availableVersion === null ||
+          compareSemverVersions(state.availableVersion, minimumVersion) < 0)
+      ) {
+        yield* failDownload(`The update feed no longer offers ${minimumVersion}.`);
+        return { accepted: true, completed: false };
+      }
       if (state.status !== "available") {
         return { accepted: true, completed: false };
       }
@@ -994,9 +1016,18 @@ export const make = Effect.gen(function* () {
             ],
             { concurrency: "unbounded" },
           );
+          // RenanCode: on Windows the update splash covers the silent install instead of NSIS's window.
+          const splashShown =
+            environment.platform === "win32" &&
+            environment.isPackaged &&
+            downloadedVersion !== null &&
+            showWindowsUpdateSplash({
+              fromVersion: environment.appVersion,
+              toVersion: downloadedVersion,
+            });
           yield* electronUpdater.quitAndInstall({
             // A silent NSIS install leaves nothing on screen for a minute or more; show its progress.
-            isSilent: environment.platform !== "win32",
+            isSilent: environment.platform !== "win32" || splashShown,
             isForceRunAfter: true,
           });
           return { accepted: true, completed: false, failed: false };
@@ -1072,7 +1103,7 @@ export const make = Effect.gen(function* () {
         version: retainedVersion,
       });
       yield* updateState(reduceDesktopUpdateStateOnDownloadLost);
-      const download = yield* downloadAvailableUpdate(true);
+      const download = yield* downloadAvailableUpdate(true, retainedVersion);
       if (!download.completed) {
         return {
           accepted: download.accepted,

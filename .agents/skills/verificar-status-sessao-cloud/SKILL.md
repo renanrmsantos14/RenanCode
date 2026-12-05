@@ -1,6 +1,6 @@
 ---
 name: verificar-status-sessao-cloud
-description: Verifica que uma sessão Claude cloud iniciada pelo composer mostra Working e depois Done (thread e sidebar) desde o primeiro turno. Use após mudar ClaudeCloudSessions.start, ClaudeCloudQueryRunner, o espelho syncSession ou o stream SSE (eventNames/watchSession) em apps/server/src/claudeCloud.
+description: Verifica que uma sessão Claude cloud iniciada pelo composer mostra Working e depois Done (thread e sidebar) desde o primeiro turno, e que perguntas/aprovações pendentes da nuvem viram cartões nativos respondíveis. Use após mudar ClaudeCloudSessions.start/respond, ClaudeCloudQueryRunner, o espelho syncSession, o stream SSE (eventNames/watchSession) em apps/server/src/claudeCloud, ou o efeito claude-cloud.respond.
 ---
 
 # Verificar status da sessão cloud
@@ -24,3 +24,36 @@ Sessões em execução ou com evento nos últimos 30 min ganham um stream `GET /
 O `last_event_at` da lista não acompanha cada evento; por isso sessão em execução nunca cai no atalho "sem mudanças".
 
 Falha típica: thread aparece sem Working e a resposta surge só via espelho → o prompt voltou a ir embutido no POST de criação.
+
+## Subagentes da nuvem
+
+Cada `Agent`/`Task` da sessão cloud vira thread filha somente leitura, como no Claude local. A linha da mãe é um item `subagent` (título `Agent: <description> · N tools · <última ferramenta>`) com `childThreadId` determinístico (`cloudSubagentIds`: hash de sessão + `tool_use_id`), então duas máquinas escrevem a mesma filha sem duplicar. A filha recebe o prompt, o texto e as ferramentas dos frames com aquele `parent_tool_use_id`, e o resultado no fim. `TaskStop`, `SendMessage` e `Monitor` continuam fora; subagente dentro de subagente aparece como ferramenta comum na filha.
+
+9a. Numa sessão espelhada, peça: `Use um subagente para listar os arquivos .md da raiz e resumir em uma linha.` Esperado: a linha `Agent: ...` aparece na mãe com a filha embaixo; a filha mostra o prompt, o texto e as ferramentas enquanto rodam; ao fim a filha conclui sozinha com o resultado.
+9b. Pare ou arquive a sessão com o subagente rodando: filha, linha da mãe e ferramentas abertas ficam "interrompido".
+9c. Reinicie o servidor com a sessão e o subagente rodando: a recuperação cancela as linhas, e o próximo sync as devolve a "rodando". Sessão parada continua cancelada (sem backfill de sessões antigas).
+
+Testes: `ClaudeCloudSessions.test.ts` ("splits a subagent's frames...", "links a subagent launch...", "writes each child message and tool once...", "settles the child...", "rewrites a cloud subagent that restart recovery cancelled").
+
+## Pedidos pendentes (`can_use_tool`)
+
+O espelho transforma cada `control_request` `can_use_tool` aberto em pedido nativo com `responseCapability: { type: "claude_cloud" }`: AskUserQuestion vira cartão de pergunta, o resto vira aprovação. Ids determinísticos (`claude-cloud:runtime-request:<thread>:<request_id>`), então duas máquinas espelhando a mesma sessão não duplicam. O pedido fecha quando aparece `control_response` com `behavior`, `tool_result` do mesmo `tool_use_id` ou `control_cancel_request`. O snapshot `pending_permission_requests` não fecha nada.
+
+Responder pelo RenanCode enfileira `claude-cloud.respond` (sem turno aberto), que faz `POST /v1/code/sessions/<id>/events` com o mesmo `control_response` do app claude.ai (uuid fixo por pedido). Recusar/cancelar manda `behavior: "deny"`. Se o log já tem resposta (outro cliente respondeu) ou o POST dá 409, não posta de novo. Falha definitiva → `runtime-request.delivery.fail` reabre o pedido e mostra o erro.
+
+9. Numa sessão cloud espelhada, peça: `Use AskUserQuestion para me perguntar uma cor (Azul ou Verde) e depois responda só a cor.` Esperado: cartão de pergunta no painel; a ferramenta aparece em espera, não "interrompida".
+10. Responda pelo RenanCode. Esperado: o cartão fecha, a nuvem continua e responde a cor; no claude.ai a pergunta some.
+11. Repita respondendo pelo claude.ai: o cartão no RenanCode fecha sozinho no próximo sync, sem POST.
+12. Peça um comando que exija aprovação (`rm` de arquivo temporário) e recuse: a nuvem recebe `deny` e segue.
+13. Filha cloud de uma tarefa delegada com pergunta pendente: `t3_thread_wait` da mãe volta `status: "waiting"` sem `next`, e o selo de espera aparece na linha da mãe.
+14. Numa sessão **iniciada pelo RenanCode** (turno ainda aberto, quem espera é o `ClaudeCloudQueryRunner`), repita o passo 9 e responda pelo app do Claude. Esperado: o cartão fecha em ~1 s como respondido, com a resposta escolhida, e nunca como cancelado no fim do turno.
+
+Testes: `apps/server/src/claudeCloud/ClaudeCloudSessions.test.ts` ("cloud permission asks"), `orchestration-v2/runtimeLayer.test.ts` ("posts a cloud answer..."), `orchestration-v2/EffectWorker.test.ts` ("reopens a cloud answer..."), `mcp/OrchestratorMcpService.test.ts` ("cloud child's pending ask") e `packages/client-runtime/src/state/threadShell.test.ts`/`threadRequests.test.ts`. Runner live: `orchestration-v2/Adapters/ClaudeAdapterV2.test.ts` ("in the Claude app as resolved").
+
+## Imagens no PR aberto pela nuvem
+
+O agente cloud escreve `![alt](url)` no corpo do PR, mas o link chega ao GitHub embrulhado em crases duplas dentro dos parênteses (aparece como texto). Quando o espelho vincula o PR da branch da sessão, o RenanCode lê o corpo e, só para arquivos de imagem do próprio repositório (`github.com/<dono>/<repo>/blob/…`), reescreve em `![alt](…/blob/<sha da head>/…?raw=true)` com o token do usuário. Roda uma vez, no vínculo.
+
+15. Numa sessão cloud, peça um PR com um print commitado na branch. Esperado: depois do próximo sync, o corpo do PR no GitHub mostra a imagem, com a URL fixada no SHA; link de outro repositório ou arquivo não-imagem fica igual.
+
+Teste: `ClaudeCloudSessions.test.ts` ("cloud PR image links").

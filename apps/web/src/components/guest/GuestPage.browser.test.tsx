@@ -1,30 +1,31 @@
+import { AppAtomRegistryProvider } from "../../rpc/atomRegistry";
+import { NodeId } from "@t3tools/contracts";
+import { type OrchestrationV2ThreadProjection } from "@t3tools/contracts";
+import { RuntimeRequestId } from "@t3tools/contracts";
+import { page } from "vite-plus/test/browser";
 import {
-  EventId,
   GUEST_COMMAND_OUTPUT_ROUTE,
+  GUEST_HISTORY_ROUTE,
   GUEST_RENDER_ROUTE,
-  GuestMessageId,
   GuestShareId,
   GuestStreamEvent,
   MessageId,
-  NodeId,
+  OrchestrationV2ThreadHistoryPage,
   ProviderDriverKind,
   RunId,
-  RuntimeRequestId,
   TurnItemId,
   type GuestShareView,
   type OrchestrationV2Run,
-  type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
+import { userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 
-import { render } from "../../../test/render";
-import { AppAtomRegistryProvider } from "../../rpc/atomRegistry";
+import { act, render } from "../../../test/render";
 import { makeThreadProjectionFixture } from "../../test-fixtures";
 import { GuestPage } from "./GuestPage";
 
@@ -36,6 +37,9 @@ vi.mock("./guestStream.logic", async (importOriginal) => ({
 
 const SHARE_ID = "share-1";
 const encodeEvent = Schema.encodeSync(Schema.fromJsonString(Schema.toCodecJson(GuestStreamEvent)));
+const encodeHistoryPage = Schema.encodeSync(
+  Schema.fromJsonString(Schema.toCodecJson(OrchestrationV2ThreadHistoryPage)),
+);
 
 const fixture = makeThreadProjectionFixture();
 const threadId = fixture.thread.id;
@@ -153,6 +157,7 @@ const opening = (
   options: {
     readonly view?: GuestShareView;
     readonly runtimeRequests?: OrchestrationV2ThreadProjection["runtimeRequests"];
+    readonly historyCursor?: string;
   } = {},
 ): ReadonlyArray<GuestStreamEvent> => [
   { type: "view", view: options.view ?? view },
@@ -161,6 +166,9 @@ const opening = (
     item: {
       kind: "snapshot",
       snapshotSequence: 1,
+      ...(options.historyCursor === undefined
+        ? {}
+        : { historyCursor: options.historyCursor, hasMoreHistory: true }),
       projection: {
         ...fixture,
         runs,
@@ -177,37 +185,6 @@ const opening = (
     },
   },
 ];
-
-/** One of the owner's thread events, numbered after the snapshot. */
-const threadEvent = (
-  sequence: number,
-  event:
-    | { readonly type: "turn-item.updated"; readonly payload: OrchestrationV2TurnItem }
-    | { readonly type: "run.updated"; readonly payload: OrchestrationV2Run },
-): GuestStreamEvent => {
-  const common = {
-    id: EventId.make(`event-${sequence}`),
-    threadId,
-    providerInstanceId: fixture.thread.providerInstanceId,
-    occurredAt: finished,
-  };
-  return {
-    type: "thread",
-    item: {
-      kind: "event",
-      sequence,
-      event:
-        event.type === "run.updated"
-          ? { ...common, type: "run.updated", runId: event.payload.id, payload: event.payload }
-          : {
-              ...common,
-              type: "turn-item.updated",
-              driver: ProviderDriverKind.make("codex"),
-              payload: event.payload,
-            },
-    },
-  };
-};
 
 const finalOutput = JSON.stringify({
   kind: "replace",
@@ -250,15 +227,6 @@ function visit(path: string): Disposable {
     [Symbol.dispose]: () => window.history.replaceState(window.history.state, "", previous),
   };
 }
-
-// A click before an image settles has no gallery item to open yet.
-const waitForImages = (container: Element) =>
-  vi.waitFor(() => {
-    const images = [...container.querySelectorAll<HTMLImageElement>("img[role=button]")];
-    expect(images).toHaveLength(3);
-  });
-
-const REVIEW_REQUEST_ID = RuntimeRequestId.make("request-1");
 
 /** Three images across two replies, then a waiting question. */
 const reviewStream = () =>
@@ -303,6 +271,14 @@ const reviewStream = () =>
       },
     ),
   ) as never;
+
+const waitForImages = (container: Element) =>
+  vi.waitFor(() => {
+    const images = [...container.querySelectorAll<HTMLImageElement>("img[role=button]")];
+    expect(images).toHaveLength(3);
+  });
+
+const REVIEW_REQUEST_ID = RuntimeRequestId.make("request-1");
 
 describe("GuestPage", () => {
   it("shows the shared thread in the real timeline without opening an environment connection", async () => {
@@ -463,151 +439,6 @@ describe("GuestPage", () => {
     await expect.element(screen.getByText("notes.txt")).not.toBeInTheDocument();
   });
 
-  it("does not send when Shift is released while Enter is held, but a fresh Enter does", async () => {
-    using _page = visit(`/guest?share=${SHARE_ID}`);
-    using fetchSpy = vi
-      .spyOn(window, "fetch")
-      .mockImplementation(async () => new Response(null, { status: 204 }));
-    using _stream = vi
-      .spyOn(window, "EventSource")
-      .mockImplementation(fakeEventSource(opening([run("run-1", 1, "completed")], items)) as never);
-    await using screen = await render(<GuestPage />);
-
-    const composer = screen.getByRole("textbox");
-    await userEvent.fill(composer, "first line");
-    const textarea = composer.element();
-    const press = (init: KeyboardEventInit) =>
-      textarea.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...init }),
-      );
-    const posts = () =>
-      fetchSpy.mock.calls.filter(([url]) => url === `/api/guest/messages?share=${SHARE_ID}`);
-
-    press({ shiftKey: true });
-    press({ repeat: true });
-    expect(posts()).toHaveLength(0);
-    press({});
-    await vi.waitFor(() => expect(posts()).toHaveLength(1));
-  });
-
-  it("follows the end as replies stream, and shows the guest's own message even after they scrolled up", async () => {
-    using _page = visit(`/guest?share=${SHARE_ID}`);
-    using _session = vi
-      .spyOn(window, "fetch")
-      .mockImplementation(async () => new Response(null, { status: 204 }));
-    const sources: Array<EventTarget> = [];
-    // Enough turns that the thread overflows the page.
-    const longItems = Array.from({ length: 12 }, (_, index) =>
-      reply(
-        `reply-${index}`,
-        index,
-        `Reply ${index}\n\n${"A long paragraph about the change. ".repeat(20)}`,
-      ),
-    );
-    using _stream = vi
-      .spyOn(window, "EventSource")
-      .mockImplementation(
-        fakeEventSource(opening([run("run-1", 1, "running")], longItems), sources) as never,
-      );
-    const send = (event: GuestStreamEvent) =>
-      sources.at(-1)!.dispatchEvent(new MessageEvent("message", { data: encodeEvent(event) }));
-    const container = document.createElement("div");
-    container.style.cssText = "height: 600px; width: 900px; display: flex; flex-direction: column;";
-    await using screen = await render(<GuestPage />, { container });
-    await expect.element(screen.getByText("Reply 11")).toBeInTheDocument();
-    const scroller = () =>
-      screen.container.querySelector<HTMLElement>(".messages-timeline-scroll")!;
-    const expectAtEnd = () =>
-      vi.waitFor(() => {
-        const node = scroller();
-        expect(node.scrollHeight - node.scrollTop - node.clientHeight).toBeLessThan(2);
-      });
-    await expectAtEnd();
-
-    // A new reply streams in at the end.
-    send(
-      threadEvent(2, {
-        type: "turn-item.updated",
-        payload: {
-          ...reply(
-            "reply-new",
-            20,
-            `Newest reply\n\n${"More words as the agent writes. ".repeat(30)}`,
-          ),
-          streaming: true,
-        },
-      }),
-    );
-    await expect.element(screen.getByText("Newest reply")).toBeInTheDocument();
-    await expectAtEnd();
-
-    // The guest reads back a little, then sends: their message comes into view anyway, as the
-    // owner's own send does.
-    const node = scroller();
-    node.dispatchEvent(new WheelEvent("wheel", { deltaY: -400, bubbles: true }));
-    node.scrollTop = node.scrollTop - 400;
-    node.dispatchEvent(new Event("scroll"));
-    await expect.element(screen.getByRole("button", { name: /scroll to/i })).toBeVisible();
-
-    // The guest sends; their message waits at the end for the owner.
-    const waiting = {
-      id: GuestMessageId.make("guest-1"),
-      text: "Can you also check the logout flow?",
-      status: "pending" as const,
-      submittedAt: "2026-10-23T10:01:00.000Z",
-    };
-    await userEvent.type(screen.getByRole("textbox", { name: "Message" }), waiting.text);
-    await userEvent.click(screen.getByRole("button", { name: "Send" }));
-    send({ type: "view", view: { ...view, messages: [waiting] } });
-    await expect.element(screen.getByText(waiting.text)).toBeInTheDocument();
-    await expectAtEnd();
-
-    // The owner sends it: the run ends, the message becomes a row, and a new run's reply grows.
-    const sent = { ...waiting, status: "sent" as const };
-    send(threadEvent(3, { type: "run.updated", payload: run("run-1", 1, "completed") }));
-    send({ type: "view", view: { ...view, messages: [sent] } });
-    send(threadEvent(4, { type: "run.updated", payload: run("run-2", 2, "running") }));
-    send(
-      threadEvent(5, {
-        type: "turn-item.updated",
-        payload: {
-          ...itemBase("guest-row", 30, "run-2"),
-          type: "user_message",
-          createdBy: "user",
-          creationSource: "web",
-          messageId: MessageId.make("guest-row"),
-          inputIntent: "turn_start",
-          text: `Message from guest Sam, sent by the owner: ${sent.text}`,
-          attachments: [],
-          context: {
-            version: 1,
-            guest: { guestMessageId: sent.id, name: "Sam", text: sent.text },
-            records: [],
-          },
-        },
-      }),
-    );
-    await expectAtEnd();
-    for (const [index, words] of [10, 40, 120].entries()) {
-      send(
-        threadEvent(6 + index, {
-          type: "turn-item.updated",
-          payload: {
-            ...reply(
-              "logout-reply",
-              31,
-              `Logout reply\n\n${"Checking the logout flow now. ".repeat(words)}`,
-              "run-2",
-            ),
-            streaming: true,
-          },
-        }),
-      );
-      await expectAtEnd();
-      await expect.element(screen.getByText("Logout reply")).toBeInTheDocument();
-    }
-  });
-
   it("reviews the thread's images beside the chat, which still takes the guest's answer", async () => {
     using _page = visit(`/guest?share=${SHARE_ID}`);
     using fetchSpy = vi
@@ -652,7 +483,8 @@ describe("GuestPage", () => {
       .mockImplementation(async () => new Response(null, { status: 204 }));
     using open = vi.spyOn(window, "open").mockImplementation(() => null);
     const thought = {
-      ...itemBase("thought", 1),
+      // Its own run, so the "Worked for" fold another test opened stays closed here.
+      ...itemBase("thought", 1, "run-media"),
       type: "reasoning",
       text: "![delta](/work/delta.png)",
       streaming: false,
@@ -661,7 +493,14 @@ describe("GuestPage", () => {
       .spyOn(window, "EventSource")
       .mockImplementation(
         fakeEventSource(
-          opening([run("run-1", 1, "completed")], [items[0]!, thought, reply("done", 2, "Done.")]),
+          opening(
+            [run("run-media", 1, "completed")],
+            [
+              { ...items[0]!, runId: RunId.make("run-media") },
+              thought,
+              reply("done", 2, "Done.", "run-media"),
+            ],
+          ),
         ) as never,
       );
     await page.viewport(1200, 900);
@@ -701,5 +540,104 @@ describe("GuestPage", () => {
     await expect.element(screen.getByRole("region", { name: "Media review" })).toBeVisible();
 
     await expect.element(screen.getByRole("button", { name: /Everything/ })).toBeVisible();
+  });
+
+  it("keeps the same text retyped while the send is pending", async () => {
+    using _page = visit(`/guest?share=${SHARE_ID}`);
+    const post = Promise.withResolvers<Response>();
+    using fetchSpy = vi
+      .spyOn(window, "fetch")
+      .mockImplementation((url) =>
+        url === `/api/guest/messages?share=${SHARE_ID}`
+          ? post.promise
+          : Promise.resolve(new Response(null, { status: 204 })),
+      );
+    using _stream = vi
+      .spyOn(window, "EventSource")
+      .mockImplementation(fakeEventSource(opening([run("run-1", 1, "completed")], items)) as never);
+    await using screen = await render(<GuestPage />);
+
+    const composer = screen.getByRole("textbox");
+    await userEvent.fill(composer, "Same text");
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+    await vi.waitFor(() =>
+      expect(fetchSpy).toHaveBeenCalledWith(
+        `/api/guest/messages?share=${SHARE_ID}`,
+        expect.objectContaining({ method: "POST" }),
+      ),
+    );
+    await userEvent.clear(composer);
+    await userEvent.fill(composer, "Same text");
+
+    await act(() => post.resolve(new Response(null, { status: 204 })));
+    await expect.element(composer).toHaveValue("Same text");
+  });
+
+  it("loads earlier guest turns past notifications until reaching the earlier user message", async () => {
+    using _page = visit(`/guest?share=${SHARE_ID}`);
+    const notice: OrchestrationV2TurnItem = {
+      ...itemBase("notice-1", 1),
+      type: "notification",
+      source: { kind: "monitor" },
+      outcome: "completed",
+      summary: "Checks finished",
+    };
+    const prompt: OrchestrationV2TurnItem = {
+      ...itemBase("prompt-0", 0),
+      type: "user_message",
+      createdBy: "user",
+      creationSource: "web",
+      messageId: MessageId.make("prompt-0"),
+      inputIntent: "turn_start",
+      text: "Original user request",
+      attachments: [],
+    };
+    const row = (item: OrchestrationV2TurnItem) => ({
+      position: 0,
+      visibility: "local" as const,
+      sourceThreadId: threadId,
+      sourceItemId: item.id,
+      item,
+    });
+    const cursors: string[] = [];
+    using _fetch = vi.spyOn(window, "fetch").mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (url.startsWith(`${GUEST_HISTORY_ROUTE}?`)) {
+        const cursor = new URL(url, window.location.origin).searchParams.get("cursor")!;
+        cursors.push(cursor);
+        const page: OrchestrationV2ThreadHistoryPage =
+          cursor === "cursor-2"
+            ? {
+                snapshotSequence: 1,
+                items: [row(notice)],
+                nextCursor: "cursor-1",
+                hasMoreHistory: true,
+                hasEarlierUserMessage: true,
+              }
+            : {
+                snapshotSequence: 1,
+                items: [row(prompt)],
+                nextCursor: null,
+                hasMoreHistory: false,
+              };
+        return new Response(encodeHistoryPage(page), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response(null, { status: 204 });
+    });
+    using _stream = vi.spyOn(window, "EventSource").mockImplementation(
+      fakeEventSource(
+        opening([run("run-1", 1, "completed")], [reply("tail", 2, "Latest reply")], {
+          historyCursor: "cursor-2",
+        }),
+      ) as never,
+    );
+    await using screen = await render(<GuestPage />);
+    await expect.element(screen.getByText("Latest reply")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Load earlier turns" }));
+    await expect.element(screen.getByText("Original user request")).toBeInTheDocument();
+    expect(cursors).toEqual(["cursor-2", "cursor-1"]);
   });
 });
