@@ -1227,17 +1227,21 @@ describe("deriveMessagesTimelineRows", () => {
         supportsConversationRollback: false,
       });
       return rows.flatMap((row, index) =>
-        row.kind === "viewed-images"
-          ? [{ after: rows[index - 1]?.kind, paths: row.images.map(({ path }) => path) }]
-          : [],
+        row.kind === "viewed-images" ? [{ after: rows[index - 1]?.kind, images: row.images }] : [],
       );
     };
-    const paths = ["/repo/docs/sidebar.png", "/repo/docs/topbar.png"];
+    // The repeated read keeps one image, taken from the read whose output holds the bytes.
+    const viewed = [
+      { path: "/repo/docs/sidebar.png", itemId: "read-sidebar-again", pending: false },
+      { path: "/repo/docs/topbar.png", pending: false },
+    ];
+    const sent = [
+      { path: "/vm/scratchpad/shot.png", itemId: "send-shot", index: 0, pending: false },
+    ];
 
-    expect(viewedImages(false)).toEqual([{ after: "work-live", paths }]);
-    // A settled turn's fold keeps hiding its work, images included, until it is opened.
-    expect(viewedImages(true)).toEqual([]);
-    expect(viewedImages(true, new Set([runId]))).toEqual([{ after: "work-toggle", paths }]);
+    expect(viewedImages(false)).toEqual([{ after: "work-live", images: [...viewed, ...sent] }]);
+    // A settled turn's fold hides images the agent only looked at, but not ones it sent.
+    expect(viewedImages(true)).toEqual([{ after: "work", images: sent }]);
   });
 
   it("reuses one activity row for initial thinking and the latest tool", () => {
