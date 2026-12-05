@@ -67,19 +67,29 @@ const steadyShells = createSteadyShellAtoms({
  * changes once when environments connect, not once per environment.
  */
 export const steadyShellsHoldingAtom = steadyShells.holdingAtom;
-const steadyNavigationThreadShellsPerEnvironmentAtom = createEnvironmentThreadShellAtoms({
+const steadyNavigationShells = createEnvironmentThreadShellAtoms({
   catalogValueAtom: environmentCatalog.catalogValueAtom,
   connectionPhaseAtom: environmentPresentations.connectionPhaseAtom,
   snapshotAtom: steadyShells.snapshotAtom,
   hiddenThreadTagsAtom: serverEnvironment.hiddenThreadTagsAtom,
-}).navigationThreadShellsAtom;
+});
 // A copy on a disconnected environment cannot be sent to, so a connected one wins a tie.
-export const steadyNavigationThreadShellsAtom = Atom.make((get) => {
-  const connected = new Set(get(connectedEnvironmentIdsAtom));
-  return dedupeClaudeCloudThreads(get(steadyNavigationThreadShellsPerEnvironmentAtom), connected, {
-    connected,
-  });
-}).pipe(Atom.withLabel("steady-navigation-thread-shells-deduped"));
+const dedupeCloudShells = (
+  label: string,
+  shellsAtom: typeof steadyNavigationShells.navigationThreadShellsAtom,
+) =>
+  Atom.make((get) => {
+    const connected = new Set(get(connectedEnvironmentIdsAtom));
+    return dedupeClaudeCloudThreads(get(shellsAtom), connected, { connected });
+  }).pipe(Atom.withLabel(label));
+export const steadyNavigationThreadShellsAtom = dedupeCloudShells(
+  "steady-navigation-thread-shells-deduped",
+  steadyNavigationShells.navigationThreadShellsAtom,
+);
+export const steadyLiveNavigationThreadShellsAtom = dedupeCloudShells(
+  "steady-live-navigation-thread-shells-deduped",
+  steadyNavigationShells.liveNavigationThreadShellsAtom,
+);
 /** Which environment's copy of a cloud session is listed; streaming ticks leave it unchanged. */
 export const listedCloudSessionEnvironmentAtom = Atom.family((threadId: ThreadId | null) =>
   Atom.make((get) =>
