@@ -114,6 +114,7 @@ describe("V2 preview upgrade", () => {
         [133, "RunRestartContinuationIndex"],
         [134, "PendingSettleScripts"],
         [135, "CleanMessageSearchIndex"],
+        [136, "WorkflowRunResultPreviews"],
       ]);
       assert.deepStrictEqual(yield* runMigrations(), []);
       assert.deepStrictEqual(yield* sql`SELECT * FROM orchestration_v2_legacy_imports`, imports);

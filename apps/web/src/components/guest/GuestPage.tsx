@@ -631,10 +631,10 @@ function useGuestQuestion(
     setDraft({ requestId: pending.requestId, answers: next, index: progress.questionIndex + 1 });
   };
 
-  const toggleOption = (questionId: string, optionValue: string) => {
-    if (pending === null) return;
+  const toggleOption = (questionId: string, optionValue: string): boolean => {
+    if (pending === null) return false;
     const question = pending.questions.find((entry) => entry.id === questionId);
-    if (question === undefined) return;
+    if (question === undefined) return false;
     setDraft({
       requestId: pending.requestId,
       answers: {
@@ -647,6 +647,7 @@ function useGuestQuestion(
       },
       index,
     });
+    return true;
   };
 
   /**

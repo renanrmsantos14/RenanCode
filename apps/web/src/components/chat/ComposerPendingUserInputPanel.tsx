@@ -32,7 +32,8 @@ interface PendingUserInputPanelProps {
   respondingRequestIds: RuntimeRequestId[];
   answers: Record<string, PendingUserInputDraftAnswer>;
   questionIndex: number;
-  onToggleOption: (questionId: string, optionValue: string) => void;
+  /** False when the option could not be taken; the panel then neither selects nor advances. */
+  onToggleOption: (questionId: string, optionValue: string) => boolean;
   onAdvance: () => void;
   onDismiss: (requestId: RuntimeRequestId) => void;
   /** Where the header's move button sends the question; omitted, there is no button. */
@@ -97,7 +98,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   isResponding: boolean;
   answers: Record<string, PendingUserInputDraftAnswer>;
   questionIndex: number;
-  onToggleOption: (questionId: string, optionValue: string) => void;
+  onToggleOption: (questionId: string, optionValue: string) => boolean;
   onAdvance: () => void;
   onDismiss: (requestId: RuntimeRequestId) => void;
   moveTo?: QuestionPlacement;
@@ -136,8 +137,12 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
 
   const handleOptionSelection = (questionId: string, optionValue: string) => {
     if (disabled || isResponding) return;
-    if (!activeQuestion?.multiSelect) setOptimisticSingleSelect({ questionId, optionValue });
-    onToggleOption(questionId, optionValue);
+    if (activeQuestion?.multiSelect) {
+      onToggleOption(questionId, optionValue);
+      return;
+    }
+    if (!onToggleOption(questionId, optionValue)) return;
+    setOptimisticSingleSelect({ questionId, optionValue });
   };
 
   const selectOptionFromShortcut = useEffectEvent(handleOptionSelection);
