@@ -5,6 +5,10 @@ import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import { planPinnedReorder } from "@t3tools/client-runtime/state/thread-sort";
 import {
+  deriveThreadListShelves,
+  partitionThreadList,
+} from "@t3tools/client-runtime/state/thread-list";
+import {
   createPendingThreadOrder,
   createThreadMovePlanner,
   threadOrderAfterMove,
@@ -404,6 +408,79 @@ describe("resolveThreadListV2SwipeActions", () => {
       snoozeEnvironmentIds: new Set([environmentId]),
     });
     expect(layout.snoozedCount).toBe(1);
+  });
+});
+
+describe("fork thread list sections", () => {
+  it("lists a cloud session mirrored by another environment when scoped to one", () => {
+    const otherEnvironmentId = EnvironmentId.make("environment-2");
+    const layout = buildThreadListV2Items({
+      threads: [
+        makeThread({ id: ThreadId.make("local"), title: "Local" }),
+        makeThread({
+          id: ThreadId.make("elsewhere"),
+          title: "Elsewhere",
+          environmentId: otherEnvironmentId,
+        }),
+        makeThread({
+          id: ThreadId.make("claude-cloud:session_1"),
+          title: "Cloud",
+          environmentId: otherEnvironmentId,
+        }),
+      ],
+      environmentId,
+      searchQuery: "",
+      now: NOW,
+    });
+    expect(layout.items.map((item) => item.thread.id).toSorted()).toEqual([
+      "claude-cloud:session_1",
+      "local",
+    ]);
+  });
+
+  it("puts threads under test on their own shelf, oldest first, only when enabled", () => {
+    const threads = [
+      makeThread({ id: ThreadId.make("active"), title: "Active" }),
+      makeThread({
+        id: ThreadId.make("later"),
+        title: "Later",
+        testingAt: "2026-06-01T12:00:00.000Z",
+      }),
+      makeThread({
+        id: ThreadId.make("pinned-test"),
+        title: "Pinned",
+        pinnedAt: "2026-05-01T00:00:00.000Z",
+        testingAt: "2026-06-01T08:00:00.000Z",
+      }),
+      makeThread({
+        id: ThreadId.make("settled-test"),
+        title: "Settled",
+        settledOverride: "settled",
+        testingAt: "2026-06-01T06:00:00.000Z",
+      }),
+    ];
+    const partition = partitionThreadList({ threads, now: NOW, testingShelfEnabled: true });
+    expect(partition.testingThreads.map((thread) => thread.id)).toEqual(["pinned-test", "later"]);
+    expect(partition.pinnedThreads).toEqual([]);
+    expect(partition.settledThreads.map((thread) => thread.id)).toEqual(["settled-test"]);
+    expect(partition.searchableThreads.map((thread) => thread.id)).toContain("later");
+
+    const withoutShelf = partitionThreadList({ threads, now: NOW });
+    expect(withoutShelf.testingThreads).toEqual([]);
+    expect(withoutShelf.pinnedThreads.map((thread) => thread.id)).toEqual(["pinned-test"]);
+
+    const collapsed = deriveThreadListShelves({
+      ...partition,
+      testingShelfExpanded: false,
+      workingShelfExpanded: false,
+      snoozedShelfExpanded: false,
+      settledShelfExpanded: false,
+      workingRouteThreadKey: null,
+      parkedRouteThreadKey: `${environmentId}:later`,
+      settledLimit: 10,
+    });
+    expect(collapsed.testingCount).toBe(2);
+    expect(collapsed.visibleTestingThreads.map((thread) => thread.id)).toEqual(["later"]);
   });
 });
 

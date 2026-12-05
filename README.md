@@ -26,7 +26,7 @@
 
 O RenanCode roda os agentes de código que já estão na sua máquina e dá a eles uma interface rápida. Você começa uma thread no computador, aprova o próximo comando pelo celular e manda a tarefa pesada para uma sessão na nuvem sem sair do chat.
 
-Funciona com **Claude Code, Codex, Cursor, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code, fx** e qualquer agente [ACP](./docs/user/providers-acp.md). Se o agente está instalado e logado, o RenanCode controla.
+Funciona com **Claude Code, Codex, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code, fx** e qualquer agente [ACP](./docs/user/providers-acp.md). Se o agente está instalado e logado, o RenanCode controla.
 
 ## Por que usar
 
