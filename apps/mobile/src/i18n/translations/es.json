@@ -29,6 +29,8 @@
   "df7afcdf1b878813": "Elige una issue en la barra lateral para leerla.",
   "419f0d628cf40808": "Rama",
   "0311ad49db915a1c": "Repositorios",
+  "727ca118d2b4c130": "Elegir proyecto",
+  "276c164b589875ce": "Entorno",
   "0b03bc2c5d351a8e": "Archivos cambiados",
   "a979130bd6707a45": ["Cambios de #", ["number"]],
   "6ed5a11175fd54c4": ["Parada ", ["position"]],
@@ -315,6 +317,17 @@
   "79be67c8885af022": "Volver a conectar",
   "d3525873a1d4f72a": "Nueva pestaña",
   "25ac3bfd75b701a9": ["Nuevo dispositivo conectado a ", ["environment"]],
+  "eafabd7f251f7a5b": [
+    "Nuevo dispositivo conectado a ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " entorno"],
+        "other": [["count"], " entornos"]
+      }
+    ]
+  ],
   "dc169b011b0738a6": [
     ["device"],
     " se conectó a través de ",
@@ -333,6 +346,25 @@
     " a través de ",
     ["product"],
     ". Si no fuiste tú, quítalos en Ajustes → Acceso en T3 Code en ese ordenador."
+  ],
+  "264a434905bff2fe": [
+    ["device"],
+    " se conectó a través de ",
+    ["product"],
+    ". Si no fuiste tú, quítalo en Ajustes → Acceso en T3 Code en cada ordenador."
+  ],
+  "6d9f3fb9c7f97392": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " dispositivo se conectó"],
+        "other": [["count"], " dispositivos se conectaron"]
+      }
+    ],
+    " a través de ",
+    ["product"],
+    ". Si no fuiste tú, quítalos en Ajustes → Acceso en T3 Code en cada ordenador."
   ],
   "1b724aa461039271": "Denegar",
   "24cb27df6ff1c9fc": "Aprobar",
@@ -893,7 +925,6 @@
   "1492ec5f1b946150": "No se pudo hacer checkout de la rama.",
   "53bd5713144c647c": "Rama base",
   "2c810fe24aa3cabc": "Buscar una rama",
-  "d29e9f753448b92b": "Hace fetch de la rama base e inicia el worktree desde su remoto.",
   "1e665270ce85b8a5": "Iniciar desde el remoto",
   "dad6d03305812b15": "Esta conexión no puede cambiar de rama.",
   "e2735f656cbb57ce": "Cargando ramas…",
@@ -902,27 +933,62 @@
   "cf7962a96a14d4ef": "No hay ramas disponibles",
   "7d57a302bcf7ca5d": "Cambiando…",
   "b36c9a25b2565d47": "Con checkout en otro worktree",
+  "63017a5a1c6eb4e8": "Sin conexión",
+  "55393098bd856131": ["Próxima reconexión a las ", ["time"]],
+  "25182e5ca205e3b4": "Reconectar ahora",
+  "55c4f96cd01df89e": "Runs on the machine with the most free resources",
+  "d2169367d26de64e": "Runs here or in a Claude cloud session",
+  "af63d97831b561d3": "Claude cloud",
+  "96a7ed8599154162": "Runs in a Claude Code cloud session",
+  "d485924edc843cf7": "No se pudo empezar sin proyecto",
+  "e899c19bd86a5f78": "No se pudo crear la carpeta para los hilos sin proyecto.",
+  "985e9f1dac7c604e": "Buscar proyectos",
+  "6a34c0d17c259cc9": "Sin proyecto",
+  "b9a1a613925b45ad": "Iniciar una tarea sin proyecto",
+  "784b49560c5d717d": "Aún no hay proyectos",
+  "331454758e2521c6": "Añadir proyecto nuevo",
+  "63c57b7d07576ea9": "Empezar sin proyecto",
+  "fb17f286078b53e1": "No hay proyectos coincidentes",
+  "494dc2579df043ac": "Prueba con otro nombre de proyecto u otra ruta de espacio de trabajo.",
+  "57068f635a61dfa4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " espacio de trabajo"],
+        "other": [["count"], " espacios de trabajo"]
+      }
+    ]
+  ],
   "c06519791743846f": "Cargando repositorios…",
   "93d59b8f1587be26": "Este proyecto no sigue ningún repositorio",
   "327bba2f0381e93b": "Elige los repositorios en los que trabaja este hilo.",
   "d8a076d180a42eeb": "Cada uno obtiene su propio worktree en la rama del hilo.",
   "9dd213c5175c8eca": "Seleccionar todo",
   "7a06c344a44a1337": "No seleccionar nada",
-  "d485924edc843cf7": "No se pudo empezar sin proyecto",
-  "e899c19bd86a5f78": "No se pudo crear la carpeta para los hilos sin proyecto.",
-  "6a34c0d17c259cc9": "Sin proyecto",
-  "ae9e5bc012cf5d72": "Añadir proyecto…",
-  "727ca118d2b4c130": "Elegir proyecto",
-  "276c164b589875ce": "Entorno",
   "92be104537cb5f65": "Iniciando el hilo…",
   "7787148f1b8bc2dd": "Espera a que termine de clonarse el proyecto.",
   "ff8f9123d05a95f9": "Aún se están leyendo las ramas del proyecto.",
   "90f531e74be9f1ea": ["¿Qué construimos en ", ["project"], "?"],
+  "4cea84cc88f5c326": [
+    [
+      "term",
+      "select",
+      {
+        "cr": ["De la solicitud de cambios #", ["number"]],
+        "mr": ["De la MR #", ["number"]],
+        "other": ["De la PR #", ["number"]]
+      }
+    ]
+  ],
+  "d7d9a6b08c864eaf": "Elegir rama",
+  "9b49799013d1999f": ["Desde ", ["branchName"], " (remota)"],
+  "9f1dabe030d1d7d5": ["Desde ", ["branchName"]],
+  "f164c9289b344ca4": ["en ", ["label"]],
   "688481c7d3782a33": "Nuevo worktree",
   "83a00a8b00f571db": "Checkout actual",
-  "9f1dabe030d1d7d5": ["Desde ", ["branchName"]],
-  "8731715f1dd2fde8": "HEAD desacoplado",
-  "e328d0571b97557b": "Cada uno desde su rama predeterminada",
+  "715bb3406a22f84d": "Cada repositorio parte de su propia rama predeterminada",
+  "5f0a36b3db7db055": "Abrir archivos",
   "265adff271fa10c4": "Conecta un entorno en Ajustes para iniciar un hilo.",
   "428b15e099f9b590": "Choose a project to start a new thread.",
   "3d7a303d3e2151e2": "Iniciando…",
@@ -937,6 +1003,18 @@
   "870b48c4ace8376f": ["Se canceló la clonación de ", ["name"]],
   "0d56a11efaf66ce6": ["No se pudo clonar ", ["name"]],
   "006696ad3b4cd3fd": "Quitar proyecto",
+  "a788b88c997a29aa": "Git no disponible",
+  "776aa8e1314f266d": "Este espacio de trabajo no es un repositorio git.",
+  "9ca614fdc51fd59d": "Esta conexión no puede cambiar el control de versiones.",
+  "31e290fc869d43cb": "Falló la acción de git",
+  "cf20397fb465d00d": "Elige una rama de funcionalidad",
+  "94518658fce7d46b": "Cambia de rama antes de publicar cambios desde este borrador.",
+  "322dea180d49cfa8": "envía directamente",
+  "36dae310b3c1b364": "Disponible tras el primer mensaje",
+  "71c90c732af1b506": "Controles de git",
+  "8731715f1dd2fde8": "HEAD desacoplado",
+  "4c90a3a03d1720a2": "Esta acción no está disponible.",
+  "40676cb9dd979252": "Más",
   "8d24ceefd60e376d": [["url"], " falló: ", ["detail"]],
   "8644905e6409f91f": ["Falló ", ["url"]],
   "8312a274eac915b3": ["El entorno devolvió HTTP ", ["status"], "."],
@@ -1427,6 +1505,8 @@
   "aab252b6f21fd9e3": "Editar",
   "a23adc330fb9a3a3": "Mostrar menos",
   "c269e209043238c5": "Mostrar más",
+  "7c8d8879807f87f4": "Mostrar menos",
+  "31339673e5f0d894": "Mostrar más",
   "9ff8fea51677383d": "Comprobaciones completadas",
   "157fff4c984665e4": "Comprobaciones con fallos",
   "e4069c27c3532b77": "Comprobaciones en curso",
@@ -2427,7 +2507,6 @@
   "6fd8b0f580e69288": "Shortcuts",
   "3dd3065dbcc29dd1": "Open command palette",
   "3c5d787d0d7f483a": "Jump to thread",
-  "5f0a36b3db7db055": "Abrir archivos",
   "20651692094c6a10": "Next machine",
   "e98b74aba820f414": "Agrupar por repositorio",
   "ce4805a94237702f": "Los repositorios coincidentes aparecen como un solo proyecto.",
@@ -2527,6 +2606,7 @@
   "e0aa6fd386bfdbbc": "Un hilo nuevo en cada ejecución",
   "8ff45796457632f4": ["Hilo ", ["id"]],
   "5d6900d755d9f5f0": "Open a scheduled task form first.",
+  "d29e9f753448b92b": "Hace fetch de la rama base e inicia el worktree desde su remoto.",
   "1d682d16a7fd7437": "Este proyecto ya no está disponible.",
   "715e17fded39a77a": "No branches found",
   "1a1bbef01a4c2aaf": "Destino",
@@ -3574,7 +3654,6 @@
   "dbdf2bf688ab29ef": "Detener",
   "82da957e7e4f0b27": "No se pudo detener el flujo de trabajo",
   "00dc6c25d399e444": "No se pudo detener el agente",
-  "f164c9289b344ca4": ["en ", ["label"]],
   "db457aeeb32629cc": "No hay agentes en este turno.",
   "c0ba1ec68e4e3faf": "Comando",
   "56a4f42d7088ad75": "Monitor",
@@ -4164,7 +4243,6 @@
   "63a7449d504a9ef5": "¿Ejecutar la acción en la rama predeterminada?",
   "8194c737edcbe310": "Elige cómo continuar.",
   "35c210355b70166d": "Rama de funcionalidad y continuar",
-  "9ca614fdc51fd59d": "Esta conexión no puede cambiar el control de versiones.",
   "6a502a32df5c6bd4": [
     [
       "count",
@@ -4245,7 +4323,6 @@
   "bdb94d9f79978c6b": "Ver ramas y worktrees",
   "cd3933c4d1740135": "Worktree",
   "37266f9174b14d46": "Ver",
-  "31e290fc869d43cb": "Falló la acción de git",
   "0fa16fcdb2476ac4": "Actualizando el estado del control de versiones",
   "b743103d5dc5c071": "No se pudo actualizar",
   "86d82205f1fe5f7b": "No se pudo actualizar el estado de git.",
@@ -4326,19 +4403,14 @@
       }
     ]
   ],
-  "a788b88c997a29aa": "Git no disponible",
-  "776aa8e1314f266d": "Este espacio de trabajo no es un repositorio git.",
   "02cf4a61e9322e9f": "No se pudo fusionar de vuelta",
   "84d24bf68d37e3e5": "Worktrees de repositorio",
-  "4c90a3a03d1720a2": "Esta acción no está disponible.",
   "724655f2f371ad8d": "Diffs de turnos",
   "6903fa29c0537efd": "Diffs de turnos y cambios del worktree",
   "95f83c7a8fca3def": "Fusionar de vuelta al origen",
   "4cdb2df34a972b7a": "Lleva el último turno de este hilo a su origen",
-  "40676cb9dd979252": "Más",
   "2a91e070e09c10f2": "Commit, ramas, repositorios",
   "0bd50ddaa62021e1": "Commit, archivos, ramas",
-  "71c90c732af1b506": "Controles de git",
   "ee478f4526b4ca8f": "Hilo",
   "e059497cb4d3306a": ["Hilo en ", ["machine"]],
   "921d084f1108785b": "Máquina",
@@ -5914,46 +5986,6 @@
       {
         "one": ["Intentó guardar ", ["count"], " archivo en Descargas"],
         "other": ["Intentó guardar ", ["count"], " archivos en Descargas"]
-      }
-    ]
-  ],
-  "79d29ded1c1edcd8": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Se leyó ", ["count"], " archivo"],
-        "other": ["Se leyeron ", ["count"], " archivos"]
-      }
-    ]
-  ],
-  "f8cc50de1a73765c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Intentó leer ", ["count"], " archivo"],
-        "other": ["Intentó leer ", ["count"], " archivos"]
-      }
-    ]
-  ],
-  "4a0aa59ac55f4c18": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Envió ", ["count"], " archivo a un entorno vinculado"],
-        "other": ["Envió ", ["count"], " archivos a un entorno vinculado"]
-      }
-    ]
-  ],
-  "08e79462c476a09f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Intentó enviar ", ["count"], " archivo a un entorno vinculado"],
-        "other": ["Intentó enviar ", ["count"], " archivos a un entorno vinculado"]
       }
     ]
   ],
@@ -8225,6 +8257,46 @@
       }
     ]
   ],
+  "79d29ded1c1edcd8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Se leyó ", ["count"], " archivo"],
+        "other": ["Se leyeron ", ["count"], " archivos"]
+      }
+    ]
+  ],
+  "f8cc50de1a73765c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Intentó leer ", ["count"], " archivo"],
+        "other": ["Intentó leer ", ["count"], " archivos"]
+      }
+    ]
+  ],
+  "4a0aa59ac55f4c18": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Envió ", ["count"], " archivo a un entorno vinculado"],
+        "other": ["Envió ", ["count"], " archivos a un entorno vinculado"]
+      }
+    ]
+  ],
+  "08e79462c476a09f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Intentó enviar ", ["count"], " archivo a un entorno vinculado"],
+        "other": ["Intentó enviar ", ["count"], " archivos a un entorno vinculado"]
+      }
+    ]
+  ],
   "edfda0363ba491fd": [
     [
       "count",
@@ -10314,6 +10386,7 @@
   "11d80d67a8861a8c": "Beta",
   "72204cfcf2944f48": "Superficie de control móvil para tus entornos de código en vivo",
   "187f12802e81f668": "RenanCode, Hilos",
+  "4dff75c6cde64b6e": "T3 Code, Hilos",
   "fef8fba3d31d6e90": ["Reintentar la subida de ", ["name"]],
   "c487d01b5d9e8bf4": ["Subiendo ", ["name"], ", ", ["percent"], "%"],
   "b7fc3c8b11777d62": ["Abrir ", ["name"]],
@@ -10882,7 +10955,6 @@
   "c10c63f28bc019af": "No se pudieron restaurar los mensajes en cola.",
   "25ea9413fd563724": "No se pudo emparejar con el entorno.",
   "ba2b444c4aebc6ec": "Esta conexión no puede actualizar la rama del hilo.",
-  "a78c8455ab1af621": "No se pudo enviar la decisión de aprobación.",
   "9ca21d8f7622f31a": "Los adjuntos no están listos",
   "e8e508394f9ae7ab": "Espera a que terminen las subidas o reintenta las fallidas.",
   "519824ce2f378ab0": "No se pudo enviar la respuesta.",
@@ -11277,7 +11349,6 @@
       ]
     }
   ],
-  "4dff75c6cde64b6e": "T3 Code, Hilos",
   "da26d922c7e1895b": ["Forzar detención de ", ["name"]],
   "afeb96b1915891af": [
     "Quedan ",
@@ -12314,6 +12385,7 @@
   "bb5a5ea74c0d66a4": "Fast y Ultrafast no están disponibles con esta conexión de ChatGPT. Usa un inicio de sesión existente de Codex CLI para las opciones de velocidad que admita tu cuenta.",
   "5c0eb4217bb673bd": "Usando el plan de ChatGPT",
   "6df4c22a9ae17336": "Gestionar uso",
+  "a78c8455ab1af621": "No se pudo enviar la decisión de aprobación.",
   "9230d94c079eb365": [
     "Aprobación de ",
     {
@@ -12345,7 +12417,6 @@
       "v": "v"
     }
   ],
-  "36dae310b3c1b364": "Disponible tras el primer mensaje",
   "cd33167e7c49cac0": "Esta acción necesita un hilo guardado.",
   "bd011a70a5d3a000": "No se pudo hacer pull",
   "4e0710d19dfc2e7e": "¿Enviar este informe al equipo de T3?",
@@ -12527,14 +12598,8 @@
   "292cccd1075abd6e": "El proveedor no tiene registro de qué subagentes inició esta llamada.",
   "9c1ae7fa9c9b2d0d": "No se muestran los pasos anteriores.",
   "19074843c7d134dc": "Aún no hay transcripción.",
-  "63017a5a1c6eb4e8": "Sin conexión",
   "49c9b8a07b7e7cf2": ["Ocultar los detalles de conexión de ", ["title"]],
   "c13537d20c3ff6a9": ["Mostrar los detalles de conexión de ", ["title"]],
-  "25182e5ca205e3b4": "Reconectar ahora",
-  "55c4f96cd01df89e": "Runs on the machine with the most free resources",
-  "d2169367d26de64e": "Runs here or in a Claude cloud session",
-  "af63d97831b561d3": "Claude cloud",
-  "96a7ed8599154162": "Runs in a Claude Code cloud session",
   "dd4665158847ac53": "Borrar búsqueda de ramas",
   "7428cee66ea1309a": [
     "Próxima reconexión a las ",
@@ -12597,7 +12662,6 @@
   "3a3930717d8d73b4": "Tu borrador está guardado en este dispositivo. Conéctate a un entorno para elegir su primer modelo.",
   "8110118e77641eb1": "Añade un entorno antes de crear una tarea.",
   "bcac0eb9a240997a": "Cargando proyectos del entorno guardado.",
-  "985e9f1dac7c604e": "Buscar proyectos",
   "ead55509946ea5e7": "Elige un proyecto para lo que compartiste",
   "993aae06fd910ae5": "Elige un proyecto para la imagen que compartiste",
   "220234895929e582": "Elige un proyecto para el archivo que compartiste",
@@ -12625,19 +12689,6 @@
   "c8167d85aa7c6334": "No se pudo cambiar de proyecto",
   "37f13f7bf80e0cb6": "No se pudo actualizar la reserva del contenido compartido.",
   "65981672e5826f72": "No se pudieron cargar los borradores guardados. Inténtalo de nuevo.",
-  "b9a1a613925b45ad": "Iniciar una tarea sin proyecto",
-  "331454758e2521c6": "Añadir proyecto nuevo",
-  "63c57b7d07576ea9": "Empezar sin proyecto",
-  "57068f635a61dfa4": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " espacio de trabajo"],
-        "other": [["count"], " espacios de trabajo"]
-      }
-    ]
-  ],
   "cf13d3cec58613fb": "Sin proyecto",
   "f2114d3e53c54952": "Iniciar una tarea sin proyecto",
   "7299e21472c048ce": "No hay proyectos coincidentes",
@@ -12798,9 +12849,6 @@
   "7635dd64bbbe10ec": "Abrir automatización",
   "36e611becc48c0fc": "No hay scripts del proyecto",
   "e4cc0c9d2dab4b7a": "Este proyecto aún no tiene scripts guardados",
-  "cf20397fb465d00d": "Elige una rama de funcionalidad",
-  "94518658fce7d46b": "Cambia de rama antes de publicar cambios desde este borrador.",
-  "322dea180d49cfa8": "envía directamente",
   "ff14af278ec777a8": ["Descartar el mensaje de ", ["guestName"]],
   "8f08cbfce09b2162": ["Enviar el mensaje de ", ["guestName"]],
   "fc276e57fc0e5c99": "No se pudo compartir el enlace",
@@ -12876,8 +12924,6 @@
   "a7a253c5faa4cd0d": "Configura este proveedor en la web o el escritorio, o selecciona otro modelo.",
   "eb063890f20c2cbb": "Catálogo",
   "a146ee1d9ef69ff7": "Gestionar modelos ocultos",
-  "c40dd083ef2241c1": "Mostrar menos",
-  "e732fd8e55a91206": ["Más servidores (", ["count"], ")"],
   "645c4ef157beeaf7": "No se pudieron actualizar los modelos",
   "8f650c2c0ab967fd": "Razonamiento controlado por el prompt",
   "0492d000917ad57f": "Tu prompt contiene \"ultrathink\" en el texto. Quítalo para cambiar esta opción.",
@@ -12988,19 +13034,6 @@
     ]
   ],
   "3156e97be5954f86": "Worktree actual",
-  "4cea84cc88f5c326": [
-    [
-      "term",
-      "select",
-      {
-        "cr": ["De la solicitud de cambios #", ["number"]],
-        "mr": ["De la MR #", ["number"]],
-        "other": ["De la PR #", ["number"]]
-      }
-    ]
-  ],
-  "d7d9a6b08c864eaf": "Elegir rama",
-  "9b49799013d1999f": ["Desde ", ["branchName"], " (remota)"],
   "f7f2709e6c390635": "No se pudo cambiar de máquina",
   "432b9348e3be0d06": "El servidor no pudo preparar el triaje.",
   "d709f5b9ca38b7d9": "Enviando…",
@@ -13201,12 +13234,12 @@
   "2fb50136186574af": "Triaje",
   "bc180ba81f137d59": "Actualización disponible",
   "e8dd06cd212453b0": ["La versión ", ["version"], " está lista para instalarse."],
-  "e821adbeb7085e2f": "Más tarde",
-  "c32ff1d024f848ea": "Actualizar",
   "ca910cc23088a216": "No se pudo descargar la actualización.",
   "2c04f3c4fc32a199": "No se pudo guardar el estado pendiente.",
   "e73066565ec617af": "Descargada, pero no se pudo reiniciar la app.",
   "33ceaf55cd028504": "Se ha descargado una versión nueva que se instala automáticamente la próxima vez que salgas de la app. ¿Instalarla ahora?",
+  "e821adbeb7085e2f": "Más tarde",
+  "c32ff1d024f848ea": "Actualizar",
   "f6b7dae49b652100": "Instalar ahora",
   "6753deea17e91bf5": "Uso compartido de ChatGPT",
   "6548d89073d94bb4": [
@@ -13220,8 +13253,6 @@
   "5159cde0cd77146c": "Abre los límites de uso",
   "6f63f5595ad55a79": ["Se restablece ", ["time"], " · en ", ["duration"]],
   "15d35431acfaff37": "Aún no hay lectura semanal",
-  "79846f578813afa9": "Ocultar la etiqueta de la cuenta",
-  "405bf172f0f71621": "Mostrar la etiqueta de la cuenta",
   "1f8486f9b5a75976": "No se pudo guardar el acceso al uso",
   "411d9136c9e0dae3": "¿Mostrar el uso de los agentes?",
   "d5a6dc74bc2041e3": "RenanCode lee esto de cada agente en todo el sistema. Elige qué agentes permitir.",
@@ -13361,6 +13392,8 @@
     },
     "% usado"
   ],
+  "79846f578813afa9": "Ocultar la etiqueta de la cuenta",
+  "405bf172f0f71621": "Mostrar la etiqueta de la cuenta",
   "fd121a8a212b5242": "Esta conexión no puede gestionar las cuentas de proveedores.",
   "808c9b0a602e6e89": "Últimas 24 horas",
   "dffc5fdf9ef947ab": "Últimos 7 días",
@@ -13651,6 +13684,8 @@
   "dc702d4d869058ac": ["No se pudo añadir ", ["name"]],
   "649cf2b56d20bc6c": "Los repositorios aparecen aquí cuando este hilo los modifica.",
   "712008dc3d24f18f": "Este hilo aún no tiene worktrees de repositorio.",
+  "c40dd083ef2241c1": "Mostrar menos",
+  "e732fd8e55a91206": ["Más servidores (", ["count"], ")"],
   "97979066245a093e": ["Mostrar ", ["count"], " más"],
   "969c326dfa29e816": "Otros repositorios…",
   "81b1680c7d256484": ["Añadiendo un worktree de ", ["name"], "…"],
@@ -13667,5 +13702,110 @@
   "1ab119761e56e578": "Define las apariencias clara y oscura",
   "24acaf6376f08666": ["Tema ", ["theme"]],
   "fc81bc22e1922b68": ["Apariencia ", ["mode"]],
-  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran."
+  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran.",
+  "8c543c73a3b7c3f5": "Quitar un servidor MCP",
+  "97c5edf5963a188d": "Listar servidores MCP",
+  "aef5df95b3f3c660": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Revisó los servidores MCP ", ["count"], " vez"],
+        "other": ["Revisó los servidores MCP ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "51963f5d0bd9ccdf": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Listó los servidores MCP",
+        "declined": "Se rechazó listar los servidores MCP",
+        "failed": "No se pudieron listar los servidores MCP",
+        "inProgress": "Listando servidores MCP",
+        "other": "Listando servidores MCP",
+        "stopped": "Se detuvo el listado de servidores MCP"
+      }
+    ]
+  ],
+  "b4bd920198f2446f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Quitó ", ["count"], " servidor MCP"],
+        "other": ["Quitó ", ["count"], " servidores MCP"]
+      }
+    ]
+  ],
+  "eb9a5eca00ab1289": "Configurar un servidor MCP",
+  "e6cda34a73899236": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Configuró un servidor MCP",
+        "declined": "Se rechazó configurar un servidor MCP",
+        "failed": "No se pudo configurar un servidor MCP",
+        "inProgress": "Configurando un servidor MCP",
+        "other": "Configurando un servidor MCP",
+        "stopped": "Se detuvo la configuración de un servidor MCP"
+      }
+    ]
+  ],
+  "e9b9f9db57cc859f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Configuró ", ["count"], " servidor MCP"],
+        "other": ["Configuró ", ["count"], " servidores MCP"]
+      }
+    ]
+  ],
+  "5ab61492f25b40ff": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Quitó un servidor MCP",
+        "declined": "Se rechazó quitar un servidor MCP",
+        "failed": "No se pudo quitar un servidor MCP",
+        "inProgress": "Quitando un servidor MCP",
+        "other": "Quitando un servidor MCP",
+        "stopped": "Se detuvo la eliminación de un servidor MCP"
+      }
+    ]
+  ],
+  "f80b4b6d124f8863": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Intentó configurar ", ["count"], " servidor MCP"],
+        "other": ["Intentó configurar ", ["count"], " servidores MCP"]
+      }
+    ]
+  ],
+  "b9a1b086b2f18ed6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Intentó quitar ", ["count"], " servidor MCP"],
+        "other": ["Intentó quitar ", ["count"], " servidores MCP"]
+      }
+    ]
+  ],
+  "888e374f90f72c5c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Intentó revisar los servidores MCP ", ["count"], " vez"],
+        "other": ["Intentó revisar los servidores MCP ", ["count"], " veces"]
+      }
+    ]
+  ]
 }

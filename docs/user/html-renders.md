@@ -6,7 +6,7 @@ Agents can render self-contained HTML visuals (charts, diagrams, tables, image c
 
 Ask an agent for a visual (e.g. "show this as a chart" or "make a collage of these screenshots"). The rendered page appears above the agent's reply, adapts to your light/dark theme, and runs sandboxed away from your T3 Code session.
 
-- **Local images**: Embedded when published so they stay intact even if the original files move or are deleted.
+- **Local images**: Embedded when published so they stay intact even if the original files move or are deleted. Only threads with Full access can reference a local image by path; other threads embed it as a `data:` URI.
 - **Preview browser**: Before publishing, agents verify their visual with T3 Code's bundled headless Chromium (~120 MB one-time download, shared with [remote browser tabs](./remote-access.md#browser-host-setup)).
 - **Full screen with chat**: Full screen keeps the thread's chat next to the page. On narrow windows the chat is a sheet you pull up from the bottom; on wide ones, the chat button at the top right hides or shows it. Press `Esc` to leave. On mobile, the Chat button opens the thread over the page.
 - **Network restrictions**: Previews can load public CDN assets but block private/local-network IPs. If Clash/Mihomo fake-IP DNS causes CDN loads to fail, inline the resource, add the host to `fake-ip-filter`, or switch proxy DNS to `redir-host`.

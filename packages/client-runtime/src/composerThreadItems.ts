@@ -50,7 +50,8 @@ export function matchComposerProjectItems(input: {
 }
 
 export type ComposerThreadCandidate = ThreadSearchShell &
-  Pick<EnvironmentThreadShell, "archivedAt" | "lineage">;
+  Pick<EnvironmentThreadShell, "archivedAt" | "lineage"> &
+  Partial<Pick<EnvironmentThreadShell, "delegatedFrom" | "handoff">>;
 
 export interface ComposerThreadItem {
   readonly id: string;
@@ -98,6 +99,8 @@ export function matchComposerThreadItems(
           (shell.environmentId === input.environmentId || isClaudeCloudThreadId(shell.id))
         ) &&
         shell.archivedAt === null &&
+        shell.handoff?.state !== "departed" &&
+        shell.delegatedFrom == null &&
         (isListedThreadLineage(shell.lineage) || isOwnSideChat(shell)),
     ),
     input.environmentId,
