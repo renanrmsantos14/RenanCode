@@ -483,7 +483,8 @@ describe("GuestPage", () => {
       .mockImplementation(async () => new Response(null, { status: 204 }));
     using open = vi.spyOn(window, "open").mockImplementation(() => null);
     const thought = {
-      ...itemBase("thought", 1),
+      // Its own run, so the "Worked for" fold another test opened stays closed here.
+      ...itemBase("thought", 1, "run-media"),
       type: "reasoning",
       text: "![delta](/work/delta.png)",
       streaming: false,
@@ -492,7 +493,14 @@ describe("GuestPage", () => {
       .spyOn(window, "EventSource")
       .mockImplementation(
         fakeEventSource(
-          opening([run("run-1", 1, "completed")], [items[0]!, thought, reply("done", 2, "Done.")]),
+          opening(
+            [run("run-media", 1, "completed")],
+            [
+              { ...items[0]!, runId: RunId.make("run-media") },
+              thought,
+              reply("done", 2, "Done.", "run-media"),
+            ],
+          ),
         ) as never,
       );
     await page.viewport(1200, 900);
