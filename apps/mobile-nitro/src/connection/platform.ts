@@ -27,6 +27,7 @@ import {
   onNetworkPathChange,
 } from "../platform/deviceSignals.ts";
 import { appAtomRegistry } from "../state/registry.ts";
+import { t3Platform } from "../platform/native.ts";
 import { resolveNitroApplicationActiveWakeup } from "./appStateWakeups.ts";
 import * as EnvironmentCache from "./cache.ts";
 
@@ -178,6 +179,7 @@ const layerCapabilities = Layer.succeedContext(
           label: "T3 Code Nitro",
           deviceType: "mobile",
           os: Platform.OS === "android" ? "Android" : "iOS",
+          ...nitroDeviceName(),
           surface: "mobile",
         },
       }),
@@ -212,3 +214,8 @@ export const layer = Layer.mergeAll(
   EnvironmentCache.layer,
   EnvironmentCache.queryStoreLayer,
 );
+
+function nitroDeviceName(): { readonly deviceName?: string } {
+  const deviceName = t3Platform().getAppBuild().deviceName.trim();
+  return deviceName === "" ? {} : { deviceName };
+}

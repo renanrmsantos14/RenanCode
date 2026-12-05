@@ -2477,6 +2477,7 @@ const make = Effect.gen(function* () {
   const start = Effect.fn("ClaudeCloudSessions.start")(function* (
     input: ClaudeCloudStartSessionInput,
     parent?: ClaudeCloudSessionParent,
+    senderDevice?: string,
   ) {
     if (!(yield* settings.getSettings.pipe(Effect.orDie)).claudeCloudSessionsEnabled) {
       return yield* startError("disabled", "Turn on Claude cloud sessions in Settings > Labs.");
@@ -2588,6 +2589,7 @@ const make = Effect.gen(function* () {
         dispatchMode: { type: "start_immediately" },
         createdBy: "user",
         creationSource: "server",
+        ...(senderDevice === undefined ? {} : { senderDevice }),
       })
       .pipe(
         // The client reports a failed start (or runs locally); do not leave an empty cloud thread behind.

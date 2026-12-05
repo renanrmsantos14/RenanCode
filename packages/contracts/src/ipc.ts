@@ -1132,6 +1132,8 @@ export interface DesktopBridge {
   prepareFileDrag: (input: { name: string; bytes: ArrayBuffer }) => Promise<{ token: string }>;
   startStagedFileDrag: (token: string) => void;
   getClientPlatform: () => string;
+  /** The computer's name. Older desktop builds omit it. */
+  getClientName?: () => string | undefined;
   restartAudioService?: () => Promise<boolean>;
   setNotificationBadge: (badge: { count: number; image: string | null }) => Promise<void>;
   onNotificationBadgeClear: (listener: () => void) => () => void;
