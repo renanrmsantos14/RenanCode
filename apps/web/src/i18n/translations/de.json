@@ -18578,6 +18578,7 @@
   "e466d65f3252de93": [["provider"], " konnte nicht aktualisiert werden"],
   "f3d22b20bb1626fd": "Der Update-Befehl des Anbieters konnte nicht gestartet werden.",
   "bf8dc75bfb03ff52": "Anbieterinstanz konnte nicht aktualisiert werden",
+  "1e152e52e1854268": "Diese Umgebung unterstützt diese Einstellung nicht. Aktualisiere T3 Code dort.",
   "169deb753849aaea": ["Die Anbieterinstanz ", ["provider"], " entfernen?"],
   "c7cbf68c5346e288": "Anbieterinstanz konnte nicht gelöscht werden",
   "e2b388715f77b641": "Anbieter gelöscht, aber verwaltete Dateien sind noch vorhanden",
@@ -22719,6 +22720,7 @@
       "c": "Zurück zu den Läufen"
     }
   ],
+  "7934a79b6cf5cf3e": "Zurück zur Liste",
   "783e616cb0476c17": [
     "Ein Workflow verbindet Agenten, Code, Zeitpläne und Fragen an dich zu einer Ausführung, die Neustarts übersteht. Schreib einen unter",
     " ",
@@ -22740,7 +22742,6 @@
   "3b0f1659172107e4": "Alle Arten",
   "33f61ceb98a7f91d": "Älteste zuerst",
   "fafb84c35e1cd95d": "Neueste zuerst",
-  "7934a79b6cf5cf3e": "Zurück zur Liste",
   "5609160185fd6322": [
     "gefragt",
     " ",

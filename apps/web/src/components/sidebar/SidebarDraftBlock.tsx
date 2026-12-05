@@ -23,7 +23,7 @@ import { useTerminalLabelsByThreadKey } from "~/state/terminalSessions";
 import { resolveSidebarRowAccessibility } from "../Sidebar.logic";
 import { preparingStageLabel } from "../chat/composerSend.logic";
 import { Spinner } from "../ui/spinner";
-import { useEnvironmentPresentation } from "~/state/presentation";
+import { useEnvironmentPresentationValue } from "~/state/presentation";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 import {
   composerDraftHasUserContent,
@@ -81,6 +81,7 @@ const EMPTY_COMPOSER_PARTS = {
 
 const EMPTY_ENVIRONMENT_IDS: ReadonlyArray<EnvironmentId> = [];
 const EMPTY_WANTED_THREAD_KEYS: ReadonlySet<string> = new Set();
+const EMPTY_PROJECTS: ReadonlyArray<EnvironmentProject> = [];
 
 /** Terminal labels for draft threads; an unsent draft stays listed while it has a terminal. */
 export function useDraftTerminalLabels(): ReadonlyMap<string, string> {
@@ -129,6 +130,7 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
   composer: ComposerThreadDraftState | null;
   terminalLabel: string | null;
   project: ProjectFaviconProject | null;
+  projectIconFallbacks: ReadonlyArray<ProjectFaviconProject>;
   projectDisplayName: string | null;
   isActive: boolean;
   jumpLabel: string | null;
@@ -147,9 +149,11 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
   const gt = useGT();
   const resolve = useMessages();
   const preparing = useComposerDraftStore((store) => store.preparingDrafts[draftId]);
+  // Only a preparing row needs the machine name; subscribing always re-renders idle rows.
   const preparingMachineLabel =
-    useEnvironmentPresentation(preparing?.machineEnvironmentId ?? props.environmentId).presentation
-      ?.entry.target.label ?? null;
+    useEnvironmentPresentationValue(
+      preparing ? (preparing.machineEnvironmentId ?? props.environmentId) : null,
+    )?.entry.target.label ?? null;
   const preparingLabel = preparing
     ? preparingStageLabel(preparing, preparingMachineLabel, resolve)
     : null;
@@ -244,7 +248,11 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
               <>
                 <SquarePenIcon aria-hidden className={draftPenClassName} />
                 {props.project ? (
-                  <ProjectFavicon project={props.project} className="size-4 shrink-0" />
+                  <ProjectFavicon
+                    project={props.project}
+                    fallbackProjects={props.projectIconFallbacks}
+                    className="size-4 shrink-0"
+                  />
                 ) : null}
                 <span className="min-w-0 flex-1 truncate text-xs font-medium text-secondary-label">
                   {props.projectDisplayName}
@@ -363,6 +371,7 @@ export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
   terminalLabels: ReadonlyMap<string, string>;
   jumpLabelByDraftId: ReadonlyMap<DraftId, string> | null;
   projectByKey: ReadonlyMap<string, EnvironmentProject>;
+  projectIconFallbacksByKey?: ReadonlyMap<string, ReadonlyArray<EnvironmentProject>>;
   projectDisplayNameByKey: ReadonlyMap<string, string>;
   routeDraftId: string | null;
   layout: SidebarRowLayout;
@@ -404,6 +413,9 @@ export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
             composer={composer}
             terminalLabel={draftTerminalLabel(session, props.terminalLabels)}
             project={props.projectByKey.get(projectKey) ?? null}
+            projectIconFallbacks={
+              props.projectIconFallbacksByKey?.get(projectKey) ?? EMPTY_PROJECTS
+            }
             projectDisplayName={props.projectDisplayNameByKey.get(projectKey) ?? null}
             isActive={draftId === props.routeDraftId}
             jumpLabel={props.jumpLabelByDraftId?.get(draftId) ?? null}
