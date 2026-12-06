@@ -186,6 +186,28 @@ const storedLink = (a: Effect.Success<ReturnType<typeof makeA>>) =>
 
 const DAY = 86_400_000;
 
+it.effect("the peer names a linked environment by its current name after it is renamed", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const b = yield* serveB(box);
+      const renamable: { -readonly [K in keyof typeof laptop]: (typeof laptop)[K] } = { ...laptop };
+      const a = yield* makeA(renamable);
+      yield* a.links.link({
+        url: b.url,
+        pairingCode: (yield* b.auth.issuePairingCredential({
+          access: "auto",
+          purpose: "peer-link",
+        })).credential,
+        access: "auto",
+      });
+      expect((yield* probe(a)).caller).toBe("RenanCode · Laptop");
+
+      renamable.label = "Desk";
+      expect((yield* probe(a)).caller).toBe("RenanCode · Desk");
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
 it.effect(
   "each machine's Linked environments beta gates links, and a link waits while it is off",
   () =>

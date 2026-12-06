@@ -144,6 +144,7 @@ import {
 } from "./composerContextUndo";
 import { AttentionDot } from "./AttentionDot";
 import { ComposerBanner } from "./ComposerBanner";
+import { ReadAloudBar } from "./ReadAloudBar";
 import { composerMainSurfaceClassName } from "./ComposerSurface";
 import { CollapsedComposerPromptPreview } from "./CollapsedComposerPromptPreview";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "./ComposerBannerStack";
@@ -4361,6 +4362,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               live={phase === "running" || phase === "connecting"}
             />
           ) : null}
+          <ReadAloudBar />
           {showComposerTopDrawer ? (
             <ComposerBanner.Attachment>
               <ComposerBanner.Root

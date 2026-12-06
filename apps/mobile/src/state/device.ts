@@ -26,15 +26,15 @@ const threadDevicePreviewCountAtom = Atom.family((key: string) => {
 
 const noDevicePreviewsAtom = Atom.make(0);
 
-/** How many device previews belong to the thread; `enabled: false` skips the device state read. */
-export function useThreadDevicePreviewCount(
-  environmentId: EnvironmentId,
-  threadId: ThreadId,
-  enabled = true,
-) {
+/** How many device previews belong to the thread. */
+export function useThreadDevicePreviewCount(input: {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly enabled: boolean;
+}) {
   return useAtomValue(
-    enabled
-      ? threadDevicePreviewCountAtom(JSON.stringify([environmentId, threadId]))
+    input.enabled
+      ? threadDevicePreviewCountAtom(JSON.stringify([input.environmentId, input.threadId]))
       : noDevicePreviewsAtom,
   );
 }
