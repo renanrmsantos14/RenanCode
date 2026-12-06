@@ -142,7 +142,10 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
   const needsLoadBalancing = automaticEnvironment && !draftThread?.loadBalancedEnvironmentId;
   const loadBalancingCandidates = automaticEnvironment
     ? loadBalancingCandidateEnvironments({
-        candidates: logicalProjectEnvironments,
+        candidates: logicalProjectEnvironments.toSorted((a, b) => {
+          if (a.isPrimary !== b.isPrimary) return a.isPrimary ? -1 : 1;
+          return a.label.localeCompare(b.label) || a.environmentId.localeCompare(b.environmentId);
+        }),
         environmentState: (environmentId) => {
           const environment = environmentById.get(environmentId);
           return (

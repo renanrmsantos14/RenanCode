@@ -13,20 +13,17 @@ export function useThreadListV2ShelfPreferences() {
     loaded && preferencesResult.value.threadListSnoozedShelfExpanded === true;
   const settledShelfExpanded =
     loaded && preferencesResult.value.threadListSettledShelfExpanded === true;
-  const projectFoldersEnabled =
-    loaded && preferencesResult.value.threadListProjectFoldersEnabled === true;
-  // Folders already separate the work, so they replace the Working shelf, as on the web.
-  const workingShelfEnabled =
-    loaded && !projectFoldersEnabled && preferencesResult.value.workingShelfEnabled !== false;
-  const collapsedProjectFolders = loaded
-    ? preferencesResult.value.threadListCollapsedProjectFolders
-    : undefined;
-  const collapsedProjectFolderKeys = useMemo(
-    () => new Set(collapsedProjectFolders ?? []),
-    [collapsedProjectFolders],
-  );
+  const workingShelfEnabled = loaded && preferencesResult.value.workingShelfEnabled !== false;
   const workingShelfExpanded =
     loaded && preferencesResult.value.threadListWorkingShelfExpanded === true;
+  const boringSidebarEnabled = loaded && preferencesResult.value.boringSidebarEnabled === true;
+  const collapsedFolders = loaded
+    ? preferencesResult.value.threadListCollapsedProjectFolders
+    : null;
+  const collapsedProjectFolderKeys = useMemo(
+    () => new Set(collapsedFolders ?? []),
+    [collapsedFolders],
+  );
 
   // Transforms read optimistic state so same-frame presses toggle twice.
   const toggleSnoozedShelf = () => {
@@ -53,32 +50,28 @@ export function useThreadListV2ShelfPreferences() {
       }),
     });
   };
-
-  const toggleProjectFolder = (key: string) => {
+  const toggleProjectFolder = (folderKey: string) => {
     if (!loaded) return;
     void savePreferences({
       transform: (current) => {
-        const collapsed = current.threadListCollapsedProjectFolders ?? [];
-        return {
-          threadListCollapsedProjectFolders: collapsed.includes(key)
-            ? collapsed.filter((candidate) => candidate !== key)
-            : [...collapsed, key],
-        };
+        const next = new Set(current.threadListCollapsedProjectFolders ?? []);
+        if (!next.delete(folderKey)) next.add(folderKey);
+        return { threadListCollapsedProjectFolders: [...next] };
       },
     });
   };
 
   return {
     loaded,
-    projectFoldersEnabled,
-    collapsedProjectFolderKeys,
-    toggleProjectFolder,
     settledShelfExpanded,
     snoozedShelfExpanded,
     workingShelfEnabled,
     workingShelfExpanded,
+    boringSidebarEnabled,
+    collapsedProjectFolderKeys,
     toggleSettledShelf,
     toggleSnoozedShelf,
     toggleWorkingShelf,
+    toggleProjectFolder,
   } as const;
 }

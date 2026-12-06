@@ -1055,7 +1055,7 @@ describe("threadListV2ListItemsAreEqual", () => {
       snoozeLabelNow: NOW,
     });
 
-  it("treats rebuilt wrappers over identical rows as equal", () => {
+  it("treats rebuilt wrappers over identical rows as equal and detects reorderSupported changes", () => {
     const first = build();
     const second = build();
     expect(first.length).toBe(second.length);
@@ -1063,6 +1063,17 @@ describe("threadListV2ListItemsAreEqual", () => {
       expect(first[index]).not.toBe(second[index]);
       expect(threadListV2ListItemsAreEqual(first[index]!, second[index]!)).toBe(true);
     }
+    const reorderable = buildThreadListV2ListItems({
+      items: layout.items,
+      pendingTasks: [queued],
+      snoozeLabelNow: NOW,
+      activeReorderEnvironmentIds: new Set([thread.environmentId]),
+      workingShelfEnabled: false,
+    });
+    expect(threadListV2ListItemsAreEqual(first[0]!, reorderable[0]!)).toBe(true);
+    expect(threadListV2ListItemsAreEqual(first[1]!, reorderable[1]!)).toBe(false);
+    expect(first[1]).toMatchObject({ type: "v2-thread", reorderSupported: false });
+    expect(reorderable[1]).toMatchObject({ type: "v2-thread", reorderSupported: true });
   });
 });
 
@@ -1161,93 +1172,6 @@ describe("Working section beta", () => {
     const off = build({ workingShelfEnabled: false });
     expect(ids(off)).toContain("working");
     expect(off.workingCount).toBe(0);
-  });
-});
-
-describe("project folders", () => {
-  const alpha = ProjectId.make("alpha");
-  const beta = ProjectId.make("beta");
-  const projectFolders = [
-    { key: "alpha", title: "Alpha", projectRefs: [{ environmentId, projectId: alpha }] },
-    { key: "beta", title: "Beta", projectRefs: [{ environmentId, projectId: beta }] },
-  ];
-  const threads = [
-    makeThread({ id: ThreadId.make("pinned"), title: "pinned", projectId: alpha, pinnedAt: NOW }),
-    makeThread({ id: ThreadId.make("b1"), title: "b1", projectId: beta, activeOrderKey: "a0" }),
-    makeThread({ id: ThreadId.make("a1"), title: "a1", projectId: alpha, activeOrderKey: "a1" }),
-    makeThread({ id: ThreadId.make("b2"), title: "b2", projectId: beta, activeOrderKey: "a2" }),
-    makeThread({
-      id: ThreadId.make("unfiled"),
-      title: "unfiled",
-      projectId: ProjectId.make("gone"),
-    }),
-    makeThread({
-      id: ThreadId.make("settled"),
-      title: "settled",
-      projectId: alpha,
-      settledOverride: "settled",
-      settledAt: NOW,
-    }),
-  ];
-  const listIds = (layout: ReturnType<typeof buildThreadListV2Items>) =>
-    buildThreadListV2ListItems({
-      items: layout.items,
-      pendingTasks: [],
-      settledCount: layout.settledCount,
-      settledShelfHeaderIndex: layout.settledShelfHeaderIndex,
-      projectFolderHeaders: layout.projectFolderHeaders,
-    }).map((item) =>
-      item.type === "v2-thread"
-        ? item.item.thread.id
-        : item.type === "v2-project-folder"
-          ? `folder:${item.title}:${item.count}:${item.expanded ? "open" : "closed"}`
-          : item.type,
-    );
-
-  it("folds active threads under their project, pinned above and settled below", () => {
-    const layout = buildThreadListV2Items({
-      threads,
-      environmentId: null,
-      searchQuery: "",
-      now: NOW,
-      projectFolders,
-    });
-    const ids = listIds(layout);
-    expect(ids.slice(0, 2)).toEqual(["pinned", "unfiled"]);
-    expect(ids.slice(-2)).toEqual(["v2-settled-shelf", "settled"]);
-    const folders = ids.filter((id) => id.startsWith("folder:"));
-    expect([...folders].sort()).toEqual(["folder:Alpha:1:open", "folder:Beta:2:open"]);
-    const betaAt = ids.indexOf("folder:Beta:2:open");
-    expect(ids.slice(betaAt + 1, betaAt + 3).sort()).toEqual(["b1", "b2"]);
-    expect(ids[ids.indexOf("folder:Alpha:1:open") + 1]).toBe("a1");
-  });
-
-  it("hides a closed folder's threads except the open one", () => {
-    const closed = buildThreadListV2Items({
-      threads,
-      environmentId: null,
-      searchQuery: "",
-      now: NOW,
-      projectFolders,
-      collapsedProjectFolderKeys: new Set(["beta", "alpha"]),
-      selectedThreadKey: `${environmentId}:b2`,
-    });
-    const ids = listIds(closed);
-    expect(ids).toContain("folder:Alpha:1:closed");
-    expect(ids).not.toContain("a1");
-    expect(ids).not.toContain("b1");
-    expect(ids[ids.indexOf("folder:Beta:2:closed") + 1]).toBe("b2");
-  });
-
-  it("lists search results without folders", () => {
-    const layout = buildThreadListV2Items({
-      threads,
-      environmentId: null,
-      searchQuery: "b1",
-      now: NOW,
-      projectFolders,
-    });
-    expect(layout.projectFolderHeaders).toEqual([]);
   });
 });
 

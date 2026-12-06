@@ -47,7 +47,7 @@ While enabled, Active is sorted by most recent return (manual reordering is paus
 
 ### Group threads by project (beta)
 
-Enable **Settings → Sidebar → Boring sidebar (group by project)** on web/desktop (per device) to group active threads into collapsible project folders. Pinned threads stay above; Snoozed and Settled stay below. In this mode, the Working section and sidebar drag-reordering are disabled (dragging a thread onto the composer still works). The same page previews folder rows and lets you choose two-line rows, which details a row shows, and whether rows ready to merge or with failed checks are tinted.
+Enable **Settings → Sidebar → Boring sidebar (group by project)** on web/desktop, or **Settings → Labs → Boring sidebar (group by project)** on mobile (per device), to group active threads into collapsible project folders. Pinned threads stay above; Snoozed and Settled stay below. In this mode, the Working section and active thread reordering are disabled (dragging a thread onto the composer on web/desktop still works). On web/desktop the same page previews folder rows and lets you choose two-line rows, which details a row shows, and whether rows ready to merge or with failed checks are tinted.
 
 ## Settle, snooze, and archive
 

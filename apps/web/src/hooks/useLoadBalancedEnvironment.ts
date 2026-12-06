@@ -28,6 +28,7 @@ const hostResourcesAtom = Atom.family((environmentIdsKey: string) =>
         resources: result._tag === "Success" ? result.value : null,
         pressure: get(serverEnvironment.configValueAtom(environmentId))?.hostPressure ?? null,
         receivedAt: result._tag === "Success" ? result.timestamp : 0,
+        alwaysOn: get(serverEnvironment.configValueAtom(environmentId))?.environment.alwaysOn,
         pending: result._tag === "Initial" || result.waiting,
         failed: result._tag === "Failure",
       };
@@ -72,6 +73,8 @@ export function useLoadBalancedEnvironment(
             registry.get(serverEnvironment.configValueAtom(environmentId))?.hostPressure ?? null,
           receivedAt: Date.now(),
           weight: weights[environmentId] ?? DEFAULT_LOAD_BALANCING_WEIGHT,
+          alwaysOn: registry.get(serverEnvironment.configValueAtom(environmentId))?.environment
+            .alwaysOn,
         };
       }),
     );
