@@ -2844,6 +2844,47 @@ it.effect.each([
   }),
 );
 
+it.effect("names the device a queued message was typed on when it steers", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const { started, steered, layer, startFirstTurn } =
+        yield* nextTurnSelectionHarness("promote-sender-device");
+      yield* Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+        const threadId = yield* startFirstTurn;
+        yield* orchestrator.dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make("from-device"),
+          threadId,
+          messageId: MessageId.make("message:from-device"),
+          senderDevice: 'the desktop app on computer "Studio-Mac" (macOS)',
+          text: "from the studio",
+          attachments: [],
+          dispatchMode: { type: "queue_after_active" },
+          createdBy: "user",
+          creationSource: "web",
+        });
+        const queuedRun = (yield* orchestrator.getThreadProjection(threadId)).runs.find(
+          (run) => run.status === "queued",
+        )!;
+        yield* orchestrator.dispatch({
+          type: "queued-message.promote-to-steer",
+          commandId: CommandId.make("promote-device"),
+          threadId,
+          queuedRunId: queuedRun.id,
+          targetRunId: started[0]!.runId,
+        });
+        yield* worker.drain();
+
+        assert.deepEqual(steered, [
+          '[T3 Code: the user sent this message from the desktop app on computer "Studio-Mac" (macOS).]\n\nfrom the studio',
+        ]);
+      }).pipe(Effect.provide(layer));
+    }),
+  ),
+);
+
 // regression: #32891 a restart that Stop already reached is lost
 it.effect.each([true])(
   "refuses a steer after Stop (provider turn ready: %s)",

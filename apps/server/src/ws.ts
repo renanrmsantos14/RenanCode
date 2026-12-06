@@ -971,6 +971,51 @@ function readClientAnalyticsProps(request: HttpServerRequest.HttpServerRequest) 
   };
 }
 
+const MAX_CLIENT_DEVICE_NAME_LENGTH = 64;
+
+const readClientParam = (url: URL, name: string, maxLength: number) => {
+  const value =
+    url.searchParams
+      .get(name)
+      ?.replace(/\p{Cc}/gu, "")
+      .trim() ?? "";
+  return value === "" || value.length > maxLength ? undefined : value;
+};
+
+/** Names the device this socket's person types on, for the agent to read beside their messages. */
+export function readSenderDevice(url: URL): string | undefined {
+  const surface = url.searchParams.get("clientSurface");
+  const name = readClientParam(url, "clientDeviceName", MAX_CLIENT_DEVICE_NAME_LENGTH);
+  const os = readClientParam(url, "clientOs", MAX_CLIENT_BROWSER_LENGTH);
+  const named = name === undefined ? "" : ` ${JSON.stringify(name)}`;
+  switch (surface) {
+    case "desktop":
+      return `the desktop app on computer${named}${os === undefined ? "" : ` (${os})`}`;
+    case "mobile": {
+      const model = readClientParam(url, "clientDeviceModel", MAX_CLIENT_DEVICE_MODEL_LENGTH);
+      const details = [model, os].filter((part) => part !== undefined).join(", ");
+      return `the mobile app on device${named}${details === "" ? "" : ` (${details})`}`;
+    }
+    case "web": {
+      const browser = readClientParam(url, "clientBrowser", MAX_CLIENT_BROWSER_LENGTH);
+      const details = [browser, os].filter((part) => part !== undefined).join(" on ");
+      return `a web browser${details === "" ? "" : ` (${details})`}`;
+    }
+    default:
+      return undefined;
+  }
+}
+
+/** Only the server names the sending device, so a client's own value is dropped. */
+function withSenderDevice(
+  command: OrchestrationV2Command,
+  senderDevice: string | undefined,
+): OrchestrationV2Command {
+  if (command.type !== "message.dispatch") return command;
+  const { senderDevice: _client, ...rest } = command;
+  return senderDevice === undefined ? rest : { ...rest, senderDevice };
+}
+
 /**
  * Owners a connecting client reports: its hashed T3 Connect account and its
  * hashed device id. Only hashes are accepted, so a raw id never reaches analytics.
@@ -1560,6 +1605,7 @@ export const layerWsRpc = (
   serverBrowser: ServerBrowser.ServerBrowser["Service"],
   reportProfiles: ServerBrowser.ProfileReporter,
   settingsClient: ServerSettings.SettingsClient,
+  senderDevice?: string,
 ) =>
   Layer.effectContext(
     Effect.gen(function* () {
@@ -2210,11 +2256,14 @@ export const layerWsRpc = (
                   (command.type === "prepared-run.retry"
                     ? threadLaunch.retryPreparation(command)
                     : ThreadMessageIntake.dispatchCommand(
-                        ThreadManagementService.withCreationProvenance(command, {
-                          createdBy: "user",
-                          creationSource:
-                            "creationSource" in command ? command.creationSource : "web",
-                        }),
+                        withSenderDevice(
+                          ThreadManagementService.withCreationProvenance(command, {
+                            createdBy: "user",
+                            creationSource:
+                              "creationSource" in command ? command.creationSource : "web",
+                          }),
+                          senderDevice,
+                        ),
                         {
                           managesProviders:
                             currentSession.scopes.includes(AuthProvidersManageScope),
@@ -3357,7 +3406,7 @@ export const layerWsRpc = (
         [WS_METHODS.threadsContinue]: (input) => threadContinuation.importContinuation(input),
         [WS_METHODS.claudeCloudStartSession]: (input) =>
           Option.isSome(claudeCloudSessions)
-            ? claudeCloudSessions.value.start(input)
+            ? claudeCloudSessions.value.start(input, undefined, senderDevice)
             : Effect.fail(
                 new ClaudeCloudStartSessionError({
                   reason: "unavailable",
@@ -4221,6 +4270,7 @@ export const layer = Layer.unwrap(
               serverBrowser,
               reportProfiles,
               readSettingsClient(url.value),
+              readSenderDevice(url.value),
             ).pipe(
               Layer.provideMerge(RpcSerialization.layerJson),
               // Handler-context reporters see only request defects, not server-wide defects.
