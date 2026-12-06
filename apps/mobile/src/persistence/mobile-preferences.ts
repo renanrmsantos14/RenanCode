@@ -173,6 +173,7 @@ export interface Preferences {
   /** Thread list card layout, stored like the web client's `sidebarRowLayout`. */
   readonly threadRowLayout?: Readonly<Record<string, ReadonlyArray<string>>>;
   readonly workingShelfEnabled?: boolean;
+  readonly boringSidebarEnabled?: boolean;
   /** The kind of question the Workflows tab's Needs you list was last narrowed to. */
   readonly workflowQuestionKind?: string;
   /** Local counterpart of the web `loadBalancingEnabled` setting; unset means off. */
@@ -188,9 +189,7 @@ export interface Preferences {
   readonly threadListSettledShelfExpanded?: boolean;
   readonly threadListSnoozedShelfExpanded?: boolean;
   readonly threadListWorkingShelfExpanded?: boolean;
-  /** Local counterpart of the web `boringSidebarEnabled` setting; unset means off. */
-  readonly threadListProjectFoldersEnabled?: boolean;
-  readonly threadListCollapsedProjectFolders?: ReadonlyArray<string>;
+  readonly threadListCollapsedProjectFolders?: readonly string[];
   /** One-line rows with only the title and time or status; unset means off. */
   readonly threadListSimpleRows?: boolean;
   readonly threadListFilters?: ThreadListFilters;
@@ -283,6 +282,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     nextActionSuggestionsEnabled?: boolean;
     threadRowLayout?: Readonly<Record<string, ReadonlyArray<string>>>;
     workingShelfEnabled?: boolean;
+    boringSidebarEnabled?: boolean;
     workflowQuestionKind?: string;
     loadBalancingEnabled?: boolean;
     loadBalancingWeights?: Readonly<Record<string, number>>;
@@ -292,8 +292,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     threadListSettledShelfExpanded?: boolean;
     threadListSnoozedShelfExpanded?: boolean;
     threadListWorkingShelfExpanded?: boolean;
-    threadListProjectFoldersEnabled?: boolean;
-    threadListCollapsedProjectFolders?: ReadonlyArray<string>;
+    threadListCollapsedProjectFolders?: readonly string[];
     threadListSimpleRows?: boolean;
     threadListFilters?: ThreadListFilters;
     threadSearchHistory?: ReadonlyArray<string>;
@@ -474,6 +473,9 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   if (typeof parsed.workingShelfEnabled === "boolean") {
     preferences.workingShelfEnabled = parsed.workingShelfEnabled;
   }
+  if (typeof parsed.boringSidebarEnabled === "boolean") {
+    preferences.boringSidebarEnabled = parsed.boringSidebarEnabled;
+  }
   if (typeof parsed.workflowQuestionKind === "string") {
     preferences.workflowQuestionKind = parsed.workflowQuestionKind;
   }
@@ -503,16 +505,25 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   if (typeof parsed.threadListWorkingShelfExpanded === "boolean") {
     preferences.threadListWorkingShelfExpanded = parsed.threadListWorkingShelfExpanded;
   }
-  if (typeof parsed.threadListProjectFoldersEnabled === "boolean") {
-    preferences.threadListProjectFoldersEnabled = parsed.threadListProjectFoldersEnabled;
+  // Before the upstream setting, this device stored folders under its own key.
+  if (
+    preferences.boringSidebarEnabled === undefined &&
+    (parsed as { readonly threadListProjectFoldersEnabled?: unknown })
+      .threadListProjectFoldersEnabled === true
+  ) {
+    preferences.boringSidebarEnabled = true;
   }
   if (typeof parsed.threadListSimpleRows === "boolean") {
     preferences.threadListSimpleRows = parsed.threadListSimpleRows;
   }
   if (Array.isArray(parsed.threadListCollapsedProjectFolders)) {
-    preferences.threadListCollapsedProjectFolders = parsed.threadListCollapsedProjectFolders.filter(
-      (key): key is string => typeof key === "string",
-    );
+    preferences.threadListCollapsedProjectFolders = [
+      ...new Set(
+        parsed.threadListCollapsedProjectFolders.filter(
+          (key): key is string => typeof key === "string" && key.length > 0,
+        ),
+      ),
+    ];
   }
   if (isThreadListFilters(parsed.threadListFilters)) {
     preferences.threadListFilters = parsed.threadListFilters;

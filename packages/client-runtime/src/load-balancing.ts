@@ -87,13 +87,17 @@ export function chooseLoadBalancedEnvironmentWithReason(
     /** Client receipt time avoids comparing clocks on different machines. */
     receivedAt?: number;
     weight: number;
+    /** The environment descriptor's `alwaysOn`. */
+    alwaysOn?: boolean | undefined;
   }>,
   now: number,
 ): { readonly environmentId: string; readonly eligibleCount: number } | null {
   let selected: string | null = null;
   let bestScore = 0;
   let eligibleCount = 0;
-  for (const { environmentId, resources, pressure, receivedAt, weight } of candidates) {
+  // A machine that is often offline can leave in the middle of the work it is given.
+  let selectedStays = false;
+  for (const { environmentId, resources, pressure, receivedAt, weight, alwaysOn } of candidates) {
     if (isHostOverloaded(pressure)) continue;
     const sampledAt = receivedAt ?? resources?.sampledAt ?? 0;
     if (
@@ -113,9 +117,11 @@ export function chooseLoadBalancedEnvironmentWithReason(
     if (memoryAvailable <= 0.05) continue;
     const score = weight * resources.cpuCount * (1 - resources.cpuUtilization) * memoryAvailable;
     eligibleCount += 1;
-    if (score > bestScore) {
+    const stays = alwaysOn !== false;
+    if (stays === selectedStays ? score > bestScore : stays) {
       selected = environmentId;
       bestScore = score;
+      selectedStays = stays;
     }
   }
   return selected === null ? null : { environmentId: selected, eligibleCount };
