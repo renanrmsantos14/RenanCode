@@ -1,5 +1,11 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
+import Animated, {
+  ReduceMotion,
+  useAnimatedStyle,
+  useDerivedValue,
+  withTiming,
+} from "react-native-reanimated";
 
 import { NativeWorkspaceTabActivityContext } from "../../../native/v5-workspace-context";
 
@@ -47,18 +53,22 @@ function WorkspaceTabPane<Tab extends string>(props: {
     activeRef.current = props.active;
   }, [props.active]);
   const activity = { active: props.active, isActive: () => activeRef.current };
+  const target = props.active ? 1 : 0;
+  // Starts at its target, so a pane mounting or first rendering does not fade.
+  const opacity = useDerivedValue(() =>
+    withTiming(target, { duration: 150, reduceMotion: ReduceMotion.System }),
+  );
+  const fadeStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
   return (
     <NativeWorkspaceTabActivityContext value={activity}>
-      <View
-        style={[StyleSheet.absoluteFill, !props.active && styles.hidden]}
+      <Animated.View
+        style={[StyleSheet.absoluteFill, fadeStyle]}
         pointerEvents={props.active ? "auto" : "none"}
         importantForAccessibility={props.active ? "auto" : "no-hide-descendants"}
         accessibilityElementsHidden={!props.active}
       >
         {props.renderTab(props.tab)}
-      </View>
+      </Animated.View>
     </NativeWorkspaceTabActivityContext>
   );
 }
-
-const styles = StyleSheet.create({ hidden: { opacity: 0 } });

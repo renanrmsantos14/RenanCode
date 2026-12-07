@@ -90,6 +90,7 @@ import { formatModelSlugName, resolveSelectableModel } from "@t3tools/shared/mod
 import { AuthOrchestrationOperateScope, isProviderNativeSubagentThread } from "@t3tools/contracts";
 import type { QueuedRunEdit } from "../../state/queued-run-edit";
 import type { FollowUpBehavior } from "../../lib/followUpBehavior";
+import { MOTION_ENTER, MOTION_ENTER_UP, MOTION_EXIT } from "../../lib/motion";
 import type { ActiveTurnComposerAction } from "@t3tools/client-runtime/state/composer-dispatch";
 import * as Haptics from "expo-haptics";
 import {
@@ -353,6 +354,9 @@ export interface ThreadDetailScreenProps {
   readonly onDismissUserInput: () => Promise<unknown>;
   readonly showContent?: boolean;
 }
+
+const CARD_ENTERING = FadeInDown.duration(220).reduceMotion(ReduceMotion.System);
+const CARD_EXITING = FadeOut.duration(140).reduceMotion(ReduceMotion.System);
 
 // iOS questions overlay the controls; Android questions stack with child approvals.
 const ComposerPanels = Platform.OS === "android" ? Animated.ScrollView : Animated.View;
@@ -1494,8 +1498,9 @@ function ThreadDetailBody(
           draftViewportHeight,
         )
       ) : showContent ? (
-        <View
+        <Animated.View
           style={{ flex: 1 }}
+          entering={MOTION_ENTER}
           onTouchStart={handleFeedTouchStart}
           onTouchMove={handleFeedTouchMove}
           onTouchEnd={handleFeedTouchEnd}
@@ -1601,7 +1606,7 @@ function ThreadDetailBody(
               </ColumnWidth>
             </WorkspaceMutationIdProvider>
           </RenderErrorBoundary>
-        </View>
+        </Animated.View>
       ) : (
         <View className="flex-1" />
       )}
@@ -1729,8 +1734,8 @@ function ThreadDetailBody(
                     {props.queuedRunEdit !== null ? (
                       <Animated.View
                         className="shrink-0"
-                        entering={FadeInDown.duration(180)}
-                        exiting={FadeOut.duration(120)}
+                        entering={MOTION_ENTER_UP}
+                        exiting={MOTION_EXIT}
                       >
                         <ComposerQueuedEditBanner
                           saving={props.isSavingQueuedEdit}
@@ -1797,8 +1802,8 @@ function ThreadDetailBody(
                     {composerError !== null ? (
                       <Animated.View
                         className="shrink-0"
-                        entering={FadeInDown.duration(180)}
-                        exiting={FadeOut.duration(120)}
+                        entering={MOTION_ENTER_UP}
+                        exiting={MOTION_EXIT}
                       >
                         <ComposerErrorNotice
                           message={composerError}
@@ -1810,8 +1815,8 @@ function ThreadDetailBody(
                       <Animated.View
                         className="shrink-0 px-4"
                         style={{ paddingBottom: composerBottomInset }}
-                        entering={FadeInDown.duration(220)}
-                        exiting={FadeOut.duration(140)}
+                        entering={CARD_ENTERING}
+                        exiting={CARD_EXITING}
                       >
                         <ThreadCreationFailedCard
                           reason={props.creationState.reason}
@@ -1836,8 +1841,8 @@ function ThreadDetailBody(
                             ? (event) => userInputPanelsTop.set(event.nativeEvent.layout.y)
                             : undefined
                         }
-                        entering={FadeInDown.duration(220)}
-                        exiting={FadeOut.duration(140)}
+                        entering={CARD_ENTERING}
+                        exiting={CARD_EXITING}
                       >
                         {props.activePendingApproval ? (
                           <Animated.ScrollView

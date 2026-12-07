@@ -12,6 +12,8 @@ import { useGT } from "gt-react-native";
 import { use, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAtomValue } from "@effect/atom-react";
 import { Keyboard, Platform, Pressable, View } from "react-native";
+import Animated from "react-native-reanimated";
+import { MOTION_ENTER } from "../../lib/motion";
 import { RefreshControl } from "../../components/ui/RefreshControl";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -376,12 +378,12 @@ export function PullRequestsScreen(
         }
         ListFooterComponent={
           result.loadingMore ? (
-            <View className="items-center py-5">
+            <Animated.View entering={MOTION_ENTER} className="items-center py-5">
               <AppActivityIndicator
                 colorClassName="accent-icon"
                 accessibilityLabel={gt`Loading more pull requests`}
               />
-            </View>
+            </Animated.View>
           ) : result.loadMoreError ? (
             <View className="items-center gap-2 px-8 py-4">
               <Text className="text-xs text-foreground-muted">{result.loadMoreError}</Text>
@@ -404,9 +406,9 @@ export function PullRequestsScreen(
         }
         ListEmptyComponent={
           result.isPending && connectedTargets.length > 0 ? (
-            <View className="items-center py-12">
+            <Animated.View entering={MOTION_ENTER} className="items-center py-12">
               <AppActivityIndicator colorClassName="accent-icon" />
-            </View>
+            </Animated.View>
           ) : (
             <View className="px-8 py-12">
               <EmptyState

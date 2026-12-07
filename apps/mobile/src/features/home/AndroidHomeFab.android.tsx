@@ -5,12 +5,14 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from "react-native";
+import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScrollComposeButton } from "../../components/ScrollComposeButton.android";
 import {
   androidHomeFabPosition,
   type AndroidHomeFabLayout as SharedAndroidHomeFabLayout,
 } from "./AndroidHomeFab.shared";
+import { MOTION_ENTER, MOTION_EXIT } from "../../lib/motion";
 import { useWorkspaceState } from "../../state/workspace";
 import { FabScrollContext, FabTopContext } from "./FabScrollContext";
 import { updateFabScroll } from "./fab-scroll";
@@ -77,21 +79,30 @@ export function AndroidHomeFabLayout(props: ComponentProps<typeof SharedAndroidH
         </FabScrollContext>
       </WorkspaceTabsContext>
       {showFab ? (
-        <ScrollComposeButton
-          key={`${appearance.baseFontSize}:${fontScale}:${layoutWidth}`}
-          size={size}
-          expanded={floatingTabsEnabled ? false : expanded}
-          onPress={props.onStartNewTask}
-          className="absolute"
-          style={
-            floatingTabsEnabled
-              ? {
-                  right: FLOATING_TABS.edge,
-                  bottom: insets.bottom + FLOATING_TABS.bottom,
-                }
-              : fabPosition
-          }
-        />
+        // Fades by its own key, so remounting the button for font or width changes does not replay it.
+        <Animated.View
+          key="fab"
+          className="absolute inset-0"
+          pointerEvents="box-none"
+          entering={MOTION_ENTER}
+          exiting={MOTION_EXIT}
+        >
+          <ScrollComposeButton
+            key={`${appearance.baseFontSize}:${fontScale}:${layoutWidth}`}
+            size={size}
+            expanded={floatingTabsEnabled ? false : expanded}
+            onPress={props.onStartNewTask}
+            className="absolute"
+            style={
+              floatingTabsEnabled
+                ? {
+                    right: FLOATING_TABS.edge,
+                    bottom: insets.bottom + FLOATING_TABS.bottom,
+                  }
+                : fabPosition
+            }
+          />
+        </Animated.View>
       ) : null}
     </View>
   );

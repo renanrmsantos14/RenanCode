@@ -42,6 +42,8 @@ import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSw
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { cn } from "../../lib/cn";
+import { MOTION_ENTER } from "../../lib/motion";
+import Animated from "react-native-reanimated";
 import {
   ANDROID_READING_MAX_WIDTH,
   deriveCenteredContentHorizontalPadding,
@@ -832,9 +834,9 @@ export function HomeScreen(props: HomeScreenProps) {
                 variant="plain"
               />
               {emptyState.loading ? (
-                <View className="mt-4 items-center">
+                <Animated.View entering={MOTION_ENTER} className="mt-4 items-center">
                   <AppActivityIndicator colorClassName="accent-icon-muted" />
-                </View>
+                </Animated.View>
               ) : null}
             </View>
           </View>

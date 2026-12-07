@@ -4,8 +4,10 @@ import { AsyncResult } from "effect/reactivity";
 import { msg, T, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { TextInput, View } from "react-native";
+import Animated from "react-native-reanimated";
 
 import { AppText as Text } from "../../components/ui/AppText";
+import { MOTION_ENTER, MOTION_EXIT } from "../../lib/motion";
 import { ListChoiceRow as SettingsChoiceRow } from "../../components/ui/ListChoiceRow";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useEnvironments } from "../../state/environments";
@@ -73,7 +75,7 @@ export function ClaudeCloudSection() {
                 }
               />
               {settings.claudeCloudSessionsEnabled ? (
-                <>
+                <Animated.View entering={MOTION_ENTER} exiting={MOTION_EXIT}>
                   <SettingsSwitchRow
                     icon="bolt.circle"
                     label={gt`Route tasks automatically`}
@@ -94,7 +96,7 @@ export function ClaudeCloudSection() {
                     disabled={locked("claudeCloudExtraRepositories")}
                     onCommit={commitRepositories}
                   />
-                </>
+                </Animated.View>
               ) : null}
             </SettingsSection>
             {isManagedSettingPath(policy, "claudeCloudSessionsEnabled") ? (
