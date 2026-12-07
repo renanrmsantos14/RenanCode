@@ -1,3 +1,4 @@
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- the request id is a synchronous hash every machine derives alike.
 import * as NodeCrypto from "node:crypto";
 
 import {
