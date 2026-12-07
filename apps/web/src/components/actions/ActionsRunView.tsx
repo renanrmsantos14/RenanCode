@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { isActionsStatusActive } from "@t3tools/client-runtime/state/actions";
 import type { ActionsJob, ActionsRerunInput, EnvironmentId } from "@t3tools/contracts";
-import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
+import { formatSecondsDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { T, useGT, useMessages } from "gt-react";
 import {
   ArrowLeftIcon,
@@ -140,7 +140,7 @@ export function ActionsRunView({
           </h1>
           <p className="truncate text-muted-foreground text-xs">
             {actionsStatusLabel(run.status, resolve)}
-            {duration === null ? "" : ` · ${formatDuration(duration, resolve)}`}
+            {duration === null ? "" : ` · ${formatSecondsDuration(duration, resolve)}`}
             {`${run.branch === null ? "" : ` · ${run.branch}`} · ${shortSha(run.headSha)} · ${repository}`}
           </p>
         </div>
@@ -298,7 +298,7 @@ function JobNavItem({
       <span className="min-w-0 flex-1 truncate">{job.name}</span>
       {duration === null ? null : (
         <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
-          {formatDuration(duration, resolve)}
+          {formatSecondsDuration(duration, resolve)}
         </span>
       )}
     </button>

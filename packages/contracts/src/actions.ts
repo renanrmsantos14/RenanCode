@@ -239,4 +239,8 @@ export class ActionsOperationError extends Schema.TaggedError<ActionsOperationEr
     kind: Schema.optional(ActionsRepositoryErrorKind),
     cause: Schema.optional(Schema.Defect()),
   },
-) {}
+) {
+  override get message(): string {
+    return this.detail;
+  }
+}

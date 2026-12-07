@@ -1,6 +1,6 @@
 import { isActionsStatusActive } from "@t3tools/client-runtime/state/actions";
 import type { ActionsJob, EnvironmentId } from "@t3tools/contracts";
-import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
+import { formatSecondsDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { useGT, useMessages } from "gt-react";
 import {
   ArrowLeftIcon,
@@ -71,7 +71,7 @@ export function ActionsJobScreen({
   const status = actionsStatusLabel(job.status, resolve);
   const when =
     job.completedAt === null ? "" : formatRelativeTimeLabel(job.completedAt, nowMs, resolve);
-  const took = duration === null ? "" : formatDuration(duration, resolve);
+  const took = duration === null ? "" : formatSecondsDuration(duration, resolve);
   const phrase =
     active || job.completedAt === null
       ? status
@@ -181,7 +181,7 @@ export function ActionsJobScreen({
                     <span className="min-w-0 flex-1 truncate">{step.name}</span>
                     {stepDuration === null ? null : (
                       <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
-                        {formatDuration(stepDuration, resolve)}
+                        {formatSecondsDuration(stepDuration, resolve)}
                       </span>
                     )}
                   </button>

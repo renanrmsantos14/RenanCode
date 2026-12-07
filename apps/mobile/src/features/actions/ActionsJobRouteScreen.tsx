@@ -8,7 +8,7 @@ import {
   type ActionsLogLine,
 } from "@t3tools/client-runtime/actions-log";
 import { EnvironmentId, type ActionsStep, type ActionsStepLog } from "@t3tools/contracts";
-import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
+import { formatSecondsDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import * as Option from "effect/Option";
 import { Atom, AsyncResult } from "effect/reactivity";
@@ -91,7 +91,7 @@ function StepHeader(props: {
         {step.name}
       </Text>
       {duration === null ? null : (
-        <Text className="text-xs text-foreground-muted">{formatDuration(duration, m)}</Text>
+        <Text className="text-xs text-foreground-muted">{formatSecondsDuration(duration, m)}</Text>
       )}
       <SymbolView
         name={props.open ? "chevron.down" : "chevron.right"}
@@ -289,7 +289,7 @@ export function ActionsJobRouteScreen({ route }: StaticScreenProps<ActionsJobPar
     <View className="flex-1 bg-screen">
       <AppBar
         title={job.name}
-        subtitle={`${actionsStatusLabel(job.status, m)}${duration === null ? "" : ` · ${formatDuration(duration, m)}`}`}
+        subtitle={`${actionsStatusLabel(job.status, m)}${duration === null ? "" : ` · ${formatSecondsDuration(duration, m)}`}`}
         onBack={back}
         refresh={{ accessibilityLabel: gt`Refresh job`, onPress: query.refresh }}
       />

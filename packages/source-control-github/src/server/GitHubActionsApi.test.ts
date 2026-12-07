@@ -199,8 +199,10 @@ describe("selectStepLogLines", () => {
     "\uFEFF2026-12-04T19:01:00.1000000Z Set up job",
     "2026-12-04T19:01:04.9000000Z still step one",
     "no timestamp continues step one",
-    "2026-12-04T19:01:05.0100000Z step four starts",
-    "continuation of the same-second boundary",
+    "2026-12-04T19:01:05.0100000Z step one ends in the boundary second",
+    "2026-12-04T19:01:05.0200000Z ##[group]Run step two",
+    "2026-12-04T19:01:05.0300000Z ##[group]Run step four",
+    "continuation of step four",
     "2026-12-04T19:01:09.0000000Z later",
   ].join("\n");
 
@@ -209,14 +211,17 @@ describe("selectStepLogLines", () => {
       "Set up job",
       "still step one",
       "no timestamp continues step one",
+      "step one ends in the boundary second",
     ]);
   });
 
-  it("gives a line in the same second as two steps to the later one", () => {
-    assert.deepStrictEqual(GitHubActionsApi.selectStepLogLines(log, steps, 2).lines, []);
+  it("moves on inside a step's start second only at the line that opens it", () => {
+    assert.deepStrictEqual(GitHubActionsApi.selectStepLogLines(log, steps, 2).lines, [
+      "##[group]Run step two",
+    ]);
     assert.deepStrictEqual(GitHubActionsApi.selectStepLogLines(log, steps, 4).lines, [
-      "step four starts",
-      "continuation of the same-second boundary",
+      "##[group]Run step four",
+      "continuation of step four",
       "later",
     ]);
   });

@@ -10,7 +10,7 @@ import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
 import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
+import { formatSecondsDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { ActionsStatusIcon } from "./ActionsStatusIcon";
 import {
   actionsRepositoryErrorLabel,
@@ -166,7 +166,7 @@ function RunsChunk({
                         {duration === null ? null : (
                           <>
                             <ClockIcon aria-hidden className="size-3.5 shrink-0" />
-                            {formatDuration(duration, resolve)}
+                            {formatSecondsDuration(duration, resolve)}
                           </>
                         )}
                       </span>

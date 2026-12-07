@@ -1,5 +1,5 @@
 import type { ActionsGraphState } from "@t3tools/contracts";
-import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
+import { formatSecondsDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { useGT, useMessages } from "gt-react";
 import { MaximizeIcon, MinusIcon, PlusIcon } from "lucide-react";
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
@@ -201,7 +201,7 @@ export function ActionsGraphCanvas({
                 )}
                 {duration === null ? null : (
                   <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
-                    {formatDuration(duration, resolve)}
+                    {formatSecondsDuration(duration, resolve)}
                   </span>
                 )}
               </button>

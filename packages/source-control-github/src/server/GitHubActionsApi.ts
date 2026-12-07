@@ -155,6 +155,9 @@ const ANSI_ESCAPE = /\u001b\[[0-?]*[ -/]*[@-~]/g;
 
 export const stripAnsi = (text: string) => text.replace(ANSI_ESCAPE, "");
 
+// What the runner prints first in a step: a `run`/`uses` header, a post step, or job completion.
+const STEP_OPENING_LINE = /^(?:##\[group\]|Post job cleanup\.|Cleaning up orphan processes)/;
+
 const LOG_TIMESTAMP = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.\d+)?Z ?/;
 
 /**
@@ -184,8 +187,14 @@ export function selectStepLogLines(
     const match = LOG_TIMESTAMP.exec(line);
     if (match !== null) {
       const second = match[1] ?? "";
-      while (current + 1 < started.length && (started[current + 1]?.second ?? "") <= second) {
-        current += 1;
+      // Steps start on whole seconds, so inside the boundary second only a line that opens a
+      // step moves on; the previous step's last lines stay with it.
+      const opensStep = STEP_OPENING_LINE.test(line.slice(match[0].length));
+      while (current + 1 < started.length) {
+        const next = started[current + 1]?.second ?? "";
+        if (next < second || (next === second && opensStep)) current += 1;
+        else break;
+        if (next === second) break;
       }
     }
     if (started[current]?.number === stepNumber) {
@@ -514,6 +523,8 @@ export const make = Effect.gen(function* () {
           maxResponseBytes: LOG_MAX_BYTES,
           timeout: "60 seconds",
         }).pipe(
+          // The log redirects to Azure blob storage, whose connects time out intermittently.
+          Effect.retry({ times: 1, while: (error) => error._tag === "GitHubApiRequestError" }),
           Effect.catchTags({
             GitHubApiNotFoundError: (error) =>
               Clock.currentTimeMillis.pipe(

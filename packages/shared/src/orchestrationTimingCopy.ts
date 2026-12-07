@@ -22,3 +22,10 @@ export function formatDuration(durationMs: number, resolve: M = mFallback): stri
   }
   return seconds > 0 ? resolve(msg`${{ hours }}h ${{ seconds }}s`) : resolve(msg`${{ hours }}h`);
 }
+
+/** For timestamps stamped in whole seconds (GitHub Actions), where a sub-second span means "0s". */
+export function formatSecondsDuration(durationMs: number, resolve: M = mFallback): string {
+  return durationMs < 1_000
+    ? resolve(msg`${{ seconds: 0 }}s`)
+    : formatDuration(durationMs, resolve);
+}

@@ -6,7 +6,7 @@ import {
   type ActionsJob,
   type ActionsRerunInput,
 } from "@t3tools/contracts";
-import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
+import { formatSecondsDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
@@ -113,7 +113,7 @@ function JobRow(props: { readonly job: ActionsJob; readonly onOpen: () => void }
         {job.name}
       </Text>
       {duration === null ? null : (
-        <Text className="text-xs text-foreground-muted">{formatDuration(duration, m)}</Text>
+        <Text className="text-xs text-foreground-muted">{formatSecondsDuration(duration, m)}</Text>
       )}
       <SymbolView name="chevron.right" size={11} tintColorClassName="accent-icon-muted" />
     </Pressable>
@@ -223,7 +223,7 @@ export function ActionsRunRouteScreen({ route }: StaticScreenProps<ActionsRunPar
             {actionsStatusLabel(run.status, m)}
             {` · `}
             <RelativeTime timestamp={run.startedAt ?? run.createdAt} />
-            {duration === null ? "" : ` · ${formatDuration(duration, m)}`}
+            {duration === null ? "" : ` · ${formatSecondsDuration(duration, m)}`}
             {run.branch === null ? "" : ` · ${run.branch}`}
           </Text>
           <Text selectable className="text-xs text-foreground-muted">

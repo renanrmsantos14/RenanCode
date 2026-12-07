@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { ActionsAnnotation, ActionsGraphState, ActionsRun } from "@t3tools/contracts";
-import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
+import { formatSecondsDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { useGT, useMessages } from "gt-react";
 import { CircleXIcon, InfoIcon, TriangleAlertIcon, type LucideIcon } from "lucide-react";
 
@@ -82,7 +82,7 @@ export function ActionsRunSummary({
         </Fact>
         <Fact label={gt`Total duration`}>
           <span className="tabular-nums">
-            {duration === null ? "–" : formatDuration(duration, resolve)}
+            {duration === null ? "–" : formatSecondsDuration(duration, resolve)}
           </span>
         </Fact>
       </dl>

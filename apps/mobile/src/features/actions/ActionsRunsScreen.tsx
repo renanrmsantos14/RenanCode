@@ -1,5 +1,5 @@
 import { EnvironmentId, type ActionsListRunsInput, type ActionsRun } from "@t3tools/contracts";
-import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
+import { formatSecondsDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { useNavigation } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
@@ -62,7 +62,7 @@ function RunRow(props: { readonly run: ActionsRun; readonly onOpen: (run: Action
           )}
           <Text className="text-xs text-foreground-muted">
             <RelativeTime timestamp={run.startedAt ?? run.createdAt} />
-            {duration === null ? "" : ` · ${formatDuration(duration, m)}`}
+            {duration === null ? "" : ` · ${formatSecondsDuration(duration, m)}`}
           </Text>
         </View>
       </View>
