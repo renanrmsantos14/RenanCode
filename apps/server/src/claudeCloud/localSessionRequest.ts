@@ -10,7 +10,7 @@ import {
   isClaudeCloudThreadId,
 } from "@t3tools/contracts";
 
-export const LOCAL_SESSION_FENCE = "t3-local-session";
+const LOCAL_SESSION_FENCE = "t3-local-session";
 export const LOCAL_SESSION_RESULT_PREFIX = "t3-local-session-result";
 
 /** Appended to a cloud session's first prompt so its agent knows how to ask for a local session. */
