@@ -4,9 +4,8 @@ import { WorkspaceNoTabs } from "./WorkspaceNoTabs";
 import { useEnabledNavigationTabs } from "./navigation-tabs";
 import { NAVIGATION_TAB_ORDER } from "./navigation-tab-order";
 import { WorkspaceExtraTab } from "./WorkspaceExtraTab";
-import { BlurTargetView } from "expo-blur";
-import { useMemo, useRef, type ComponentRef, type ReactNode, type RefObject } from "react";
-import { Platform, View } from "react-native";
+import { useMemo, useRef, type ComponentRef, type ReactNode } from "react";
+import { View } from "react-native";
 import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
 import { NativeStackScreenOptions } from "../../../native/StackHeader";
 import { AppBar } from "../../../components/ui/AppBar";
@@ -19,7 +18,11 @@ import { ListSearchToolbar } from "./ListSearchToolbar.android";
 import { IssuesScreen } from "../../issues/IssuesScreen";
 import { useAdaptiveWorkspaceLayout } from "../AdaptiveWorkspaceLayout";
 import { WorkspaceSettledContentWidthContext } from "../workspace-content-width";
-import { AndroidWorkspaceNavigation, FloatingWorkspaceTabs } from "./AndroidWorkspaceNavigation";
+import {
+  AndroidWorkspaceNavigation,
+  FloatingWorkspaceTabs,
+  GlassBlurTarget,
+} from "./AndroidWorkspaceNavigation";
 import { FLOATING_TABS } from "./floating-workspace-tabs";
 import {
   WorkspaceTabsContext,
@@ -143,9 +146,7 @@ function WorkspaceRoot() {
           </SafeAreaInsetsContext>
         ) : (
           <WorkspaceAppBarScope enabled={!layout.usesSplitView}>
-            <GlassBlurTarget
-              target={floatingTabsEnabled && Number(Platform.Version) >= 31 ? blurTarget : null}
-            >
+            <GlassBlurTarget target={floatingTabsEnabled ? blurTarget : null}>
               <WorkspaceTabPanes
                 tabs={TABS}
                 selected={tab}
@@ -171,23 +172,6 @@ function WorkspaceRoot() {
         )}
       </View>
     </WorkspaceTabsContext>
-  );
-}
-
-// Only the floating glass pill reads this; elsewhere the extra render target would cost for nothing.
-// It must not depend on the split view, or crossing the breakpoint would remount every pane.
-function GlassBlurTarget({
-  target,
-  children,
-}: {
-  readonly target: RefObject<ComponentRef<typeof View> | null> | null;
-  readonly children: ReactNode;
-}) {
-  if (target === null) return children;
-  return (
-    <BlurTargetView ref={target} style={{ flex: 1 }} collapsable={false}>
-      {children}
-    </BlurTargetView>
   );
 }
 

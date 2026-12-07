@@ -31,6 +31,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentRef,
   type ReactNode,
 } from "react";
 import {
@@ -83,6 +84,7 @@ import {
   AndroidWorkspaceNavigation,
   FloatingWorkspaceTabs,
   ANDROID_WORKSPACE_RAIL_WIDTH,
+  GlassBlurTarget,
 } from "./workspace/AndroidWorkspaceNavigation";
 import {
   selectWorkspaceDetail,
@@ -283,6 +285,7 @@ function AdaptiveWorkspaceLayoutContent(
 ) {
   const gt = useGT();
   const floatingTabsEnabled = useAndroidFloatingTabs();
+  const contentBlurTarget = useRef<ComponentRef<typeof View>>(null);
   const projectGroupingMode = props.projectGroupingMode;
   const nativeWorkspace = use(NativeWorkspaceModeContext);
   const usesPresentationHost = use(WorkspacePresentationHostContext);
@@ -1128,15 +1131,18 @@ function AdaptiveWorkspaceLayoutContent(
                       : safeAreaInsets
                 }
               >
-                <View className="flex-1">
-                  <PaneContext value="content">
-                    <SettingsWorkspaceLayout>{children}</SettingsWorkspaceLayout>
-                  </PaneContext>
-                </View>
+                <GlassBlurTarget target={floatingTabsEnabled ? contentBlurTarget : null}>
+                  <View className="flex-1">
+                    <PaneContext value="content">
+                      <SettingsWorkspaceLayout>{children}</SettingsWorkspaceLayout>
+                    </PaneContext>
+                  </View>
+                </GlassBlurTarget>
               </SafeAreaInsetsContext>
               {floatingTabsEnabled &&
               (compactAndroidSettings || (layout.usesSplitView && workspacePage)) ? (
                 <FloatingWorkspaceTabs
+                  blurTarget={compactAndroidSettings ? contentBlurTarget : undefined}
                   paneWidth={layout.usesSplitView ? (layout.listPaneWidth ?? undefined) : undefined}
                   fillWidth={compactAndroidSettings}
                   onNewThread={handleStartNewTask}

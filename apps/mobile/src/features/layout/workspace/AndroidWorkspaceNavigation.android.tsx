@@ -4,8 +4,8 @@ import {
   visibleNavigationTabs,
 } from "./navigation-tab-order";
 import { requireNativeView } from "expo";
-import { BlurView } from "expo-blur";
-import type { ComponentRef, RefObject } from "react";
+import { BlurTargetView, BlurView } from "expo-blur";
+import type { ComponentRef, ReactNode, RefObject } from "react";
 import { msg, useGT, useMessages } from "gt-react-native";
 import { CommonActions, useNavigation } from "@react-navigation/native";
 import {
@@ -158,7 +158,10 @@ export function AndroidWorkspaceNavigation(props: {
             <BlurView
               blurTarget={blurTarget}
               blurMethod="dimezisBlurViewSdk31Plus"
-              intensity={60}
+              // Radius is intensity / reduction in raw pixels; ~1.5 gives an iOS-like frost on dense screens.
+              intensity={100}
+              blurReductionFactor={1.5}
+              tint={glass.blurTint}
               style={[StyleSheet.absoluteFill, { borderRadius: metrics.height / 2 }]}
             />
           ) : null}
@@ -261,5 +264,22 @@ export function FloatingWorkspaceTabs(props: {
     >
       <AndroidWorkspaceNavigation {...props} floating />
     </View>
+  );
+}
+
+// Wraps what the glass pill blurs. A target must not come and go with the split view or the
+// settings page, or crossing either would remount everything inside it.
+export function GlassBlurTarget({
+  target,
+  children,
+}: {
+  readonly target: RefObject<ComponentRef<typeof View> | null> | null;
+  readonly children: ReactNode;
+}) {
+  if (target === null || Number(Platform.Version) < 31) return children;
+  return (
+    <BlurTargetView ref={target} style={{ flex: 1 }} collapsable={false}>
+      {children}
+    </BlurTargetView>
   );
 }
