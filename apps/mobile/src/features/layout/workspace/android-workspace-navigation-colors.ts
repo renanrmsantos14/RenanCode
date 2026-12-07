@@ -20,8 +20,8 @@ function floatingContainerColor(colors: MobileThemeVariables) {
 }
 
 // The pill itself is transparent; these tint the blur behind it. Like the RenanDock glass, a dark
-// pill barely washes the backdrop and leans on a bright rim; a light one needs a milky wash to
-// stay legible. The fallback stands in where nothing behind the pill can be blurred.
+// pill barely washes the backdrop and leans on the bright rim the native pill draws; a light one
+// needs a milky wash to stay legible. The fallback stands in where nothing can be blurred.
 export function androidFloatingGlassColors(colors: MobileThemeVariables) {
   const surface = floatingContainerColor(colors);
   const dark = isDarkThemeColor(colors["--color-screen"]);
@@ -40,7 +40,6 @@ export function androidFloatingGlassColors(colors: MobileThemeVariables) {
     blurTint: dark ? ("dark" as const) : ("light" as const),
     tint: themeColorWithAlpha(surface, dark ? 0.12 : 0.6),
     fallback: themeColorWithAlpha(surface, 0.94),
-    border: dark ? themeColorWithAlpha("#ffffff", 0.22) : themeColorWithAlpha("#000000", 0.08),
   };
 }
 

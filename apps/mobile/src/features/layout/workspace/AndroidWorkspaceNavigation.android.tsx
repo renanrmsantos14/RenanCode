@@ -170,22 +170,20 @@ export function AndroidWorkspaceNavigation(props: {
               blurTarget={blurTarget}
               blurMethod="dimezisBlurViewSdk31Plus"
               // expo-blur ties the tint alpha to intensity and the radius to intensity / reduction,
-              // so a low intensity keeps the wash light while ~0.7 still blurs ~29 raw pixels.
+              // so a low intensity keeps the wash light while 0.5 still blurs ~40 raw pixels.
               intensity={20}
-              blurReductionFactor={0.7}
+              blurReductionFactor={0.5}
               tint={glass.blurTint}
               style={[StyleSheet.absoluteFill, { borderRadius: metrics.height / 2 }]}
             />
           ) : null}
-          {/* Last, so the edge highlight sits above the blur. */}
+          {/* The native pill draws the rim and sheen above this. */}
           <View
             style={[
               StyleSheet.absoluteFill,
               {
                 backgroundColor: blurTarget ? glass.tint : glass.fallback,
                 borderRadius: metrics.height / 2,
-                borderWidth: StyleSheet.hairlineWidth * 2,
-                borderColor: glass.border,
               },
             ]}
           />

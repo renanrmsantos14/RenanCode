@@ -4,8 +4,16 @@ import android.content.Context
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -15,6 +23,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -46,7 +55,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
@@ -57,6 +68,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
@@ -65,6 +77,7 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.viewevent.EventDispatcher
 import expo.modules.kotlin.views.ExpoView
+import kotlin.math.roundToInt
 
 class T3WorkspaceNavigationModule : Module() {
   override fun definition() = ModuleDefinition {
@@ -225,15 +238,56 @@ class T3WorkspaceNavigationView(
 
   @Composable
   private fun floatingTabs() {
-    // React Native draws the glass (blur, tint, border) behind this transparent pill.
-    Box(modifier = Modifier.fillMaxSize().padding(8.dp)) {
+    // React Native draws the blur and tint behind this transparent pill; the rim and sheen live
+    // here so they sit above the blur.
+    val edge = if (dark) Color.White else Color.Black
+    val rim = Brush.verticalGradient(
+      listOf(Color.White.copy(alpha = if (dark) 0.34f else 0.9f), edge.copy(alpha = 0.06f))
+    )
+    val sheen = Brush.verticalGradient(
+      listOf(Color.White.copy(alpha = if (dark) 0.07f else 0.35f), Color.Transparent)
+    )
+    // One indicator slides between slots; reading it in the offset lambda keeps each frame in
+    // the layout phase instead of recomposing the row.
+    val position by animateFloatAsState(
+      targetValue = tabs.indexOf(selectedTab).coerceAtLeast(0).toFloat(),
+      animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow),
+      label = "floatingIndicator",
+    )
+    BoxWithConstraints(
+      modifier = Modifier
+        .fillMaxSize()
+        .padding(8.dp)
+        .background(sheen, CircleShape)
+        .border(1.dp, rim, CircleShape),
+    ) {
+      val slot = maxWidth / tabs.size
+      Box(
+        modifier = Modifier
+          .offset { IntOffset((slot.toPx() * position).roundToInt(), 0) }
+          .width(slot)
+          .fillMaxHeight()
+          .padding(4.dp)
+          .background(Color(indicatorColor), CircleShape),
+      )
       Row(
         modifier = Modifier.fillMaxSize().selectableGroup(),
         verticalAlignment = Alignment.CenterVertically,
       ) {
         tabs.forEach { tab ->
           val selected = selectedTab == tab
-          val tint = Color(if (selected) selectedColor else unselectedColor)
+          val tint by animateColorAsState(
+            Color(if (selected) selectedColor else unselectedColor),
+            animationSpec = tween(150),
+            label = "floatingTint",
+          )
+          val interaction = remember { MutableInteractionSource() }
+          val pressed by interaction.collectIsPressedAsState()
+          val press by animateFloatAsState(
+            targetValue = if (pressed) 0.9f else 1f,
+            animationSpec = spring(stiffness = Spring.StiffnessMedium),
+            label = "floatingPress",
+          )
           Box(
             modifier = Modifier
               .weight(1f)
@@ -241,12 +295,17 @@ class T3WorkspaceNavigationView(
               .clip(CircleShape)
               .selectable(
                 selected = selected,
+                interactionSource = interaction,
+                indication = LocalIndication.current,
                 role = Role.Tab,
                 onClick = { onTabSelected(mapOf("tab" to tab)) },
               )
               .semantics { contentDescription = expandedTabTitle(tab) }
               .padding(4.dp)
-              .background(if (selected) Color(indicatorColor) else Color.Transparent, CircleShape),
+              .graphicsLayer {
+                scaleX = press
+                scaleY = press
+              },
             contentAlignment = Alignment.Center,
           ) {
             // A pill squeezed by a narrow pane or a large font keeps the icon and drops the label.

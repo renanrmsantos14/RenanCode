@@ -8,7 +8,7 @@ description: "Verifica o menu de abas flutuante de vidro do Android (estilo One 
 ## Cobre
 
 - `T3WorkspaceNavigationModule.kt` (`floatingTabs`: pílula transparente; o rótulo some quando a altura não comporta).
-- `AndroidWorkspaceNavigation.android.tsx` (camada de vidro: `BlurView` + tint + borda), `GlassBlurTarget` (alvo do desfoque, só com One UI e API 31+) em `WorkspaceRootScreen.android.tsx` (abas) e `AdaptiveWorkspaceLayout.tsx` (Settings compacta; sem alvo, a pílula fica sólida), `android-workspace-navigation-colors.ts` (`androidFloatingGlassColors`).
+- `AndroidWorkspaceNavigation.android.tsx` (camada de vidro: `BlurView` + tint; aro em degradê, brilho e indicador deslizante desenhados em Compose no `T3WorkspaceNavigationModule.kt`), `GlassBlurTarget` (alvo do desfoque, só com One UI e API 31+) em `WorkspaceRootScreen.android.tsx` (abas) e `AdaptiveWorkspaceLayout.tsx` (Settings compacta; sem alvo, a pílula fica sólida), `android-workspace-navigation-colors.ts` (`androidFloatingGlassColors`).
 
 ## Roteiro automático
 
@@ -20,6 +20,8 @@ Preparar: `test-t3-mobile` (`vp run mobile:install android`, depois Metro). Sett
 
 1. Settings (lista passa por trás da pílula) e Chats com lista longa: a pílula mostra ícone + rótulo das 4 abas e o texto por trás aparece desfocado, nunca nítido (Android 12+). Atalho sem aparelho físico na mão: `adb` sem fio, `dumpsys activity -p <pacote> top` mostra `expo.modules.blur.ExpoBlurView` dentro da pílula quando o alvo chegou.
 2. Tema claro e escuro: vidro no estilo das notificações do RenanDock (no escuro, véu quase transparente e borda clara; no claro, véu leitoso), conteúdo atrás ainda perceptível; rótulos legíveis, selecionado e não selecionado.
+   - Aro e brilho: aro mais claro no topo que embaixo e um brilho suave no alto da pílula, nos dois temas.
+   - Animação: ao trocar de aba o indicador desliza (mola curta, sem repique exagerado), ícone e rótulo trocam de cor em fade e a aba encolhe levemente ao toque. Com "Remover animações" ligado, o indicador pula seco.
    - Largura: em Chats com conexão a pílula deixa o espaço do Nova thread; em Pulls, Usage, Settings (ou sem conexão) ela vai até a margem direita, sem vão.
 3. Fonte do sistema no máximo: a pílula mostra só ícones, sem rótulo cortado.
 4. Teclado aberto: a pílula some. O botão Nova thread segue separado e funcionando.
