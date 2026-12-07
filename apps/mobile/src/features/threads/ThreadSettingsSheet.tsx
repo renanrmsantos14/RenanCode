@@ -62,6 +62,7 @@ import Animated, {
   FadeIn,
   FadeOut,
   LinearTransition,
+  ReduceMotion,
   useReducedMotion,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -147,10 +148,18 @@ const THREAD_SETTINGS_MAINTAIN_VISIBLE_CONTENT_POSITION = {
   data: false,
   size: true,
 } as const;
-const THREAD_SETTINGS_CATALOG_LAYOUT_TRANSITION = LinearTransition.duration(180);
-const THREAD_SETTINGS_OPTIONS_LAYOUT_TRANSITION = LinearTransition.duration(180);
-const THREAD_SETTINGS_OPTION_ENTER_TRANSITION = FadeIn.duration(140);
-const THREAD_SETTINGS_OPTION_EXIT_TRANSITION = FadeOut.duration(100);
+const THREAD_SETTINGS_CATALOG_LAYOUT_TRANSITION = LinearTransition.duration(180).reduceMotion(
+  ReduceMotion.System,
+);
+const THREAD_SETTINGS_OPTIONS_LAYOUT_TRANSITION = LinearTransition.duration(180).reduceMotion(
+  ReduceMotion.System,
+);
+const THREAD_SETTINGS_OPTION_ENTER_TRANSITION = FadeIn.duration(140).reduceMotion(
+  ReduceMotion.System,
+);
+const THREAD_SETTINGS_OPTION_EXIT_TRANSITION = FadeOut.duration(100).reduceMotion(
+  ReduceMotion.System,
+);
 const EMPTY_MODEL_FAVORITES: ReadonlyArray<{
   readonly provider: ProviderInstanceId;
   readonly model: string;
