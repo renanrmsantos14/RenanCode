@@ -20,7 +20,7 @@ Preparar: `test-t3-mobile` (`vp run mobile:install android`, depois Metro). Sett
 
 1. Settings (lista passa por trás da pílula) e Chats com lista longa: a pílula mostra ícone + rótulo das 4 abas e o texto por trás aparece desfocado, nunca nítido (Android 12+). Atalho sem aparelho físico na mão: `adb` sem fio, `dumpsys activity -p <pacote> top` mostra `expo.modules.blur.ExpoBlurView` dentro da pílula quando o alvo chegou.
 2. Tema claro e escuro: vidro no estilo das notificações do RenanDock (no escuro, véu quase transparente e borda clara; no claro, véu leitoso), conteúdo atrás ainda perceptível; rótulos legíveis, selecionado e não selecionado.
-2b. Largura: em Chats com conexão a pílula deixa o espaço do Nova thread; em Pulls, Usage, Settings (ou sem conexão) ela vai até a margem direita, sem vão.
+   - Largura: em Chats com conexão a pílula deixa o espaço do Nova thread; em Pulls, Usage, Settings (ou sem conexão) ela vai até a margem direita, sem vão.
 3. Fonte do sistema no máximo: a pílula mostra só ícones, sem rótulo cortado.
 4. Teclado aberto: a pílula some. O botão Nova thread segue separado e funcionando.
 5. Tablet/split view: pílula nos painéis com fundo translúcido sólido (sem blur); trocar entre split e tela cheia não recarrega a lista.
@@ -28,7 +28,7 @@ Preparar: `test-t3-mobile` (`vp run mobile:install android`, depois Metro). Sett
 
 ## Evidência obrigatória
 
-- CI do PR; em aparelho, prints dos passos 1 (claro e escuro), 2b (Chats e Pulls) e 3.
+- CI do PR; em aparelho, prints dos passos 1 (claro e escuro), 2 (largura em Chats e Pulls) e 3.
 
 ## Limites
 
