@@ -15,6 +15,7 @@ import {
   type ActionsStepLog,
   type ActionsStepLogInput,
   type RepositoryIdentity,
+  SourceControlProviderKind,
 } from "@t3tools/contracts";
 import type {
   SourceControlActionsApi,
@@ -73,6 +74,9 @@ export function actionsRepositoryOf(
   return binding === undefined ? null : { host: binding.host, repository: binding.scope };
 }
 
+// Only the GitHub driver exposes CI runs, and repositoryRef only accepts GitHub identities.
+const GITHUB_KIND = SourceControlProviderKind.make("github");
+
 const repositoryKey = (ref: ActionsRepositoryRef) =>
   `${ref.host.toLowerCase()}\0${ref.repository.toLowerCase()}`;
 
@@ -83,18 +87,21 @@ const make = Effect.gen(function* () {
   const webhooks = yield* GitHubRepositoryWebhooks.GitHubRepositoryWebhooks;
   const scope = yield* Effect.scope;
   const hookCheckedAt = new Map<string, number>();
-  const api: SourceControlActionsApi | undefined = drivers.find(
-    ({ instance }) => instance.actions !== undefined,
-  )?.instance.actions;
-
   const requireApi = (
     operation: string,
   ): Effect.Effect<SourceControlActionsApi, ActionsOperationError> =>
-    api === undefined
-      ? Effect.fail(
-          new ActionsOperationError({ operation, detail: "No host with CI runs is available." }),
-        )
-      : Effect.succeed(api);
+    drivers.get(GITHUB_KIND).pipe(
+      Effect.flatMap((driver) =>
+        driver?.actions === undefined
+          ? Effect.fail(
+              new ActionsOperationError({
+                operation,
+                detail: "No host with CI runs is available.",
+              }),
+            )
+          : Effect.succeed(driver.actions),
+      ),
+    );
 
   const projectRepositories = Effect.fn("ActionsService.projectRepositories")(function* (
     projectIds: ActionsListRunsInput["projectIds"],

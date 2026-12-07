@@ -13435,5 +13435,9 @@
   "fa69b250c9420db8": "Success",
   "3621b68bdaed7854": "Skipped",
   "d64b34892912ad5c": "Neutral",
-  "a2ed33c2f8c0b774": "GitHub Actions runs"
+  "a2ed33c2f8c0b774": "GitHub Actions runs",
+  "56ef974c72b05473": "写真を撮る",
+  "b3e9819921187846": "カメラを開けませんでした。",
+  "ee904ce2d9eb12e8": "この画像を読み込めませんでした。",
+  "3b4425712658dc07": "設定で T3 Code に写真の追加を許可してください。"
 }

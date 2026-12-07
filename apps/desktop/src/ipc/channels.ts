@@ -9,6 +9,7 @@ export const OPEN_EXTERNAL_CHANNEL = "desktop:open-external";
 export const PREPARE_FILE_DRAG_CHANNEL = "desktop:prepare-file-drag";
 export const START_STAGED_FILE_DRAG_CHANNEL = "desktop:start-staged-file-drag";
 export const READ_MEDIA_CHANNEL = "desktop:read-media";
+export const WRITE_CLIPBOARD_PNG_CHANNEL = "desktop:write-clipboard-png";
 export const OPEN_SYSTEM_SETTINGS_CHANNEL = "desktop:open-system-settings";
 export const PROBE_REMOTE_EDITORS_CHANNEL = "desktop:probe-remote-editors";
 export const MENU_ACTION_CHANNEL = "desktop:menu-action";
