@@ -12646,8 +12646,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       payload: {
         id: command.turnItemId,
         threadId: command.threadId,
-        runId: existing?.runId ?? null,
-        nodeId: existing?.nodeId ?? null,
+        runId: existing?.runId ?? command.runId ?? null,
+        nodeId: existing?.nodeId ?? command.nodeId ?? null,
         providerThreadId: existing?.providerThreadId ?? null,
         providerTurnId: existing?.providerTurnId ?? null,
         nativeItemRef: null,
