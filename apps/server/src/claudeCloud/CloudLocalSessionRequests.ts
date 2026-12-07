@@ -98,6 +98,7 @@ const make = Effect.gen(function* () {
     request: Pick<LocalSessionRequestItem, "requestId" | "task" | "reason" | "model">,
     status: OrchestrationV2LocalSessionRequestStatus,
     localThreadId?: ThreadId,
+    askedIn?: Pick<OrchestrationV2TurnItem, "runId" | "nodeId">,
   ) =>
     orchestrator.dispatch({
       type: "local_session_request.record",
@@ -105,6 +106,8 @@ const make = Effect.gen(function* () {
         `server:local-session-request:${threadId}:${request.requestId}:${status}`,
       ),
       threadId,
+      ...(askedIn?.runId == null ? {} : { runId: askedIn.runId }),
+      ...(askedIn?.nodeId == null ? {} : { nodeId: askedIn.nodeId }),
       turnItemId: localSessionRequestTurnItemId(threadId, request.requestId),
       requestId: request.requestId,
       task: request.task,
@@ -263,7 +266,7 @@ const make = Effect.gen(function* () {
       const request = parseLocalSessionRequest(item.text);
       if (request === undefined) return;
       const requestId = localSessionRequestId(threadId, request);
-      yield* record(threadId, { ...request, requestId }, "pending");
+      yield* record(threadId, { ...request, requestId }, "pending", undefined, item);
       return;
     }
     if (item.type !== "user_message") return;

@@ -4703,6 +4703,9 @@ const OrchestrationV2InternalCommand = Schema.Union([
     type: Schema.Literal("local_session_request.record"),
     commandId: CommandId,
     threadId: ThreadId,
+    /** The run and node of the cloud message that asked, so the card sits beside it. */
+    runId: Schema.optional(RunId),
+    nodeId: Schema.optional(NodeId),
     turnItemId: TurnItemId,
     requestId: TrimmedNonEmptyString,
     task: Schema.String,
