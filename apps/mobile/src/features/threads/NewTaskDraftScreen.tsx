@@ -31,6 +31,7 @@ import {
 } from "@react-navigation/native";
 import { useEffect, useRef, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
+import Animated from "react-native-reanimated";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { KeyboardController, KeyboardStickyView } from "react-native-keyboard-controller";
 
@@ -45,6 +46,7 @@ import { ComposerEditor, type ComposerEditorHandle } from "../../components/Comp
 import { composerContextImportsAtom } from "../../state/use-composer-drafts";
 import { abortComposerDraftOperations } from "../../state/composerDraftOperations";
 import { composerContextSendBlockReason } from "../../lib/composerContext";
+import { MOTION_ENTER, MOTION_EXIT } from "../../lib/motion";
 import { ComposerInlineControl } from "../../components/ComposerToolbar";
 
 import {
@@ -1139,7 +1141,7 @@ export function NewTaskDraftScreen(props: {
   const draftControls = (viewportHeight: number) => (
     <View className="pb-1">
       {projectClone && projectClone.phase !== "done" && selectedProject ? (
-        <View className="px-1 pb-2">
+        <Animated.View className="px-1 pb-2" entering={MOTION_ENTER} exiting={MOTION_EXIT}>
           <ProjectCloneBanner
             clone={projectClone}
             onCancel={() =>
@@ -1160,7 +1162,7 @@ export function NewTaskDraftScreen(props: {
             }
             onRemove={() => void removeClonedProject()}
           />
-        </View>
+        </Animated.View>
       ) : null}
       {viewportHeight < SHORT_DRAFT_VIEWPORT_HEIGHT ? contextControls : null}
       {flow.canChooseWorkspace ? workspaceControls : null}

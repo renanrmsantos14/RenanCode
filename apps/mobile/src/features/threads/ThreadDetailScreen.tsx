@@ -90,7 +90,7 @@ import { formatModelSlugName, resolveSelectableModel } from "@t3tools/shared/mod
 import { AuthOrchestrationOperateScope, isProviderNativeSubagentThread } from "@t3tools/contracts";
 import type { QueuedRunEdit } from "../../state/queued-run-edit";
 import type { FollowUpBehavior } from "../../lib/followUpBehavior";
-import { MOTION_ENTER_UP, MOTION_EXIT } from "../../lib/motion";
+import { MOTION_ENTER, MOTION_ENTER_UP, MOTION_EXIT } from "../../lib/motion";
 import type { ActiveTurnComposerAction } from "@t3tools/client-runtime/state/composer-dispatch";
 import * as Haptics from "expo-haptics";
 import {
@@ -1498,8 +1498,9 @@ function ThreadDetailBody(
           draftViewportHeight,
         )
       ) : showContent ? (
-        <View
+        <Animated.View
           style={{ flex: 1 }}
+          entering={MOTION_ENTER}
           onTouchStart={handleFeedTouchStart}
           onTouchMove={handleFeedTouchMove}
           onTouchEnd={handleFeedTouchEnd}
@@ -1605,7 +1606,7 @@ function ThreadDetailBody(
               </ColumnWidth>
             </WorkspaceMutationIdProvider>
           </RenderErrorBoundary>
-        </View>
+        </Animated.View>
       ) : (
         <View className="flex-1" />
       )}
