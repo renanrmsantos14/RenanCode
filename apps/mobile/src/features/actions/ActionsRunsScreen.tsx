@@ -139,7 +139,7 @@ export function ActionsRunsScreen() {
   const [projectId, setProjectId] = useState<string | null>(null);
   const [workflowId, setWorkflowId] = useState<number | null>(null);
   const connected = environments.filter(
-    (environment) => environment.connectionState === "connected",
+    (environment) => environment.connection.phase === "connected",
   );
   const environment =
     connected.find((candidate) => candidate.environmentId === pickedEnvironment) ?? connected[0];
