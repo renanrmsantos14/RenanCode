@@ -392,6 +392,44 @@ describe("Claude cloud session mirroring", () => {
       );
     });
 
+    it("keeps a background subagent running past its launch ACK until its task ends", () => {
+      const launch = event(1, toolUse("a", "Agent", { description: "Backend", prompt: "x" }));
+      const started = event(2, {
+        type: "system",
+        subtype: "task_started",
+        task_id: "t1",
+        tool_use_id: "a",
+      });
+      const ack = event(3, toolResult("a", "Async agent launched successfully. agentId: t1"));
+      const listed = (sequence: number, taskIds: ReadonlyArray<string>) =>
+        event(sequence, {
+          type: "system",
+          subtype: "background_tasks_changed",
+          tasks: taskIds.map((task_id) => ({ task_id })),
+        });
+      const [acked] = cloudToolCalls([launch, started, ack, listed(4, ["t1"])]);
+      expect(acked).toMatchObject({ result: null, backgroundRunning: true });
+      const [notified] = cloudToolCalls([
+        launch,
+        started,
+        ack,
+        event(5, {
+          type: "system",
+          subtype: "task_notification",
+          task_id: "t1",
+          tool_use_id: "a",
+          status: "completed",
+          summary: "Tasks 1-4 done.",
+        }),
+      ]);
+      expect(notified).toMatchObject({
+        backgroundRunning: false,
+        result: { failed: false, output: { type: "content_block", value: "Tasks 1-4 done." } },
+      });
+      const [dropped] = cloudToolCalls([launch, started, ack, listed(4, [])]);
+      expect(dropped).toMatchObject({ result: null, backgroundRunning: false });
+    });
+
     it("splits a subagent's frames into its own messages and tool calls", () => {
       const events = [
         event(1, toolUse("a", "Agent", { description: "Review", prompt: "Look at the diff" })),

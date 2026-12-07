@@ -30,10 +30,11 @@ Falha típica: thread aparece sem Working e a resposta surge só via espelho →
 Cada `Agent`/`Task` da sessão cloud vira thread filha somente leitura, como no Claude local. A linha da mãe é um item `subagent` (título `Agent: <description> · N tools · <última ferramenta>`) com `childThreadId` determinístico (`cloudSubagentIds`: hash de sessão + `tool_use_id`), então duas máquinas escrevem a mesma filha sem duplicar. A filha recebe o prompt, o texto e as ferramentas dos frames com aquele `parent_tool_use_id`, e o resultado no fim. `TaskStop`, `SendMessage` e `Monitor` continuam fora; subagente dentro de subagente aparece como ferramenta comum na filha.
 
 9a. Numa sessão espelhada, peça: `Use um subagente para listar os arquivos .md da raiz e resumir em uma linha.` Esperado: a linha `Agent: ...` aparece na mãe com a filha embaixo; a filha mostra o prompt, o texto e as ferramentas enquanto rodam; ao fim a filha conclui sozinha com o resultado.
+9a'. Peça um subagente em segundo plano (`run_in_background: true`) e deixe o turno da mãe acabar. Esperado: o "Async agent launched" não encerra nada; a linha e a filha seguem "rodando" com as ferramentas do subagente, e só concluem no `task_notification` dele (ou quando ele some de `background_tasks_changed`).
 9b. Pare ou arquive a sessão com o subagente rodando: filha, linha da mãe e ferramentas abertas ficam "interrompido".
 9c. Reinicie o servidor com a sessão e o subagente rodando: a recuperação cancela as linhas, e o próximo sync as devolve a "rodando". Sessão parada continua cancelada (sem backfill de sessões antigas).
 
-Testes: `ClaudeCloudSessions.test.ts` ("splits a subagent's frames...", "links a subagent launch...", "writes each child message and tool once...", "settles the child...", "rewrites a cloud subagent that restart recovery cancelled").
+Testes: `ClaudeCloudSessions.test.ts` ("splits a subagent's frames...", "links a subagent launch...", "writes each child message and tool once...", "settles the child...", "rewrites a cloud subagent that restart recovery cancelled", "keeps a background subagent running past its launch ACK...").
 
 ## Pedidos pendentes (`can_use_tool`)
 
