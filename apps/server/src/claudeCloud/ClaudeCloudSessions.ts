@@ -623,6 +623,54 @@ interface CloudToolCall {
     readonly toolCount: number;
     readonly lastTool: string | null;
   };
+  /** A background launch: its result only ACKs the launch, so it runs until its task ends. */
+  readonly backgroundRunning?: boolean;
+}
+
+function isCloudAsyncLaunchAck(output: ClaudeNativeToolOutput): boolean {
+  if (output.type === "structured_tool_use_result" && recordOf(output.value)?.isAsync === true) {
+    return true;
+  }
+  return cloudToolResultText(output).startsWith("Async agent launched successfully.");
+}
+
+/** A background launch's end: its task_notification, or leaving the background task list. */
+function settleCloudBackgroundLaunches(
+  calls: Map<string, CloudToolCall>,
+  taskToolUseIds: ReadonlyMap<string, string>,
+  event: CloudEvent,
+  payload: Record<string, unknown>,
+): void {
+  if (payload.subtype === "task_notification") {
+    const call =
+      calls.get(String(payload.tool_use_id)) ??
+      calls.get(taskToolUseIds.get(String(payload.task_id)) ?? "");
+    if (call?.backgroundRunning === undefined) return;
+    const summary = typeof payload.summary === "string" ? payload.summary : "";
+    calls.set(call.toolUseId, {
+      ...call,
+      backgroundRunning: false,
+      result: {
+        sequence: String(event.sequence_num),
+        output: { type: "content_block", value: summary },
+        failed: payload.status !== "completed",
+        completedAt: event.created_at,
+      },
+    });
+    return;
+  }
+  if (payload.subtype !== "background_tasks_changed" || !Array.isArray(payload.tasks)) return;
+  const active = new Set(
+    payload.tasks.flatMap((task) => {
+      const toolUseId = taskToolUseIds.get(String(recordOf(task)?.task_id));
+      return toolUseId === undefined ? [] : [toolUseId];
+    }),
+  );
+  for (const call of calls.values()) {
+    if (call.backgroundRunning === true && !active.has(call.toolUseId)) {
+      calls.set(call.toolUseId, { ...call, backgroundRunning: false });
+    }
+  }
 }
 
 /**
@@ -634,10 +682,20 @@ export function cloudToolCalls(
   scope: string | null = null,
 ): ReadonlyArray<CloudToolCall> {
   const calls = new Map<string, CloudToolCall>();
+  const taskToolUseIds = new Map<string, string>();
   for (const event of events) {
     const payload = event.payload as
       | { type?: unknown; isSidechain?: unknown; parent_tool_use_id?: unknown }
       | undefined;
+    if (scope === null && payload?.type === "system") {
+      const system = payload as Record<string, unknown>;
+      // A resume's task_started names its SendMessage call; the task stays with its launch.
+      if (system.subtype === "task_started" && calls.has(String(system.tool_use_id))) {
+        taskToolUseIds.set(String(system.task_id), String(system.tool_use_id));
+      }
+      settleCloudBackgroundLaunches(calls, taskToolUseIds, event, system);
+      continue;
+    }
     if (payload?.type !== "user" && payload?.type !== "assistant") continue;
     const parentToolUseId =
       typeof payload.parent_tool_use_id === "string" ? payload.parent_tool_use_id : null;
@@ -692,6 +750,10 @@ export function cloudToolCalls(
     for (const { toolResult, output } of claudeToolResultEntriesFromMessage(message)) {
       const call = calls.get(toolResult.tool_use_id);
       if (call === undefined) continue;
+      if (scope === null && call.subagent !== undefined && isCloudAsyncLaunchAck(output)) {
+        calls.set(call.toolUseId, { ...call, backgroundRunning: true });
+        continue;
+      }
       calls.set(call.toolUseId, {
         ...call,
         result: {
@@ -1893,7 +1955,10 @@ const make = Effect.gen(function* () {
     const framesByLaunch = cloudFramesByLaunch(events);
     const launchesAwaiting = cloudLaunchesAwaitingAsks(framesByLaunch, awaitingAsks);
     const callRunning = (call: CloudToolCall) =>
-      sessionRunning || awaitingAsks.has(call.toolUseId) || launchesAwaiting.has(call.toolUseId);
+      sessionRunning ||
+      call.backgroundRunning === true ||
+      awaitingAsks.has(call.toolUseId) ||
+      launchesAwaiting.has(call.toolUseId);
     const callsToWrite = (from: ReadonlyArray<CloudEvent>) =>
       cloudToolCalls(from).filter((call) => {
         const known = knownItems.get(cloudToolItemId(threadId, call));
