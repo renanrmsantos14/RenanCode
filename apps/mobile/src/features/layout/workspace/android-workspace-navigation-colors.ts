@@ -36,7 +36,8 @@ export function androidFloatingGlassColors(colors: MobileThemeVariables) {
       surface,
     ]),
     unselectedColor: themeColorWithContrast(flattenThemeColor(foreground, surface), surface),
-    tint: themeColorWithAlpha(surface, dark ? 0.55 : 0.6),
+    blurTint: dark ? ("dark" as const) : ("light" as const),
+    tint: themeColorWithAlpha(surface, dark ? 0.4 : 0.45),
     fallback: themeColorWithAlpha(surface, 0.94),
     border: themeColorWithAlpha(edge, dark ? 0.12 : 0.08),
   };

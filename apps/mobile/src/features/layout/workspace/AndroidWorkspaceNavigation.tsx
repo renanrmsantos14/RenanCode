@@ -1,4 +1,4 @@
-import type { ComponentRef, RefObject } from "react";
+import type { ComponentRef, ReactNode, RefObject } from "react";
 import type { View } from "react-native";
 
 export function AndroidWorkspaceNavigation(_props: {
@@ -24,4 +24,11 @@ export function FloatingWorkspaceTabs(_props: {
   readonly onSelect?: () => void;
 }) {
   return null;
+}
+
+export function GlassBlurTarget(props: {
+  readonly target: RefObject<ComponentRef<typeof View> | null> | null;
+  readonly children: ReactNode;
+}) {
+  return props.children;
 }

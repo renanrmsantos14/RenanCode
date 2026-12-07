@@ -1,6 +1,6 @@
 ---
 name: verificar-mobile-menu-flutuante
-description: "Verifica o menu de abas flutuante de vidro do Android (estilo One UI): pílula com ícone e rótulo sobre o conteúdo, blur real no Android 12+, fallback translúcido abaixo disso. Use após mudar apps/mobile/src/features/layout/workspace/{AndroidWorkspaceNavigation,WorkspaceRootScreen.android,android-workspace-navigation-colors,floating-workspace-tabs}* ou T3WorkspaceNavigationModule.kt."
+description: "Verifica o menu de abas flutuante de vidro do Android (estilo One UI): pílula com ícone e rótulo sobre o conteúdo, blur real no Android 12+, fallback translúcido abaixo disso. Use após mudar apps/mobile/src/features/layout/workspace/{AndroidWorkspaceNavigation,WorkspaceRootScreen.android,android-workspace-navigation-colors,floating-workspace-tabs}*, AdaptiveWorkspaceLayout.tsx ou T3WorkspaceNavigationModule.kt."
 ---
 
 # Verificar menu flutuante de vidro (Android)
@@ -8,7 +8,7 @@ description: "Verifica o menu de abas flutuante de vidro do Android (estilo One 
 ## Cobre
 
 - `T3WorkspaceNavigationModule.kt` (`floatingTabs`: pílula transparente; o rótulo some quando a altura não comporta).
-- `AndroidWorkspaceNavigation.android.tsx` (camada de vidro: `BlurView` + tint + borda), `WorkspaceRootScreen.android.tsx` (`GlassBlurTarget` só com One UI e API 31+), `android-workspace-navigation-colors.ts` (`androidFloatingGlassColors`).
+- `AndroidWorkspaceNavigation.android.tsx` (camada de vidro: `BlurView` + tint + borda), `GlassBlurTarget` (alvo do desfoque, só com One UI e API 31+) em `WorkspaceRootScreen.android.tsx` (abas) e `AdaptiveWorkspaceLayout.tsx` (Settings compacta; sem alvo, a pílula fica sólida), `android-workspace-navigation-colors.ts` (`androidFloatingGlassColors`).
 
 ## Roteiro automático
 
@@ -18,7 +18,7 @@ description: "Verifica o menu de abas flutuante de vidro do Android (estilo One 
 
 Preparar: `test-t3-mobile` (`vp run mobile:install android`, depois Metro). Settings › Aparência › estilo One UI.
 
-1. Chats com lista longa: a pílula mostra ícone + rótulo das 4 abas, flutua sobre a lista e o conteúdo rolando aparece desfocado por trás (Android 12+).
+1. Settings (lista passa por trás da pílula) e Chats com lista longa: a pílula mostra ícone + rótulo das 4 abas e o texto por trás aparece desfocado, nunca nítido (Android 12+). Atalho sem aparelho físico na mão: `adb` sem fio, `dumpsys activity -p <pacote> top` mostra `expo.modules.blur.ExpoBlurView` dentro da pílula quando o alvo chegou.
 2. Tema claro e escuro: rótulos legíveis, selecionado e não selecionado; borda fina visível.
 3. Fonte do sistema no máximo: a pílula mostra só ícones, sem rótulo cortado.
 4. Teclado aberto: a pílula some. O botão Nova thread segue separado e funcionando.
@@ -32,4 +32,4 @@ Preparar: `test-t3-mobile` (`vp run mobile:install android`, depois Metro). Sett
 ## Limites
 
 - iOS não muda (tab bar nativa). Sem animação em loop no vidro.
-- Em 07/12/2026 o roteiro em aparelho não rodou: nenhum aparelho no `adb devices`.
+- Em 07/12/2026 (POCO X5 Pro, Android 14, release 2.5.197): nas Settings o texto atrás da pílula aparecia nítido, porque esse caminho não tinha alvo de desfoque.
