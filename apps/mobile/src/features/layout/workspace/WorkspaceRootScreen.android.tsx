@@ -4,8 +4,9 @@ import { WorkspaceNoTabs } from "./WorkspaceNoTabs";
 import { useEnabledNavigationTabs } from "./navigation-tabs";
 import { NAVIGATION_TAB_ORDER } from "./navigation-tab-order";
 import { WorkspaceExtraTab } from "./WorkspaceExtraTab";
-import { useMemo, type ReactNode } from "react";
-import { View } from "react-native";
+import { BlurTargetView } from "expo-blur";
+import { useMemo, useRef, type ComponentRef, type ReactNode, type RefObject } from "react";
+import { Platform, View } from "react-native";
 import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
 import { NativeStackScreenOptions } from "../../../native/StackHeader";
 import { AppBar } from "../../../components/ui/AppBar";
@@ -51,6 +52,7 @@ function WorkspaceRoot() {
   const enabled = useEnabledNavigationTabs();
   const insets = useSafeAreaInsets();
   const { fabClearance, fabSize } = useAndroidControlSizing();
+  const blurTarget = useRef<ComponentRef<typeof View>>(null);
   // Each pane gets values for its own tab, so switching tabs leaves every pane's context alone
   // and hidden panes do not re-render.
   const panes = useMemo(() => {
@@ -141,26 +143,51 @@ function WorkspaceRoot() {
           </SafeAreaInsetsContext>
         ) : (
           <WorkspaceAppBarScope enabled={!layout.usesSplitView}>
-            <WorkspaceTabPanes
-              tabs={TABS}
-              selected={tab}
-              renderTab={(tab) => (
-                <WorkspaceTabsContext value={panes[tab].context}>
-                  <SafeAreaInsetsContext value={panes[tab].insets}>
-                    {renderPane(tab)}
-                  </SafeAreaInsetsContext>
-                </WorkspaceTabsContext>
-              )}
-            />
+            <GlassBlurTarget
+              target={floatingTabsEnabled && Number(Platform.Version) >= 31 ? blurTarget : null}
+            >
+              <WorkspaceTabPanes
+                tabs={TABS}
+                selected={tab}
+                renderTab={(tab) => (
+                  <WorkspaceTabsContext value={panes[tab].context}>
+                    <SafeAreaInsetsContext value={panes[tab].insets}>
+                      {renderPane(tab)}
+                    </SafeAreaInsetsContext>
+                  </WorkspaceTabsContext>
+                )}
+              />
+            </GlassBlurTarget>
           </WorkspaceAppBarScope>
         )}
         {layout.usesSplitView ? null : floatingTabsEnabled ? (
-          <FloatingWorkspaceTabs fillWidth onNewThread={startNewTask} />
+          <FloatingWorkspaceTabs
+            blurTarget={enabled.length === 0 ? undefined : blurTarget}
+            fillWidth
+            onNewThread={startNewTask}
+          />
         ) : (
           <AndroidWorkspaceNavigation onNewThread={startNewTask} />
         )}
       </View>
     </WorkspaceTabsContext>
+  );
+}
+
+// Only the floating glass pill reads this; elsewhere the extra render target would cost for nothing.
+// It must not depend on the split view, or crossing the breakpoint would remount every pane.
+function GlassBlurTarget({
+  target,
+  children,
+}: {
+  readonly target: RefObject<ComponentRef<typeof View> | null> | null;
+  readonly children: ReactNode;
+}) {
+  if (target === null) return children;
+  return (
+    <BlurTargetView ref={target} style={{ flex: 1 }} collapsable={false}>
+      {children}
+    </BlurTargetView>
   );
 }
 

@@ -4,10 +4,14 @@ import {
   visibleNavigationTabs,
 } from "./navigation-tab-order";
 import { requireNativeView } from "expo";
+import { BlurView } from "expo-blur";
+import type { ComponentRef, RefObject } from "react";
 import { msg, useGT, useMessages } from "gt-react-native";
 import { CommonActions, useNavigation } from "@react-navigation/native";
 import {
   Keyboard,
+  Platform,
+  StyleSheet,
   processColor,
   useWindowDimensions,
   View,
@@ -20,7 +24,10 @@ import { useAndroidControlSizing } from "../../../components/ui/useAndroidContro
 import { useToolbarLayout } from "../../../components/ui/useToolbarLayout";
 import { rootNavigationRef } from "../../../lib/rootNavigation";
 import { useWorkspaceConnectionState } from "../../../state/workspace";
-import { androidWorkspaceNavigationColors } from "./android-workspace-navigation-colors";
+import {
+  androidFloatingGlassColors,
+  androidWorkspaceNavigationColors,
+} from "./android-workspace-navigation-colors";
 import {
   androidWorkspaceTabNavigationState,
   type AndroidWorkspaceNavigationTab,
@@ -77,6 +84,8 @@ function nativeColor(value: string) {
 }
 
 export function AndroidWorkspaceNavigation(props: {
+  /** Content the floating pill blurs behind it; without one it uses a solid translucent fill. */
+  readonly blurTarget?: RefObject<ComponentRef<typeof View> | null>;
   readonly onNewThread: () => void;
   readonly rail?: boolean;
   readonly floating?: boolean;
@@ -104,8 +113,11 @@ export function AndroidWorkspaceNavigation(props: {
   const rail = Boolean(props.rail);
   const floating = !rail && Boolean(props.floating);
   const tabs = [...visibleNavigationTabs(order, hidden, rail ? 5 : 4), "settings" as const];
+  const glass = floating ? androidFloatingGlassColors(colors) : null;
+  // Real blur needs RenderEffect (Android 12); older devices get the solid fallback.
+  const blurTarget = Number(Platform.Version) >= 31 ? props.blurTarget : undefined;
   const { containerColor, indicatorColor, selectedColor, unselectedColor } =
-    androidWorkspaceNavigationColors(colors, rail, floating);
+    glass ?? androidWorkspaceNavigationColors(colors, rail);
   const selectedTab = selectedNavigationTab(
     order,
     workspace.state.selectedTab,
@@ -132,6 +144,38 @@ export function AndroidWorkspaceNavigation(props: {
             : { backgroundColor: containerColor, paddingBottom: insets.bottom }
       }
     >
+      {glass ? (
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            inset: FLOATING_TABS.shadow,
+            borderRadius: metrics.height / 2,
+            overflow: "hidden",
+          }}
+        >
+          {blurTarget ? (
+            <BlurView
+              blurTarget={blurTarget}
+              blurMethod="dimezisBlurViewSdk31Plus"
+              intensity={60}
+              style={[StyleSheet.absoluteFill, { borderRadius: metrics.height / 2 }]}
+            />
+          ) : null}
+          {/* Last, so the edge highlight sits above the blur. */}
+          <View
+            style={[
+              StyleSheet.absoluteFill,
+              {
+                backgroundColor: blurTarget ? glass.tint : glass.fallback,
+                borderRadius: metrics.height / 2,
+                borderWidth: StyleSheet.hairlineWidth * 2,
+                borderColor: glass.border,
+              },
+            ]}
+          />
+        </View>
+      ) : null}
       <NativeNavigation
         rail={rail}
         floating={floating}
@@ -197,6 +241,7 @@ export function AndroidWorkspaceNavigation(props: {
 }
 
 export function FloatingWorkspaceTabs(props: {
+  readonly blurTarget?: RefObject<ComponentRef<typeof View> | null>;
   readonly fillWidth?: boolean;
   readonly onNewThread: () => void;
   readonly paneWidth?: number;
