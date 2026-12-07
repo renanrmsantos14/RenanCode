@@ -15292,5 +15292,9 @@
   "fa69b250c9420db8": "Success",
   "3621b68bdaed7854": "Skipped",
   "d64b34892912ad5c": "Neutral",
-  "a2ed33c2f8c0b774": "GitHub Actions runs"
+  "a2ed33c2f8c0b774": "GitHub Actions runs",
+  "56ef974c72b05473": "Zrób zdjęcie",
+  "b3e9819921187846": "Nie udało się otworzyć aparatu.",
+  "ee904ce2d9eb12e8": "Nie udało się wczytać tego obrazu.",
+  "3b4425712658dc07": "Zezwól aplikacji T3 Code na dodawanie zdjęć w Ustawieniach."
 }

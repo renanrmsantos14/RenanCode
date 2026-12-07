@@ -19,16 +19,11 @@ const makeLayer = (
 ) =>
   Layer.mock(ProjectService.ProjectService)({ listShells: () => Effect.succeed([]) }).pipe(
     Layer.merge(
-      Layer.succeed(SourceControlBuiltInDrivers.SourceControlDrivers, [
-        {
-          instance: {
-            actions: {
-              rerun: () => Effect.void,
-              cancel,
-            },
-          },
-        },
-      ] as never),
+      Layer.succeed(SourceControlBuiltInDrivers.SourceControlDrivers, {
+        kinds: [SourceControlProviderKind.make("github")],
+        get: () => Effect.succeed({ actions: { rerun: () => Effect.void, cancel } } as never),
+        loaded: () => [],
+      }),
     ),
     Layer.merge(Layer.mock(GitHubRepositoryWebhooks.GitHubRepositoryWebhooks)({})),
     Layer.merge(

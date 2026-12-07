@@ -13045,5 +13045,9 @@
   "fa69b250c9420db8": "Success",
   "3621b68bdaed7854": "Skipped",
   "d64b34892912ad5c": "Neutral",
-  "a2ed33c2f8c0b774": "GitHub Actions runs"
+  "a2ed33c2f8c0b774": "GitHub Actions runs",
+  "56ef974c72b05473": "拍照",
+  "b3e9819921187846": "无法打开相机。",
+  "ee904ce2d9eb12e8": "无法加载此图片。",
+  "3b4425712658dc07": "请在“设置”中允许 T3 Code 添加照片。"
 }

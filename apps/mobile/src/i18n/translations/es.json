@@ -14197,5 +14197,9 @@
   "fa69b250c9420db8": "Success",
   "3621b68bdaed7854": "Skipped",
   "d64b34892912ad5c": "Neutral",
-  "a2ed33c2f8c0b774": "GitHub Actions runs"
+  "a2ed33c2f8c0b774": "GitHub Actions runs",
+  "56ef974c72b05473": "Hacer foto",
+  "b3e9819921187846": "No se pudo abrir la cámara.",
+  "ee904ce2d9eb12e8": "No se pudo cargar esta imagen.",
+  "3b4425712658dc07": "Permite que T3 Code añada fotos en Ajustes."
 }
