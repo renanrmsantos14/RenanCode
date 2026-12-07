@@ -89,14 +89,15 @@ export function createActionsEnvironmentAtoms<R, E>(
       label: "environment-data:actions:job-log",
       tag: WS_METHODS.actionsJobLog,
     }),
-    /** One step's lines; `pending` until the job ends, so it rereads on the repository's events. */
+    /**
+     * One step's lines; `pending` until the job ends, so it polls until then. No refresh trigger:
+     * a finished log never changes, and rereading it on every repository event would resend it.
+     */
     stepLog: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:actions:step-log",
       tag: WS_METHODS.actionsStepLog,
       refreshIntervalMs: RUN_DETAIL_REFRESH_INTERVAL_MS,
       refreshWhile: (log) => log.state === "pending",
-      refreshTrigger: ({ environmentId, input }) =>
-        signalFor(environmentId, (event) => sameRepository(event, input)),
     }),
     workflows: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:actions:workflows",

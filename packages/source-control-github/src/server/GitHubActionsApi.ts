@@ -19,6 +19,8 @@ const WORKFLOW_CACHE_SIZE = 64;
 const JOBS_PER_PAGE = 100;
 const STEP_LOG_MAX_LINES = 20_000;
 const JOB_LOG_CACHE_SIZE = 8;
+// Logs run up to LOG_MAX_BYTES each; bound the cache's memory, not only its entry count.
+const JOB_LOG_CACHE_MAX_CHARS = 32 * 1024 * 1024;
 const ANNOTATION_CONCURRENCY = 4;
 // GitHub publishes a finished job's log a little after the job completes.
 const LOG_PUBLISH_GRACE_MS = 5 * 60 * 1000;
@@ -511,9 +513,10 @@ export const make = Effect.gen(function* () {
         });
         const job = yield* decodeJob(jobResponse.body);
         if (job.status !== "completed") return pending;
+        // A skipped step gets a `started_at` but prints nothing, so it must not claim lines.
         const steps = (job.steps ?? []).map((step) => ({
           number: step.number,
-          startedAt: step.started_at ?? null,
+          startedAt: step.conclusion === "skipped" ? null : (step.started_at ?? null),
         }));
         const response = yield* read({
           host: input.host,
@@ -540,9 +543,13 @@ export const make = Effect.gen(function* () {
         if (response === null) return pending;
         entry = { log: stripAnsi(response.body), truncated: response.truncated, steps };
         jobLogs.set(key, entry);
-        if (jobLogs.size > JOB_LOG_CACHE_SIZE) {
-          const oldest = jobLogs.keys().next();
-          if (!oldest.done) jobLogs.delete(oldest.value);
+        let cachedChars = 0;
+        for (const cached of jobLogs.values()) cachedChars += cached.log.length;
+        for (const [oldest, cached] of jobLogs) {
+          if (jobLogs.size <= 1) break;
+          if (jobLogs.size <= JOB_LOG_CACHE_SIZE && cachedChars <= JOB_LOG_CACHE_MAX_CHARS) break;
+          cachedChars -= cached.log.length;
+          jobLogs.delete(oldest);
         }
       }
       const selected = selectStepLogLines(entry.log, entry.steps, input.stepNumber);

@@ -161,6 +161,29 @@ function GroupHeader(props: {
   );
 }
 
+/** The open steps' logs, one atom per job and set of open steps so renders reuse it. */
+const openStepLogsAtom = Atom.family((key: string) => {
+  const [environmentId, host, repository, jobId, openKey] = JSON.parse(key) as [
+    EnvironmentId,
+    string,
+    string,
+    number,
+    string,
+  ];
+  return Atom.make((get) => {
+    const byStep: Record<string, AsyncResult.AsyncResult<ActionsStepLog, unknown>> = {};
+    for (const number of openKey === "" ? [] : openKey.split(",")) {
+      byStep[number] = get(
+        actionsEnvironment.stepLog({
+          environmentId,
+          input: { host, repository, jobId, stepNumber: Number(number) },
+        }),
+      );
+    }
+    return byStep;
+  });
+});
+
 /** One job: its steps as an accordion, each opening its own log with line numbers. */
 export function ActionsJobRouteScreen({ route }: StaticScreenProps<ActionsJobParams>) {
   const { host, repository, runId, jobId } = route.params;
@@ -180,19 +203,9 @@ export function ActionsJobRouteScreen({ route }: StaticScreenProps<ActionsJobPar
     .map((step) => step.number)
     .join(",");
   const isOpen = (step: ActionsStep) => toggled[step.number] ?? step.status === "failure";
-  const logsAtom = Atom.make((get) => {
-    const byStep: Record<string, AsyncResult.AsyncResult<ActionsStepLog, unknown>> = {};
-    for (const number of openKey === "" ? [] : openKey.split(",")) {
-      byStep[number] = get(
-        actionsEnvironment.stepLog({
-          environmentId,
-          input: { host, repository, jobId, stepNumber: Number(number) },
-        }),
-      );
-    }
-    return byStep;
-  });
-  const logs = useAtomValue(logsAtom);
+  const logs = useAtomValue(
+    openStepLogsAtom(JSON.stringify([environmentId, host, repository, jobId, openKey])),
+  );
   const nowMs = useNowMinuteMs();
 
   const back = () => {

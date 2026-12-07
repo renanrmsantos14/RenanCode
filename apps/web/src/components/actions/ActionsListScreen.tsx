@@ -93,7 +93,13 @@ export function ActionsListScreen({
           input: { host: repository.host, repository: repository.repository },
         }),
   );
-  const workflowReady = workflowId === null || repository !== null;
+  // Without a project, or once discovery has answered, the list runs (unfiltered if no repository).
+  const workflowReady =
+    workflowId === null ||
+    project === null ||
+    repository !== null ||
+    discovery.data !== null ||
+    discovery.error !== null;
   const commitBranch = (value: string) => {
     const branch = value.trim();
     if ((branch || undefined) === filters.branch) return;
