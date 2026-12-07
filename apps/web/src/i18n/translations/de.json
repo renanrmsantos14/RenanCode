@@ -23881,5 +23881,16 @@
   "8a7fde7c3ead39fc": "Review-Leitfaden bereit",
   "6d7f7e9d1c304fbf": "Review-Leitfaden fehlgeschlagen",
   "3c0251c48f1b09b1": "Leitfaden öffnen",
-  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden"
+  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden",
+  "5c8196f0929039c5": "Eine lokale Sitzung ausführen?",
+  "b18e3e588eda37c4": "Genehmigt",
+  "0945f0aa3d4fb4b1": "Auf einem anderen Computer beantwortet",
+  "af6276950ef2cb68": "Die Anfrage konnte nicht beantwortet werden.",
+  "9fb65bb47995c634": "Lokale Sitzung öffnen",
+  "cc275b52e807d79d": "Eine lokale Sitzung ausführen?",
+  "f68d5f9003f64f79": "Die Cloud-Sitzung hat Arbeit angefordert, die nur dieser Computer erledigen kann.",
+  "fd7ec0819b7570e9": "Aufgabe",
+  "7005e256dc4cabe1": "Grund",
+  "024ef65524e4d099": "Angefordertes Modell",
+  "8aff5a2d4c4f2763": "Nur wer auf diesem Computer Agenten ausführen darf, kann das beantworten."
 }
