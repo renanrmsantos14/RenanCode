@@ -38,7 +38,11 @@ import { useAdaptiveWorkspaceLayout } from "../adaptive-workspace-context";
 import { useAndroidWorkspaceRoot } from "./AndroidWorkspaceTabsProvider";
 import { useNavigationTabOrder, useHiddenNavigationTabs } from "./navigation-tabs";
 import { useWorkspaceTabs } from "./WorkspaceTabsContext";
-import { FLOATING_TABS, floatingTabsMetrics } from "./floating-workspace-tabs";
+import {
+  FLOATING_TABS,
+  floatingTabsBarWidth,
+  floatingTabsMetrics,
+} from "./floating-workspace-tabs";
 
 // Matches RAIL_WIDTH in the native rail.
 export const ANDROID_WORKSPACE_RAIL_WIDTH = 72;
@@ -126,11 +130,9 @@ export function AndroidWorkspaceNavigation(props: {
     rail ? 5 : 4,
   );
   // FloatingWorkspaceTabs starts the bar at the left inset, so a cutout narrows the room.
-  const barWidth =
-    (props.paneWidth ?? window.width) -
-    (Math.max(insets.left, FLOATING_TABS.edge) - FLOATING_TABS.edge);
-  // Mirrors AndroidHomeFab: New thread only floats beside the pill over the thread list.
-  const besideFab = selectedTab === "threads" && connectionState.hasConnections;
+  const barWidth = floatingTabsBarWidth(props.paneWidth ?? window.width, insets.left);
+  // Mirrors AndroidHomeFab: New thread floats beside the pill only while an environment is connected.
+  const besideFab = connectionState.hasConnections;
   const metrics = floatingTabsMetrics(
     tabs.length,
     scale,
