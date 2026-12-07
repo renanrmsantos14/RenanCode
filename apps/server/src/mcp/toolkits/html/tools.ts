@@ -25,7 +25,7 @@ const Html = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(512_0
 });
 
 const HtmlPath = Schema.String.annotate({
-  description: "Absolute .html file path. Full-access threads only; others pass html.",
+  description: "Absolute .html file path.",
 });
 
 const PAGE_RULES =
