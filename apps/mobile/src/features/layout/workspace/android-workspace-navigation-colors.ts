@@ -19,23 +19,37 @@ function floatingContainerColor(colors: MobileThemeVariables) {
   );
 }
 
-export function androidWorkspaceNavigationColors(
-  colors: MobileThemeVariables,
-  rail: boolean,
-  floating = false,
-) {
+// The pill itself is transparent; these tint the blur behind it. The fallback stands in where
+// nothing behind the pill can be blurred.
+export function androidFloatingGlassColors(colors: MobileThemeVariables) {
+  const surface = floatingContainerColor(colors);
+  const dark = isDarkThemeColor(colors["--color-screen"]);
+  const edge = dark ? "#ffffff" : "#000000";
+  const indicatorColor = themeColorWithAlpha(edge, dark ? 0.14 : 0.07);
+  const indicatorSurface = flattenThemeColor(indicatorColor, surface);
+  const foreground = colors["--color-secondary-foreground"];
+  return {
+    containerColor: surface,
+    indicatorColor,
+    selectedColor: themeColorWithContrast(flattenThemeColor(foreground, indicatorSurface), [
+      indicatorSurface,
+      surface,
+    ]),
+    unselectedColor: themeColorWithContrast(flattenThemeColor(foreground, surface), surface),
+    tint: themeColorWithAlpha(surface, dark ? 0.55 : 0.6),
+    fallback: themeColorWithAlpha(surface, 0.94),
+    border: themeColorWithAlpha(edge, dark ? 0.12 : 0.08),
+  };
+}
+
+export function androidWorkspaceNavigationColors(colors: MobileThemeVariables, rail: boolean) {
   const screen = colors["--color-screen"];
   const header = flattenThemeColor(colors["--color-header"], screen);
   const containerColor = rail
     ? header
-    : floating
-      ? floatingContainerColor(colors)
-      : flattenThemeColor(themeColorWithAlpha(colors["--color-header-foreground"], 0.05), header);
-  // The lifted dark pill already took the secondary fill's place, so its indicator lifts further.
+    : flattenThemeColor(themeColorWithAlpha(colors["--color-header-foreground"], 0.05), header);
   const indicatorColor = themeColorWithContrast(
-    floating && isDarkThemeColor(screen)
-      ? containerColor
-      : flattenThemeColor(colors["--color-secondary"], containerColor),
+    flattenThemeColor(colors["--color-secondary"], containerColor),
     containerColor,
     1.5,
   );
@@ -46,11 +60,6 @@ export function androidWorkspaceNavigationColors(
       flattenThemeColor(colors["--color-secondary-foreground"], indicatorColor),
       [indicatorColor, containerColor],
     ),
-    unselectedColor: floating
-      ? themeColorWithContrast(
-          flattenThemeColor(colors["--color-secondary-foreground"], containerColor),
-          containerColor,
-        )
-      : flattenThemeColor(colors["--color-header-foreground"], containerColor),
+    unselectedColor: flattenThemeColor(colors["--color-header-foreground"], containerColor),
   };
 }

@@ -7,6 +7,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -55,6 +56,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
@@ -223,12 +225,8 @@ class T3WorkspaceNavigationView(
 
   @Composable
   private fun floatingTabs() {
-    Surface(
-      modifier = Modifier.fillMaxSize().padding(8.dp),
-      shape = CircleShape,
-      color = Color(containerColor),
-      shadowElevation = 6.dp,
-    ) {
+    // React Native draws the glass (blur, tint, border) behind this transparent pill.
+    Box(modifier = Modifier.fillMaxSize().padding(8.dp)) {
       Row(
         modifier = Modifier.fillMaxSize().selectableGroup(),
         verticalAlignment = Alignment.CenterVertically,
@@ -251,12 +249,31 @@ class T3WorkspaceNavigationView(
               .background(if (selected) Color(indicatorColor) else Color.Transparent, CircleShape),
             contentAlignment = Alignment.Center,
           ) {
-            Icon(
-              tabIconPainter(tab),
-              contentDescription = null,
-              modifier = Modifier.size((24 * textScale).dp),
-              tint = tint,
-            )
+            // A pill squeezed by a narrow pane or a large font keeps the icon and drops the label.
+            BoxWithConstraints(contentAlignment = Alignment.Center) {
+              val showLabel = maxHeight >= (37 * textScale).dp
+              Column(
+                modifier = Modifier.clearAndSetSemantics {},
+                horizontalAlignment = Alignment.CenterHorizontally,
+              ) {
+                Icon(
+                  tabIconPainter(tab),
+                  contentDescription = null,
+                  modifier = Modifier.size((22 * textScale).dp),
+                  tint = tint,
+                )
+                if (showLabel) {
+                  Text(
+                    tabTitle(tab),
+                    color = tint,
+                    fontSize = (11 * textScale).sp,
+                    lineHeight = (13 * textScale).sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                }
+              }
+            }
           }
         }
       }
