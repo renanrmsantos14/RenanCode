@@ -35,10 +35,7 @@ export function LocalSessionRequestCard(props: {
   }
   if (item.localSessionStatus === "superseded") {
     return (
-      <RequestOutcome
-        icon="lock"
-        label={m(msg("Local session · Answered on another machine"))}
-      />
+      <RequestOutcome icon="lock" label={m(msg("Local session · Answered on another machine"))} />
     );
   }
   if (item.localSessionStatus === "declined") {
@@ -113,7 +110,9 @@ function PendingLocalSessionRequest(props: {
         <Text fontSize={16} fontWeight="bold" color={theme.foreground}>
           {m(msg("Open a local session?"))}
         </Text>
-        <RequestNote>{m(msg("The cloud session asks for work that needs this machine."))}</RequestNote>
+        <RequestNote>
+          {m(msg("The cloud session asks for work that needs this machine."))}
+        </RequestNote>
       </View>
       <View layout={{ gap: 4 }}>
         <Text fontSize={14} lineHeight={20} color={theme.foreground}>

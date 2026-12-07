@@ -128,9 +128,7 @@ function PendingLocalSessionRequest(props: {
         </Text>
       </View>
       <View className="gap-1">
-        <Text className="font-sans text-sm text-foreground">
-          {item.task}
-        </Text>
+        <Text className="font-sans text-sm text-foreground">{item.task}</Text>
         {item.reason.trim() !== "" ? (
           <Text className="font-sans text-xs text-foreground-muted">
             {gt`Reason: ${{ reason: item.reason }}`}
