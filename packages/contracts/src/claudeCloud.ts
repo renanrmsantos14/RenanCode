@@ -1,6 +1,12 @@
 import * as Schema from "effect/Schema";
 
-import { MessageId, ProjectId, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import {
+  MessageId,
+  ProjectId,
+  ThreadId,
+  TrimmedNonEmptyString,
+  TurnItemId,
+} from "./baseSchemas.ts";
 import { ProviderInstanceId } from "./providerInstance.ts";
 
 export const ClaudeCloudStartSessionInput = Schema.Struct({
@@ -44,6 +50,35 @@ export class ClaudeCloudStartSessionError extends Schema.TaggedError<ClaudeCloud
   {
     /** `branch-not-pushed`: the cloud clones from GitHub, so local commits would be left out. */
     reason: Schema.Literals(["disabled", "not-github", "branch-not-pushed", "unavailable"]),
+    detail: TrimmedNonEmptyString,
+  },
+) {
+  override get message(): string {
+    return this.detail;
+  }
+}
+
+/** The user's answer to a cloud session's `local_session_request` card. */
+export const ClaudeCloudAnswerLocalSessionRequestInput = Schema.Struct({
+  threadId: ThreadId,
+  turnItemId: TurnItemId,
+  approve: Schema.Boolean,
+});
+export type ClaudeCloudAnswerLocalSessionRequestInput =
+  typeof ClaudeCloudAnswerLocalSessionRequestInput.Type;
+
+/** `localThreadId` is the local session an approval opened. */
+export const ClaudeCloudAnswerLocalSessionRequestResult = Schema.Struct({
+  localThreadId: Schema.optional(ThreadId),
+});
+export type ClaudeCloudAnswerLocalSessionRequestResult =
+  typeof ClaudeCloudAnswerLocalSessionRequestResult.Type;
+
+export class ClaudeCloudLocalSessionRequestError extends Schema.TaggedError<ClaudeCloudLocalSessionRequestError>()(
+  "ClaudeCloudLocalSessionRequestError",
+  {
+    /** `answered`: this or another machine already answered the card. */
+    reason: Schema.Literals(["not-found", "answered", "launch-failed", "unavailable"]),
     detail: TrimmedNonEmptyString,
   },
 ) {

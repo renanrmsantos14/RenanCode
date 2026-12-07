@@ -1334,6 +1334,8 @@ function turnItemText(item: OrchestrationV2TurnItem): string | null {
       return `Asked the user to approve a ${item.preview.kind} report about ${item.preview.subject} for the T3 team: ${item.feedbackStatus}.`;
     case "handoff_request":
       return `Asked the user to move this thread${item.label === undefined ? "" : ` to ${item.label}`}: ${item.handoffStatus}.`;
+    case "local_session_request":
+      return `Asked the user for a local session (${item.requestId}) to ${item.task}: ${item.localSessionStatus}.`;
     case "link_request":
       return item.linkStatus === "linked"
         ? `Linked ${item.linkedLabel ?? item.url ?? "an environment"} (${item.linkedAccess}).`

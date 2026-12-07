@@ -1,0 +1,133 @@
+import { createHash } from "node:crypto";
+
+import {
+  ProviderDriverKind,
+  TurnItemId,
+  type ModelSelection,
+  type OrchestrationV2DomainEvent,
+  type ServerProvider,
+  type ThreadId,
+  isClaudeCloudThreadId,
+} from "@t3tools/contracts";
+
+export const LOCAL_SESSION_FENCE = "t3-local-session";
+export const LOCAL_SESSION_RESULT_PREFIX = "t3-local-session-result";
+
+/** Appended to a cloud session's first prompt so its agent knows how to ask for a local session. */
+export const LOCAL_SESSION_REQUEST_NOTE = `
+
+---
+Note from T3 Code: you run on a cloud VM, not on the user's machines. When a step needs something only a local machine has (a real login, data or secrets on the user's machine, the desktop/Electron app, a physical device, or several machines at once), do not fake or skip it. Finish what you can, then end your reply with exactly one block like this and end your turn:
+
+\`\`\`${LOCAL_SESSION_FENCE}
+{"task": "What the local session must do, self-contained", "reason": "Why it cannot run in the cloud", "model": "optional model id"}
+\`\`\`
+
+A human approves or declines it. The local session's final answer arrives later as a message that starts with \`${LOCAL_SESSION_RESULT_PREFIX} <id>\`; \`${LOCAL_SESSION_RESULT_PREFIX} <id> declined\` means the human said no. Continue from that message.`;
+
+export interface LocalSessionRequestBlock {
+  readonly task: string;
+  readonly reason: string;
+  readonly model?: string;
+}
+
+const FENCE_PATTERN = new RegExp(
+  `(?:^|\\n)[ \\t]*\`\`\`${LOCAL_SESSION_FENCE}[ \\t]*\\r?\\n([\\s\\S]*?)\\r?\\n[ \\t]*\`\`\``,
+  "gu",
+);
+const RESULT_PATTERN = new RegExp(`^${LOCAL_SESSION_RESULT_PREFIX}[ \\t]+(\\S+)`, "u");
+
+const nonEmptyString = (value: unknown) =>
+  typeof value === "string" && value.trim().length > 0 ? value.trim() : undefined;
+
+/** The first valid ```t3-local-session block in an assistant message; anything malformed is no request. */
+export function parseLocalSessionRequest(text: string): LocalSessionRequestBlock | undefined {
+  for (const match of text.matchAll(FENCE_PATTERN)) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(match[1] ?? "");
+    } catch {
+      continue;
+    }
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) continue;
+    const record = parsed as Record<string, unknown>;
+    const task = nonEmptyString(record.task);
+    const reason = nonEmptyString(record.reason);
+    if (task === undefined || reason === undefined) continue;
+    const model = nonEmptyString(record.model);
+    return model === undefined ? { task, reason } : { task, reason, model };
+  }
+  return undefined;
+}
+
+/** The request a `t3-local-session-result <id>` message answers. */
+export function parseLocalSessionResultRequestId(text: string): string | undefined {
+  return RESULT_PATTERN.exec(text.trimStart())?.[1];
+}
+
+/**
+ * Every machine mirroring the session derives the same id from the same message, so the card,
+ * its answers, and the result message line up across machines and re-syncs.
+ */
+export function localSessionRequestId(
+  threadId: ThreadId,
+  request: Pick<LocalSessionRequestBlock, "task" | "reason">,
+): string {
+  return createHash("sha256")
+    .update(`${threadId}\n${request.task}\n${request.reason}`)
+    .digest("hex")
+    .slice(0, 12);
+}
+
+export const localSessionRequestTurnItemId = (threadId: ThreadId, requestId: string) =>
+  TurnItemId.make(`local-session-request:${threadId}:${requestId}`);
+
+const CLAUDE_DRIVER = ProviderDriverKind.make("claudeAgent");
+export const LOCAL_SESSION_RESULT_RUN_STATUSES: ReadonlySet<string> = new Set([
+  "completed",
+  "failed",
+  "interrupted",
+]);
+
+// Checked inline for every domain event, so streaming deltas never fork a fiber.
+export const isLocalSessionEvent = (event: OrchestrationV2DomainEvent) =>
+  event.type === "turn-item.updated"
+    ? isClaudeCloudThreadId(event.threadId) &&
+      ((event.payload.type === "assistant_message" && !event.payload.streaming) ||
+        event.payload.type === "user_message")
+    : event.type === "run.updated" && LOCAL_SESSION_RESULT_RUN_STATUSES.has(event.payload.status);
+
+const advertisedSlug = (provider: ServerProvider, model: string) =>
+  (
+    provider.models.find((candidate) => candidate.slug === model) ??
+    provider.models.find((candidate) =>
+      candidate.aliases?.some((alias) => alias.toLowerCase() === model.toLowerCase()),
+    )
+  )?.slug;
+
+/** The requested model when a provider here offers it, else Sonnet on the session's Claude login. */
+export function localSessionModel(
+  providers: ReadonlyArray<ServerProvider>,
+  cloudInstanceId: ModelSelection["instanceId"],
+  requested: string | undefined,
+): ModelSelection | undefined {
+  const enabled = providers
+    .filter((provider) => provider.enabled)
+    .toSorted(
+      (a, b) => Number(b.instanceId === cloudInstanceId) - Number(a.instanceId === cloudInstanceId),
+    );
+  if (requested !== undefined) {
+    for (const provider of enabled) {
+      const slug = advertisedSlug(provider, requested);
+      if (slug !== undefined) return { instanceId: provider.instanceId, model: slug };
+    }
+  }
+  const claude = enabled.find((provider) => provider.driver === CLAUDE_DRIVER);
+  const model =
+    claude?.models.find((candidate) => candidate.slug.includes("sonnet")) ??
+    claude?.models.find((candidate) => candidate.isDefault === true) ??
+    claude?.models[0];
+  return claude === undefined || model === undefined
+    ? undefined
+    : { instanceId: claude.instanceId, model: model.slug };
+}

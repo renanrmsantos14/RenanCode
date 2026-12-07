@@ -18,6 +18,7 @@ import * as ProviderAuthService from "../provider/ProviderAuthService.ts";
 import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
 import * as AgentSessionImporter from "../project/AgentSessionImporter.ts";
 import * as ClaudeCloudSessions from "../claudeCloud/ClaudeCloudSessions.ts";
+import * as CloudLocalSessionRequests from "../claudeCloud/CloudLocalSessionRequests.ts";
 import * as AgentSessionScanner from "../project/AgentSessionScanner.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
@@ -407,6 +408,11 @@ const layerThreadHandoffProvided = ThreadHandoffService.layer.pipe(
     Layer.mergeAll(layerOrchestratorProvided, ProjectionStore.layer, layerThreadLaunchProvided),
   ),
 );
+const layerCloudLocalSessionRequestsProvided = CloudLocalSessionRequests.layer.pipe(
+  Layer.provide(
+    Layer.mergeAll(layerOrchestratorProvided, ProjectionStore.layer, layerThreadLaunchProvided),
+  ),
+);
 const layerThreadContinuationProvided = ThreadContinuationService.layer.pipe(
   Layer.provide(Layer.mergeAll(layerOrchestratorProvided, layerEventSink, layerProjectService)),
 );
@@ -505,6 +511,7 @@ export const layerProduction = Layer.mergeAll(
   layerWorkflowsProvided,
   layerCacheKeepWarmProvided,
   layerThreadHandoffProvided,
+  layerCloudLocalSessionRequestsProvided,
   layerThreadContinuationProvided,
   layerThreadWorkspaceServiceProvided,
   layerSecretRequestsProvided,

@@ -2154,6 +2154,30 @@ const OrchestrationV2HandoffRequestFields = {
   acceptedLabel: Schema.optional(Schema.String),
 } as const;
 
+export const OrchestrationV2LocalSessionRequestStatus = Schema.Literals([
+  "pending",
+  "approved",
+  "declined",
+  "superseded",
+]);
+export type OrchestrationV2LocalSessionRequestStatus =
+  typeof OrchestrationV2LocalSessionRequestStatus.Type;
+
+/**
+ * A Claude cloud session asked for a local session for work its VM cannot do. Approving opens a
+ * local subagent thread whose final answer goes back to the cloud thread; `superseded` means
+ * another machine answered first.
+ */
+const OrchestrationV2LocalSessionRequestFields = {
+  type: Schema.Literal("local_session_request"),
+  requestId: TrimmedNonEmptyString,
+  task: Schema.String,
+  reason: Schema.String,
+  model: Schema.optional(Schema.String),
+  localSessionStatus: OrchestrationV2LocalSessionRequestStatus,
+  localThreadId: Schema.optional(ThreadId),
+} as const;
+
 /**
  * A report the user asked the agent to send to the T3 team, shown for approval. Send stores and
  * sends exactly `preview`, with `conversationTrace` as its trace if the user included the
@@ -2390,6 +2414,10 @@ export const OrchestrationV2TurnItem = Schema.Union([
   Schema.Struct({
     ...OrchestrationV2TurnItemBaseFields,
     ...OrchestrationV2HandoffRequestFields,
+  }),
+  Schema.Struct({
+    ...OrchestrationV2TurnItemBaseFields,
+    ...OrchestrationV2LocalSessionRequestFields,
   }),
   Schema.Struct({
     ...OrchestrationV2TurnItemBaseFields,
@@ -3467,6 +3495,10 @@ export const OrchestrationV2TurnItemJson = Schema.Union([
   }),
   Schema.Struct({
     ...OrchestrationV2TurnItemJsonBaseFields,
+    ...OrchestrationV2LocalSessionRequestFields,
+  }),
+  Schema.Struct({
+    ...OrchestrationV2TurnItemJsonBaseFields,
     type: Schema.Literal("subagent"),
     subagentId: NodeId,
     origin: Schema.Literals(["provider_native", "app_owned"]),
@@ -3804,6 +3836,8 @@ export const OrchestrationV2Command = Schema.Union([
     delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom),
     /** Only the server sets this, for a thread that is a workflow run's agent step. */
     workflowRun: Schema.optional(OrchestrationV2WorkflowOrigin),
+    /** Only the server sets this, for a thread it opens as another thread's subagent. */
+    subagentParent: Schema.optional(Schema.Struct({ threadId: ThreadId, rootThreadId: ThreadId })),
     importedNativeThread: Schema.optional(
       Schema.Struct({
         ref: Schema.Struct({
@@ -4660,6 +4694,22 @@ const OrchestrationV2InternalCommand = Schema.Union([
         notification: OrchestrationV2Notification,
       }),
     ),
+  }),
+  /**
+   * Records or updates a cloud session's request for a local session. Internal so no client can
+   * mark one approved without the local thread being opened.
+   */
+  Schema.Struct({
+    type: Schema.Literal("local_session_request.record"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    turnItemId: TurnItemId,
+    requestId: TrimmedNonEmptyString,
+    task: Schema.String,
+    reason: Schema.String,
+    model: Schema.optional(Schema.String),
+    localSessionStatus: OrchestrationV2LocalSessionRequestStatus,
+    localThreadId: Schema.optional(ThreadId),
   }),
   /** Shows the card for an MCP server an agent asked the user to switch on. */
   Schema.Struct({

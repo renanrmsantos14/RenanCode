@@ -23,6 +23,15 @@ export function createClaudeCloudEnvironmentAtoms<R, E>(
       label: "environment-data:claude-cloud:suggest-placement",
       tag: WS_METHODS.claudeCloudSuggestPlacement,
     }),
+    answerLocalSessionRequest: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:claude-cloud:answer-local-session-request",
+      tag: WS_METHODS.claudeCloudAnswerLocalSessionRequest,
+      concurrency: {
+        mode: "singleFlight",
+        key: ({ environmentId, input }) =>
+          JSON.stringify([environmentId, input.threadId, input.turnItemId]),
+      },
+    }),
   };
 }
 

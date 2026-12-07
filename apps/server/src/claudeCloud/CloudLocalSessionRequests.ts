@@ -1,0 +1,332 @@
+import {
+  ClaudeCloudLocalSessionRequestError,
+  CommandId,
+  isClaudeCloudThreadId,
+  MessageId,
+  type ClaudeCloudAnswerLocalSessionRequestInput,
+  type ClaudeCloudAnswerLocalSessionRequestResult,
+  type OrchestrationV2AppThread,
+  type OrchestrationV2DomainEvent,
+  type OrchestrationV2LocalSessionRequestStatus,
+  type OrchestrationV2TurnItem,
+  type ThreadId,
+} from "@t3tools/contracts";
+import * as KeyedLock from "@t3tools/shared/KeyedLock";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as FiberSet from "effect/FiberSet";
+import * as Layer from "effect/Layer";
+import * as Stream from "effect/Stream";
+
+import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
+import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
+import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
+import { forkParked } from "../serverActivation.ts";
+import {
+  isLocalSessionEvent,
+  LOCAL_SESSION_RESULT_PREFIX,
+  LOCAL_SESSION_RESULT_RUN_STATUSES,
+  localSessionModel,
+  localSessionRequestId,
+  localSessionRequestTurnItemId,
+  parseLocalSessionRequest,
+  parseLocalSessionResultRequestId,
+} from "./localSessionRequest.ts";
+
+type LocalSessionRequestItem = Extract<
+  OrchestrationV2TurnItem,
+  { readonly type: "local_session_request" }
+>;
+
+const localSessionPrompt = (request: LocalSessionRequestItem) =>
+  [
+    "A Claude cloud session asked for this local session because its cloud VM cannot do this work.",
+    `Task:\n${request.task}`,
+    `Why it needs this machine:\n${request.reason}`,
+    "You were opened by a cloud session; your final answer goes back to it. End with a complete, self-contained report of what you did and found.",
+  ].join("\n\n");
+
+export class CloudLocalSessionRequests extends Context.Service<
+  CloudLocalSessionRequests,
+  {
+    readonly answer: (
+      input: ClaudeCloudAnswerLocalSessionRequestInput,
+    ) => Effect.Effect<
+      ClaudeCloudAnswerLocalSessionRequestResult,
+      ClaudeCloudLocalSessionRequestError
+    >;
+    readonly handle: (event: OrchestrationV2DomainEvent) => Effect.Effect<void>;
+  }
+>()("t3/claudeCloud/CloudLocalSessionRequests") {}
+
+const make = Effect.gen(function* () {
+  const orchestrator = yield* Orchestrator.OrchestratorV2;
+  const projections = yield* ProjectionStore.ProjectionStoreV2;
+  const launches = yield* ThreadLaunchService.ThreadLaunchService;
+  const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
+  // Keyed by cloud thread, so a card's answer and the messages that touch it never interleave.
+  const lock = yield* KeyedLock.make<ThreadId>();
+
+  const requestItems = (threadId: ThreadId) =>
+    projections
+      .getThreadRecords(threadId, ["turnItems"], {
+        turnItemTypes: ["local_session_request"],
+        messageRoles: [],
+      })
+      .pipe(
+        Effect.map(({ turnItems }) =>
+          turnItems.filter(
+            (item): item is LocalSessionRequestItem => item.type === "local_session_request",
+          ),
+        ),
+      );
+
+  const record = (
+    threadId: ThreadId,
+    request: Pick<LocalSessionRequestItem, "requestId" | "task" | "reason" | "model">,
+    status: OrchestrationV2LocalSessionRequestStatus,
+    localThreadId?: ThreadId,
+  ) =>
+    orchestrator.dispatch({
+      type: "local_session_request.record",
+      commandId: CommandId.make(
+        `server:local-session-request:${threadId}:${request.requestId}:${status}`,
+      ),
+      threadId,
+      turnItemId: localSessionRequestTurnItemId(threadId, request.requestId),
+      requestId: request.requestId,
+      task: request.task,
+      reason: request.reason,
+      ...(request.model === undefined ? {} : { model: request.model }),
+      localSessionStatus: status,
+      ...(localThreadId === undefined ? {} : { localThreadId }),
+    });
+
+  const sendToCloud = (threadId: ThreadId, requestId: string, kind: string, text: string) =>
+    orchestrator.dispatch({
+      type: "message.dispatch",
+      commandId: CommandId.make(`server:local-session-${kind}:${threadId}:${requestId}`),
+      threadId,
+      messageId: MessageId.make(`message:local-session-${kind}:${threadId}:${requestId}`),
+      text,
+      attachments: [],
+      dispatchMode: { type: "queue_after_active" },
+      createdBy: "user",
+      creationSource: "server",
+    });
+
+  const workspaceFor = Effect.fnUntraced(function* (cloud: OrchestrationV2AppThread) {
+    const candidates: ReadonlyArray<ThreadLaunchService.ThreadLaunchWorkspaceStrategy> = [
+      ...(cloud.branch === null
+        ? []
+        : [{ type: "worktree" as const, baseRef: cloud.branch, startFromOrigin: true }]),
+      // The session's branch is not on the remote yet: start from this checkout instead.
+      { type: "worktree" as const, baseRef: "HEAD" },
+    ];
+    for (const workspaceStrategy of candidates) {
+      const usable = yield* launches
+        .checkWorktreeBase({ projectId: cloud.projectId, workspaceStrategy })
+        .pipe(
+          Effect.as(true),
+          Effect.orElseSucceed(() => false),
+        );
+      if (usable) return workspaceStrategy;
+    }
+    return { type: "root" as const };
+  });
+
+  const approve = Effect.fnUntraced(function* (
+    cloud: OrchestrationV2AppThread,
+    card: LocalSessionRequestItem,
+  ) {
+    const fail = (reason: "launch-failed", detail: string) =>
+      new ClaudeCloudLocalSessionRequestError({ reason, detail });
+    const providers = yield* providerRegistry.getProviders;
+    const modelSelection = localSessionModel(
+      providers,
+      cloud.modelSelection.instanceId,
+      card.model,
+    );
+    if (modelSelection === undefined) {
+      return yield* fail("launch-failed", "No Claude provider is enabled on this machine.");
+    }
+    const workspaceStrategy = yield* workspaceFor(cloud);
+    const launched = yield* launches
+      .launch({
+        commandId: CommandId.make(`server:local-session-launch:${cloud.id}:${card.requestId}`),
+        projectId: cloud.projectId,
+        title: `Local: ${card.task.split("\n")[0]!.trim().slice(0, 72) || card.requestId}`,
+        modelSelection,
+        runtimeMode: cloud.runtimeMode,
+        interactionMode: cloud.interactionMode,
+        workspaceStrategy,
+        initialMessage: { text: localSessionPrompt(card), attachments: [] },
+        subagentParent: { threadId: cloud.id, rootThreadId: cloud.lineage.rootThreadId },
+        createdBy: "user",
+        creationSource: "server",
+      })
+      .pipe(Effect.mapError((cause) => fail("launch-failed", cause.message)));
+    yield* record(cloud.id, card, "approved", launched.threadId);
+    return { localThreadId: launched.threadId };
+  });
+
+  const answer: CloudLocalSessionRequests["Service"]["answer"] = Effect.fn(
+    "CloudLocalSessionRequests.answer",
+  )(
+    function* (input) {
+      const card = (yield* requestItems(input.threadId)).find(
+        (item) => item.id === input.turnItemId,
+      );
+      if (card === undefined) {
+        return yield* new ClaudeCloudLocalSessionRequestError({
+          reason: "not-found",
+          detail: "This local session request no longer exists.",
+        });
+      }
+      if (card.localSessionStatus !== "pending") {
+        return yield* new ClaudeCloudLocalSessionRequestError({
+          reason: "answered",
+          detail: "This local session request was already answered.",
+        });
+      }
+      if (!input.approve) {
+        yield* record(input.threadId, card, "declined");
+        yield* sendToCloud(
+          input.threadId,
+          card.requestId,
+          "declined",
+          `${LOCAL_SESSION_RESULT_PREFIX} ${card.requestId} declined`,
+        );
+        return {};
+      }
+      const cloud = yield* projections.getThread(input.threadId);
+      return yield* approve(cloud, card);
+    },
+    (effect, input) =>
+      lock.withLock(input.threadId, effect).pipe(
+        Effect.catch((cause) =>
+          cause instanceof ClaudeCloudLocalSessionRequestError
+            ? Effect.fail(cause)
+            : Effect.logWarning("answering a local session request failed", {
+                threadId: input.threadId,
+                cause,
+              }).pipe(
+                Effect.andThen(
+                  Effect.fail(
+                    new ClaudeCloudLocalSessionRequestError({
+                      reason: "unavailable",
+                      detail: "The local session request could not be answered.",
+                    }),
+                  ),
+                ),
+              ),
+        ),
+      ),
+  );
+
+  const onCloudMessage = Effect.fnUntraced(function* (
+    threadId: ThreadId,
+    item: OrchestrationV2TurnItem,
+  ) {
+    if (item.type === "assistant_message" && !item.streaming) {
+      const request = parseLocalSessionRequest(item.text);
+      if (request === undefined) return;
+      const requestId = localSessionRequestId(threadId, request);
+      yield* record(threadId, { ...request, requestId }, "pending");
+      return;
+    }
+    if (item.type !== "user_message") return;
+    // Another machine answered: its decline or its local session's result reached the session.
+    const requestId = parseLocalSessionResultRequestId(item.text);
+    if (requestId === undefined) return;
+    const card = (yield* requestItems(threadId)).find(
+      (candidate) => candidate.requestId === requestId,
+    );
+    if (card?.localSessionStatus !== "pending") return;
+    yield* record(threadId, card, "superseded");
+  });
+
+  const onLocalRunEnded = Effect.fnUntraced(function* (
+    cloudThreadId: ThreadId,
+    localThreadId: ThreadId,
+    run: Extract<OrchestrationV2DomainEvent, { readonly type: "run.updated" }>["payload"],
+  ) {
+    const card = (yield* requestItems(cloudThreadId)).find(
+      (candidate) =>
+        candidate.localThreadId === localThreadId && candidate.localSessionStatus === "approved",
+    );
+    if (card === undefined) return;
+    const { messages } = yield* projections.getThreadRecords(localThreadId, ["messages"], {
+      messageRunIds: [run.id],
+      messageRoles: ["assistant"],
+    });
+    const finalAnswer = messages
+      .filter((message) => !message.streaming)
+      .findLast((message) => message.text.trim().length > 0)?.text;
+    yield* sendToCloud(
+      cloudThreadId,
+      card.requestId,
+      "result",
+      `${LOCAL_SESSION_RESULT_PREFIX} ${card.requestId}\n\n${
+        finalAnswer ?? `The local session ended (${run.status}) without a final answer.`
+      }`,
+    );
+  });
+
+  // Runs for every domain event; most return before reading anything.
+  const handle: CloudLocalSessionRequests["Service"]["handle"] = Effect.fnUntraced(
+    function* (event) {
+      if (event.type === "turn-item.updated" && isClaudeCloudThreadId(event.threadId)) {
+        yield* lock.withLock(event.threadId, onCloudMessage(event.threadId, event.payload));
+        return;
+      }
+      if (
+        event.type !== "run.updated" ||
+        !LOCAL_SESSION_RESULT_RUN_STATUSES.has(event.payload.status)
+      ) {
+        return;
+      }
+      const local = yield* projections.findThread(event.threadId);
+      const parentThreadId = local?.lineage.parentThreadId ?? null;
+      if (
+        local === null ||
+        parentThreadId === null ||
+        local.lineage.relationshipToParent !== "subagent" ||
+        !isClaudeCloudThreadId(parentThreadId)
+      ) {
+        return;
+      }
+      yield* lock.withLock(
+        parentThreadId,
+        onLocalRunEnded(parentThreadId, local.id, event.payload),
+      );
+    },
+    (effect, event) =>
+      effect.pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("handling a cloud local session request failed", {
+            threadId: event.threadId,
+            cause,
+          }),
+        ),
+      ),
+  );
+
+  const reactions = yield* FiberSet.make<void, never>();
+  yield* forkParked(
+    Stream.runForEach(orchestrator.streamDomainEvents, (event) =>
+      isLocalSessionEvent(event)
+        ? FiberSet.run(reactions, handle(event), { startImmediately: true }).pipe(Effect.asVoid)
+        : Effect.void,
+    ).pipe(
+      Effect.catchCause((cause) =>
+        Effect.logWarning("cloud local session request event stream failed", { cause }),
+      ),
+    ),
+  );
+
+  return { answer, handle } satisfies CloudLocalSessionRequests["Service"];
+});
+
+export const layer = Layer.effect(CloudLocalSessionRequests, make);
