@@ -14189,5 +14189,21 @@
   "56ef974c72b05473": "Tirar foto",
   "b3e9819921187846": "Não foi possível abrir a câmera.",
   "ee904ce2d9eb12e8": "Não foi possível carregar esta imagem.",
-  "3b4425712658dc07": "Permita que o T3 Code adicione fotos nos Ajustes."
+  "3b4425712658dc07": "Permita que o T3 Code adicione fotos nos Ajustes.",
+  "9de68d7a013a19b2": "Sessão local · Atendida em outra máquina",
+  "50aa266839c89146": "Sessão local · Recusada",
+  "68e2963969e32f30": "Sessão local · Aprovada",
+  "aaa3783765ed6807": "Sessão local · Aprovada · Abrir thread local",
+  "3b3bb975cf5238bf": "Não foi possível responder à sessão local.",
+  "2bd25a5d972de95c": "Abrir uma sessão local?",
+  "ba7861eef3505203": "A sessão cloud pede um trabalho que precisa desta máquina.",
+  "b2e0a881f0f5fc98": ["Motivo: ", ["reason"]],
+  "9133aab202ae40be": ["Modelo: ", ["model"]],
+  "f1c7c508a44214ea": "Só quem pode rodar agentes nesta máquina pode aprovar ou recusar.",
+  "87bf5fac913854c3": "Aprovando…",
+  "b3b64259d6648e1d": "Recusar",
+  "b293e00ebc511666": "Abrir thread local",
+  "77e1232579272635": "Abrir uma sessão local?",
+  "5a0f073cc96e5256": "A sessão cloud pede um trabalho que precisa desta máquina.",
+  "360da29fcaabb1bb": "Só quem pode rodar agentes nesta máquina pode aprovar ou recusar."
 }

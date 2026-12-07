@@ -14051,5 +14051,21 @@
   "56ef974c72b05473": "Ta foto",
   "b3e9819921187846": "Det gick inte att öppna kameran.",
   "ee904ce2d9eb12e8": "Det gick inte att läsa in den här bilden.",
-  "3b4425712658dc07": "Tillåt T3 Code att lägga till bilder i Inställningar."
+  "3b4425712658dc07": "Tillåt T3 Code att lägga till bilder i Inställningar.",
+  "9de68d7a013a19b2": "Lokal session · Besvarad på en annan dator",
+  "50aa266839c89146": "Lokal session · Avböjd",
+  "68e2963969e32f30": "Lokal session · Godkänd",
+  "aaa3783765ed6807": "Lokal session · Godkänd · Öppna lokal tråd",
+  "3b3bb975cf5238bf": "Det gick inte att besvara den lokala sessionen.",
+  "2bd25a5d972de95c": "Öppna en lokal session?",
+  "ba7861eef3505203": "Molnsessionen ber om arbete som kräver den här datorn.",
+  "b2e0a881f0f5fc98": ["Anledning: ", ["reason"]],
+  "9133aab202ae40be": ["Modell: ", ["model"]],
+  "f1c7c508a44214ea": "Bara den som kan köra agenter på den här datorn kan godkänna eller avböja.",
+  "87bf5fac913854c3": "Godkänner…",
+  "b3b64259d6648e1d": "Avböj",
+  "b293e00ebc511666": "Öppna lokal tråd",
+  "77e1232579272635": "Öppna en lokal session?",
+  "5a0f073cc96e5256": "Molnsessionen ber om arbete som kräver den här datorn.",
+  "360da29fcaabb1bb": "Bara den som kan köra agenter på den här datorn kan godkänna eller avböja."
 }

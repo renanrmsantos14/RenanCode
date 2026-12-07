@@ -13986,5 +13986,21 @@
   "56ef974c72b05473": "Take Photo",
   "b3e9819921187846": "Could not open the camera.",
   "ee904ce2d9eb12e8": "This image could not be loaded.",
-  "3b4425712658dc07": "Allow T3 Code to add photos in Settings."
+  "3b4425712658dc07": "Allow T3 Code to add photos in Settings.",
+  "9de68d7a013a19b2": "Local session · Answered on another machine",
+  "50aa266839c89146": "Local session · Declined",
+  "68e2963969e32f30": "Local session · Approved",
+  "aaa3783765ed6807": "Local session · Approved · Open local thread",
+  "3b3bb975cf5238bf": "The local session could not be answered.",
+  "2bd25a5d972de95c": "Open a local session?",
+  "ba7861eef3505203": "The cloud session asks for work that needs this machine.",
+  "b2e0a881f0f5fc98": ["Reason: ", ["reason"]],
+  "9133aab202ae40be": ["Model: ", ["model"]],
+  "f1c7c508a44214ea": "Only someone who can run agents on this machine can approve or decline.",
+  "87bf5fac913854c3": "Approving…",
+  "b3b64259d6648e1d": "Decline",
+  "b293e00ebc511666": "Open local thread",
+  "77e1232579272635": "Open a local session?",
+  "5a0f073cc96e5256": "The cloud session asks for work that needs this machine.",
+  "360da29fcaabb1bb": "Only someone who can run agents on this machine can approve or decline."
 }

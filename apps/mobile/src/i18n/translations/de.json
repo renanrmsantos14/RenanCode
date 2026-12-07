@@ -14242,5 +14242,21 @@
   "56ef974c72b05473": "Foto aufnehmen",
   "b3e9819921187846": "Die Kamera konnte nicht geöffnet werden.",
   "ee904ce2d9eb12e8": "Dieses Bild konnte nicht geladen werden.",
-  "3b4425712658dc07": "Erlaube T3 Code in den Einstellungen, Fotos hinzuzufügen."
+  "3b4425712658dc07": "Erlaube T3 Code in den Einstellungen, Fotos hinzuzufügen.",
+  "9de68d7a013a19b2": "Lokale Sitzung · Auf einem anderen Gerät beantwortet",
+  "50aa266839c89146": "Lokale Sitzung · Abgelehnt",
+  "68e2963969e32f30": "Lokale Sitzung · Genehmigt",
+  "aaa3783765ed6807": "Lokale Sitzung · Genehmigt · Lokalen Thread öffnen",
+  "3b3bb975cf5238bf": "Die lokale Sitzung konnte nicht beantwortet werden.",
+  "2bd25a5d972de95c": "Lokale Sitzung öffnen?",
+  "ba7861eef3505203": "Die Cloud-Sitzung bittet um Arbeit, die dieses Gerät braucht.",
+  "b2e0a881f0f5fc98": ["Grund: ", ["reason"]],
+  "9133aab202ae40be": ["Modell: ", ["model"]],
+  "f1c7c508a44214ea": "Nur wer auf diesem Gerät Agenten ausführen darf, kann genehmigen oder ablehnen.",
+  "87bf5fac913854c3": "Wird genehmigt…",
+  "b3b64259d6648e1d": "Ablehnen",
+  "b293e00ebc511666": "Lokalen Thread öffnen",
+  "77e1232579272635": "Lokale Sitzung öffnen?",
+  "5a0f073cc96e5256": "Die Cloud-Sitzung bittet um Arbeit, die dieses Gerät braucht.",
+  "360da29fcaabb1bb": "Nur wer auf diesem Gerät Agenten ausführen darf, kann genehmigen oder ablehnen."
 }
