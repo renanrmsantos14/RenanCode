@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import * as NodeCrypto from "node:crypto";
 
 import {
   ProviderDriverKind,
@@ -73,7 +73,7 @@ export function localSessionRequestId(
   threadId: ThreadId,
   request: Pick<LocalSessionRequestBlock, "task" | "reason">,
 ): string {
-  return createHash("sha256")
+  return NodeCrypto.createHash("sha256")
     .update(`${threadId}\n${request.task}\n${request.reason}`)
     .digest("hex")
     .slice(0, 12);
