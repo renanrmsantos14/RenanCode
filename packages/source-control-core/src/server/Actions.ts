@@ -1,6 +1,9 @@
 import type {
   ActionsJobLog,
   ActionsJobLogInput,
+  ActionsStepLog,
+  ActionsStepLogInput,
+  ActionsWorkflow,
   ActionsRepositoryErrorKind,
   ActionsRepositoryRef,
   ActionsRerunInput,
@@ -29,6 +32,7 @@ export interface SourceControlActionsApi {
     input: ActionsRepositoryRef & {
       readonly status?: ActionsStatus | undefined;
       readonly branch?: string | undefined;
+      readonly workflowId?: number | undefined;
       readonly page: number;
       readonly perPage: number;
     },
@@ -42,6 +46,12 @@ export interface SourceControlActionsApi {
   readonly jobLog: (
     input: ActionsJobLogInput,
   ) => Effect.Effect<ActionsJobLog, SourceControlActionsError>;
+  readonly stepLog: (
+    input: ActionsStepLogInput,
+  ) => Effect.Effect<ActionsStepLog, SourceControlActionsError>;
+  readonly listWorkflows: (
+    input: ActionsRepositoryRef,
+  ) => Effect.Effect<ReadonlyArray<ActionsWorkflow>, SourceControlActionsError>;
   readonly rerun: (input: ActionsRerunInput) => Effect.Effect<void, SourceControlActionsError>;
   readonly cancel: (input: ActionsRunRef) => Effect.Effect<void, SourceControlActionsError>;
 }

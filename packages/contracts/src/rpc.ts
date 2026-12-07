@@ -256,10 +256,14 @@ import {
   ActionsJobLog,
   ActionsJobLogInput,
   ActionsListRunsInput,
+  ActionsListWorkflowsInput,
+  ActionsListWorkflowsResult,
   ActionsListRunsResult,
   ActionsOperationError,
   ActionsRefreshEvent,
   ActionsRerunInput,
+  ActionsStepLog,
+  ActionsStepLogInput,
   ActionsRunDetail,
   ActionsRunDetailInput,
 } from "./actions.ts";
@@ -802,6 +806,8 @@ export const WS_METHODS = {
   actionsListRuns: "actions.listRuns",
   actionsRunDetail: "actions.runDetail",
   actionsJobLog: "actions.jobLog",
+  actionsListWorkflows: "actions.listWorkflows",
+  actionsStepLog: "actions.stepLog",
   actionsRerun: "actions.rerun",
   actionsCancel: "actions.cancel",
   actionsSubscribeRefreshes: "actions.subscribeRefreshes",
@@ -1638,6 +1644,18 @@ const WsActionsRunDetailRpc = Rpc.make(WS_METHODS.actionsRunDetail, {
 const WsActionsJobLogRpc = Rpc.make(WS_METHODS.actionsJobLog, {
   payload: ActionsJobLogInput,
   success: ActionsJobLog,
+  error: ActionsRpcError,
+});
+
+const WsActionsListWorkflowsRpc = Rpc.make(WS_METHODS.actionsListWorkflows, {
+  payload: ActionsListWorkflowsInput,
+  success: ActionsListWorkflowsResult,
+  error: ActionsRpcError,
+});
+
+const WsActionsStepLogRpc = Rpc.make(WS_METHODS.actionsStepLog, {
+  payload: ActionsStepLogInput,
+  success: ActionsStepLog,
   error: ActionsRpcError,
 });
 
@@ -3014,6 +3032,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsActionsListRunsRpc,
   WsActionsRunDetailRpc,
   WsActionsJobLogRpc,
+  WsActionsListWorkflowsRpc,
+  WsActionsStepLogRpc,
   WsActionsRerunRpc,
   WsActionsCancelRpc,
   WsActionsSubscribeRefreshesRpc,

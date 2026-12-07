@@ -32,7 +32,7 @@ const sameRepository = (
   event.repository.toLowerCase() === ref.repository.toLowerCase();
 
 /**
- * CI runs per environment: the runs list, one run with its jobs, a job's log tail, and the
+ * CI runs per environment: the runs list, one run with its jobs, a job's log tail, one step's log, a repository's workflows, and the
  * rerun and cancel commands. A query rereads when `refreshes` names its repository or run,
  * and polls only while a run is active; the UI mounts it only while the screen is visible.
  */
@@ -88,6 +88,19 @@ export function createActionsEnvironmentAtoms<R, E>(
     jobLog: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:actions:job-log",
       tag: WS_METHODS.actionsJobLog,
+    }),
+    /** One step's lines; `pending` until the job ends, so it rereads on the repository's events. */
+    stepLog: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:actions:step-log",
+      tag: WS_METHODS.actionsStepLog,
+      refreshIntervalMs: RUN_DETAIL_REFRESH_INTERVAL_MS,
+      refreshWhile: (log) => log.state === "pending",
+      refreshTrigger: ({ environmentId, input }) =>
+        signalFor(environmentId, (event) => sameRepository(event, input)),
+    }),
+    workflows: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:actions:workflows",
+      tag: WS_METHODS.actionsListWorkflows,
     }),
     refreshes,
     rerun: createEnvironmentRpcCommand(runtime, {

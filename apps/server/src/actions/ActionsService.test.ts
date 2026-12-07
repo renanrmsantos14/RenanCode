@@ -78,6 +78,14 @@ describe("ActionsService mutations", () => {
       ),
     );
   });
+
+  it.effect("refuses a workflow filter that does not name exactly one repository", () =>
+    Effect.gen(function* () {
+      const actions = yield* ActionsService.ActionsService;
+      const error = yield* actions.listRuns({ workflowId: 9 }).pipe(Effect.flip);
+      assert.strictEqual(error.operation, "actions.listRuns");
+    }).pipe(Effect.provide(makeLayer(() => Effect.void))),
+  );
 });
 
 describe("actionsRepositoryOf", () => {

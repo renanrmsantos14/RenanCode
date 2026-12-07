@@ -188,6 +188,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.actionsListRuns]: "actions",
   [WS_METHODS.actionsRunDetail]: "actions",
   [WS_METHODS.actionsJobLog]: "actions",
+  [WS_METHODS.actionsListWorkflows]: "actions",
+  [WS_METHODS.actionsStepLog]: "actions",
   [WS_METHODS.actionsRerun]: "actions",
   [WS_METHODS.actionsCancel]: "actions",
   [WS_METHODS.actionsSubscribeRefreshes]: "actions",

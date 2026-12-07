@@ -47,6 +47,9 @@ const run: ActionsRun = {
   startedAt: AT,
   updatedAt: END,
   url: "https://github.com/acme/app/actions/runs/501",
+  actor: "renan",
+  commitMessage: "Fix the build",
+  workflowId: 7,
 };
 
 const job = (
@@ -86,6 +89,7 @@ it("lists runs, opens one as a graph and shows a job's steps", async () => {
         job(3, "deploy", "skipped", ["test"]),
       ],
       graph: "resolved" as const,
+      annotations: [],
     }),
   );
   using _log = answerRpc(WS_METHODS.actionsJobLog, () =>

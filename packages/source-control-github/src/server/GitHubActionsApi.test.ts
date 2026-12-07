@@ -80,3 +80,152 @@ describe("stripAnsi", () => {
     );
   });
 });
+
+const response = (body: unknown, truncated = false) =>
+  ({
+    status: 200,
+    headers: {},
+    body: JSON.stringify(body),
+    truncated,
+    invalidUtf8: false,
+  }) as const;
+
+const runJson = {
+  id: 42,
+  name: "CI",
+  display_title: "Fix the build",
+  path: ".github/workflows/ci.yml",
+  run_number: 3,
+  event: "push",
+  head_branch: "main",
+  head_sha: "abc",
+  status: "completed",
+  conclusion: "failure",
+  created_at: "2026-12-04T19:00:00Z",
+  updated_at: "2026-12-04T19:05:00Z",
+  workflow_id: 9,
+  check_suite_id: 77,
+  actor: { login: "renan" },
+  head_commit: { message: "Fix the build\n\nLonger body" },
+};
+
+const detailLayer = (annotationsFail: boolean) =>
+  Layer.mock(GitHubRest.GitHubRest)({
+    rest: (input) => {
+      if (input.path.endsWith("actions/runs/42")) return Effect.succeed(response(runJson));
+      if (input.path.includes("/jobs?")) {
+        return Effect.succeed(response({ total_count: 0, jobs: [] }));
+      }
+      if (input.path.includes("check-suites/77/check-runs")) {
+        return annotationsFail
+          ? Effect.fail(
+              new GitHubRequestPolicy.GitHubApiResponseError({
+                host: "github.com",
+                operation: input.operation,
+                status: 500,
+              }),
+            )
+          : Effect.succeed(
+              response({
+                check_runs: [
+                  { id: 5, name: "build", output: { annotations_count: 1 } },
+                  { id: 6, name: "lint", output: { annotations_count: 0 } },
+                ],
+              }),
+            );
+      }
+      if (input.path.includes("check-runs/5/annotations")) {
+        return Effect.succeed(
+          response([
+            {
+              annotation_level: "failure",
+              message: "Process completed with exit code 1.",
+              title: null,
+              path: ".github",
+              start_line: 12,
+            },
+          ]),
+        );
+      }
+      return Effect.fail(
+        new GitHubRequestPolicy.GitHubApiNotFoundError({
+          host: "github.com",
+          operation: input.operation,
+        }),
+      );
+    },
+  });
+
+describe("GitHubActionsApi runDetail", () => {
+  it.effect("maps actor, first commit line, workflow id and annotations", () =>
+    Effect.gen(function* () {
+      const api = yield* GitHubActionsApi.make;
+      const detail = yield* api.runDetail(run);
+      assert.strictEqual(detail.run.actor, "renan");
+      assert.strictEqual(detail.run.commitMessage, "Fix the build");
+      assert.strictEqual(detail.run.workflowId, 9);
+      assert.deepStrictEqual(detail.annotations, [
+        {
+          jobId: 5,
+          jobName: "build",
+          level: "failure",
+          message: "Process completed with exit code 1.",
+          title: null,
+          path: ".github",
+          startLine: 12,
+        },
+      ]);
+    }).pipe(Effect.provide(detailLayer(false))),
+  );
+
+  it.effect("keeps the detail when the annotations cannot be read", () =>
+    Effect.gen(function* () {
+      const api = yield* GitHubActionsApi.make;
+      const detail = yield* api.runDetail(run);
+      assert.strictEqual(detail.run.id, 42);
+      assert.deepStrictEqual(detail.annotations, []);
+    }).pipe(Effect.provide(detailLayer(true))),
+  );
+});
+
+describe("selectStepLogLines", () => {
+  const steps = [
+    { number: 1, startedAt: "2026-12-04T19:01:00.000Z" },
+    { number: 2, startedAt: "2026-12-04T19:01:05.000Z" },
+    { number: 3, startedAt: null },
+    { number: 4, startedAt: "2026-12-04T19:01:05.000Z" },
+  ];
+  const log = [
+    "\uFEFF2026-12-04T19:01:00.1000000Z Set up job",
+    "2026-12-04T19:01:04.9000000Z still step one",
+    "no timestamp continues step one",
+    "2026-12-04T19:01:05.0100000Z step four starts",
+    "continuation of the same-second boundary",
+    "2026-12-04T19:01:09.0000000Z later",
+  ].join("\n");
+
+  it("splits by timestamp, keeping untimed lines with the previous step", () => {
+    assert.deepStrictEqual(GitHubActionsApi.selectStepLogLines(log, steps, 1).lines, [
+      "Set up job",
+      "still step one",
+      "no timestamp continues step one",
+    ]);
+  });
+
+  it("gives a line in the same second as two steps to the later one", () => {
+    assert.deepStrictEqual(GitHubActionsApi.selectStepLogLines(log, steps, 2).lines, []);
+    assert.deepStrictEqual(GitHubActionsApi.selectStepLogLines(log, steps, 4).lines, [
+      "step four starts",
+      "continuation of the same-second boundary",
+      "later",
+    ]);
+  });
+
+  it("returns the last lines and flags truncation past the limit", () => {
+    const long = Array.from({ length: 5 }, (_, i) => `2026-12-04T19:01:01Z line ${i}`).join("\n");
+    assert.deepStrictEqual(GitHubActionsApi.selectStepLogLines(long, steps, 1, 2), {
+      lines: ["line 3", "line 4"],
+      truncated: true,
+    });
+  });
+});

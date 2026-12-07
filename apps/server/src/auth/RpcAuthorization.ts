@@ -196,6 +196,8 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.actionsListRuns]: AuthOrchestrationReadScope,
   [WS_METHODS.actionsRunDetail]: AuthOrchestrationReadScope,
   [WS_METHODS.actionsJobLog]: AuthOrchestrationReadScope,
+  [WS_METHODS.actionsListWorkflows]: AuthOrchestrationReadScope,
+  [WS_METHODS.actionsStepLog]: AuthOrchestrationReadScope,
   [WS_METHODS.actionsSubscribeRefreshes]: AuthOrchestrationReadScope,
   [WS_METHODS.sourceControlLookupRepository]: AuthOrchestrationReadScope,
   [WS_METHODS.sourceControlAppAccess]: AuthOrchestrationReadScope,
