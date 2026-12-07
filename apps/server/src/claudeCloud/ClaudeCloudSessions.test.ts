@@ -56,6 +56,7 @@ import {
   type CloudSession,
 } from "./ClaudeCloudSessions.ts";
 import {
+  LOCAL_SESSION_REQUEST_NOTE,
   localSessionModel,
   localSessionRequestId,
   parseLocalSessionRequest,
@@ -1336,6 +1337,8 @@ describe("cloud requests for a local session", () => {
     });
     expect(parseLocalSessionRequest(block('{"task":"Test","reason":"  "}'))).toBeUndefined();
     expect(parseLocalSessionRequest('```json\n{"task":"a","reason":"b"}\n```')).toBeUndefined();
+    // A session quoting the note's example must not ask for a local session.
+    expect(parseLocalSessionRequest(LOCAL_SESSION_REQUEST_NOTE)).toBeUndefined();
   });
 
   it("gives every machine the same id for the same request, so re-syncs add no second card", () => {
@@ -1352,7 +1355,7 @@ describe("cloud requests for a local session", () => {
     ).toBeUndefined();
   });
 
-  it("runs the requested model when offered here, else Sonnet on the Claude login", () => {
+  it("runs the requested Claude model when offered here, else Sonnet on the Claude login", () => {
     const claude = {
       instanceId: ProviderInstanceId.make("claudeAgent"),
       driver: "claudeAgent",
@@ -1366,7 +1369,13 @@ describe("cloud requests for a local session", () => {
       instanceId: claude.instanceId,
       model: "claude-opus-4-7",
     });
-    expect(localSessionModel([claude], claude.instanceId, "gpt-9")).toEqual({
+    const codex = {
+      instanceId: ProviderInstanceId.make("codex"),
+      driver: "codex",
+      enabled: true,
+      models: [{ slug: "gpt-9" }],
+    } as unknown as ServerProvider;
+    expect(localSessionModel([codex, claude], claude.instanceId, "gpt-9")).toEqual({
       instanceId: claude.instanceId,
       model: "claude-sonnet-4-6",
     });

@@ -2018,11 +2018,14 @@ function pendingRuntimeRequestSummary(
 function waitingCardAsPendingInput(
   item: OrchestrationV2TurnItem | null,
 ): OrchestrationV2PendingRuntimeRequestSummary | null {
+  if (item === null) return null;
+  // A cloud session's local session card is mirrored without a node.
   if (
-    (item?.type !== "secret_request" &&
-      item?.type !== "link_request" &&
-      item?.type !== "mcp_server_request") ||
-    item.nodeId === null
+    item.type !== "local_session_request" &&
+    ((item.type !== "secret_request" &&
+      item.type !== "link_request" &&
+      item.type !== "mcp_server_request") ||
+      item.nodeId === null)
   )
     return null;
   return {
@@ -2035,12 +2038,14 @@ function waitingCardAsPendingInput(
 }
 
 /**
- * A secret card is answered while its agent waits in the run. Link and MCP server cards wait
- * on the user after the run until the user writes again; a link card also stops once a later
- * run completes (the shell SQL checks that in its link queries).
+ * A secret card is answered while its agent waits in the run. Link, MCP server and local
+ * session cards wait on the user after the run until the user writes again; a link card also
+ * stops once a later run completes (the shell SQL checks that in its link queries).
  */
 export const waitsOnUserAfterRun = (item: Pick<OrchestrationV2TurnItem, "type">) =>
-  item.type === "link_request" || item.type === "mcp_server_request";
+  item.type === "link_request" ||
+  item.type === "mcp_server_request" ||
+  item.type === "local_session_request";
 
 const waitsOnUser = (
   item: OrchestrationV2TurnItem,
@@ -10678,7 +10683,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 SELECT mcp_request.payload_json
                 FROM orchestration_v2_projection_turn_items mcp_request
                 WHERE mcp_request.thread_id = t.thread_id
-                  AND mcp_request.type = 'mcp_server_request'
+                  AND mcp_request.type IN ('mcp_server_request', 'local_session_request')
                   AND mcp_request.status IN ('pending', 'running', 'waiting')
                   AND mcp_request.status = 'waiting'
                 ORDER BY mcp_request.updated_at DESC, mcp_request.turn_item_id DESC
@@ -11140,7 +11145,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               AND NOT EXISTS (
                 SELECT 1 FROM orchestration_v2_projection_turn_items mcp_request
                 WHERE mcp_request.thread_id = t.thread_id
-                  AND mcp_request.type = 'mcp_server_request'
+                  AND mcp_request.type IN ('mcp_server_request', 'local_session_request')
                   AND mcp_request.status IN ('pending', 'running', 'waiting')
                   AND mcp_request.status = 'waiting'
               )
@@ -11748,7 +11753,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       OR EXISTS (
         SELECT 1 FROM orchestration_v2_projection_turn_items mcp_request
         WHERE mcp_request.thread_id = t.thread_id
-          AND mcp_request.type = 'mcp_server_request'
+          AND mcp_request.type IN ('mcp_server_request', 'local_session_request')
           AND mcp_request.status IN ('pending', 'running', 'waiting')
           AND mcp_request.status = 'waiting'
       )

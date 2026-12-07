@@ -13,9 +13,11 @@ import {
 } from "@t3tools/contracts";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as Context from "effect/Context";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FiberSet from "effect/FiberSet";
 import * as Layer from "effect/Layer";
+import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
 
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
@@ -38,6 +40,12 @@ type LocalSessionRequestItem = Extract<
   OrchestrationV2TurnItem,
   { readonly type: "local_session_request" }
 >;
+
+const STREAM_RETRY = Schedule.exponential("1 second").pipe(
+  Schedule.modifyDelay(({ duration }) =>
+    Effect.succeed(Duration.min(duration, Duration.minutes(5))),
+  ),
+);
 
 const localSessionPrompt = (request: LocalSessionRequestItem) =>
   [
@@ -103,12 +111,13 @@ const make = Effect.gen(function* () {
       ...(localThreadId === undefined ? {} : { localThreadId }),
     });
 
-  const sendToCloud = (threadId: ThreadId, requestId: string, kind: string, text: string) =>
+  // `key` makes each message's ids deterministic, so a retry or a replayed event sends it once.
+  const sendToCloud = (threadId: ThreadId, key: string, text: string) =>
     orchestrator.dispatch({
       type: "message.dispatch",
-      commandId: CommandId.make(`server:local-session-${kind}:${threadId}:${requestId}`),
+      commandId: CommandId.make(`server:local-session-${key}:${threadId}`),
       threadId,
-      messageId: MessageId.make(`message:local-session-${kind}:${threadId}:${requestId}`),
+      messageId: MessageId.make(`message:local-session-${key}:${threadId}`),
       text,
       attachments: [],
       dispatchMode: { type: "queue_after_active" },
@@ -158,7 +167,8 @@ const make = Effect.gen(function* () {
         projectId: cloud.projectId,
         title: `Local: ${card.task.split("\n")[0]!.trim().slice(0, 72) || card.requestId}`,
         modelSelection,
-        runtimeMode: cloud.runtimeMode,
+        // The request comes from a remote agent, so a human approves each step it takes here.
+        runtimeMode: "approval-required",
         interactionMode: cloud.interactionMode,
         workspaceStrategy,
         initialMessage: { text: localSessionPrompt(card), attachments: [] },
@@ -166,8 +176,25 @@ const make = Effect.gen(function* () {
         createdBy: "user",
         creationSource: "server",
       })
-      .pipe(Effect.mapError((cause) => fail("launch-failed", cause.message)));
+      .pipe(
+        Effect.mapError((cause) =>
+          fail("launch-failed", cause.message.trim() || "The local session could not start."),
+        ),
+      );
     yield* record(cloud.id, card, "approved", launched.threadId);
+    // Other machines mark their copy of the card answered when this reaches the session.
+    yield* sendToCloud(
+      cloud.id,
+      `accepted:${card.requestId}`,
+      `${LOCAL_SESSION_RESULT_PREFIX} ${card.requestId} accepted`,
+    ).pipe(
+      Effect.catchCause((cause) =>
+        Effect.logWarning("telling the cloud session a local session started failed", {
+          threadId: cloud.id,
+          cause,
+        }),
+      ),
+    );
     return { localThreadId: launched.threadId };
   });
 
@@ -191,13 +218,13 @@ const make = Effect.gen(function* () {
         });
       }
       if (!input.approve) {
-        yield* record(input.threadId, card, "declined");
+        // Sent first: a decline the session never hears about would leave it waiting.
         yield* sendToCloud(
           input.threadId,
-          card.requestId,
-          "declined",
+          `declined:${card.requestId}`,
           `${LOCAL_SESSION_RESULT_PREFIX} ${card.requestId} declined`,
         );
+        yield* record(input.threadId, card, "declined");
         return {};
       }
       const cloud = yield* projections.getThread(input.threadId);
@@ -237,7 +264,8 @@ const make = Effect.gen(function* () {
       return;
     }
     if (item.type !== "user_message") return;
-    // Another machine answered: its decline or its local session's result reached the session.
+    // Another machine answered (accepted, declined or a result). This machine's own answer is
+    // recorded under the same lock before its message arrives, so its card is no longer pending.
     const requestId = parseLocalSessionResultRequestId(item.text);
     if (requestId === undefined) return;
     const card = (yield* requestItems(threadId)).find(
@@ -266,8 +294,7 @@ const make = Effect.gen(function* () {
       .findLast((message) => message.text.trim().length > 0)?.text;
     yield* sendToCloud(
       cloudThreadId,
-      card.requestId,
-      "result",
+      `result:${card.requestId}:${run.id}`,
       `${LOCAL_SESSION_RESULT_PREFIX} ${card.requestId}\n\n${
         finalAnswer ?? `The local session ended (${run.status}) without a final answer.`
       }`,
@@ -320,9 +347,12 @@ const make = Effect.gen(function* () {
         ? FiberSet.run(reactions, handle(event), { startImmediately: true }).pipe(Effect.asVoid)
         : Effect.void,
     ).pipe(
-      Effect.catchCause((cause) =>
+      Effect.tapCause((cause) =>
         Effect.logWarning("cloud local session request event stream failed", { cause }),
       ),
+      Effect.sandbox,
+      Effect.retry(STREAM_RETRY),
+      Effect.ignore,
     ),
   );
 

@@ -17,13 +17,13 @@ export const LOCAL_SESSION_RESULT_PREFIX = "t3-local-session-result";
 export const LOCAL_SESSION_REQUEST_NOTE = `
 
 ---
-Note from T3 Code: you run on a cloud VM, not on the user's machines. When a step needs something only a local machine has (a real login, data or secrets on the user's machine, the desktop/Electron app, a physical device, or several machines at once), do not fake or skip it. Finish what you can, then end your reply with exactly one block like this and end your turn:
+Note from T3 Code: you run on a cloud VM, not on the user's machines. When a step needs something only a local machine has (a real login, data or secrets on the user's machine, the desktop/Electron app, a physical device, or several machines at once), do not fake or skip it. Finish what you can, then end your reply with exactly one block in this shape, with each <placeholder> replaced by a JSON string, and end your turn:
 
 \`\`\`${LOCAL_SESSION_FENCE}
-{"task": "What the local session must do, self-contained", "reason": "Why it cannot run in the cloud", "model": "optional model id"}
+{"task": <what the local session must do, self-contained>, "reason": <why it cannot run in the cloud>, "model": <optional model id>}
 \`\`\`
 
-A human approves or declines it. The local session's final answer arrives later as a message that starts with \`${LOCAL_SESSION_RESULT_PREFIX} <id>\`; \`${LOCAL_SESSION_RESULT_PREFIX} <id> declined\` means the human said no. Continue from that message.`;
+A human approves or declines it. Replies arrive as messages that start with \`${LOCAL_SESSION_RESULT_PREFIX} <id>\`: \`... <id> accepted\` means a local session started, \`... <id> declined\` means the human said no, and otherwise the rest of the message is the local session's answer. Continue from that message. Do not ask again with the same task and reason after a decline.`;
 
 export interface LocalSessionRequestBlock {
   readonly task: string;
@@ -117,7 +117,8 @@ export function localSessionModel(
       (a, b) => Number(b.instanceId === cloudInstanceId) - Number(a.instanceId === cloudInstanceId),
     );
   if (requested !== undefined) {
-    for (const provider of enabled) {
+    // The cloud may only pick among Claude models, never another provider's login.
+    for (const provider of enabled.filter((candidate) => candidate.driver === CLAUDE_DRIVER)) {
       const slug = advertisedSlug(provider, requested);
       if (slug !== undefined) return { instanceId: provider.instanceId, model: slug };
     }
