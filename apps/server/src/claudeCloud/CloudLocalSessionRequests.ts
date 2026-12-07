@@ -18,6 +18,7 @@ import * as Effect from "effect/Effect";
 import * as FiberSet from "effect/FiberSet";
 import * as Layer from "effect/Layer";
 import * as Schedule from "effect/Schedule";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
@@ -232,22 +233,22 @@ const make = Effect.gen(function* () {
     },
     (effect, input) =>
       lock.withLock(input.threadId, effect).pipe(
-        Effect.catch((cause) =>
-          cause instanceof ClaudeCloudLocalSessionRequestError
-            ? Effect.fail(cause)
-            : Effect.logWarning("answering a local session request failed", {
-                threadId: input.threadId,
-                cause,
-              }).pipe(
-                Effect.andThen(
-                  Effect.fail(
-                    new ClaudeCloudLocalSessionRequestError({
-                      reason: "unavailable",
-                      detail: "The local session request could not be answered.",
-                    }),
-                  ),
+        Effect.catchIf(
+          (cause) => !Schema.is(ClaudeCloudLocalSessionRequestError)(cause),
+          (cause) =>
+            Effect.logWarning("answering a local session request failed", {
+              threadId: input.threadId,
+              cause,
+            }).pipe(
+              Effect.andThen(
+                Effect.fail(
+                  new ClaudeCloudLocalSessionRequestError({
+                    reason: "unavailable",
+                    detail: "The local session request could not be answered.",
+                  }),
                 ),
               ),
+            ),
         ),
       ),
   );
