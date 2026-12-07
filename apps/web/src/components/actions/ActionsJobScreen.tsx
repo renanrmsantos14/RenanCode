@@ -56,11 +56,17 @@ export function ActionsJobScreen({
   const isOpen = (step: ActionsJob["steps"][number]) =>
     toggled[step.number] ?? step.status === "failure";
   const trimmed = query.trim();
-  // Matches count across the open steps, in step order.
+  // Like GitHub, a search reads every started step the user has not toggled and opens those with
+  // a match; the others stay mounted but hidden so their counts keep up.
+  const searches = (step: ActionsJob["steps"][number]) =>
+    trimmed !== "" && toggled[step.number] === undefined && step.startedAt !== null;
+  const isShown = (step: ActionsJob["steps"][number]) =>
+    isOpen(step) || (searches(step) && (counts[step.number] ?? 0) > 0);
+  // Matches count across the read steps, in step order.
   const starts = new Map<number, number>();
   let total = 0;
   for (const step of job.steps) {
-    if (!isOpen(step) || trimmed === "") continue;
+    if (!(isOpen(step) || searches(step)) || trimmed === "") continue;
     starts.set(step.number, total);
     total += counts[step.number] ?? 0;
   }
@@ -154,7 +160,8 @@ export function ActionsJobScreen({
         ) : (
           <ol className="divide-y border-b">
             {job.steps.map((step) => {
-              const open = isOpen(step);
+              const open = isShown(step);
+              const mounted = isOpen(step) || searches(step);
               const stepDuration = actionsDurationMs(
                 step.startedAt,
                 step.completedAt,
@@ -185,21 +192,23 @@ export function ActionsJobScreen({
                       </span>
                     )}
                   </button>
-                  {open ? (
-                    <ActionsStepLog
-                      environmentId={environmentId}
-                      host={host}
-                      repository={repository}
-                      jobId={job.id}
-                      stepNumber={step.number}
-                      query={trimmed}
-                      activeMatch={
-                        local !== null && local >= 0 && local < (counts[step.number] ?? 0)
-                          ? local
-                          : null
-                      }
-                      onMatchCount={onMatchCount}
-                    />
+                  {mounted ? (
+                    <div hidden={!open}>
+                      <ActionsStepLog
+                        environmentId={environmentId}
+                        host={host}
+                        repository={repository}
+                        jobId={job.id}
+                        stepNumber={step.number}
+                        query={trimmed}
+                        activeMatch={
+                          local !== null && local >= 0 && local < (counts[step.number] ?? 0)
+                            ? local
+                            : null
+                        }
+                        onMatchCount={onMatchCount}
+                      />
+                    </div>
                   ) : null}
                 </li>
               );
