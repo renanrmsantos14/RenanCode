@@ -1,11 +1,18 @@
 import { useAtomValue } from "@effect/atom-react";
 import { isActionsStatusActive } from "@t3tools/client-runtime/state/actions";
-import type { ActionsRerunInput, EnvironmentId } from "@t3tools/contracts";
+import type { ActionsJob, ActionsRerunInput, EnvironmentId } from "@t3tools/contracts";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { T, useGT, useMessages } from "gt-react";
-import { ArrowLeftIcon, ExternalLinkIcon, RotateCcwIcon, SquareIcon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  ExternalLinkIcon,
+  HouseIcon,
+  RotateCcwIcon,
+  SquareIcon,
+} from "lucide-react";
 import { useState } from "react";
 
+import { cn } from "~/lib/utils";
 import { useOpenLink } from "~/browser/useOpenLink";
 import { useNowSecond } from "../../hooks/useNowSecond";
 import { actionsEnvironment } from "../../state/actions";
@@ -13,12 +20,14 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
-import { ActionsGraphCanvas } from "./ActionsGraphCanvas";
-import { ActionsJobPanel } from "./ActionsJobPanel";
+import { ActionsJobScreen } from "./ActionsJobScreen";
+import { ActionsRunSummary } from "./ActionsRunSummary";
 import { ActionsStatusIcon } from "./ActionsStatusIcon";
 import { layoutActionsGraph } from "./actionsGraph.logic";
 import {
+  actionsDurationMs,
   actionsRunDurationMs,
+  actionsRunTitle,
   actionsStatusLabel,
   hasFailedJob,
   shortSha,
@@ -83,10 +92,6 @@ export function ActionsRunView({
   const active = isActionsStatusActive(run.status);
   const duration = actionsRunDurationMs(run, nowMs);
   const selectedJob = jobs.find((job) => job.id === jobId) ?? null;
-  const selectedNode =
-    selectedJob === null
-      ? null
-      : (layout.nodes.find((node) => node.jobs.some((job) => job.id === selectedJob.id)) ?? null);
 
   const startRerun = async (input: ActionsRerunInput) => {
     if (busy) return;
@@ -128,7 +133,10 @@ export function ActionsRunView({
         <ActionsStatusIcon status={run.status} />
         <div className="flex min-w-0 flex-col">
           <h1 className="truncate font-medium text-sm">
-            {run.workflowName} #{run.runNumber}
+            {actionsRunTitle(run)}{" "}
+            <span className="text-muted-foreground">
+              {run.workflowName} #{run.runNumber}
+            </span>
           </h1>
           <p className="truncate text-muted-foreground text-xs">
             {actionsStatusLabel(run.status, resolve)}
@@ -174,28 +182,125 @@ export function ActionsRunView({
         </div>
       </header>
       <div className="flex min-h-0 flex-1">
-        <ActionsGraphCanvas
-          layout={layout}
-          graph={graph}
-          selectedNodeId={selectedNode?.id ?? null}
-          nowMs={nowMs}
-          onSelectNode={(node) => onSelectJob(node.jobs[0]?.id ?? null)}
-        />
-        {selectedJob === null || selectedNode === null ? null : (
-          <ActionsJobPanel
+        <nav
+          aria-label={gt`Run navigation`}
+          className="hidden w-60 shrink-0 flex-col gap-1 overflow-y-auto border-r p-3 md:flex"
+        >
+          <button
+            type="button"
+            aria-current={selectedJob === null ? "page" : undefined}
+            onClick={() => onSelectJob(null)}
+            className={cn(
+              "flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+              selectedJob === null && "bg-accent font-medium",
+            )}
+          >
+            <HouseIcon aria-hidden className="size-4 shrink-0" />
+            <T>Summary</T>
+          </button>
+          <h2 className="px-2 pt-2 pb-1 font-medium text-muted-foreground text-xs">
+            <T>Jobs</T>
+          </h2>
+          <ul className="flex flex-col gap-0.5">
+            {layout.nodes.map((node) => (
+              <li key={node.id}>
+                {node.jobs.length > 1 || node.matrix !== null ? (
+                  <>
+                    <div className="flex items-center gap-2 px-2 py-1.5 text-sm">
+                      <ActionsStatusIcon status={node.status} />
+                      <span className="min-w-0 flex-1 truncate">{node.label}</span>
+                    </div>
+                    <ul className="ms-3 flex flex-col gap-0.5 border-s ps-1">
+                      {node.jobs.map((job) => (
+                        <li key={job.id}>
+                          <JobNavItem
+                            job={job}
+                            current={job.id === selectedJob?.id}
+                            nowMs={nowMs}
+                            onSelect={onSelectJob}
+                          />
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                ) : (
+                  node.jobs.map((job) => (
+                    <JobNavItem
+                      key={job.id}
+                      job={job}
+                      current={job.id === selectedJob?.id}
+                      nowMs={nowMs}
+                      onSelect={onSelectJob}
+                    />
+                  ))
+                )}
+              </li>
+            ))}
+          </ul>
+        </nav>
+        {selectedJob === null ? (
+          <ActionsRunSummary
+            run={run}
+            layout={layout}
+            graph={graph}
+            annotations={detail.annotations}
+            nowMs={nowMs}
+            onSelectJob={onSelectJob}
+          />
+        ) : (
+          <ActionsJobScreen
+            key={selectedJob.id}
             environmentId={environmentId}
             host={host}
             repository={repository}
             job={selectedJob}
-            instances={selectedNode.jobs}
             nowMs={nowMs}
-            onSelectJob={onSelectJob}
             onRerunJob={
               canRerun ? (id) => void startRerun({ ...rerunBase, mode: "job", jobId: id }) : null
             }
+            onBack={() => onSelectJob(null)}
           />
         )}
       </div>
     </div>
+  );
+}
+
+function JobNavItem({
+  job,
+  current,
+  nowMs,
+  onSelect,
+}: {
+  readonly job: ActionsJob;
+  readonly current: boolean;
+  readonly nowMs: number;
+  readonly onSelect: (jobId: number) => void;
+}) {
+  const resolve = useMessages();
+  const duration = actionsDurationMs(
+    job.startedAt,
+    job.completedAt,
+    isActionsStatusActive(job.status),
+    nowMs,
+  );
+  return (
+    <button
+      type="button"
+      aria-current={current ? "page" : undefined}
+      onClick={() => onSelect(job.id)}
+      className={cn(
+        "flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+        current && "bg-accent font-medium",
+      )}
+    >
+      <ActionsStatusIcon status={job.status} />
+      <span className="min-w-0 flex-1 truncate">{job.name}</span>
+      {duration === null ? null : (
+        <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
+          {formatDuration(duration, resolve)}
+        </span>
+      )}
+    </button>
   );
 }

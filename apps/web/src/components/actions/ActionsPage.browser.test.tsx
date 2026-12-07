@@ -71,7 +71,7 @@ const job = (
   needs,
 });
 
-it("lists runs, opens one as a graph and shows a job's steps", async () => {
+it("lists runs, opens one with its jobs and annotations and shows a failed step's log", async () => {
   await page.viewport(1400, 900);
   using _environment = installFakeEnvironment([]);
   using _runs = answerRpc(WS_METHODS.actionsListRuns, () =>
@@ -89,11 +89,25 @@ it("lists runs, opens one as a graph and shows a job's steps", async () => {
         job(3, "deploy", "skipped", ["test"]),
       ],
       graph: "resolved" as const,
-      annotations: [],
+      annotations: [
+        {
+          jobId: 2,
+          jobName: "test",
+          level: "failure" as const,
+          message: "Process completed with exit code 1.",
+          title: null,
+          path: ".github/workflows/ci.yml",
+          startLine: 12,
+        },
+      ],
     }),
   );
-  using _log = answerRpc(WS_METHODS.actionsJobLog, () =>
-    Effect.succeed({ log: "npm test failed", truncated: false }),
+  using _log = answerRpc(WS_METHODS.actionsStepLog, () =>
+    Effect.succeed({
+      state: "ready" as const,
+      lines: ["##[group]Run npm test", "npm test", "##[endgroup]", "##[error]npm test failed"],
+      truncated: false,
+    }),
   );
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
@@ -104,6 +118,8 @@ it("lists runs, opens one as a graph and shows a job's steps", async () => {
   await using screen = await render(<AppRoot router={router} />, { router: false });
 
   await expect.element(screen.getByRole("button", { name: "Open run CI #42" })).toBeVisible();
+  await expect.element(screen.getByText("CI #42: Commit 0123456 pushed by renan")).toBeVisible();
+  await expect.element(screen.getByText("1 run")).toBeVisible();
   await screen.getByRole("button", { name: "Open run CI #42" }).click();
 
   await expect.element(screen.getByRole("button", { name: "build, Success" })).toBeVisible();
@@ -112,7 +128,16 @@ it("lists runs, opens one as a graph and shows a job's steps", async () => {
     .poll(() => document.querySelectorAll('[data-testid="actions-graph-edges"] path').length)
     .toBe(2);
 
+  await expect.element(screen.getByText("Process completed with exit code 1.")).toBeVisible();
+  await expect.element(screen.getByText(".github/workflows/ci.yml:12")).toBeVisible();
+
   await screen.getByRole("button", { name: "test, Failed" }).click();
+  await expect.element(screen.getByTestId("actions-job-screen")).toBeVisible();
   await expect.element(screen.getByText("Run test step")).toBeVisible();
+  // The failed step opens by itself; its group stays folded until opened.
   await expect.element(screen.getByText("npm test failed")).toBeVisible();
+  await expect.element(screen.getByText("Run npm test")).toBeVisible();
+  await screen.getByRole("button", { name: "Run npm test" }).click();
+  await screen.getByRole("searchbox", { name: "Search logs" }).fill("failed");
+  await expect.element(screen.getByText("1 of 1")).toBeVisible();
 });

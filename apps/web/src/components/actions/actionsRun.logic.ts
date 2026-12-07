@@ -163,9 +163,21 @@ export function actionsListInput(filters: {
   readonly projectId: string | undefined;
   readonly status: ActionsFilterStatus | undefined;
   readonly branch: string | undefined;
+  /** One workflow of one repository. */
+  readonly workflow?: {
+    readonly id: number;
+    readonly host: string;
+    readonly repository: string;
+  };
 }): ActionsListRunsInput {
   return {
     perPage: PAGE_SIZE,
+    ...(filters.workflow === undefined
+      ? {}
+      : {
+          workflowId: filters.workflow.id,
+          repositories: [{ host: filters.workflow.host, repository: filters.workflow.repository }],
+        }),
     ...(filters.projectId === undefined ? {} : { projectIds: [ProjectId.make(filters.projectId)] }),
     ...(filters.status === undefined ? {} : { status: filters.status }),
     ...(filters.branch === undefined ? {} : { branch: filters.branch }),
@@ -174,3 +186,32 @@ export function actionsListInput(filters: {
 
 export const hasFailedJob = (jobs: ReadonlyArray<Pick<ActionsJob, "status">>) =>
   jobs.some((job) => job.status === "failure");
+
+/** The line under a run's title in the list: "CI #42: Commit abc1234 pushed by renan". */
+export function actionsRunSubtitle(run: ActionsRun, resolve: MessageResolver): string {
+  const workflow = run.workflowName;
+  const number = run.runNumber;
+  const actor = run.actor ?? "GitHub";
+  const sha = shortSha(run.headSha);
+  switch (run.event) {
+    case "push":
+      return resolve(msg`${{ workflow }} #${{ number }}: Commit ${{ sha }} pushed by ${{ actor }}`);
+    case "pull_request":
+    case "pull_request_target":
+      return resolve(
+        msg`${{ workflow }} #${{ number }}: Pull request updated by ${{ actor }} (${{ sha }})`,
+      );
+    case "workflow_dispatch":
+      return resolve(msg`${{ workflow }} #${{ number }}: Manually run by ${{ actor }}`);
+    case "schedule":
+      return resolve(msg`${{ workflow }} #${{ number }}: Scheduled run (${{ sha }})`);
+    default:
+      return resolve(
+        msg`${{ workflow }} #${{ number }}: ${{ event: run.event }} by ${{ actor }} (${{ sha }})`,
+      );
+  }
+}
+
+/** What the run list shows as the title: the commit message, else the run title. */
+export const actionsRunTitle = (run: ActionsRun) =>
+  run.commitMessage ?? run.title ?? run.workflowName;

@@ -8,7 +8,12 @@ import { cn } from "~/lib/utils";
 
 import { Button } from "../ui/button";
 import { ACTIONS_TONE_CLASS, ActionsStatusIcon } from "./ActionsStatusIcon";
-import { NODE_SIZE, type ActionsGraphLayout, type ActionsGraphNode } from "./actionsGraph.logic";
+import {
+  NODE_HEIGHT,
+  NODE_WIDTH,
+  type ActionsGraphLayout,
+  type ActionsGraphNode,
+} from "./actionsGraph.logic";
 import { actionsJobsDurationMs, actionsStatusLabel, actionsStatusTone } from "./actionsRun.logic";
 
 const MIN_SCALE = 0.25;
@@ -169,7 +174,7 @@ export function ActionsGraphCanvas({
             <div
               key={node.id}
               className="absolute"
-              style={{ left: node.x, top: node.y, width: NODE_SIZE }}
+              style={{ left: node.x, top: node.y, width: NODE_WIDTH, height: NODE_HEIGHT }}
               onPointerDown={(event) => event.stopPropagation()}
             >
               <button
@@ -178,31 +183,28 @@ export function ActionsGraphCanvas({
                 aria-pressed={node.id === selectedNodeId}
                 onClick={() => onSelectNode(node)}
                 className={cn(
-                  "relative flex cursor-pointer items-center justify-center rounded-2xl border bg-card shadow-xs/5 transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                  "relative flex size-full cursor-pointer items-center gap-2 rounded-md border bg-card px-3 text-left shadow-xs/5 transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                   node.id === selectedNodeId && "border-primary ring-2 ring-inset ring-primary/40",
                 )}
-                style={{ width: NODE_SIZE, height: NODE_SIZE }}
               >
-                <ActionsStatusIcon status={node.status} className="size-6" />
+                <ActionsStatusIcon status={node.status} className="size-5" />
+                <span className="min-w-0 flex-1 truncate text-sm">{node.label}</span>
                 {matrix === null ? null : (
                   <span
                     className={cn(
-                      "absolute -top-2 -right-2 rounded-full border bg-background px-1.5 py-px font-medium text-2xs tabular-nums",
+                      "shrink-0 rounded-full border bg-background px-1.5 py-px font-medium text-2xs tabular-nums",
                       ACTIONS_TONE_CLASS[actionsStatusTone(node.status)],
                     )}
                   >
                     {matrix.failed > 0 ? matrix.failed : `${matrix.done}/${matrix.total}`}
                   </span>
                 )}
-              </button>
-              <div className="pointer-events-none mt-1 -mx-8 flex w-[120px] flex-col items-center text-center">
-                <span className="max-w-full truncate text-xs">{node.label}</span>
                 {duration === null ? null : (
-                  <span className="text-muted-foreground text-2xs tabular-nums">
+                  <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
                     {formatDuration(duration, resolve)}
                   </span>
                 )}
-              </div>
+              </button>
             </div>
           );
         })}

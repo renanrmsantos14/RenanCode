@@ -17,6 +17,7 @@ export const Route = createFileRoute("/_chat/actions")({
     project: sliceParam(raw.project),
     status: isActionsFilterStatus(raw.status) ? raw.status : undefined,
     branch: sliceParam(raw.branch),
+    workflow: sliceParam(raw.workflow),
     repo: sliceParam(raw.repo),
     run: sliceParam(raw.run),
     job: sliceParam(raw.job),

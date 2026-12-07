@@ -1,6 +1,6 @@
 import type { ActionsListRunsInput, ActionsRun, EnvironmentId } from "@t3tools/contracts";
-import { T, useGT, useMessages } from "gt-react";
-import { GitBranchIcon, PlayIcon } from "lucide-react";
+import { part, plural, T, useGT, useMessages } from "gt-react";
+import { CalendarIcon, ClockIcon, PlayIcon } from "lucide-react";
 import { useState } from "react";
 
 import { useNowMinute } from "../../hooks/useNowMinute";
@@ -15,8 +15,9 @@ import { ActionsStatusIcon } from "./ActionsStatusIcon";
 import {
   actionsRepositoryErrorLabel,
   actionsRunDurationMs,
+  actionsRunSubtitle,
+  actionsRunTitle,
   actionsStatusLabel,
-  shortSha,
   sortRunsByStart,
 } from "./actionsRun.logic";
 import { useVisibleEnvironmentQuery } from "./useVisibleEnvironmentQuery";
@@ -114,53 +115,68 @@ function RunsChunk({
           </Empty>
         </div>
       ) : (
-        <ul>
-          {runs.map((run) => {
-            const duration = actionsRunDurationMs(run, nowMs);
-            return (
-              <li key={`${run.host}/${run.repository}/${run.id}`} className="border-b">
-                <button
-                  type="button"
-                  onClick={() => onOpenRun(run)}
-                  aria-label={gt`Open run ${{ name: run.workflowName }} #${{ number: run.runNumber }}`}
-                  className="grid w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2.5 text-left transition-colors hover:bg-accent/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                >
-                  <Tooltip>
-                    <TooltipTrigger render={<span />}>
-                      <ActionsStatusIcon status={run.status} />
-                    </TooltipTrigger>
-                    <TooltipPopup>{actionsStatusLabel(run.status, resolve)}</TooltipPopup>
-                  </Tooltip>
-                  <span className="min-w-0">
-                    <span className="flex min-w-0 items-baseline gap-2 text-sm">
-                      <span className="truncate font-medium">{run.workflowName}</span>
-                      <span className="shrink-0 text-muted-foreground tabular-nums">
-                        #{run.runNumber}
+        <>
+          {first ? (
+            <h2 className="border-b bg-muted/40 px-4 py-2 font-medium text-sm">
+              {gt`${plural(
+                { count: runs.length },
+                {
+                  one: part`${{ count: runs.length }} run`,
+                  other: part`${{ count: runs.length }} runs`,
+                },
+              )}`}
+            </h2>
+          ) : null}
+          <ul>
+            {runs.map((run) => {
+              const duration = actionsRunDurationMs(run, nowMs);
+              return (
+                <li key={`${run.host}/${run.repository}/${run.id}`} className="border-b">
+                  <button
+                    type="button"
+                    onClick={() => onOpenRun(run)}
+                    aria-label={gt`Open run ${{ name: run.workflowName }} #${{ number: run.runNumber }}`}
+                    className="grid w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2.5 text-left transition-colors hover:bg-accent/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  >
+                    <Tooltip>
+                      <TooltipTrigger render={<span />}>
+                        <ActionsStatusIcon status={run.status} />
+                      </TooltipTrigger>
+                      <TooltipPopup>{actionsStatusLabel(run.status, resolve)}</TooltipPopup>
+                    </Tooltip>
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold text-sm">
+                        {actionsRunTitle(run)}
+                      </span>
+                      <span className="block truncate text-muted-foreground text-xs">
+                        {actionsRunSubtitle(run, resolve)}
                       </span>
                     </span>
-                    <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-muted-foreground text-xs">
+                    <span className="flex items-center gap-3 text-muted-foreground text-xs tabular-nums">
                       {run.branch === null ? null : (
-                        <span className="inline-flex min-w-0 items-center gap-1">
-                          <GitBranchIcon className="size-3 shrink-0" />
-                          <span className="truncate">{run.branch}</span>
+                        <span className="max-w-40 truncate rounded-md bg-info/10 px-2 py-0.5 font-mono text-info-foreground">
+                          {run.branch}
                         </span>
                       )}
-                      <span>{run.event}</span>
-                      <span className="font-mono">{shortSha(run.headSha)}</span>
-                      <span className="truncate">{run.repository}</span>
+                      <span className="flex min-w-20 items-center gap-1 max-sm:hidden">
+                        <CalendarIcon aria-hidden className="size-3.5 shrink-0" />
+                        {formatRelativeTimeLabel(run.startedAt ?? run.createdAt, nowMs, resolve)}
+                      </span>
+                      <span className="flex min-w-16 items-center gap-1 max-sm:hidden">
+                        {duration === null ? null : (
+                          <>
+                            <ClockIcon aria-hidden className="size-3.5 shrink-0" />
+                            {formatDuration(duration, resolve)}
+                          </>
+                        )}
+                      </span>
                     </span>
-                  </span>
-                  <span className="flex flex-col items-end text-muted-foreground text-xs tabular-nums">
-                    <span>
-                      {formatRelativeTimeLabel(run.startedAt ?? run.createdAt, nowMs, resolve)}
-                    </span>
-                    {duration === null ? null : <span>{formatDuration(duration, resolve)}</span>}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
       {next.length === 0 ? null : loadingMore ? (
         <RunsChunk
