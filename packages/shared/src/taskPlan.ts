@@ -46,8 +46,13 @@ export function applyTaskPlanUpdate(
   if (forms !== 1) return fail("Send exactly one of: items, advance: true, or done/start.");
 
   if (update.items !== undefined) {
+    // O modelo às vezes manda duas etapas em andamento: vale a última (a mais adiantada); as outras voltam a pendente.
+    const lastRunning = update.items.findLastIndex((item) => item.status === "in_progress");
     return checked(
-      update.items.map((item) => ({ content: item.content.trim(), status: item.status })),
+      update.items.map((item, index) => ({
+        content: item.content.trim(),
+        status: item.status === "in_progress" && index !== lastRunning ? "pending" : item.status,
+      })),
     );
   }
   if (previous === undefined || previous.length === 0) {

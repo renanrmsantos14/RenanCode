@@ -21,15 +21,26 @@ describe("applyTaskPlanUpdate", () => {
     expect(result).toEqual({ ok: true, items: [{ content: "Nova etapa", status: "in_progress" }] });
   });
 
-  it("rejects more than one in_progress step and plans outside 1 to 12 steps", () => {
+  it("keeps only the last in_progress step when items sends several", () => {
     expect(
       applyTaskPlanUpdate(undefined, {
         items: [
           { content: "A", status: "in_progress" },
           { content: "B", status: "in_progress" },
+          { content: "C", status: "pending" },
         ],
       }),
-    ).toEqual({ ok: false, error: "At most one step can be in_progress." });
+    ).toEqual({
+      ok: true,
+      items: [
+        { content: "A", status: "pending" },
+        { content: "B", status: "in_progress" },
+        { content: "C", status: "pending" },
+      ],
+    });
+  });
+
+  it("rejects plans outside 1 to 12 steps", () => {
     expect(applyTaskPlanUpdate(undefined, { items: [] }).ok).toBe(false);
     const thirteen = Array.from({ length: 13 }, (_, index) => ({
       content: `Etapa ${index}`,
