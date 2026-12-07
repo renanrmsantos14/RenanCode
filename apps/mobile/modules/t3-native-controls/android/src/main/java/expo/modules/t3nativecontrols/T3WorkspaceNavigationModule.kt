@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -274,65 +275,68 @@ class T3WorkspaceNavigationView(
         modifier = Modifier.fillMaxSize().selectableGroup(),
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        tabs.forEach { tab ->
-          val selected = selectedTab == tab
-          val tint by animateColorAsState(
-            Color(if (selected) selectedColor else unselectedColor),
-            animationSpec = tween(150),
-            label = "floatingTint",
+        tabs.forEach { tab -> floatingTab(tab) }
+      }
+    }
+  }
+
+  @Composable
+  private fun RowScope.floatingTab(tab: String) {
+    val selected = selectedTab == tab
+    val tint by animateColorAsState(
+      Color(if (selected) selectedColor else unselectedColor),
+      animationSpec = tween(150),
+      label = "floatingTint",
+    )
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val press by animateFloatAsState(
+      targetValue = if (pressed) 0.9f else 1f,
+      animationSpec = spring(stiffness = Spring.StiffnessMedium),
+      label = "floatingPress",
+    )
+    Box(
+      modifier = Modifier
+        .weight(1f)
+        .fillMaxHeight()
+        .clip(CircleShape)
+        .selectable(
+          selected = selected,
+          interactionSource = interaction,
+          indication = LocalIndication.current,
+          role = Role.Tab,
+          onClick = { onTabSelected(mapOf("tab" to tab)) },
+        )
+        .semantics { contentDescription = expandedTabTitle(tab) }
+        .padding(4.dp)
+        .graphicsLayer {
+          scaleX = press
+          scaleY = press
+        },
+      contentAlignment = Alignment.Center,
+    ) {
+      // A pill squeezed by a narrow pane or a large font keeps the icon and drops the label.
+      BoxWithConstraints(contentAlignment = Alignment.Center) {
+        val showLabel = maxHeight >= (37 * textScale).dp
+        Column(
+          modifier = Modifier.clearAndSetSemantics {},
+          horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+          Icon(
+            tabIconPainter(tab),
+            contentDescription = null,
+            modifier = Modifier.size((22 * textScale).dp),
+            tint = tint,
           )
-          val interaction = remember { MutableInteractionSource() }
-          val pressed by interaction.collectIsPressedAsState()
-          val press by animateFloatAsState(
-            targetValue = if (pressed) 0.9f else 1f,
-            animationSpec = spring(stiffness = Spring.StiffnessMedium),
-            label = "floatingPress",
-          )
-          Box(
-            modifier = Modifier
-              .weight(1f)
-              .fillMaxHeight()
-              .clip(CircleShape)
-              .selectable(
-                selected = selected,
-                interactionSource = interaction,
-                indication = LocalIndication.current,
-                role = Role.Tab,
-                onClick = { onTabSelected(mapOf("tab" to tab)) },
-              )
-              .semantics { contentDescription = expandedTabTitle(tab) }
-              .padding(4.dp)
-              .graphicsLayer {
-                scaleX = press
-                scaleY = press
-              },
-            contentAlignment = Alignment.Center,
-          ) {
-            // A pill squeezed by a narrow pane or a large font keeps the icon and drops the label.
-            BoxWithConstraints(contentAlignment = Alignment.Center) {
-              val showLabel = maxHeight >= (37 * textScale).dp
-              Column(
-                modifier = Modifier.clearAndSetSemantics {},
-                horizontalAlignment = Alignment.CenterHorizontally,
-              ) {
-                Icon(
-                  tabIconPainter(tab),
-                  contentDescription = null,
-                  modifier = Modifier.size((22 * textScale).dp),
-                  tint = tint,
-                )
-                if (showLabel) {
-                  Text(
-                    tabTitle(tab),
-                    color = tint,
-                    fontSize = (11 * textScale).sp,
-                    lineHeight = (13 * textScale).sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                  )
-                }
-              }
-            }
+          if (showLabel) {
+            Text(
+              tabTitle(tab),
+              color = tint,
+              fontSize = (11 * textScale).sp,
+              lineHeight = (13 * textScale).sp,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
           }
         }
       }
