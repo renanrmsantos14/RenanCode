@@ -66,8 +66,29 @@ export const ActionsRun = Schema.Struct({
   startedAt: Schema.NullOr(IsoDateTime),
   updatedAt: IsoDateTime,
   url: Schema.NullOr(Schema.String),
+  /** The login of whoever triggered the run. */
+  actor: Schema.NullOr(Schema.String),
+  /** The first line of the head commit's message. */
+  commitMessage: Schema.NullOr(Schema.String),
+  workflowId: Schema.NullOr(PositiveInt),
 });
 export type ActionsRun = typeof ActionsRun.Type;
+
+export const ActionsWorkflow = Schema.Struct({
+  id: PositiveInt,
+  name: Schema.String,
+  /** The workflow file, such as `.github/workflows/ci.yml`. */
+  path: Schema.String,
+  /** GitHub's workflow state, such as `active` or `disabled_manually`. */
+  state: Schema.String,
+});
+export type ActionsWorkflow = typeof ActionsWorkflow.Type;
+
+export const ActionsListWorkflowsInput = ActionsRepositoryRef;
+export type ActionsListWorkflowsInput = typeof ActionsListWorkflowsInput.Type;
+
+export const ActionsListWorkflowsResult = Schema.Array(ActionsWorkflow);
+export type ActionsListWorkflowsResult = typeof ActionsListWorkflowsResult.Type;
 
 export const ActionsStep = Schema.Struct({
   number: NonNegativeInt,
@@ -110,6 +131,8 @@ export const ActionsListRunsInput = Schema.Struct({
   repositories: Schema.optional(Schema.Array(ActionsRepositoryRef).check(Schema.isMaxLength(100))),
   projectIds: Schema.optional(Schema.Array(ProjectId).check(Schema.isMaxLength(100))),
   status: Schema.optional(ActionsStatus),
+  /** Only the runs of one workflow; needs exactly one repository. */
+  workflowId: Schema.optional(PositiveInt),
   branch: Schema.optional(TrimmedNonEmptyString),
   perPage: Schema.optional(PositiveInt.check(Schema.isLessThanOrEqualTo(100))),
   /** The page to read per repository; a repository without one starts at page 1. */
@@ -133,9 +156,25 @@ export type ActionsListRunsResult = typeof ActionsListRunsResult.Type;
 export const ActionsRunDetailInput = ActionsRunRef;
 export type ActionsRunDetailInput = typeof ActionsRunDetailInput.Type;
 
+export const ActionsAnnotationLevel = Schema.Literals(["failure", "warning", "notice"]);
+export type ActionsAnnotationLevel = typeof ActionsAnnotationLevel.Type;
+
+export const ActionsAnnotation = Schema.Struct({
+  jobId: PositiveInt,
+  jobName: Schema.String,
+  level: ActionsAnnotationLevel,
+  message: Schema.String,
+  title: Schema.NullOr(Schema.String),
+  path: Schema.NullOr(Schema.String),
+  startLine: Schema.NullOr(PositiveInt),
+});
+export type ActionsAnnotation = typeof ActionsAnnotation.Type;
+
 export const ActionsRunDetail = Schema.Struct({
   run: ActionsRun,
   jobs: Schema.Array(ActionsJob),
+  /** Empty when GitHub has none or they could not be read. */
+  annotations: Schema.Array(ActionsAnnotation),
   graph: ActionsGraphState,
 });
 export type ActionsRunDetail = typeof ActionsRunDetail.Type;
@@ -154,6 +193,23 @@ export const ActionsJobLog = Schema.Struct({
   truncated: Schema.Boolean,
 });
 export type ActionsJobLog = typeof ActionsJobLog.Type;
+
+export const ActionsStepLogInput = Schema.Struct({
+  ...ActionsRepositoryRef.fields,
+  jobId: PositiveInt,
+  stepNumber: NonNegativeInt,
+});
+export type ActionsStepLogInput = typeof ActionsStepLogInput.Type;
+
+export const ActionsStepLog = Schema.Struct({
+  /** `pending` while GitHub has no log for the job yet; it releases one when the job ends. */
+  state: Schema.Literals(["ready", "pending"]),
+  /** The step's lines without the runner's timestamp prefix. */
+  lines: Schema.Array(Schema.String),
+  /** Only the last lines are returned, or GitHub's log itself was cut. */
+  truncated: Schema.Boolean,
+});
+export type ActionsStepLog = typeof ActionsStepLog.Type;
 
 export const ActionsRerunMode = Schema.Literals(["all", "failed", "job"]);
 export type ActionsRerunMode = typeof ActionsRerunMode.Type;
@@ -183,4 +239,8 @@ export class ActionsOperationError extends Schema.TaggedError<ActionsOperationEr
     kind: Schema.optional(ActionsRepositoryErrorKind),
     cause: Schema.optional(Schema.Defect()),
   },
-) {}
+) {
+  override get message(): string {
+    return this.detail;
+  }
+}

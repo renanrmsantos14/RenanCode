@@ -2,15 +2,14 @@ import type { ActionsGraphState, ActionsJob, ActionsStatus } from "@t3tools/cont
 
 import { aggregateActionsStatus } from "./actionsRun.logic";
 
-export const NODE_SIZE = 56;
-const COLUMN_GAP = 120;
-const ROW_GAP = 64;
-const CANVAS_PADDING = 48;
-/** Room under a node for its label and duration. */
-const LABEL_HEIGHT = 36;
+export const NODE_WIDTH = 208;
+export const NODE_HEIGHT = 44;
+const COLUMN_GAP = 72;
+const ROW_GAP = 16;
+const CANVAS_PADDING = 32;
 
-const COLUMN_STEP = NODE_SIZE + COLUMN_GAP;
-const ROW_STEP = NODE_SIZE + LABEL_HEIGHT + ROW_GAP;
+const COLUMN_STEP = NODE_WIDTH + COLUMN_GAP;
+const ROW_STEP = NODE_HEIGHT + ROW_GAP;
 /** Jobs of an unresolved graph that start this close together share a column. */
 const SAME_START_WINDOW_MS = 5_000;
 
@@ -76,10 +75,10 @@ function edgePath(
   from: { readonly x: number; readonly y: number },
   to: { readonly x: number; readonly y: number },
 ): string {
-  const startX = from.x + NODE_SIZE;
-  const startY = from.y + NODE_SIZE / 2;
+  const startX = from.x + NODE_WIDTH;
+  const startY = from.y + NODE_HEIGHT / 2;
   const endX = to.x;
-  const endY = to.y + NODE_SIZE / 2;
+  const endY = to.y + NODE_HEIGHT / 2;
   const reach = Math.max(32, Math.abs(endX - startX) / 2);
   return `M ${startX} ${startY} C ${startX + reach} ${startY}, ${endX - reach} ${endY}, ${endX} ${endY}`;
 }
@@ -207,7 +206,7 @@ export function layoutActionsGraph(
   return {
     nodes,
     edges,
-    width: CANVAS_PADDING * 2 + Math.max(0, layerCount - 1) * COLUMN_STEP + NODE_SIZE,
-    height: CANVAS_PADDING * 2 + (tallest - 1) * ROW_STEP + NODE_SIZE + LABEL_HEIGHT,
+    width: CANVAS_PADDING * 2 + Math.max(0, layerCount - 1) * COLUMN_STEP + NODE_WIDTH,
+    height: CANVAS_PADDING * 2 + (tallest - 1) * ROW_STEP + NODE_HEIGHT,
   };
 }

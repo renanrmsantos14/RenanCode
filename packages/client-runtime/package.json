@@ -88,6 +88,10 @@
       "types": "./src/imageAttachmentSize.ts",
       "default": "./src/imageAttachmentSize.ts"
     },
+    "./actions-log": {
+      "types": "./src/actionsLog.ts",
+      "default": "./src/actionsLog.ts"
+    },
     "./diff-file-order": {
       "types": "./src/diffFileOrder.ts",
       "default": "./src/diffFileOrder.ts"
