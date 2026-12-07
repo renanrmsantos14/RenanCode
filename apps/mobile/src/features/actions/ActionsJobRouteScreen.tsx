@@ -330,12 +330,10 @@ export function ActionsJobRouteScreen({ route }: StaticScreenProps<ActionsJobPar
             <GroupHeader
               group={item.group}
               open={item.open}
-              onToggle={() =>
-                setGroupToggled((previous) => ({
-                  ...previous,
-                  [`${item.step}:${item.group.index}`]: !item.open,
-                }))
-              }
+              onToggle={() => {
+                const key = `${item.step}:${item.group.index}`;
+                setGroupToggled((previous) => ({ ...previous, [key]: !item.open }));
+              }}
             />
           ) : item.busy ? (
             <View className="items-center py-3">
