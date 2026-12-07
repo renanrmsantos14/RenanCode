@@ -1,4 +1,5 @@
 import { useGT } from "gt-react-native";
+import { AndroidHomeFabLayout } from "../home/AndroidHomeFab";
 import {
   WorkspaceColumnsRendererContext,
   WorkspacePresentationHostContext,
@@ -79,7 +80,7 @@ import {
 } from "../keyboard/hardwareKeyboardCommands";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
 import { useEnabledNavigationTabs } from "./workspace/navigation-tabs";
-import { FLOATING_TABS, floatingTabsMetrics } from "./workspace/floating-workspace-tabs";
+import { floatingTabsMetrics } from "./workspace/floating-workspace-tabs";
 import {
   AndroidWorkspaceNavigation,
   FloatingWorkspaceTabs,
@@ -1116,27 +1117,29 @@ function AdaptiveWorkspaceLayoutContent(
               {/* Compact Settings keeps the bottom navigation under all of its pages. */}
               <SafeAreaInsetsContext
                 value={
-                  floatingTabsEnabled &&
-                  (compactAndroidSettings || (layout.usesSplitView && workspacePage))
-                    ? {
-                        ...safeAreaInsets,
-                        bottom:
-                          safeAreaInsets.bottom +
-                          FLOATING_TABS.bottom +
-                          FLOATING_TABS.edge +
-                          floatingTabs.height,
-                      }
-                    : compactAndroidSettings
-                      ? { ...safeAreaInsets, bottom: 0 }
-                      : safeAreaInsets
+                  compactAndroidSettings && !floatingTabsEnabled
+                    ? { ...safeAreaInsets, bottom: 0 }
+                    : safeAreaInsets
                 }
               >
                 <GlassBlurTarget target={floatingTabsEnabled ? contentBlurTarget : null}>
-                  <View className="flex-1">
-                    <PaneContext value="content">
-                      <SettingsWorkspaceLayout>{children}</SettingsWorkspaceLayout>
-                    </PaneContext>
-                  </View>
+                  <AndroidHomeFabLayout
+                    disabled={!(compactAndroidSettings || (layout.usesSplitView && workspacePage))}
+                    sidebar={layout.usesSplitView}
+                    paneWidth={
+                      layout.usesSplitView ? (layout.listPaneWidth ?? undefined) : undefined
+                    }
+                    reserveSafeAreaBottom={
+                      compactAndroidSettings || (layout.usesSplitView && workspacePage)
+                    }
+                    onStartNewTask={handleStartNewTask}
+                  >
+                    <View className="flex-1">
+                      <PaneContext value="content">
+                        <SettingsWorkspaceLayout>{children}</SettingsWorkspaceLayout>
+                      </PaneContext>
+                    </View>
+                  </AndroidHomeFabLayout>
                 </GlassBlurTarget>
               </SafeAreaInsetsContext>
               {floatingTabsEnabled &&
