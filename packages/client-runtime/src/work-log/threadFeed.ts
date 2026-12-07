@@ -486,6 +486,13 @@ export function isHandoffRequestActivityGroup(entry: ThreadFeedActivityGroup): b
   );
 }
 
+export function isLocalSessionRequestActivityGroup(entry: ThreadFeedActivityGroup): boolean {
+  return (
+    entry.activities.length === 1 &&
+    entry.activities[0]?.projectedItem.item.type === "local_session_request"
+  );
+}
+
 export function isLinkRequestActivityGroup(entry: ThreadFeedActivityGroup): boolean {
   return (
     entry.activities.length === 1 && entry.activities[0]?.projectedItem.item.type === "link_request"
@@ -543,6 +550,7 @@ function itemIsProminent(item: OrchestrationV2TurnItem): boolean {
     item.type === "secret_request" ||
     item.type === "feedback_request" ||
     item.type === "handoff_request" ||
+    item.type === "local_session_request" ||
     item.type === "link_request" ||
     item.type === "mcp_server_request"
   );
@@ -669,6 +677,7 @@ function itemIcon(item: OrchestrationV2TurnItem): ThreadFeedActivity["icon"] {
     case "feedback_request":
       return "message";
     case "handoff_request":
+    case "local_session_request":
       return "computer";
     case "link_request":
       return "globe";
@@ -754,6 +763,8 @@ function itemSummary(
       return resolve(msg("Feedback for the T3 team"));
     case "handoff_request":
       return resolve(msg("Move this thread"));
+    case "local_session_request":
+      return item.task;
     case "link_request":
       return resolve(msg`Link ${{ target: linkRequestTargetName(item, resolve) }}`);
     case "mcp_server_request":
@@ -838,6 +849,8 @@ function itemPreview(item: OrchestrationV2TurnItem, resolve: M): string | null {
       return item.preview.subject;
     case "handoff_request":
       return item.acceptedLabel ?? item.label ?? null;
+    case "local_session_request":
+      return item.reason || null;
     case "subagent":
       return item.result ?? item.progress ?? item.prompt;
     case "dynamic_tool":

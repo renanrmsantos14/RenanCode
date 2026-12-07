@@ -278,6 +278,9 @@ import {
   ThreadSummaryHandoffResult,
 } from "./promptCache.ts";
 import {
+  ClaudeCloudAnswerLocalSessionRequestInput,
+  ClaudeCloudAnswerLocalSessionRequestResult,
+  ClaudeCloudLocalSessionRequestError,
   ClaudeCloudPlacementInput,
   ClaudeCloudPlacementResult,
   ClaudeCloudStartSessionError,
@@ -581,6 +584,7 @@ export const WS_METHODS = {
   threadsContinue: "threads.continue",
   claudeCloudStartSession: "claudeCloud.startSession",
   claudeCloudSuggestPlacement: "claudeCloud.suggestPlacement",
+  claudeCloudAnswerLocalSessionRequest: "claudeCloud.answerLocalSessionRequest",
   threadsMoveWorkspace: "threads.moveWorkspace",
 
   shellOpenInEditor: "shell.openInEditor",
@@ -1965,6 +1969,15 @@ const WsClaudeCloudSuggestPlacementRpc = Rpc.make(WS_METHODS.claudeCloudSuggestP
   error: EnvironmentAuthorizationError,
 });
 
+const WsClaudeCloudAnswerLocalSessionRequestRpc = Rpc.make(
+  WS_METHODS.claudeCloudAnswerLocalSessionRequest,
+  {
+    payload: ClaudeCloudAnswerLocalSessionRequestInput,
+    success: ClaudeCloudAnswerLocalSessionRequestResult,
+    error: Schema.Union([ClaudeCloudLocalSessionRequestError, EnvironmentAuthorizationError]),
+  },
+);
+
 const WsServerEstimateInputCostRpc = Rpc.make(WS_METHODS.serverEstimateInputCost, {
   payload: EstimateInputCostInput,
   success: EstimateInputCostResult,
@@ -3064,6 +3077,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsThreadsContinueRpc,
   WsClaudeCloudStartSessionRpc,
   WsClaudeCloudSuggestPlacementRpc,
+  WsClaudeCloudAnswerLocalSessionRequestRpc,
   WsServerEstimateInputCostRpc,
   WsThreadsMoveWorkspaceRpc,
   WsProjectsWriteFileRpc,

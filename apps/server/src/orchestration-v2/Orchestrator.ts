@@ -800,6 +800,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "mcp_server_request.record":
     case "feedback_request.record":
     case "handoff_request.record":
+    case "local_session_request.record":
       return command.threadId;
     case "thread.fork":
     case "thread.merge_back":
@@ -4409,12 +4410,19 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ? {}
         : { delegatedFrom: command.delegatedFrom }),
       ...(command.workflowRun === undefined ? {} : { workflowRun: command.workflowRun }),
-      lineage: {
-        parentThreadId: null,
-        relationshipToParent: null,
-        rootThreadId: command.threadId,
-        ...(command.workflowRun === undefined ? {} : { workflowStep: true }),
-      },
+      lineage:
+        command.subagentParent === undefined
+          ? {
+              parentThreadId: null,
+              relationshipToParent: null,
+              rootThreadId: command.threadId,
+              ...(command.workflowRun === undefined ? {} : { workflowStep: true }),
+            }
+          : {
+              parentThreadId: command.subagentParent.threadId,
+              relationshipToParent: "subagent",
+              rootThreadId: command.subagentParent.rootThreadId,
+            },
       forkedFrom: null,
       createdAt: now,
       updatedAt: now,
@@ -12596,6 +12604,75 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     },
   );
 
+  const dispatchLocalSessionRequestRecord = Effect.fn(
+    "orchestrationV2.dispatch.localSessionRequestRecord",
+  )(function* (
+    command: Extract<
+      OrchestrationV2InternalCommand,
+      { readonly type: "local_session_request.record" }
+    >,
+    events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+  ) {
+    const projection = yield* projectionStore
+      .getThreadRecords(command.threadId, ["turnItems"], {
+        turnItemTypes: ["local_session_request"],
+        messageRoles: [],
+      })
+      .pipe(
+        Effect.mapError(
+          (cause) => new OrchestratorProjectionError({ threadId: command.threadId, cause }),
+        ),
+      );
+    const existing = projection.turnItems.find((item) => item.id === command.turnItemId);
+    if (existing !== undefined && existing.type !== "local_session_request") {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: `Turn item ${command.turnItemId} is not a local session request.`,
+      });
+    }
+    // An answered card stays answered, and a re-read request finds its card and records nothing.
+    if (existing !== undefined && existing.localSessionStatus !== "pending") return;
+    if (existing !== undefined && command.localSessionStatus === "pending") return;
+    const now = yield* DateTime.now;
+    const pending = command.localSessionStatus === "pending";
+    yield* emit(
+      events,
+      command,
+    )({
+      type: "turn-item.updated",
+      threadId: command.threadId,
+      occurredAt: now,
+      payload: {
+        id: command.turnItemId,
+        threadId: command.threadId,
+        runId: existing?.runId ?? null,
+        nodeId: existing?.nodeId ?? null,
+        providerThreadId: existing?.providerThreadId ?? null,
+        providerTurnId: existing?.providerTurnId ?? null,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal: existing?.ordinal ?? (yield* nextTurnItemOrdinal(projection)),
+        status: pending
+          ? "waiting"
+          : command.localSessionStatus === "approved"
+            ? "completed"
+            : "cancelled",
+        title: "Local session",
+        startedAt: existing?.startedAt ?? now,
+        completedAt: pending ? null : now,
+        updatedAt: now,
+        type: "local_session_request",
+        requestId: command.requestId,
+        task: command.task,
+        reason: command.reason,
+        ...(command.model === undefined ? {} : { model: command.model }),
+        localSessionStatus: command.localSessionStatus,
+        ...(command.localThreadId === undefined ? {} : { localThreadId: command.localThreadId }),
+      },
+    });
+  });
+
   const dispatchMcpServerRequestRecord = Effect.fn(
     "orchestrationV2.dispatch.mcpServerRequestRecord",
   )(function* (
@@ -18068,6 +18145,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         break;
       case "mcp_server_request.record":
         yield* dispatchMcpServerRequestRecord(command, events);
+        break;
+      case "local_session_request.record":
+        yield* dispatchLocalSessionRequestRecord(command, events);
         break;
       default:
         return yield* dispatchUnsupported(command);

@@ -14246,5 +14246,21 @@
   "56ef974c72b05473": "Prendre une photo",
   "b3e9819921187846": "Impossible d’ouvrir l’appareil photo.",
   "ee904ce2d9eb12e8": "Impossible de charger cette image.",
-  "3b4425712658dc07": "Autorisez T3 Code à ajouter des photos dans Réglages."
+  "3b4425712658dc07": "Autorisez T3 Code à ajouter des photos dans Réglages.",
+  "9de68d7a013a19b2": "Session locale · Traitée sur une autre machine",
+  "50aa266839c89146": "Session locale · Refusée",
+  "68e2963969e32f30": "Session locale · Approuvée",
+  "aaa3783765ed6807": "Session locale · Approuvée · Ouvrir le fil local",
+  "3b3bb975cf5238bf": "Impossible de répondre à la session locale.",
+  "2bd25a5d972de95c": "Ouvrir une session locale ?",
+  "ba7861eef3505203": "La session cloud demande un travail qui nécessite cette machine.",
+  "b2e0a881f0f5fc98": ["Raison : ", ["reason"]],
+  "9133aab202ae40be": ["Modèle : ", ["model"]],
+  "f1c7c508a44214ea": "Seule une personne pouvant exécuter des agents sur cette machine peut approuver ou refuser.",
+  "87bf5fac913854c3": "Approbation…",
+  "b3b64259d6648e1d": "Refuser",
+  "b293e00ebc511666": "Ouvrir le fil local",
+  "77e1232579272635": "Ouvrir une session locale ?",
+  "5a0f073cc96e5256": "La session cloud demande un travail qui nécessite cette machine.",
+  "360da29fcaabb1bb": "Seule une personne pouvant exécuter des agents sur cette machine peut approuver ou refuser."
 }

@@ -1,4 +1,5 @@
 import {
+  ClaudeCloudLocalSessionRequestError,
   ClaudeCloudStartSessionError,
   AgentToolsListError,
   GitCommandError,
@@ -285,6 +286,7 @@ import { KEEP_WARM_DEFAULT_HOURS } from "@t3tools/shared/promptCache";
 import * as ThreadHandoffService from "./orchestration-v2/ThreadHandoffService.ts";
 import * as ThreadContinuationService from "./orchestration-v2/ThreadContinuationService.ts";
 import * as ClaudeCloudSessions from "./claudeCloud/ClaudeCloudSessions.ts";
+import * as CloudLocalSessionRequests from "./claudeCloud/CloudLocalSessionRequests.ts";
 import * as ThreadWorkspaceService from "./project/ThreadWorkspaceService.ts";
 import { mutateProjectWithClone } from "./project/ProjectMutation.ts";
 import * as ProjectCloneTracker from "./project/ProjectCloneTracker.ts";
@@ -2024,6 +2026,9 @@ export const layerWsRpc = (
       // Optional so test servers need not build the Claude cloud client.
       const claudeCloudSessions = yield* Effect.serviceOption(
         ClaudeCloudSessions.ClaudeCloudSessions,
+      );
+      const cloudLocalSessionRequests = yield* Effect.serviceOption(
+        CloudLocalSessionRequests.CloudLocalSessionRequests,
       );
       const threadWorkspace = yield* ThreadWorkspaceService.ThreadWorkspaceService;
       const eventLoopMonitor = yield* EventLoopMonitor.EventLoopMonitor;
@@ -3973,6 +3978,15 @@ export const layerWsRpc = (
                 reason: "Claude cloud sessions are not available on this server",
                 pushRequired: false,
               }),
+        [WS_METHODS.claudeCloudAnswerLocalSessionRequest]: (input) =>
+          Option.isSome(cloudLocalSessionRequests)
+            ? cloudLocalSessionRequests.value.answer(input)
+            : Effect.fail(
+                new ClaudeCloudLocalSessionRequestError({
+                  reason: "unavailable",
+                  detail: "Claude cloud sessions are not available on this server.",
+                }),
+              ),
         [WS_METHODS.projectCloneCancel]: (input) =>
           projectCloneTracker.cancel(input.projectId).pipe(Effect.map((applied) => ({ applied }))),
         [WS_METHODS.projectCloneRetry]: (input) =>

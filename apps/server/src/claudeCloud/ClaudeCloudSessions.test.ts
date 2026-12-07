@@ -10,6 +10,7 @@ import {
   type OrchestrationV2RuntimeRequest,
   type OrchestrationV2TurnItem,
   ProviderSessionId,
+  type ServerProvider,
   ThreadId,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
@@ -54,6 +55,13 @@ import {
   undefangCloudPullRequestImages,
   type CloudSession,
 } from "./ClaudeCloudSessions.ts";
+import {
+  LOCAL_SESSION_REQUEST_NOTE,
+  localSessionModel,
+  localSessionRequestId,
+  parseLocalSessionRequest,
+  parseLocalSessionResultRequestId,
+} from "./localSessionRequest.ts";
 import { cloudPermissionRequests } from "./ClaudeCloudPermissions.ts";
 import { OrchestratorProjectionError } from "../orchestration-v2/Orchestrator.ts";
 import { ProjectionStoreThreadNotFoundError } from "../orchestration-v2/ProjectionStore.ts";
@@ -1314,5 +1322,65 @@ describe("cloud PR image links", () => {
       `[ok](${repo}/main/a.png)`,
     ].join("\n");
     expect(undefangCloudPullRequestImages(body, head)).toBe(body);
+  });
+});
+
+describe("cloud requests for a local session", () => {
+  const threadId = ThreadId.make("claude-cloud:session_local");
+  const block = (json: string) => `Done in the cloud.\n\n\`\`\`t3-local-session\n${json}\n\`\`\``;
+
+  it("reads the first valid block and treats malformed ones as no request", () => {
+    const valid = block('{"task":" Sign in and test ","reason":"Needs a real login","model":""}');
+    expect(parseLocalSessionRequest(`${block("{not json")}\n${valid}`)).toEqual({
+      task: "Sign in and test",
+      reason: "Needs a real login",
+    });
+    expect(parseLocalSessionRequest(block('{"task":"Test","reason":"  "}'))).toBeUndefined();
+    expect(parseLocalSessionRequest('```json\n{"task":"a","reason":"b"}\n```')).toBeUndefined();
+    // A session quoting the note's example must not ask for a local session.
+    expect(parseLocalSessionRequest(LOCAL_SESSION_REQUEST_NOTE)).toBeUndefined();
+  });
+
+  it("gives every machine the same id for the same request, so re-syncs add no second card", () => {
+    const request = { task: "Test on the desktop app", reason: "Electron is not in the VM" };
+    expect(localSessionRequestId(threadId, request)).toBe(localSessionRequestId(threadId, request));
+    expect(localSessionRequestId(threadId, { ...request, task: "Other" })).not.toBe(
+      localSessionRequestId(threadId, request),
+    );
+    const id = localSessionRequestId(threadId, request);
+    expect(parseLocalSessionResultRequestId(`t3-local-session-result ${id}\n\nAll green`)).toBe(id);
+    expect(parseLocalSessionResultRequestId(`t3-local-session-result ${id} declined`)).toBe(id);
+    expect(
+      parseLocalSessionResultRequestId(`Quoting t3-local-session-result ${id}`),
+    ).toBeUndefined();
+  });
+
+  it("runs the requested Claude model when offered here, else Sonnet on the Claude login", () => {
+    const claude = {
+      instanceId: ProviderInstanceId.make("claudeAgent"),
+      driver: "claudeAgent",
+      enabled: true,
+      models: [
+        { slug: "claude-opus-4-7", aliases: ["opus"], isDefault: true },
+        { slug: "claude-sonnet-4-6", aliases: ["sonnet"] },
+      ],
+    } as unknown as ServerProvider;
+    expect(localSessionModel([claude], claude.instanceId, "Opus")).toEqual({
+      instanceId: claude.instanceId,
+      model: "claude-opus-4-7",
+    });
+    const codex = {
+      instanceId: ProviderInstanceId.make("codex"),
+      driver: "codex",
+      enabled: true,
+      models: [{ slug: "gpt-9" }],
+    } as unknown as ServerProvider;
+    expect(localSessionModel([codex, claude], claude.instanceId, "gpt-9")).toEqual({
+      instanceId: claude.instanceId,
+      model: "claude-sonnet-4-6",
+    });
+    expect(localSessionModel([{ ...claude, enabled: false }], claude.instanceId, undefined)).toBe(
+      undefined,
+    );
   });
 });

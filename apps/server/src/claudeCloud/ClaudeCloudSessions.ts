@@ -84,6 +84,7 @@ import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import { resolveTarget } from "../pullRequest/pullRequestTarget.ts";
 import { resolveClaudeHomePath } from "../provider/Drivers/ClaudeHome.ts";
 import { forkParked } from "../serverActivation.ts";
+import { LOCAL_SESSION_REQUEST_NOTE } from "./localSessionRequest.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as SourceControlProviderRegistry from "../sourceControl/SourceControlProviderRegistry.ts";
 import {
@@ -2648,7 +2649,7 @@ const make = Effect.gen(function* () {
         commandId: CommandId.make(`server:claude-cloud-start:${input.messageId}`),
         threadId,
         messageId: input.messageId,
-        text: input.text,
+        text: `${input.text}${LOCAL_SESSION_REQUEST_NOTE}`,
         attachments: [],
         dispatchMode: { type: "start_immediately" },
         createdBy: "user",
