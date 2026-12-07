@@ -8937,7 +8937,14 @@
   "3c4e701048a2a0bf": ["Triggered via ", ["event"], " ", ["when"]],
   "e6bc381023d0df53": "Total duration",
   "21eb9a5cd7d528fa": "Annotations",
-  "fe9e720ad3fa22e1": [["errors"], " errors, ", ["warnings"], " warnings"],
+  "b7a274e1155c2a2d": [
+    ["errors"],
+    " 件のエラー、",
+    ["warnings"],
+    " 件の警告、",
+    ["notices"],
+    " 件の通知"
+  ],
   "5e83538962de7485": "再実行できませんでした",
   "6dc08dd39227795a": "キャンセルできませんでした",
   "5e884cca4c0eb0e9": "GitHub で実行を開けません",

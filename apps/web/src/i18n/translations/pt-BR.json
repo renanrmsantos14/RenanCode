@@ -9463,7 +9463,7 @@
   "3c4e701048a2a0bf": ["Disparado via ", ["event"], " ", ["when"]],
   "e6bc381023d0df53": "Duração total",
   "21eb9a5cd7d528fa": "Anotações",
-  "fe9e720ad3fa22e1": [["errors"], " erros, ", ["warnings"], " avisos"],
+  "b7a274e1155c2a2d": [["errors"], " erros, ", ["warnings"], " avisos, ", ["notices"], " notas"],
   "5e83538962de7485": "Não foi possível reexecutar",
   "6dc08dd39227795a": "Não foi possível cancelar",
   "5e884cca4c0eb0e9": "Não foi possível abrir a execução no GitHub",

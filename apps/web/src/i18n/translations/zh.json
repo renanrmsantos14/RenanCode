@@ -8620,7 +8620,7 @@
   "3c4e701048a2a0bf": ["Triggered via ", ["event"], " ", ["when"]],
   "e6bc381023d0df53": "Total duration",
   "21eb9a5cd7d528fa": "Annotations",
-  "fe9e720ad3fa22e1": [["errors"], " errors, ", ["warnings"], " warnings"],
+  "b7a274e1155c2a2d": [["errors"], " 个错误，", ["warnings"], " 个警告，", ["notices"], " 个通知"],
   "5e83538962de7485": "无法重新运行",
   "6dc08dd39227795a": "无法取消",
   "5e884cca4c0eb0e9": "无法在 GitHub 上打开运行",

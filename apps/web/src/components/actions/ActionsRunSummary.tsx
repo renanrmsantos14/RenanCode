@@ -52,6 +52,7 @@ export function ActionsRunSummary({
   const actor = run.actor;
   const errors = annotations.filter((annotation) => annotation.level === "failure").length;
   const warnings = annotations.filter((annotation) => annotation.level === "warning").length;
+  const notices = annotations.length - errors - warnings;
   const graphHeight = Math.min(MAX_GRAPH_HEIGHT, Math.max(MIN_GRAPH_HEIGHT, layout.height));
 
   return (
@@ -71,7 +72,7 @@ export function ActionsRunSummary({
           )}
           <span className="font-mono text-muted-foreground text-xs">{shortSha(run.headSha)}</span>
           {run.branch === null ? null : (
-            <span className="truncate rounded-md bg-info/10 px-2 py-0.5 font-mono text-info-foreground text-xs">
+            <span className="max-w-1/2 shrink-0 truncate rounded-md bg-info/10 px-2 py-0.5 font-mono text-info-foreground text-xs">
               {run.branch}
             </span>
           )}
@@ -107,7 +108,7 @@ export function ActionsRunSummary({
               {gt`Annotations`}
             </h2>
             <p className="text-muted-foreground text-xs">
-              {gt`${{ errors }} errors, ${{ warnings }} warnings`}
+              {gt`${{ errors }} errors, ${{ warnings }} warnings, ${{ notices }} notices`}
             </p>
           </header>
           <ul className="divide-y">

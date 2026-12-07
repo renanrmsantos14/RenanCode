@@ -9512,7 +9512,14 @@
   "3c4e701048a2a0bf": ["Triggered via ", ["event"], " ", ["when"]],
   "e6bc381023d0df53": "Total duration",
   "21eb9a5cd7d528fa": "Annotations",
-  "fe9e720ad3fa22e1": [["errors"], " errors, ", ["warnings"], " warnings"],
+  "b7a274e1155c2a2d": [
+    ["errors"],
+    " Fehler, ",
+    ["warnings"],
+    " Warnungen, ",
+    ["notices"],
+    " Hinweise"
+  ],
   "5e83538962de7485": "Erneute Ausführung fehlgeschlagen",
   "6dc08dd39227795a": "Abbrechen fehlgeschlagen",
   "5e884cca4c0eb0e9": "Der Lauf kann nicht auf GitHub geöffnet werden",
