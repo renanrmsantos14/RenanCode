@@ -1,8 +1,8 @@
-import type { RefObject } from "react";
+import type { ComponentRef, RefObject } from "react";
 import type { View } from "react-native";
 
 export function AndroidWorkspaceNavigation(_props: {
-  readonly blurTarget?: RefObject<View | null>;
+  readonly blurTarget?: RefObject<ComponentRef<typeof View> | null>;
   readonly onNewThread: () => void;
   readonly rail?: boolean;
   readonly floating?: boolean;
@@ -17,7 +17,7 @@ export function AndroidWorkspaceNavigation(_props: {
 export const ANDROID_WORKSPACE_RAIL_WIDTH = 72;
 
 export function FloatingWorkspaceTabs(_props: {
-  readonly blurTarget?: RefObject<View | null>;
+  readonly blurTarget?: RefObject<ComponentRef<typeof View> | null>;
   readonly fillWidth?: boolean;
   readonly onNewThread: () => void;
   readonly paneWidth?: number;

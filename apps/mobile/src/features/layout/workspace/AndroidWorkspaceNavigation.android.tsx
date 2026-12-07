@@ -5,7 +5,7 @@ import {
 } from "./navigation-tab-order";
 import { requireNativeView } from "expo";
 import { BlurView } from "expo-blur";
-import type { RefObject } from "react";
+import type { ComponentRef, RefObject } from "react";
 import { msg, useGT, useMessages } from "gt-react-native";
 import { CommonActions, useNavigation } from "@react-navigation/native";
 import {
@@ -85,7 +85,7 @@ function nativeColor(value: string) {
 
 export function AndroidWorkspaceNavigation(props: {
   /** Content the floating pill blurs behind it; without one it uses a solid translucent fill. */
-  readonly blurTarget?: RefObject<View | null>;
+  readonly blurTarget?: RefObject<ComponentRef<typeof View> | null>;
   readonly onNewThread: () => void;
   readonly rail?: boolean;
   readonly floating?: boolean;
@@ -241,7 +241,7 @@ export function AndroidWorkspaceNavigation(props: {
 }
 
 export function FloatingWorkspaceTabs(props: {
-  readonly blurTarget?: RefObject<View | null>;
+  readonly blurTarget?: RefObject<ComponentRef<typeof View> | null>;
   readonly fillWidth?: boolean;
   readonly onNewThread: () => void;
   readonly paneWidth?: number;
