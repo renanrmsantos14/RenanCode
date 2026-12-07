@@ -42,6 +42,8 @@ type LocalSessionRequestItem = Extract<
   { readonly type: "local_session_request" }
 >;
 
+const isLocalSessionRequestError = Schema.is(ClaudeCloudLocalSessionRequestError);
+
 const STREAM_RETRY = Schedule.exponential("1 second").pipe(
   Schedule.modifyDelay(({ duration }) =>
     Effect.succeed(Duration.min(duration, Duration.minutes(5))),
@@ -234,7 +236,7 @@ const make = Effect.gen(function* () {
     (effect, input) =>
       lock.withLock(input.threadId, effect).pipe(
         Effect.catchIf(
-          (cause) => !Schema.is(ClaudeCloudLocalSessionRequestError)(cause),
+          (cause) => !isLocalSessionRequestError(cause),
           (cause) =>
             Effect.logWarning("answering a local session request failed", {
               threadId: input.threadId,
