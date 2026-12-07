@@ -60,6 +60,7 @@ import { LinkRequestCard } from "./LinkRequestCard";
 import { FeedbackRequestCard } from "./FeedbackRequestCard";
 import { McpServerRequestCard } from "./McpServerRequestCard";
 import { HandoffRequestCard } from "./HandoffRequestCard";
+import { LocalSessionRequestCard } from "./LocalSessionRequestCard";
 import { SecretRequestCard } from "./SecretRequestCard";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import {
@@ -286,6 +287,7 @@ import {
   isFeedbackRequestActivityGroup,
   isMcpServerRequestActivityGroup,
   isHandoffRequestActivityGroup,
+  isLocalSessionRequestActivityGroup,
   isSecretRequestActivityGroup,
   type ThreadFeedEntry,
   type ThreadFeedLatestRun,
@@ -2401,6 +2403,16 @@ function renderFeedEntry(
   if (entry.type === "activity-group" && isHandoffRequestActivityGroup(entry)) {
     return (
       <HandoffRequestCard
+        environmentId={props.environmentId}
+        projectedItem={entry.activities[0]!.projectedItem}
+        iconColor={iconSubtleColor}
+      />
+    );
+  }
+
+  if (entry.type === "activity-group" && isLocalSessionRequestActivityGroup(entry)) {
+    return (
+      <LocalSessionRequestCard
         environmentId={props.environmentId}
         projectedItem={entry.activities[0]!.projectedItem}
         iconColor={iconSubtleColor}
