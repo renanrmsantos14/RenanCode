@@ -16,6 +16,8 @@ import { AsyncResult } from "effect/reactivity";
 import { T, useGT } from "gt-react-native";
 import { useEffect, useState } from "react";
 import { Platform, View } from "react-native";
+import Animated from "react-native-reanimated";
+import { MOTION_ENTER } from "../../lib/motion";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
@@ -153,7 +155,9 @@ export function PullRequestLabelsScreen({ route }: StaticScreenProps<PullRequest
           )}
           ListEmptyComponent={
             result.isPending && !result.data ? (
-              <AppActivityIndicator className="my-8" />
+              <Animated.View entering={MOTION_ENTER}>
+                <AppActivityIndicator className="my-8" />
+              </Animated.View>
             ) : (
               <View>
                 <EmptyState
