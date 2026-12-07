@@ -129,7 +129,16 @@ export function AndroidWorkspaceNavigation(props: {
   const barWidth =
     (props.paneWidth ?? window.width) -
     (Math.max(insets.left, FLOATING_TABS.edge) - FLOATING_TABS.edge);
-  const metrics = floatingTabsMetrics(tabs.length, scale, fabSize, barWidth, props.fillWidth);
+  // Mirrors AndroidHomeFab: New thread only floats beside the pill over the thread list.
+  const besideFab = selectedTab === "threads" && connectionState.hasConnections;
+  const metrics = floatingTabsMetrics(
+    tabs.length,
+    scale,
+    fabSize,
+    barWidth,
+    props.fillWidth,
+    besideFab,
+  );
   if (!rail && keyboardVisible) return null;
 
   return (
@@ -158,9 +167,10 @@ export function AndroidWorkspaceNavigation(props: {
             <BlurView
               blurTarget={blurTarget}
               blurMethod="dimezisBlurViewSdk31Plus"
-              // Radius is intensity / reduction in raw pixels; ~1.5 gives an iOS-like frost on dense screens.
-              intensity={100}
-              blurReductionFactor={1.5}
+              // expo-blur ties the tint alpha to intensity and the radius to intensity / reduction,
+              // so a low intensity keeps the wash light while ~0.7 still blurs ~29 raw pixels.
+              intensity={20}
+              blurReductionFactor={0.7}
               tint={glass.blurTint}
               style={[StyleSheet.absoluteFill, { borderRadius: metrics.height / 2 }]}
             />
