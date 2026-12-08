@@ -23552,5 +23552,8 @@
   "9061c9db0c7c9863": "Rename group",
   "67f766e89d72d0c8": "Ungroup threads",
   "fff4e0dabbb7668d": "New thread in group",
-  "3054a3b9fe618eeb": ["In group ", ["name"]]
+  "3054a3b9fe618eeb": ["In group ", ["name"]],
+  "bfd7987c05e67380": "The file could not be loaded.",
+  "cde589a75b36d8bb": "File copied",
+  "b703a07bf0c84227": "Copy file"
 }

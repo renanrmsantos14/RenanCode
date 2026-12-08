@@ -1,4 +1,5 @@
 // @effect-diagnostics nodeBuiltinImport:off globalDate:off - Plain Electron IPC module: startDrag must run synchronously in the event handler.
+import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
@@ -36,7 +37,46 @@ export function selectExpiredTokens(
   return [...entries].filter(([, e]) => now - e.createdAt > FILE_DRAG_TTL_MS).map(([t]) => t);
 }
 
-export function installFileDrag(iconPath: string | undefined): void {
+// Electron's clipboard cannot hold a file, so the OS tool writes it. The path travels as an
+// argument or in the environment, never in the script text.
+function copyFileToClipboard(platform: NodeJS.Platform, file: string): Promise<boolean> {
+  const command =
+    platform === "darwin"
+      ? {
+          file: "osascript",
+          args: [
+            "-e",
+            "on run argv",
+            "-e",
+            "set the clipboard to (POSIX file (item 1 of argv))",
+            "-e",
+            "end run",
+            file,
+          ],
+        }
+      : platform === "win32"
+        ? {
+            file: "powershell.exe",
+            args: [
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Clipboard -LiteralPath $env:T3_COPY_FILE_PATH",
+            ],
+          }
+        : null;
+  if (command === null) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    NodeChildProcess.execFile(
+      command.file,
+      command.args,
+      { windowsHide: true, timeout: 15_000, env: { ...process.env, T3_COPY_FILE_PATH: file } },
+      (error) => resolve(error === null),
+    );
+  });
+}
+
+export function installFileDrag(iconPath: string | undefined, platform: NodeJS.Platform): void {
   const dragRoot = NodePath.join(Electron.app.getPath("temp"), "t3-drag");
   const entries = new Map<string, FileDragEntry>();
 
@@ -83,6 +123,16 @@ export function installFileDrag(iconPath: string | undefined): void {
       .createFromPath(iconPath ?? "")
       .resize({ width: ICON_SIZE, height: ICON_SIZE });
     event.sender.startDrag({ file: entry.path, icon });
+  });
+
+  Electron.ipcMain.removeHandler(IpcChannels.COPY_STAGED_FILE_CHANNEL);
+  Electron.ipcMain.handle(IpcChannels.COPY_STAGED_FILE_CHANNEL, (event, token: unknown) => {
+    if (typeof token !== "string" || !isTrustedSender(event.sender)) return false;
+    const entry = entries.get(token);
+    if (!entry) return false;
+    // The pasted copy must outlive the drag TTL, so the clipboard owns the file until quit.
+    entries.delete(token);
+    return copyFileToClipboard(platform, entry.path);
   });
 
   Electron.app.once("will-quit", () => {

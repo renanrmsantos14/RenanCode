@@ -23854,5 +23854,8 @@
   "9061c9db0c7c9863": "Renomear grupo",
   "67f766e89d72d0c8": "Desagrupar threads",
   "fff4e0dabbb7668d": "Nova thread no grupo",
-  "3054a3b9fe618eeb": ["No grupo ", ["name"]]
+  "3054a3b9fe618eeb": ["No grupo ", ["name"]],
+  "bfd7987c05e67380": "Não foi possível carregar o arquivo.",
+  "cde589a75b36d8bb": "Arquivo copiado",
+  "b703a07bf0c84227": "Copiar arquivo"
 }

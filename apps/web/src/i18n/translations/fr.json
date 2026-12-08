@@ -23962,5 +23962,8 @@
   "9061c9db0c7c9863": "Renommer le groupe",
   "67f766e89d72d0c8": "Dissocier les fils",
   "fff4e0dabbb7668d": "Nouveau fil dans le groupe",
-  "3054a3b9fe618eeb": ["Dans le groupe ", ["name"]]
+  "3054a3b9fe618eeb": ["Dans le groupe ", ["name"]],
+  "bfd7987c05e67380": "Impossible de charger le fichier.",
+  "cde589a75b36d8bb": "Fichier copié",
+  "b703a07bf0c84227": "Copier le fichier"
 }

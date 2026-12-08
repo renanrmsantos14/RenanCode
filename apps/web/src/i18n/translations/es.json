@@ -23850,5 +23850,8 @@
   "9061c9db0c7c9863": "Cambiar nombre del grupo",
   "67f766e89d72d0c8": "Desagrupar hilos",
   "fff4e0dabbb7668d": "Nuevo hilo en el grupo",
-  "3054a3b9fe618eeb": ["En el grupo ", ["name"]]
+  "3054a3b9fe618eeb": ["En el grupo ", ["name"]],
+  "bfd7987c05e67380": "No se pudo cargar el archivo.",
+  "cde589a75b36d8bb": "Archivo copiado",
+  "b703a07bf0c84227": "Copiar archivo"
 }

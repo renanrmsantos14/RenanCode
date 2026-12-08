@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
 import * as DesktopAssets from "../app/DesktopAssets.ts";
+import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import { installFileDrag } from "../fileDrag.ts";
 
 import { receiveProviderAuthCallback, cancelProviderAuthCallback } from "./methods/providerAuth.ts";
@@ -104,7 +105,8 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   const ipc = yield* DesktopIpc.DesktopIpc;
   yield* installNotificationBadge();
   const iconPaths = yield* (yield* DesktopAssets.DesktopAssets).iconPaths;
-  installFileDrag(Option.getOrUndefined(iconPaths.png));
+  const { platform } = yield* DesktopEnvironment.DesktopEnvironment;
+  installFileDrag(Option.getOrUndefined(iconPaths.png), platform);
   yield* PreviewIpc.installPreviewEventForwarding();
 
   yield* ipc.handle(AppActivationIpc.setReady);

@@ -23922,5 +23922,8 @@
   "9061c9db0c7c9863": "Gruppe umbenennen",
   "67f766e89d72d0c8": "Gruppierung aufheben",
   "fff4e0dabbb7668d": "Neuer Thread in Gruppe",
-  "3054a3b9fe618eeb": ["In Gruppe ", ["name"]]
+  "3054a3b9fe618eeb": ["In Gruppe ", ["name"]],
+  "bfd7987c05e67380": "Die Datei konnte nicht geladen werden.",
+  "cde589a75b36d8bb": "Datei kopiert",
+  "b703a07bf0c84227": "Datei kopieren"
 }

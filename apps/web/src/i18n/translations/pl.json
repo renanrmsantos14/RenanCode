@@ -25517,5 +25517,8 @@
   "9061c9db0c7c9863": "Zmień nazwę grupy",
   "67f766e89d72d0c8": "Rozgrupuj wątki",
   "fff4e0dabbb7668d": "Nowy wątek w grupie",
-  "3054a3b9fe618eeb": ["W grupie ", ["name"]]
+  "3054a3b9fe618eeb": ["W grupie ", ["name"]],
+  "bfd7987c05e67380": "Nie udało się wczytać pliku.",
+  "cde589a75b36d8bb": "Skopiowano plik",
+  "b703a07bf0c84227": "Kopiuj plik"
 }
