@@ -13857,7 +13857,7 @@
   "04dc481d50cdab5b": "Sugerir el siguiente mensaje",
   "dc7fe069a107b7e2": "Ofrece un probable siguiente mensaje al terminar un turno. Cada sugerencia es una pequeña solicitud al modelo de generación de texto.",
   "cf7b5b3ece8bdaf1": "Filas simples",
-  "0fb0a121ece9c9d8": "Las filas simples muestran solo el título y el tiempo o estado, en una línea.",
+  "bb489158d16a96bd": "Las filas simples muestran el título, la máquina y el tiempo o estado, en una línea.",
   "33916cd41aad8c4f": "claude cloud",
   "6c8c55006ff62bac": "cloud sessions",
   "ad0b58f4da5d74e7": "load balancing",

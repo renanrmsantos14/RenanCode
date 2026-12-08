@@ -13899,7 +13899,7 @@
   "04dc481d50cdab5b": "Nächste Nachricht vorschlagen",
   "dc7fe069a107b7e2": "Schlägt nach Ende eines Turns eine wahrscheinliche nächste Nachricht vor. Jeder Vorschlag ist eine kleine Anfrage an das Textgenerierungsmodell.",
   "cf7b5b3ece8bdaf1": "Einfache Zeilen",
-  "0fb0a121ece9c9d8": "Einfache Zeilen zeigen nur den Titel und die Zeit oder den Status in einer Zeile.",
+  "bb489158d16a96bd": "Einfache Zeilen zeigen Titel, Maschine und Zeit oder Status in einer Zeile.",
   "33916cd41aad8c4f": "claude cloud",
   "6c8c55006ff62bac": "cloud sessions",
   "ad0b58f4da5d74e7": "load balancing",

@@ -13715,7 +13715,7 @@
   "04dc481d50cdab5b": "Föreslå nästa meddelande",
   "dc7fe069a107b7e2": "Föreslå ett troligt nästa meddelande när en tur är klar. Varje förslag är en liten begäran till textgenereringsmodellen.",
   "cf7b5b3ece8bdaf1": "Enkla rader",
-  "0fb0a121ece9c9d8": "Enkla rader visar bara titeln och tiden eller statusen, på en rad.",
+  "bb489158d16a96bd": "Enkla rader visar titeln, maskinen och tiden eller statusen på en rad.",
   "33916cd41aad8c4f": "claude cloud",
   "6c8c55006ff62bac": "cloud sessions",
   "ad0b58f4da5d74e7": "load balancing",

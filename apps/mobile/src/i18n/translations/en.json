@@ -13642,7 +13642,7 @@
   "04dc481d50cdab5b": "Suggest next message",
   "dc7fe069a107b7e2": "Offer a likely next message when a turn finishes. Each suggestion is a small request to the text generation model.",
   "cf7b5b3ece8bdaf1": "Simple rows",
-  "0fb0a121ece9c9d8": "Simple rows show only the title and the time or status, on one line.",
+  "bb489158d16a96bd": "Simple rows show the title, the machine, and the time or status, on one line.",
   "33916cd41aad8c4f": "claude cloud",
   "6c8c55006ff62bac": "cloud sessions",
   "ad0b58f4da5d74e7": "load balancing",

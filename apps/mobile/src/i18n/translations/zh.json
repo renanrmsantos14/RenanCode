@@ -12728,7 +12728,7 @@
   "04dc481d50cdab5b": "建议下一条消息",
   "dc7fe069a107b7e2": "轮次结束时提供一条可能的下一条消息。每条建议都会向文本生成模型发送一个小请求。",
   "cf7b5b3ece8bdaf1": "简洁行",
-  "0fb0a121ece9c9d8": "简洁行只在一行中显示标题和时间或状态。",
+  "bb489158d16a96bd": "简洁行在一行中显示标题、机器以及时间或状态。",
   "33916cd41aad8c4f": "claude cloud",
   "6c8c55006ff62bac": "cloud sessions",
   "ad0b58f4da5d74e7": "load balancing",

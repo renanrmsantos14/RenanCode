@@ -14920,7 +14920,7 @@
   "04dc481d50cdab5b": "Sugeruj następną wiadomość",
   "dc7fe069a107b7e2": "Proponuj prawdopodobną następną wiadomość po zakończeniu tury. Każda sugestia to małe żądanie do modelu generowania tekstu.",
   "cf7b5b3ece8bdaf1": "Proste wiersze",
-  "0fb0a121ece9c9d8": "Proste wiersze pokazują tylko tytuł oraz czas lub stan, w jednym wierszu.",
+  "bb489158d16a96bd": "Proste wiersze pokazują tytuł, maszynę oraz czas lub status w jednym wierszu.",
   "33916cd41aad8c4f": "claude cloud",
   "6c8c55006ff62bac": "cloud sessions",
   "ad0b58f4da5d74e7": "load balancing",

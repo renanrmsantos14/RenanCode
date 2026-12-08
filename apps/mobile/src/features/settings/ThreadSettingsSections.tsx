@@ -257,7 +257,7 @@ export function WorkingSectionSettings() {
         />
       </SettingsSection>
       <Text className="px-2 text-sm text-foreground-muted">
-        <T>Simple rows show only the title and the time or status, on one line.</T>
+        <T>Simple rows show the title, the machine, and the time or status, on one line.</T>
       </Text>
       <Text className="px-2 text-sm text-foreground-muted">
         <T>

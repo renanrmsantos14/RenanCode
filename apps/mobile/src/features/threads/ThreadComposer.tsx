@@ -125,6 +125,7 @@ import {
 } from "../voice-input/ComposerDictationControl";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
 import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPresentation";
+import { ComposerEnvironmentChip } from "./ComposerEnvironmentChip";
 import { ClaudeUsageIndicator } from "../usage/ClaudeUsageIndicator";
 import type { ExistingThreadSettingsRouteParams } from "./ThreadSettingsSheet";
 import { perfProbe } from "../development/perf-probe-hooks";
@@ -855,7 +856,17 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
           />
         ) : null}
 
-        <ClaudeUsageIndicator environmentId={props.environmentId} onPress={onOpenUsageLimits} />
+        <View className="min-w-0 flex-row items-center">
+          {props.isDraft ? null : (
+            <ComposerEnvironmentChip
+              environmentId={props.environmentId}
+              threadId={props.selectedThread.id}
+            />
+          )}
+          <View className="min-w-0 shrink">
+            <ClaudeUsageIndicator environmentId={props.environmentId} onPress={onOpenUsageLimits} />
+          </View>
+        </View>
 
         <ComposerSurface
           animateLayout={false}
