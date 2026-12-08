@@ -93,6 +93,7 @@ import {
   BROWSER_DEVICE_TOOLBAR_HEIGHT,
   resolveBrowserViewportLayout,
 } from "~/browser/browserViewportLayout";
+import { lockedViewportAspectRatio } from "~/browser/browserDeviceToolbarState";
 import { useBrowserLayoutZoomFactor } from "~/browser/useBrowserLayoutZoomFactor";
 import { previewRuntimeTabId } from "~/browser/previewRuntimeTabId";
 import { isBrowserSettingsReadError } from "~/browser/openFileInPreview";
@@ -244,7 +245,7 @@ export function PreviewView({
   const serverOwnsRendering = snapshot?.runtime === "server";
   const serverSurfaceRef = useRef<ServerBrowserHandle | null>(null);
   const serverSurfaceBoxRef = useRef<HTMLDivElement | null>(null);
-  const [serverAspectRatioLocked, setServerAspectRatioLocked] = useState(false);
+  const [serverAspectRatio, setServerAspectRatio] = useState<number | null>(null);
   const [serverBodySize, setServerBodySize] = useState({ width: 0, height: 0 });
   const serverToolbarShown =
     snapshot?.runtime === "server" && (snapshot.viewport ?? FILL_PREVIEW_VIEWPORT)._tag !== "fill";
@@ -294,6 +295,10 @@ export function PreviewView({
         browserDeviceFrameInset(serverDeviceFrame),
       )
     : null;
+  const serverLockedAspectRatio = lockedViewportAspectRatio(serverAspectRatio, viewport);
+  if (viewport._tag !== "fill" && serverLockedAspectRatio !== serverAspectRatio) {
+    setServerAspectRatio(serverLockedAspectRatio);
+  }
   const browserDefaults = useBrowserDefaults();
   // IPC interprets undefined profile ids as all profiles.
   const activeProfileId = snapshot?.profileId ?? DEFAULT_BROWSER_PROFILE_ID;
@@ -317,7 +322,9 @@ export function PreviewView({
       return activeProfileId;
     }
     const result = await openPreviewSession({ openPreview: open, threadRef, url: resolvedUrl });
-    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+    if (result._tag === "Success") {
+      useRightPanelStore.getState().openBrowser(threadRef, result.value.tabId);
+    } else if (!isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
       if (isBrowserSettingsReadError(error)) {
         toastManager.add({
@@ -1039,8 +1046,8 @@ export function PreviewView({
                 <BrowserDeviceToolbar
                   setting={viewport}
                   width={serverBodySize.width}
-                  aspectRatio={serverAspectRatioLocked ? viewport.width / viewport.height : null}
-                  onAspectRatioChange={(ratio) => setServerAspectRatioLocked(ratio !== null)}
+                  aspectRatio={serverLockedAspectRatio}
+                  onAspectRatioChange={setServerAspectRatio}
                   onChange={(setting) =>
                     commitBrowserViewportChange(
                       { threadRef, tabId: snapshot.tabId, runtimeTabId },
