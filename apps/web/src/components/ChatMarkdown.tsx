@@ -1118,6 +1118,9 @@ function useChatMarkdownState(
         readContents={
           cwd &&
           environmentId !== null &&
+          // The server reads only inside the workspace, so a file outside it has nothing to copy.
+          (fileLinkMeta.workspaceRelativePath !== null ||
+            fileLinkMeta.workspaceLookupPath !== null) &&
           readEnvironmentScope(environmentId, AuthFilesystemReadScope)
             ? async () => {
                 const { absolutePath } = await resolveHostPath();
