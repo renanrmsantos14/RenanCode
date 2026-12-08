@@ -13192,7 +13192,6 @@
   "0492d000917ad57f": "Seu prompt contém \"ultrathink\" no texto. Remova para mudar esta opção.",
   "cd31d4062208981f": "Todos os provedores",
   "fd0e3dabf28f6c06": "Configurações da thread",
-  "172840d0f1bef435": "Fechar configurações da thread",
   "686ff5c5493e3e5b": "Filtros de modelos",
   "056a7d2d40da10d3": "Somente favoritos",
   "c1899370994a56c8": "Provedor",
@@ -14205,5 +14204,12 @@
   "b293e00ebc511666": "Abrir thread local",
   "77e1232579272635": "Abrir uma sessão local?",
   "5a0f073cc96e5256": "A sessão cloud pede um trabalho que precisa desta máquina.",
-  "360da29fcaabb1bb": "Só quem pode rodar agentes nesta máquina pode aprovar ou recusar."
+  "360da29fcaabb1bb": "Só quem pode rodar agentes nesta máquina pode aprovar ou recusar.",
+  "de533f3b7a625f7b": "Modelo indisponível",
+  "a7a253c5faa4cd0d": "Configure este provedor pela web ou pelo desktop, ou selecione outro modelo.",
+  "92482884b20a2264": "Cancelar configurações da thread",
+  "6981a79a41fb2188": "Salvar",
+  "58ca2fa0558f5710": "Concluído",
+  "9cbfb8fc9be6b579": ["Monitorando os pull requests ", ["references"]],
+  "8aa9ad39cfb09049": "O relay está limitando as atualizações de atividade do agente deste ambiente."
 }

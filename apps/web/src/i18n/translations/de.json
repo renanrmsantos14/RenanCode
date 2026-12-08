@@ -23892,5 +23892,9 @@
   "fd7ec0819b7570e9": "Aufgabe",
   "7005e256dc4cabe1": "Grund",
   "024ef65524e4d099": "Angefordertes Modell",
-  "8aff5a2d4c4f2763": "Nur wer auf diesem Computer Agenten ausführen darf, kann das beantworten."
+  "8aff5a2d4c4f2763": "Nur wer auf diesem Computer Agenten ausführen darf, kann das beantworten.",
+  "b6b373dd217d8ca9": "Im Nebenchat fragen",
+  "00599d4c3d46849e": "In Datei suchen",
+  "9cbfb8fc9be6b579": ["Pull Requests ", ["references"], " werden beobachtet"],
+  "8aa9ad39cfb09049": "Das Relay begrenzt Agentenaktivitäts-Updates von dieser Umgebung."
 }
