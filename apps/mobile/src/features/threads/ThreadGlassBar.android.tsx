@@ -33,14 +33,14 @@ export function ThreadGlassBar(props: ThreadGlassBarProps) {
   return (
     <>
       <NativeStackScreenOptions options={{ headerShown: false, title: props.title }} />
-      {/* The chat scrolls under the status bar, so it fades out before reaching it.
+      {/* The chat scrolls under the status bar: hidden behind it, fading in down the bar's height.
           A class gradient with opacity stops did not draw on Android, so the colors are explicit. */}
       <View
         pointerEvents="none"
         className="absolute inset-x-0 top-0"
         style={{
           height: inset,
-          experimental_backgroundImage: `linear-gradient(to bottom, ${themeColorWithAlpha(canvas, 0.95)} 0%, ${themeColorWithAlpha(canvas, 0.6)} 45%, ${themeColorWithAlpha(canvas, 0)} 100%)`,
+          experimental_backgroundImage: `linear-gradient(to bottom, ${canvas} 0%, ${canvas} ${Math.round((top / inset) * 100)}%, ${themeColorWithAlpha(canvas, 0)} 100%)`,
         }}
       />
       <View
