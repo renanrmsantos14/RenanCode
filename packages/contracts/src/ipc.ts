@@ -1131,6 +1131,8 @@ export interface DesktopBridge {
   getPathForFile: (file: File) => string;
   prepareFileDrag: (input: { name: string; bytes: ArrayBuffer }) => Promise<{ token: string }>;
   startStagedFileDrag: (token: string) => void;
+  /** Puts a staged file on the OS clipboard so it pastes as a file. Older desktops lack it. */
+  copyStagedFile?: (token: string) => Promise<boolean>;
   getClientPlatform: () => string;
   restartAudioService?: () => Promise<boolean>;
   setNotificationBadge: (badge: { count: number; image: string | null }) => Promise<void>;
