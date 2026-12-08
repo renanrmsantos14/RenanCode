@@ -49,6 +49,7 @@ export function GlassTarget(props: GlassTargetProps) {
     <NativeGlassTargetView
       targetKey={props.targetId ?? ownId}
       collapsable={false}
+      importantForAccessibility={props.importantForAccessibility}
       style={props.style}
     >
       {/* Glass can never read a target it sits inside, so descendants get no backdrop. */}

@@ -21,7 +21,7 @@ import {
 import { WindowHingeContext } from "../../native/window-hinge-context";
 import { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
 import { NativeGlass } from "./NativeGlass";
-import { OverlayGlassTargetContext, OverlayPortal } from "./OverlayPortal";
+import { OverlayGlassTargetContext, OverlayPortal, useModalOverlay } from "./OverlayPortal";
 import { useAndroidControlSizing } from "./useAndroidControlSizing";
 import { MenuPopup } from "./MenuPopup";
 
@@ -174,6 +174,8 @@ export function AndroidAnchoredMenu(props: AndroidAnchoredMenuProps) {
     androidGlassTier(Number(Platform.Version)) !== "solid";
   const glassRadius = GLASS_MENU_RADIUS * scale;
   const inWindow = anchor !== null && (anchor.keyboardWasVisible || glass);
+  // The native popup trapped screen-reader focus; the glass menu shares the app's window.
+  useModalOverlay(glass && anchor !== null);
   // State, not a ref: `open` reaches render-prop children, and the compiler
   // bails out of the whole component when a ref might be read during render.
   const [anchorNode, setAnchorNode] = useState<ViewInstance | null>(null);
@@ -248,7 +250,10 @@ export function AndroidAnchoredMenu(props: AndroidAnchoredMenuProps) {
           // This in-window menu preserves keyboard focus; subtract the IME area so its items remain tappable.
           keyboardInset: keyboardVisible ? keyboardHeight : 0,
           gap: ANCHOR_GAP,
-          margin: glass ? SCREEN_MARGIN + Math.max(insets.top, insets.bottom) : SCREEN_MARGIN,
+          margin: SCREEN_MARGIN,
+          // The popup window stays clear of the system bars by itself; the in-window glass does not.
+          topInset: glass ? insets.top : 0,
+          bottomInset: glass ? insets.bottom : 0,
           minHeight: 2 * menuItemHeight + 14 * scale,
         });
 

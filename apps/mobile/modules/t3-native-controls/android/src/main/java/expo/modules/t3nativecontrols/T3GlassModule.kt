@@ -136,6 +136,13 @@ class T3GlassTargetView(context: Context, appContext: AppContext) : ExpoView(con
     recorder.record(this, canvas)
     for (glass in dependents.toList()) glass.postInvalidateOnAnimation()
   }
+
+  // A scrolling or animating descendant redraws its own display list without re-running
+  // dispatchDraw here, and a node drawn under a second parent does not damage that parent.
+  override fun onDescendantInvalidated(child: View, target: View) {
+    super.onDescendantInvalidated(child, target)
+    for (glass in dependents) glass.invalidate()
+  }
 }
 
 @RequiresApi(Build.VERSION_CODES.S)

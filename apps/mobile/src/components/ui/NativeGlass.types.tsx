@@ -1,5 +1,5 @@
 import { createContext, use, type ReactNode } from "react";
-import type { StyleProp, ViewStyle } from "react-native";
+import type { StyleProp, ViewProps, ViewStyle } from "react-native";
 
 /** Names a `GlassTarget`; make one with `useId()` when sibling glass needs to point at it. */
 export type GlassTargetId = string;
@@ -8,6 +8,7 @@ export interface GlassTargetProps {
   readonly children?: ReactNode;
   readonly style?: StyleProp<ViewStyle>;
   readonly targetId?: GlassTargetId;
+  readonly importantForAccessibility?: ViewProps["importantForAccessibility"];
 }
 
 export interface NativeGlassProps {

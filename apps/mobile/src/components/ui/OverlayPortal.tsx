@@ -34,6 +34,44 @@ function getSnapshot() {
   return snapshot;
 }
 
+let modalCount = 0;
+const modalListeners = new Set<() => void>();
+
+function emitModal() {
+  for (const listener of modalListeners) {
+    listener();
+  }
+}
+
+function subscribeModal(listener: () => void) {
+  modalListeners.add(listener);
+  return () => {
+    modalListeners.delete(listener);
+  };
+}
+
+function getModalOpen() {
+  return modalCount > 0;
+}
+
+/** While `active`, the app behind the overlays is hidden from screen readers. */
+export function useModalOverlay(active: boolean) {
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- counts this overlay in the out-of-tree modal store while it is open
+  useEffect(() => {
+    if (!active) return;
+    modalCount += 1;
+    emitModal();
+    return () => {
+      modalCount -= 1;
+      emitModal();
+    };
+  }, [active]);
+}
+
+export function useModalOverlayOpen() {
+  return useSyncExternalStore(subscribeModal, getModalOpen, getModalOpen);
+}
+
 export function OverlayPortal(props: { readonly children: ReactNode }) {
   const [key] = useState(allocateKey);
 
