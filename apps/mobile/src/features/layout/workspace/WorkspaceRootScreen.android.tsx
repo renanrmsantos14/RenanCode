@@ -5,7 +5,7 @@ import { WorkspaceNoTabs } from "./WorkspaceNoTabs";
 import { useEnabledNavigationTabs } from "./navigation-tabs";
 import { NAVIGATION_TAB_ORDER } from "./navigation-tab-order";
 import { WorkspaceExtraTab } from "./WorkspaceExtraTab";
-import { useMemo, useRef, type ComponentRef, type ReactNode } from "react";
+import { useId, useMemo, type ReactNode } from "react";
 import { View } from "react-native";
 import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
 import { NativeStackScreenOptions } from "../../../native/StackHeader";
@@ -24,7 +24,7 @@ import {
   FloatingWorkspaceTabs,
   GlassBlurTarget,
 } from "./AndroidWorkspaceNavigation";
-import { FLOATING_TABS } from "./floating-workspace-tabs";
+import { FLOATING_TABS, floatingTabsSize } from "./floating-workspace-tabs";
 import {
   WorkspaceTabsContext,
   useWorkspaceTabControls,
@@ -56,7 +56,7 @@ function WorkspaceRoot() {
   const enabled = useEnabledNavigationTabs();
   const insets = useSafeAreaInsets();
   const { fabClearance, fabSize } = useAndroidControlSizing();
-  const blurTarget = useRef<ComponentRef<typeof View>>(null);
+  const blurTarget = useId();
   const paneInsets = useMemo(
     () => (layout.usesSplitView || floatingTabsEnabled ? insets : { ...insets, bottom: 0 }),
     [layout.usesSplitView, floatingTabsEnabled, insets],
@@ -66,7 +66,7 @@ function WorkspaceRoot() {
     const bottomClearance = layout.usesSplitView
       ? controls.bottomClearance
       : floatingTabsEnabled
-        ? insets.bottom + FLOATING_TABS.bottom + FLOATING_TABS.edge + fabSize
+        ? insets.bottom + FLOATING_TABS.bottom + FLOATING_TABS.edge + floatingTabsSize(fabSize)
         : fabClearance + 16;
     return { ...controls, bottomClearance };
   }, [controls, layout.usesSplitView, floatingTabsEnabled, insets.bottom, fabClearance, fabSize]);

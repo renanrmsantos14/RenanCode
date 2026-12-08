@@ -2,6 +2,7 @@ import { GlassView, isGlassEffectAPIAvailable } from "expo-glass-effect";
 import type { ReactNode, Ref } from "react";
 import {
   Platform,
+  StyleSheet,
   View,
   type ColorValue,
   type ViewInstance,
@@ -12,8 +13,16 @@ import { withUniwind } from "uniwind";
 
 import { MOBILE_SHAPE } from "../../lib/designTokens";
 import { cn } from "../../lib/cn";
-import { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
+import {
+  useAndroidFloatingTabs,
+  useAppearancePreferences,
+} from "../../features/settings/appearance/AppearancePreferencesProvider";
 import { GlassBackdrop } from "./GlassBackdrop";
+import { NativeGlass, useGlassBackdrop } from "./NativeGlass";
+
+const ANDROID_GLASS_SHADOW = [
+  { offsetX: 0, offsetY: 4, blurRadius: 22, color: "rgba(0, 0, 0, 0.26)" },
+];
 
 // Explicit mappings keep the native glassEffectStyle enum out of style-array conversion.
 const ThemedGlassView = withUniwind(GlassView, {
@@ -31,6 +40,10 @@ interface GlassSurfaceProps extends ViewProps {
   readonly chrome?: "default" | "none";
   readonly fallbackColor?: ColorValue;
   readonly fallbackClassName?: string;
+  // Corner radius for the Android glass when `style` carries an animated radius.
+  readonly glassRadius?: number;
+  // Android glass material: "panel" for surfaces that hold a list of labels.
+  readonly glassVariant?: "regular" | "panel";
 }
 
 export function GlassSurface({
@@ -42,6 +55,8 @@ export function GlassSurface({
   tintColorClassName,
   fallbackColor,
   fallbackClassName,
+  glassRadius,
+  glassVariant,
   className,
   style,
   ...props
@@ -49,6 +64,8 @@ export function GlassSurface({
   const { themeAppearance } = useAppearancePreferences();
   const isDarkMode = themeAppearance === "dark";
   const supportsGlass = Platform.OS === "ios" && isGlassEffectAPIAvailable();
+  const glassTarget = useGlassBackdrop();
+  const oneUi = useAndroidFloatingTabs();
   const hasShadow = chrome !== "none" && Platform.OS !== "android";
   const surfaceStyle: ViewStyle = {
     borderRadius: MOBILE_SHAPE.glass,
@@ -81,6 +98,28 @@ export function GlassSurface({
       >
         {children}
       </ThemedGlassView>
+    );
+  }
+
+  if (glassTarget !== null && oneUi) {
+    const flatRadius = StyleSheet.flatten(style)?.borderRadius;
+    const radius =
+      glassRadius ?? (typeof flatRadius === "number" ? flatRadius : MOBILE_SHAPE.glass);
+    return (
+      <View
+        {...props}
+        ref={ref}
+        className={className}
+        style={[
+          surfaceStyle,
+          { elevation: 0 },
+          chrome === "none" ? null : { boxShadow: ANDROID_GLASS_SHADOW },
+          style,
+        ]}
+      >
+        <NativeGlass radius={radius} variant={glassVariant} target={glassTarget} />
+        {children}
+      </View>
     );
   }
 

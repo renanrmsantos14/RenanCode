@@ -5,7 +5,7 @@ import * as Linking from "expo-linking";
 import * as SplashScreen from "expo-splash-screen";
 import { requireNativeModule } from "expo";
 import { useLocale } from "gt-react-native";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { AppState, Platform, StatusBar } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
@@ -57,7 +57,12 @@ import { prewarmDpopProofKeyPair } from "./features/cloud/dpop";
 import { subscribeComposerDraftModelReconciliation } from "./state/use-composer-drafts";
 import { environmentThreadShells, foregroundReturnsAtom, threadEnvironment } from "./state/threads";
 import { environmentShell, shellCachesReadAtom } from "./state/shell";
-import { OverlayPortalHost } from "./components/ui/OverlayPortal";
+import { GlassTarget } from "./components/ui/NativeGlass";
+import {
+  OverlayGlassTargetContext,
+  OverlayPortalHost,
+  useModalOverlayOpen,
+} from "./components/ui/OverlayPortal";
 import { consumeInitialAppURL, restoreDraftLinkState, shouldHandleAppLink } from "./lib/appLinking";
 import { consumeAndroidLaunchIntent } from "./native/androidLaunchIntent";
 import { hasCloudPublicConfig } from "./features/cloud/publicConfig";
@@ -321,6 +326,22 @@ export default function App() {
   );
 }
 
+function AndroidOverlayBackdrop(props: { readonly children: ReactNode }) {
+  const target = useId();
+  const modalOpen = useModalOverlayOpen();
+  return (
+    <OverlayGlassTargetContext value={target}>
+      <GlassTarget
+        targetId={target}
+        style={{ flex: 1 }}
+        importantForAccessibility={modalOpen ? "no-hide-descendants" : "auto"}
+      >
+        {props.children}
+      </GlassTarget>
+    </OverlayGlassTargetContext>
+  );
+}
+
 function AppContent() {
   const { themeAppearance } = useAppearancePreferences();
   const navigationTheme = useMobileNavigationTheme();
@@ -332,6 +353,23 @@ function AppContent() {
       "T3NativeControls",
     ).setNavigationBarStyle(themeAppearance === "light");
   }, [themeAppearance]);
+
+  const navigationElement = (
+    <Navigation
+      ref={attachRootNavigation}
+      linking={appLinking}
+      onReady={handleNavigationReady}
+      theme={navigationTheme}
+      onStateChange={handleNavigationStateChange}
+    />
+  );
+  // Android glass menus refract the navigator; iOS keeps the bare tree.
+  const navigation =
+    Platform.OS === "android" ? (
+      <AndroidOverlayBackdrop>{navigationElement}</AndroidOverlayBackdrop>
+    ) : (
+      navigationElement
+    );
 
   return (
     <>
@@ -352,13 +390,7 @@ function AppContent() {
             {/* native-stack needs the theme's dark flag to select dark native headers. */}
             <GlobalVoiceInputControl>
               <NativeLayoutMetricsProvider>
-                <Navigation
-                  ref={attachRootNavigation}
-                  linking={appLinking}
-                  onReady={handleNavigationReady}
-                  theme={navigationTheme}
-                  onStateChange={handleNavigationStateChange}
-                />
+                {navigation}
                 <Dialog.Host />
                 <ThreadArrangementHost />
                 <ProjectChipIconRasterizer />

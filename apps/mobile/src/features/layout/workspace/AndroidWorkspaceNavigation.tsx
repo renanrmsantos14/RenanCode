@@ -1,8 +1,8 @@
-import type { ComponentRef, ReactNode, RefObject } from "react";
-import type { View } from "react-native";
+import type { ReactNode } from "react";
+import type { GlassTargetId } from "../../../components/ui/NativeGlass";
 
 export function AndroidWorkspaceNavigation(_props: {
-  readonly blurTarget?: RefObject<ComponentRef<typeof View> | null>;
+  readonly blurTarget?: GlassTargetId;
   readonly onNewThread: () => void;
   readonly rail?: boolean;
   readonly floating?: boolean;
@@ -17,7 +17,7 @@ export function AndroidWorkspaceNavigation(_props: {
 export const ANDROID_WORKSPACE_RAIL_WIDTH = 72;
 
 export function FloatingWorkspaceTabs(_props: {
-  readonly blurTarget?: RefObject<ComponentRef<typeof View> | null>;
+  readonly blurTarget?: GlassTargetId;
   readonly fillWidth?: boolean;
   readonly onNewThread: () => void;
   readonly paneWidth?: number;
@@ -27,7 +27,7 @@ export function FloatingWorkspaceTabs(_props: {
 }
 
 export function GlassBlurTarget(props: {
-  readonly target: RefObject<ComponentRef<typeof View> | null> | null;
+  readonly target: GlassTargetId | null;
   readonly children: ReactNode;
 }) {
   return props.children;

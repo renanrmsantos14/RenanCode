@@ -4,14 +4,12 @@ import {
   visibleNavigationTabs,
 } from "./navigation-tab-order";
 import { requireNativeView } from "expo";
-import { BlurTargetView, BlurView } from "expo-blur";
-import type { ComponentRef, ReactNode, RefObject } from "react";
+import type { ReactNode } from "react";
 import { msg, useGT, useMessages } from "gt-react-native";
 import { CommonActions, useNavigation } from "@react-navigation/native";
 import {
   Keyboard,
   Platform,
-  StyleSheet,
   processColor,
   useWindowDimensions,
   View,
@@ -20,6 +18,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { GlassTarget, NativeGlass, type GlassTargetId } from "../../../components/ui/NativeGlass";
 import { useAndroidControlSizing } from "../../../components/ui/useAndroidControlSizing";
 import { useToolbarLayout } from "../../../components/ui/useToolbarLayout";
 import { rootNavigationRef } from "../../../lib/rootNavigation";
@@ -88,8 +87,8 @@ function nativeColor(value: string) {
 }
 
 export function AndroidWorkspaceNavigation(props: {
-  /** Content the floating pill blurs behind it; without one it uses a solid translucent fill. */
-  readonly blurTarget?: RefObject<ComponentRef<typeof View> | null>;
+  /** The `GlassTarget` the floating pill refracts; without one it falls back to a solid fill. */
+  readonly blurTarget?: GlassTargetId;
   readonly onNewThread: () => void;
   readonly rail?: boolean;
   readonly floating?: boolean;
@@ -118,8 +117,6 @@ export function AndroidWorkspaceNavigation(props: {
   const floating = !rail && Boolean(props.floating);
   const tabs = [...visibleNavigationTabs(order, hidden, rail ? 5 : 4), "settings" as const];
   const glass = floating ? androidFloatingGlassColors(colors) : null;
-  // Real blur needs RenderEffect (Android 12); older devices get the solid fallback.
-  const blurTarget = Number(Platform.Version) >= 31 ? props.blurTarget : undefined;
   const { containerColor, indicatorColor, selectedColor, unselectedColor } =
     glass ?? androidWorkspaceNavigationColors(colors, rail);
   const selectedTab = selectedNavigationTab(
@@ -162,31 +159,10 @@ export function AndroidWorkspaceNavigation(props: {
             position: "absolute",
             inset: FLOATING_TABS.shadow,
             borderRadius: metrics.height / 2,
-            overflow: "hidden",
+            boxShadow: [{ offsetX: 0, offsetY: 4, blurRadius: 22, color: "rgba(0, 0, 0, 0.26)" }],
           }}
         >
-          {blurTarget ? (
-            <BlurView
-              blurTarget={blurTarget}
-              blurMethod="dimezisBlurViewSdk31Plus"
-              // expo-blur ties the tint alpha to intensity and the radius to intensity / reduction,
-              // so a low intensity keeps the wash light while 0.5 still blurs ~40 raw pixels.
-              intensity={20}
-              blurReductionFactor={0.5}
-              tint={glass.blurTint}
-              style={[StyleSheet.absoluteFill, { borderRadius: metrics.height / 2 }]}
-            />
-          ) : null}
-          {/* The native pill draws the rim and sheen above this. */}
-          <View
-            style={[
-              StyleSheet.absoluteFill,
-              {
-                backgroundColor: blurTarget ? glass.tint : glass.fallback,
-                borderRadius: metrics.height / 2,
-              },
-            ]}
-          />
+          <NativeGlass radius={metrics.height / 2} target={props.blurTarget ?? null} />
         </View>
       ) : null}
       <NativeNavigation
@@ -254,7 +230,7 @@ export function AndroidWorkspaceNavigation(props: {
 }
 
 export function FloatingWorkspaceTabs(props: {
-  readonly blurTarget?: RefObject<ComponentRef<typeof View> | null>;
+  readonly blurTarget?: GlassTargetId;
   readonly fillWidth?: boolean;
   readonly onNewThread: () => void;
   readonly paneWidth?: number;
@@ -277,19 +253,19 @@ export function FloatingWorkspaceTabs(props: {
   );
 }
 
-// Wraps what the glass pill blurs. A target must not come and go with the split view or the
+// Wraps what the glass pill refracts. A target must not come and go with the split view or the
 // settings page, or crossing either would remount everything inside it.
 export function GlassBlurTarget({
   target,
   children,
 }: {
-  readonly target: RefObject<ComponentRef<typeof View> | null> | null;
+  readonly target: GlassTargetId | null;
   readonly children: ReactNode;
 }) {
   if (target === null || Number(Platform.Version) < 31) return children;
   return (
-    <BlurTargetView ref={target} style={{ flex: 1 }} collapsable={false}>
+    <GlassTarget targetId={target} style={{ flex: 1 }}>
       {children}
-    </BlurTargetView>
+    </GlassTarget>
   );
 }

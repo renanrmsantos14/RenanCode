@@ -8,20 +8,25 @@ import type {
   ViewInstance,
   ViewStyle,
 } from "react-native";
-import { Pressable, ScrollView, View } from "react-native";
+import { Platform, Pressable, ScrollView, View } from "react-native";
 import { useKeyboardState } from "react-native-keyboard-controller";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useHardwareBack } from "../../lib/backHandler";
+import { androidGlassTier } from "../../lib/glass-material";
 import {
   deriveMenuHorizontalPlacement,
   deriveMenuVerticalPlacement,
 } from "../../lib/menu-placement";
 import { WindowHingeContext } from "../../native/window-hinge-context";
-import { OverlayPortal } from "./OverlayPortal";
+import { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
+import { NativeGlass } from "./NativeGlass";
+import { OverlayGlassTargetContext, OverlayPortal, useModalOverlay } from "./OverlayPortal";
 import { useAndroidControlSizing } from "./useAndroidControlSizing";
 import { MenuPopup } from "./MenuPopup";
 
 const SCREEN_MARGIN = 12;
+const GLASS_MENU_RADIUS = 18;
 const ANCHOR_GAP = 6;
 
 // Freeze both snapshots at opening so keyboard and screen reflows cannot flip menu direction.
@@ -158,6 +163,19 @@ export function AndroidAnchoredMenu(props: AndroidAnchoredMenuProps) {
   const [path, setPath] = useState<readonly MenuAction[]>([]);
   const [overlay, setOverlay] = useState<OverlayFrame | null>(null);
   const windowHinge = use(WindowHingeContext);
+  const glassTarget = use(OverlayGlassTargetContext);
+  const { androidNavigationStyle } = useAppearancePreferences();
+  const insets = useSafeAreaInsets();
+  // The popup window cannot see what is behind it, so glass menus always render in-window.
+  // Androids that cannot draw glass keep the native popup.
+  const glass =
+    androidNavigationStyle === "one-ui" &&
+    glassTarget !== null &&
+    androidGlassTier(Number(Platform.Version)) !== "solid";
+  const glassRadius = GLASS_MENU_RADIUS * scale;
+  const inWindow = anchor !== null && (anchor.keyboardWasVisible || glass);
+  // The native popup trapped screen-reader focus; the glass menu shares the app's window.
+  useModalOverlay(glass && anchor !== null);
   // State, not a ref: `open` reaches render-prop children, and the compiler
   // bails out of the whole component when a ref might be read during render.
   const [anchorNode, setAnchorNode] = useState<ViewInstance | null>(null);
@@ -187,9 +205,8 @@ export function AndroidAnchoredMenu(props: AndroidAnchoredMenuProps) {
     });
   };
 
-  // Only the in-window (keyboard) presentation needs this; the native popup
-  // handles back itself.
-  useHardwareBack(anchor?.keyboardWasVisible === true, () => {
+  // Only the in-window presentation needs this; the native popup handles back itself.
+  useHardwareBack(inWindow, () => {
     if (path.length > 0) {
       setPath((current) => current.slice(0, -1));
     } else {
@@ -234,6 +251,9 @@ export function AndroidAnchoredMenu(props: AndroidAnchoredMenuProps) {
           keyboardInset: keyboardVisible ? keyboardHeight : 0,
           gap: ANCHOR_GAP,
           margin: SCREEN_MARGIN,
+          // The popup window stays clear of the system bars by itself; the in-window glass does not.
+          topInset: glass ? insets.top : 0,
+          bottomInset: glass ? insets.bottom : 0,
           minHeight: 2 * menuItemHeight + 14 * scale,
         });
 
@@ -253,7 +273,7 @@ export function AndroidAnchoredMenu(props: AndroidAnchoredMenuProps) {
   // The native popup is hosted on the trigger, so Compose re-places it whenever the trigger moves,
   // as a composer does when the keyboard rises or hides just after opening.
   const nativePopup =
-    local === null || anchor === null || anchor.keyboardWasVisible ? null : (
+    local === null || anchor === null || inWindow ? null : (
       <MenuPopup
         // Compose aligns to the trigger's start if it fits; hinge-safe triggers keep menus on their side.
         anchor={{
@@ -270,6 +290,33 @@ export function AndroidAnchoredMenu(props: AndroidAnchoredMenuProps) {
         onBack={() => setPath((current) => current.slice(0, -1))}
         onClose={close}
       />
+    );
+
+  const menuList =
+    local === null ? null : (
+      <>
+        {/* Compose DropdownMenu takes focus; in-window editor menus preserve the keyboard. */}
+
+        {/* The first item tap must act while the keyboard is open. */}
+        <ScrollView
+          contentContainerStyle={{ paddingVertical: 7 * scale }}
+          bounces={false}
+          keyboardShouldPersistTaps="always"
+          showsVerticalScrollIndicator={false}
+        >
+          <MenuPopup
+            inline
+            anchor={local}
+            menuWidth={menuWidth}
+            actions={levelActions}
+            title={props.title}
+            parent={parent}
+            onPress={onPressItem}
+            onBack={() => setPath((current) => current.slice(0, -1))}
+            onClose={close}
+          />
+        </ScrollView>
+      </>
     );
 
   const triggerAccessibility =
@@ -325,7 +372,23 @@ export function AndroidAnchoredMenu(props: AndroidAnchoredMenuProps) {
             onLayout={measureOverlay}
           >
             <Pressable accessible={false} className="absolute inset-0" onPress={close} />
-            {local === null || !anchor.keyboardWasVisible ? null : (
+            {local === null || !inWindow ? null : glass ? (
+              <View
+                className="absolute overflow-hidden"
+                style={{
+                  left,
+                  width: menuWidth,
+                  borderRadius: glassRadius,
+                  boxShadow: [
+                    { offsetX: 0, offsetY: 4, blurRadius: 22, color: "rgba(0, 0, 0, 0.26)" },
+                  ],
+                  ...verticalPlacement,
+                }}
+              >
+                <NativeGlass radius={glassRadius} variant="panel" target={glassTarget} />
+                {menuList}
+              </View>
+            ) : (
               <View
                 // No entering animation: it freezes this frame before the Compose host reports its size.
                 className="absolute overflow-hidden bg-card-alt shadow-md"
@@ -336,27 +399,7 @@ export function AndroidAnchoredMenu(props: AndroidAnchoredMenuProps) {
                   ...verticalPlacement,
                 }}
               >
-                {/* Compose DropdownMenu takes focus; in-window editor menus preserve the keyboard. */}
-
-                {/* The first item tap must act while the keyboard is open. */}
-                <ScrollView
-                  contentContainerStyle={{ paddingVertical: 7 * scale }}
-                  bounces={false}
-                  keyboardShouldPersistTaps="always"
-                  showsVerticalScrollIndicator={false}
-                >
-                  <MenuPopup
-                    inline
-                    anchor={local}
-                    menuWidth={menuWidth}
-                    actions={levelActions}
-                    title={props.title}
-                    parent={parent}
-                    onPress={onPressItem}
-                    onBack={() => setPath((current) => current.slice(0, -1))}
-                    onClose={close}
-                  />
-                </ScrollView>
+                {menuList}
               </View>
             )}
           </View>

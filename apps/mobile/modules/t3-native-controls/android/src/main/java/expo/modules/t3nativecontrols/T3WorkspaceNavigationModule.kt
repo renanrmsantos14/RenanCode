@@ -11,7 +11,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
@@ -56,7 +55,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
@@ -239,15 +237,7 @@ class T3WorkspaceNavigationView(
 
   @Composable
   private fun floatingTabs() {
-    // React Native draws the blur and tint behind this transparent pill; the rim and sheen live
-    // here so they sit above the blur.
-    val edge = if (dark) Color.White else Color.Black
-    val rim = Brush.verticalGradient(
-      listOf(Color.White.copy(alpha = if (dark) 0.34f else 0.9f), edge.copy(alpha = 0.06f))
-    )
-    val sheen = Brush.verticalGradient(
-      listOf(Color.White.copy(alpha = if (dark) 0.07f else 0.35f), Color.Transparent)
-    )
+    // React Native draws the glass behind this transparent pill.
     // One indicator slides between slots; reading it in the offset lambda keeps each frame in
     // the layout phase instead of recomposing the row.
     val position by animateFloatAsState(
@@ -258,9 +248,7 @@ class T3WorkspaceNavigationView(
     BoxWithConstraints(
       modifier = Modifier
         .fillMaxSize()
-        .padding(8.dp)
-        .background(sheen, CircleShape)
-        .border(1.dp, rim, CircleShape),
+        .padding(8.dp),
     ) {
       val slot = maxWidth / tabs.size
       Box(
@@ -317,7 +305,7 @@ class T3WorkspaceNavigationView(
     ) {
       // A pill squeezed by a narrow pane or a large font keeps the icon and drops the label.
       BoxWithConstraints(contentAlignment = Alignment.Center) {
-        val showLabel = maxHeight >= (37 * textScale).dp
+        val showLabel = maxHeight >= (40 * textScale).dp
         Column(
           modifier = Modifier.clearAndSetSemantics {},
           horizontalAlignment = Alignment.CenterHorizontally,
@@ -325,15 +313,15 @@ class T3WorkspaceNavigationView(
           Icon(
             tabIconPainter(tab),
             contentDescription = null,
-            modifier = Modifier.size((22 * textScale).dp),
+            modifier = Modifier.size((26 * textScale).dp),
             tint = tint,
           )
           if (showLabel) {
             Text(
               tabTitle(tab),
               color = tint,
-              fontSize = (11 * textScale).sp,
-              lineHeight = (13 * textScale).sp,
+              fontSize = (12 * textScale).sp,
+              lineHeight = (14 * textScale).sp,
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
             )
