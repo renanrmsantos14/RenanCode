@@ -3,7 +3,7 @@ import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
-import * as NodeUrl from "node:url";
+import * as NodeURL from "node:url";
 
 import * as Electron from "electron";
 
@@ -40,22 +40,22 @@ export function selectExpiredTokens(
 
 // Electron's clipboard cannot hold a file on Windows, so PowerShell writes the file drop list.
 // The path travels in the environment, never in the command text.
-function copyFileToClipboard(file: string): Promise<boolean> {
-  if (process.platform === "darwin") {
+function copyFileToClipboard(platform: NodeJS.Platform, file: string): Promise<boolean> {
+  if (platform === "darwin") {
     Electron.clipboard.writeBuffer(
       "public.file-url",
-      Buffer.from(NodeUrl.pathToFileURL(file).href),
+      Buffer.from(NodeURL.pathToFileURL(file).href),
     );
     return Promise.resolve(true);
   }
-  if (process.platform === "linux") {
+  if (platform === "linux") {
     Electron.clipboard.writeBuffer(
       "text/uri-list",
-      Buffer.from(`${NodeUrl.pathToFileURL(file).href}\r\n`),
+      Buffer.from(`${NodeURL.pathToFileURL(file).href}\r\n`),
     );
     return Promise.resolve(true);
   }
-  if (process.platform !== "win32") return Promise.resolve(false);
+  if (platform !== "win32") return Promise.resolve(false);
   return new Promise((resolve) => {
     NodeChildProcess.execFile(
       "powershell.exe",
@@ -71,7 +71,7 @@ function copyFileToClipboard(file: string): Promise<boolean> {
   });
 }
 
-export function installFileDrag(iconPath: string | undefined): void {
+export function installFileDrag(iconPath: string | undefined, platform: NodeJS.Platform): void {
   const dragRoot = NodePath.join(Electron.app.getPath("temp"), "t3-drag");
   const entries = new Map<string, FileDragEntry>();
 
@@ -127,7 +127,7 @@ export function installFileDrag(iconPath: string | undefined): void {
     if (!entry) return false;
     // The pasted copy must outlive the drag TTL, so the clipboard owns the file until quit.
     entries.delete(token);
-    return copyFileToClipboard(entry.path);
+    return copyFileToClipboard(platform, entry.path);
   });
 
   Electron.app.once("will-quit", () => {
