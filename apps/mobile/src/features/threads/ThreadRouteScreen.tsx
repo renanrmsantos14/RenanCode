@@ -139,6 +139,7 @@ import {
   type ThreadUnavailableReason,
 } from "./thread-route-hydration";
 import { ThreadHeader } from "./ThreadHeader";
+import { useThreadHeaderPullRequestLabel } from "./ThreadGitControls";
 import { resumeThread } from "@t3tools/client-runtime/state/resume-thread";
 import {
   useAndroidWorkspaceBack,
@@ -676,8 +677,15 @@ function ThreadRouteHeader(
   const projectTitle = project
     ? resolveProjectDisplayTitle(project, projects, projectGroupingSettings)
     : null;
+  const pullRequestLabel = useThreadHeaderPullRequestLabel(props.threadRef ?? null);
   const subtitle =
-    statusLabel ?? [projectTitle, environmentLabel, originLabel].filter(Boolean).join(" · ");
+    statusLabel ??
+    [
+      projectTitle,
+      ...(pullRequestLabel === null ? [environmentLabel, originLabel] : [pullRequestLabel]),
+    ]
+      .filter(Boolean)
+      .join(" · ");
   return <ThreadHeader {...headerProps} subtitle={subtitle} />;
 }
 

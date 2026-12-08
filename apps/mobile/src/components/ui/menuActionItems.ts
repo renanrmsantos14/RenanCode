@@ -74,3 +74,10 @@ export function findAppBarMenuItem(
   }
   return undefined;
 }
+
+/** Runs the item a selection names. False when these items do not hold it. */
+export function selectAppBarMenuItem(items: ReadonlyArray<AppBarMenuItem>, id: string): boolean {
+  const item = findAppBarMenuItem(items, id);
+  if (item && !item.disabled) item.onPress();
+  return item !== undefined;
+}

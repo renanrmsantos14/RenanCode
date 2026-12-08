@@ -4,7 +4,9 @@ import { useGT } from "gt-react-native";
 import { use, useState, type ReactNode } from "react";
 import { View } from "react-native";
 
+import type { AppBarMenu } from "./AppBar.types";
 import type { AppSymbolName } from "./AppSymbol";
+import { menuActionsFromAppBarItems, selectAppBarMenuItem } from "./menuActionItems";
 import { NativeAppBar } from "./NativeAppBar.android";
 import { IconButton } from "./IconButton";
 import { AndroidAnchoredMenu } from "./AndroidAnchoredMenu.android";
@@ -38,12 +40,17 @@ export function AndroidHeaderIconButton(props: {
   return <IconButton {...props} tintColorClassName="accent-header-foreground" />;
 }
 
+const OVERFLOW_ACTION_PREFIX = "overflow-action-";
+
 export function AndroidScreenHeader(props: {
   readonly title: string;
   readonly titleContent?: ReactNode;
   readonly subtitle?: string | null;
   readonly actions?: ReadonlyArray<AndroidHeaderAction>;
   readonly leading?: ReactNode;
+  /** Menu buttons. The overflow button follows them, last among the actions. */
+  readonly menus?: ReactNode;
+  readonly overflowMenus?: ReadonlyArray<AppBarMenu>;
   readonly trailing?: ReactNode;
   readonly onBack?: () => void;
   readonly embedded?: boolean;
@@ -60,6 +67,15 @@ export function AndroidScreenHeader(props: {
     props.actions ?? [],
     headerWidth >= 600,
   );
+  const overflowMenus = props.overflowMenus ?? [];
+  const hasOverflow = overflowActions.length > 0 || overflowMenus.length > 0;
+  const selectOverflow = (id: string) => {
+    if (id.startsWith(OVERFLOW_ACTION_PREFIX)) {
+      overflowActions[Number(id.slice(OVERFLOW_ACTION_PREFIX.length))]?.onPress();
+    } else {
+      overflowMenus.some((menu) => selectAppBarMenuItem(menu.items, id));
+    }
+  };
 
   return (
     <View
@@ -132,7 +148,7 @@ export function AndroidScreenHeader(props: {
           )
         }
         actions={
-          visibleActions.length > 0 || overflowActions.length > 0 || props.trailing ? (
+          visibleActions.length > 0 || hasOverflow || props.menus || props.trailing ? (
             <View collapsable={false} className="flex-row items-center">
               {visibleActions.map((action) =>
                 action.loading ? (
@@ -155,21 +171,27 @@ export function AndroidScreenHeader(props: {
                   />
                 ),
               )}
-              {overflowActions.length > 0 ? (
+              {props.menus}
+              {hasOverflow ? (
                 <AndroidAnchoredMenu
-                  actions={overflowActions.map((action, index) => ({
-                    id: String(index),
-                    title: action.accessibilityLabel,
-                    subtitle: action.subtitle,
-                    state: action.selected ? "on" : undefined,
-                    attributes: {
-                      disabled: Boolean(action.disabled),
-                      destructive: action.destructive,
-                    },
-                  }))}
-                  onPressAction={({ nativeEvent }) =>
-                    overflowActions[Number(nativeEvent.event)]?.onPress()
-                  }
+                  actions={[
+                    ...overflowMenus.map((menu, index) => ({
+                      id: `overflow-menu-${index}`,
+                      title: menu.title,
+                      subactions: menuActionsFromAppBarItems(menu.items),
+                    })),
+                    ...overflowActions.map((action, index) => ({
+                      id: `${OVERFLOW_ACTION_PREFIX}${index}`,
+                      title: action.accessibilityLabel,
+                      subtitle: action.subtitle,
+                      state: action.selected ? ("on" as const) : undefined,
+                      attributes: {
+                        disabled: Boolean(action.disabled),
+                        destructive: action.destructive,
+                      },
+                    })),
+                  ]}
+                  onPressAction={({ nativeEvent }) => selectOverflow(nativeEvent.event)}
                 >
                   {(open) => (
                     <IconButton
