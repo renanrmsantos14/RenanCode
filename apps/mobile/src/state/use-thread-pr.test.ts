@@ -10,6 +10,7 @@ import { PullRequestGlyph } from "../features/pull-requests/pullRequestGlyphs";
 import {
   linkedPullRequestMenuIcon,
   linkedPullRequestMenuSubtitle,
+  threadHeaderPullRequestLabel,
 } from "../features/threads/ThreadGitControls.logic";
 import { resolveThreadPrSource } from "./thread-pr-presentation";
 
@@ -160,6 +161,18 @@ describe("git menu linked pull requests", () => {
         selectInlineLinkedPullRequests(links, url, "open_pr").quickActionDuplicatesLinkedPr,
       ).toBe(false);
     }
+  });
+
+  it("labels the thread bar with an open pull request and its checks before a merged one", () => {
+    const open = linkedPr(42);
+    const merged = linkedPr(41, { snapshot: { ...open.snapshot!, state: "merged" } });
+    const failing = linkedPr(43, { snapshot: { ...open.snapshot!, checksState: "failing" } });
+
+    expect(threadHeaderPullRequestLabel([])).toBeNull();
+    expect(threadHeaderPullRequestLabel([merged])).toBe("PR #41 · Merged");
+    expect(threadHeaderPullRequestLabel([merged, open])).toBe("PR #42 · Open");
+    expect(threadHeaderPullRequestLabel([merged, failing])).toBe("PR #43 · Checks failing");
+    expect(threadHeaderPullRequestLabel([linkedPr(44, { snapshot: null })])).toBe("PR #44");
   });
 
   it("formats native menu titles, subtitles, and SF Symbol icons by PR state", () => {

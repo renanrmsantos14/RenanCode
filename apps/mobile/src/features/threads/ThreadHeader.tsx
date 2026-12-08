@@ -43,10 +43,13 @@ export function ThreadHeader(props: {
   const gt = useGT();
   const m = useMessages();
   const goBack = useWorkspaceBackNavigation();
-  const { toggleAuxiliaryPane, startNewTask } = useAdaptiveWorkspaceLayout();
+  const { toggleAuxiliaryPane, startNewTask, layout } = useAdaptiveWorkspaceLayout();
+  // A phone's bar keeps only Git beside the title; a split view has room for the rest.
+  const compact = !layout.usesSplitView;
   const { panes } = useWorkspacePaneState();
   const gitMenu = useThreadGitMenuDefinition(props.gitControls);
-  const terminalMenu = threadTerminalMenu(props.gitControls, m);
+  const terminal = threadTerminalMenu(props.gitControls, m);
+  const terminalMenu = terminal && { ...terminal, overflow: compact };
   const environmentId = EnvironmentId.make(String(props.gitControls.environmentId));
   const serverConfig = useAtomValue(serverEnvironment.configValueAtom(environmentId));
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
@@ -64,6 +67,7 @@ export function ThreadHeader(props: {
             selected: filesVisible,
             disabled: !props.gitControls.canOpenFiles,
             separateBackground: false,
+            overflowOnly: compact,
             onPress: filesVisible ? toggleAuxiliaryPane : props.onOpenFilesInspector,
           } satisfies AppBarAction,
         ]

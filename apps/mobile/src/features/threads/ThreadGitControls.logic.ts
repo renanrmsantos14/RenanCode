@@ -1,7 +1,9 @@
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import {
   linkedPullRequestMenuIcon as resolveLinkedPullRequestMenuIcon,
+  linkedPullRequestMenuTitle,
   MAX_LINKED_PR_SUBTITLE_LENGTH,
+  selectInlineLinkedPullRequests,
   truncateEnd,
 } from "@t3tools/client-runtime/thread-pull-requests";
 import type { ThreadPullRequestLink, VcsStatusResult } from "@t3tools/contracts";
@@ -76,6 +78,29 @@ export function linkedPullRequestMenuSubtitle(
     `${pullRequestStatus(link.snapshot, resolve).label} · ${link.snapshot.title}`,
     MAX_LINKED_PR_SUBTITLE_LENGTH,
   );
+}
+
+/** The thread bar's pull request part: an open linked one first, with its checks while open. */
+export function threadHeaderPullRequestLabel(
+  links: ReadonlyArray<ThreadPullRequestLink>,
+  resolve: MessageResolver = m,
+): string | null {
+  const link = selectInlineLinkedPullRequests(links, null, "", 1).inline[0]?.link;
+  if (!link) return null;
+  const title = linkedPullRequestMenuTitle(link);
+  const snapshot = link.snapshot;
+  if (snapshot === null) return title;
+  const checks = snapshot.state === "open" ? snapshot.checksState : null;
+  const status = checks
+    ? resolve(
+        {
+          passing: msg("Checks passing"),
+          failing: msg("Checks failing"),
+          pending: msg("Checks pending"),
+        }[checks],
+      )
+    : pullRequestStatus(snapshot, resolve).label;
+  return `${title} · ${status}`;
 }
 
 export function compactMenuStatus(

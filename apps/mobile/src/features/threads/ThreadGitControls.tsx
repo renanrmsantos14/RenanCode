@@ -8,6 +8,7 @@ import {
   EnvironmentId,
   type GitRunStackedActionResult,
   type ProjectScript,
+  type ScopedThreadRef,
   ThreadId,
   type ThreadPullRequestLink,
   type VcsStatusResult,
@@ -38,6 +39,7 @@ import {
   compactMenuStatus,
   linkedPullRequestMenuIcon,
   linkedPullRequestMenuSubtitle,
+  threadHeaderPullRequestLabel,
 } from "./ThreadGitControls.logic";
 
 const NO_LINKED_PULL_REQUESTS: ReadonlyArray<ThreadPullRequestLink> = [];
@@ -293,6 +295,20 @@ function useThreadGitControlModel(props: ThreadGitMenuProps) {
     quickActionIcon,
     runQuickAction,
   };
+}
+
+export function useThreadHeaderPullRequestLabel(threadRef: ScopedThreadRef | null): string | null {
+  const messages = useMessages();
+  const thread = useThreadShell(threadRef);
+  const runtime = useRemoteEnvironmentRuntime(threadRef?.environmentId ?? null);
+  const links = useReconciledThreadPullRequests(
+    thread?.environmentId ?? null,
+    thread?.pullRequests ?? NO_LINKED_PULL_REQUESTS,
+  );
+  // The git menu lists linked pull requests only once the server config loads; match it.
+  return (runtime?.serverConfig ?? null) === null
+    ? null
+    : threadHeaderPullRequestLabel(links, messages);
 }
 
 export function threadTerminalMenu(
