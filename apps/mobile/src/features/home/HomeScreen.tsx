@@ -3,6 +3,7 @@ import { useGT, useMessages } from "gt-react-native";
 import { useContentTopInset } from "../../components/ui/useBarInset";
 import { usePaneRole } from "../../components/ui/Pane";
 import { ScreenContent } from "../../components/ui/ScreenContent";
+import { GlassBackdropScope, GlassTarget } from "../../components/ui/NativeGlass";
 import { useActiveNewTask } from "../../state/active-new-task";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import type { ThreadMoveDestination } from "../threads/threadOrder";
@@ -21,11 +22,13 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   use,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type ComponentProps,
+  type ReactNode,
 } from "react";
 import {
   Platform,
@@ -263,6 +266,7 @@ export function HomeScreen(props: HomeScreenProps) {
   const emptyTopInset = useWorkspaceListEmptyTopInset();
   const fabTop = use(FabTopContext);
   const floatingTabsEnabled = useAndroidFloatingTabs();
+  const listGlassId = useId();
   const screenMetrics = useNativeLayoutMetrics();
   const contentSideInsets = usesNativeWorkspaceColumns
     ? (columnMetrics ?? screenMetrics)?.safeArea
@@ -994,83 +998,100 @@ export function HomeScreen(props: HomeScreenProps) {
     );
   }
 
+  const listGlass = (children: ReactNode) =>
+    floatingTabsEnabled ? (
+      <GlassTarget targetId={listGlassId} style={{ flex: 1 }}>
+        {children}
+      </GlassTarget>
+    ) : (
+      children
+    );
+
   return (
-    <View className={containerClassName}>
-      <ScreenContent surface="screen">
-        <View
-          ref={bindContainer}
-          className={cn("flex-1", Platform.OS !== "android" && contentBackground)}
-        >
-          <SwipeableScrollGateProvider enabled={swipeEnabled} activation={swipeRowActivation}>
-            <GestureDetector gesture={homeScrollGesture}>
-              <AnimatedLegendList
-                itemLayoutAnimation={THREAD_LIST_ROW_LAYOUT}
-                ref={listRef}
-                onLayout={shelfAnchor.sync}
-                onLoad={() => {
-                  settleLaunchSplashHomeRows();
-                  shelfAnchor.sync();
-                  activateVisibleRows(homeListItems);
-                }}
-                onTouchStart={(event) => trackListTouches(event, true)}
-                onTouchEnd={(event) => trackListTouches(event, false)}
-                onTouchCancel={(event) => trackListTouches(event, false)}
-                renderScrollComponent={Platform.OS === "ios" ? renderHomeScrollView : undefined}
-                data={homeListItems}
-                renderItem={renderV2Item}
-                keyExtractor={v2KeyExtractor}
-                getItemType={(item) =>
-                  item.type === "v2-thread" ? `v2-thread:${item.item.variant}` : item.type
-                }
-                itemsAreEqual={homeItemsAreEqual}
-                estimatedItemSize={ESTIMATED_THREAD_LIST_V2_ROW_HEIGHT}
-                drawDistance={THREAD_LIST_V2_DRAW_DISTANCE}
-                maintainVisibleContentPosition={maintainVisibleContentPosition}
-                recycleItems
-                extraData={v2ExtraData}
-                ListHeaderComponent={v2ListHeader}
-                // Lifted above the rows so an iOS filter menu's dismissal morph is not covered.
-                ListHeaderComponentStyle={{ zIndex: 1 }}
-                ListFooterComponent={
-                  settledShelfExpanded && threadListV2Layout.hiddenSettledCount > 0 ? (
-                    <ThreadListV2ShowMoreRow
-                      pane={sidebarSurface ? "sidebar" : "screen"}
-                      hiddenCount={threadListV2Layout.hiddenSettledCount}
-                      {...(olderSettledShelf.loading
-                        ? { state: "loading" as const }
-                        : olderSettledShelf.failed
-                          ? { state: "failed" as const }
-                          : {})}
-                      onPress={() => showMoreOlderSettled(olderSettledShelf, showMoreSettled)}
-                    />
-                  ) : null
-                }
-                ListEmptyComponent={v2ListEmpty}
-                style={{ flex: 1 }}
-                automaticallyAdjustsScrollIndicatorInsets={Platform.OS === "ios"}
-                contentInsetAdjustmentBehavior="never"
-                contentInset={Platform.OS === "ios" ? { top: contentTopInset } : undefined}
-                initialScrollOffset={
-                  initialScrollOffset > 0 ? initialScrollOffset - contentTopInset : undefined
-                }
-                showsVerticalScrollIndicator={false}
-                keyboardDismissMode="on-drag"
-                keyboardShouldPersistTaps="handled"
-                {...scrollGateHandlers}
-                scrollEventThrottle={16}
-                contentContainerStyle={{
-                  paddingLeft:
-                    (contentSideInsets?.left ?? 0) + (sidebarSurface ? 8 : 0) + androidListGutter,
-                  paddingRight:
-                    (contentSideInsets?.right ?? 0) + (sidebarSurface ? 8 : 0) + androidListGutter,
-                  paddingBottom: listPaddingBottom,
-                }}
-              />
-            </GestureDetector>
-          </SwipeableScrollGateProvider>
-        </View>
-      </ScreenContent>
-      {bottomNotice}
-    </View>
+    <GlassBackdropScope target={floatingTabsEnabled ? listGlassId : null}>
+      <View className={containerClassName}>
+        <ScreenContent surface="screen">
+          <View
+            ref={bindContainer}
+            className={cn("flex-1", Platform.OS !== "android" && contentBackground)}
+          >
+            {listGlass(
+              <SwipeableScrollGateProvider enabled={swipeEnabled} activation={swipeRowActivation}>
+                <GestureDetector gesture={homeScrollGesture}>
+                  <AnimatedLegendList
+                    itemLayoutAnimation={THREAD_LIST_ROW_LAYOUT}
+                    ref={listRef}
+                    onLayout={shelfAnchor.sync}
+                    onLoad={() => {
+                      settleLaunchSplashHomeRows();
+                      shelfAnchor.sync();
+                      activateVisibleRows(homeListItems);
+                    }}
+                    onTouchStart={(event) => trackListTouches(event, true)}
+                    onTouchEnd={(event) => trackListTouches(event, false)}
+                    onTouchCancel={(event) => trackListTouches(event, false)}
+                    renderScrollComponent={Platform.OS === "ios" ? renderHomeScrollView : undefined}
+                    data={homeListItems}
+                    renderItem={renderV2Item}
+                    keyExtractor={v2KeyExtractor}
+                    getItemType={(item) =>
+                      item.type === "v2-thread" ? `v2-thread:${item.item.variant}` : item.type
+                    }
+                    itemsAreEqual={homeItemsAreEqual}
+                    estimatedItemSize={ESTIMATED_THREAD_LIST_V2_ROW_HEIGHT}
+                    drawDistance={THREAD_LIST_V2_DRAW_DISTANCE}
+                    maintainVisibleContentPosition={maintainVisibleContentPosition}
+                    recycleItems
+                    extraData={v2ExtraData}
+                    ListHeaderComponent={v2ListHeader}
+                    // Lifted above the rows so an iOS filter menu's dismissal morph is not covered.
+                    ListHeaderComponentStyle={{ zIndex: 1 }}
+                    ListFooterComponent={
+                      settledShelfExpanded && threadListV2Layout.hiddenSettledCount > 0 ? (
+                        <ThreadListV2ShowMoreRow
+                          pane={sidebarSurface ? "sidebar" : "screen"}
+                          hiddenCount={threadListV2Layout.hiddenSettledCount}
+                          {...(olderSettledShelf.loading
+                            ? { state: "loading" as const }
+                            : olderSettledShelf.failed
+                              ? { state: "failed" as const }
+                              : {})}
+                          onPress={() => showMoreOlderSettled(olderSettledShelf, showMoreSettled)}
+                        />
+                      ) : null
+                    }
+                    ListEmptyComponent={v2ListEmpty}
+                    style={{ flex: 1 }}
+                    automaticallyAdjustsScrollIndicatorInsets={Platform.OS === "ios"}
+                    contentInsetAdjustmentBehavior="never"
+                    contentInset={Platform.OS === "ios" ? { top: contentTopInset } : undefined}
+                    initialScrollOffset={
+                      initialScrollOffset > 0 ? initialScrollOffset - contentTopInset : undefined
+                    }
+                    showsVerticalScrollIndicator={false}
+                    keyboardDismissMode="on-drag"
+                    keyboardShouldPersistTaps="handled"
+                    {...scrollGateHandlers}
+                    scrollEventThrottle={16}
+                    contentContainerStyle={{
+                      paddingLeft:
+                        (contentSideInsets?.left ?? 0) +
+                        (sidebarSurface ? 8 : 0) +
+                        androidListGutter,
+                      paddingRight:
+                        (contentSideInsets?.right ?? 0) +
+                        (sidebarSurface ? 8 : 0) +
+                        androidListGutter,
+                      paddingBottom: listPaddingBottom,
+                    }}
+                  />
+                </GestureDetector>
+              </SwipeableScrollGateProvider>,
+            )}
+          </View>
+        </ScreenContent>
+        {bottomNotice}
+      </View>
+    </GlassBackdropScope>
   );
 }
