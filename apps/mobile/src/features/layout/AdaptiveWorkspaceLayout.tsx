@@ -28,11 +28,11 @@ import {
   use,
   useEffect,
   useEffectEvent,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
-  type ComponentRef,
   type ReactNode,
 } from "react";
 import {
@@ -286,7 +286,7 @@ function AdaptiveWorkspaceLayoutContent(
 ) {
   const gt = useGT();
   const floatingTabsEnabled = useAndroidFloatingTabs();
-  const contentBlurTarget = useRef<ComponentRef<typeof View>>(null);
+  const contentBlurTarget = useId();
   const projectGroupingMode = props.projectGroupingMode;
   const nativeWorkspace = use(NativeWorkspaceModeContext);
   const usesPresentationHost = use(WorkspacePresentationHostContext);

@@ -9,7 +9,15 @@ import {
 } from "@expo/ui/jetpack-compose/modifiers";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
-import { I18nManager, Pressable, View, type StyleProp, type ViewStyle } from "react-native";
+import {
+  I18nManager,
+  Pressable,
+  StyleSheet,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
+import { NativeGlass, type GlassTargetId } from "./ui/NativeGlass";
 import { useAndroidControlSizing } from "./ui/useAndroidControlSizing";
 import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
 import { resolveScaledTextRole } from "../lib/appearancePreferences";
@@ -21,6 +29,8 @@ export function ScrollComposeButton(props: {
   readonly size?: number;
   readonly className?: string;
   readonly style?: StyleProp<ViewStyle>;
+  /** Draws a round accent-tinted glass button over this target; `undefined` keeps the Material FAB. */
+  readonly glassTarget?: GlassTargetId | null;
 }) {
   const gt = useGT();
   const { appearance, themeVariables: colors } = useAppearancePreferences();
@@ -34,6 +44,55 @@ export function ScrollComposeButton(props: {
   const rememberWidth = ({ width }: { width: number }) => {
     setButtonWidth((previous) => Math.max(previous, width));
   };
+  if (props.glassTarget !== undefined) {
+    return (
+      <View
+        pointerEvents="box-none"
+        className={props.className}
+        style={[{ left: 20 }, props.style, { height: fabSize }]}
+      >
+        <View
+          style={{
+            position: "absolute",
+            end: 0,
+            top: 0,
+            width: fabSize,
+            height: fabSize,
+            borderRadius: fabSize / 2,
+            boxShadow: [{ offsetX: 0, offsetY: 4, blurRadius: 22, color: "rgba(0, 0, 0, 0.26)" }],
+          }}
+        >
+          <NativeGlass radius={fabSize / 2} variant="accent" target={props.glassTarget} />
+          <View
+            pointerEvents="none"
+            importantForAccessibility="no-hide-descendants"
+            style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
+          >
+            <NativeThemeHost matchContents ignoreSafeAreaKeyboardInsets>
+              <Box modifiers={[size(iconSize, iconSize)]}>
+                <Icon
+                  source={require("../../assets/icons/compose.xml")}
+                  size={iconSize}
+                  tint={colors["--color-primary-foreground"]}
+                />
+              </Box>
+            </NativeThemeHost>
+          </View>
+          <Pressable
+            onPress={props.onPress}
+            accessibilityRole="button"
+            accessibilityLabel={gt`New thread`}
+            android_ripple={{ foreground: true }}
+            style={{
+              ...StyleSheet.absoluteFillObject,
+              borderRadius: fabSize / 2,
+              overflow: "hidden",
+            }}
+          />
+        </View>
+      </View>
+    );
+  }
   return (
     <View
       pointerEvents="box-none"
