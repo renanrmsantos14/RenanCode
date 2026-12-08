@@ -1453,10 +1453,17 @@ const UNSWITCHABLE_CLAUDE_MCP_SOURCES: ReadonlySet<string | undefined> = new Set
   "managed",
   "enterprise",
 ]);
+// `--chrome` adds Claude in Chrome as a "dynamic" server too, but it is the user's to switch on demand.
+const CLAUDE_IN_CHROME_MCP_SERVER = "claude-in-chrome";
 const isProviderMcpServerStatus = Schema.is(OrchestrationV2ProviderMcpServerStatus);
 
-function isSwitchableClaudeMcpServer(status: Pick<ClaudeMcpServerStatus, "source">): boolean {
-  return !UNSWITCHABLE_CLAUDE_MCP_SOURCES.has(status.source);
+function isSwitchableClaudeMcpServer(
+  status: Pick<ClaudeMcpServerStatus, "name" | "source">,
+): boolean {
+  return (
+    status.name === CLAUDE_IN_CHROME_MCP_SERVER ||
+    !UNSWITCHABLE_CLAUDE_MCP_SOURCES.has(status.source)
+  );
 }
 
 function parseMcpServerNames(value: string): ReadonlyArray<string> {
