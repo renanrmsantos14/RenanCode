@@ -1,7 +1,9 @@
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import {
   linkedPullRequestMenuIcon as resolveLinkedPullRequestMenuIcon,
+  linkedPullRequestMenuTitle,
   MAX_LINKED_PR_SUBTITLE_LENGTH,
+  resolveThreadCurrentPullRequestLink,
   truncateEnd,
 } from "@t3tools/client-runtime/thread-pull-requests";
 import type { ThreadPullRequestLink, VcsStatusResult } from "@t3tools/contracts";
@@ -76,6 +78,43 @@ export function linkedPullRequestMenuSubtitle(
     `${pullRequestStatus(link.snapshot, resolve).label} · ${link.snapshot.title}`,
     MAX_LINKED_PR_SUBTITLE_LENGTH,
   );
+}
+
+/** The thread bar's pull request: its label, and the parts a glass bar draws apart. */
+export function threadHeaderPullRequest(
+  links: ReadonlyArray<ThreadPullRequestLink>,
+  resolve: MessageResolver = m,
+) {
+  const link = resolveThreadCurrentPullRequestLink(links);
+  const snapshot = link?.snapshot;
+  return {
+    label: threadHeaderPullRequestLabel(links, resolve),
+    title: link ? linkedPullRequestMenuTitle(link) : null,
+    checks: snapshot?.state === "open" ? (snapshot.checksState ?? null) : null,
+  };
+}
+
+/** The thread bar's pull request part: the one its list row names, with its checks while open. */
+export function threadHeaderPullRequestLabel(
+  links: ReadonlyArray<ThreadPullRequestLink>,
+  resolve: MessageResolver = m,
+): string | null {
+  const link = resolveThreadCurrentPullRequestLink(links);
+  if (link === null) return null;
+  const title = linkedPullRequestMenuTitle(link);
+  const snapshot = link.snapshot;
+  if (snapshot === null) return title;
+  const checks = snapshot.state === "open" ? snapshot.checksState : null;
+  const status = checks
+    ? resolve(
+        {
+          passing: msg("Checks passing"),
+          failing: msg("Checks failing"),
+          pending: msg("Checks pending"),
+        }[checks],
+      )
+    : pullRequestStatus(snapshot, resolve).label;
+  return `${title} · ${status}`;
 }
 
 export function compactMenuStatus(

@@ -8,6 +8,7 @@ import {
   EnvironmentId,
   type GitRunStackedActionResult,
   type ProjectScript,
+  type ScopedThreadRef,
   ThreadId,
   type ThreadPullRequestLink,
   type VcsStatusResult,
@@ -38,6 +39,7 @@ import {
   compactMenuStatus,
   linkedPullRequestMenuIcon,
   linkedPullRequestMenuSubtitle,
+  threadHeaderPullRequest,
 } from "./ThreadGitControls.logic";
 
 const NO_LINKED_PULL_REQUESTS: ReadonlyArray<ThreadPullRequestLink> = [];
@@ -293,6 +295,16 @@ function useThreadGitControlModel(props: ThreadGitMenuProps) {
     quickActionIcon,
     runQuickAction,
   };
+}
+
+export function useThreadHeaderPullRequest(threadRef: ScopedThreadRef | null) {
+  const messages = useMessages();
+  const thread = useThreadShell(threadRef);
+  const links = useReconciledThreadPullRequests(
+    thread?.environmentId ?? null,
+    thread?.pullRequests ?? NO_LINKED_PULL_REQUESTS,
+  );
+  return threadHeaderPullRequest(links, messages);
 }
 
 export function threadTerminalMenu(

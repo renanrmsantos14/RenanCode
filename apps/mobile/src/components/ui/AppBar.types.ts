@@ -47,6 +47,8 @@ export interface AppBarMenu {
   readonly icon: AppSymbolName;
   readonly status?: string;
   readonly separateBackground?: boolean;
+  /** Android: a submenu of the overflow menu instead of its own toolbar button. */
+  readonly overflow?: boolean;
   readonly items: ReadonlyArray<AppBarMenuItem>;
 }
 

@@ -139,6 +139,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useBarOverlap } from "../../components/ui/useBarInset";
+import { ThreadFloatingHeaderSlot } from "./thread-floating-header";
 import {
   useWorkspaceContentWidth,
   WorkspaceSettledContentWidthContext,
@@ -1164,8 +1165,8 @@ function ThreadDetailBody(
     },
     [contentInsetEndAdjustment],
   );
-  // Android lays the screen out below its opaque header and reports a zero
-  // header height, so the window height overstates the room by the header.
+  // Android lays the screen out below its opaque header and reports a zero header height
+  // (only the floating glass bar reports one), so the window height overstates the room.
   const [screenHeight, setScreenHeight] = useState<number | null>(null);
   const [screenWidth, setScreenWidth] = useState<number | null>(null);
   const handleScreenLayout = (event: LayoutChangeEvent) => {
@@ -1740,6 +1741,8 @@ function ThreadDetailBody(
         ) : (
           <View className="flex-1" />
         )}
+
+        <ThreadFloatingHeaderSlot />
 
         {showContent ? (
           <ThreadBrowserFloat

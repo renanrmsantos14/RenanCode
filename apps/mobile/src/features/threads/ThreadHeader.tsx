@@ -1,5 +1,5 @@
 import { useNavigation } from "@react-navigation/native";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { PullRequestChecksState, ScopedThreadRef } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react-native";
 import { useAtomValue } from "@effect/atom-react";
 import { AuthOrchestrationOperateScope, EnvironmentId } from "@t3tools/contracts";
@@ -25,11 +25,16 @@ import {
   useThreadGitMenuDefinition,
   type ThreadGitControlsProps,
 } from "./ThreadGitControls";
+import { useThreadHeaderIsFloating } from "./thread-floating-header";
+import { ThreadGlassBar } from "./ThreadGlassBar";
 import { useCanShareWithGuest } from "./useCanShareWithGuest";
 
 export function ThreadHeader(props: {
   readonly title: string;
   readonly subtitle: string;
+  /** The floating glass bar: the subtitle a screen reader hears, with the checks it draws as a mark. */
+  readonly spokenSubtitle?: string;
+  readonly checks?: PullRequestChecksState | null;
   readonly gitControls: ThreadGitControlsProps;
   readonly onReturnToThread?: () => void;
   readonly draft?: boolean;
@@ -43,10 +48,14 @@ export function ThreadHeader(props: {
   const gt = useGT();
   const m = useMessages();
   const goBack = useWorkspaceBackNavigation();
-  const { toggleAuxiliaryPane, startNewTask } = useAdaptiveWorkspaceLayout();
+  const { toggleAuxiliaryPane, startNewTask, layout } = useAdaptiveWorkspaceLayout();
+  // A phone's bar keeps only Git beside the title; a split view has room for the rest.
+  const compact = !layout.usesSplitView;
+  const floating = useThreadHeaderIsFloating();
   const { panes } = useWorkspacePaneState();
   const gitMenu = useThreadGitMenuDefinition(props.gitControls);
-  const terminalMenu = threadTerminalMenu(props.gitControls, m);
+  const terminal = threadTerminalMenu(props.gitControls, m);
+  const terminalMenu = terminal && { ...terminal, overflow: compact };
   const environmentId = EnvironmentId.make(String(props.gitControls.environmentId));
   const serverConfig = useAtomValue(serverEnvironment.configValueAtom(environmentId));
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
@@ -64,6 +73,7 @@ export function ThreadHeader(props: {
             selected: filesVisible,
             disabled: !props.gitControls.canOpenFiles,
             separateBackground: false,
+            overflowOnly: compact,
             onPress: filesVisible ? toggleAuxiliaryPane : props.onOpenFilesInspector,
           } satisfies AppBarAction,
         ]
@@ -99,6 +109,20 @@ export function ThreadHeader(props: {
         }
       },
     });
+  }
+  if (floating) {
+    return (
+      <ThreadGlassBar
+        title={props.title}
+        subtitle={props.subtitle}
+        spokenSubtitle={props.spokenSubtitle ?? props.subtitle}
+        checks={props.checks ?? null}
+        onBack={goBack}
+        gitMenu={gitMenu}
+        overflowActions={actions}
+        overflowMenus={terminalMenu ? [terminalMenu] : []}
+      />
+    );
   }
   const menus = [gitMenu, terminalMenu].filter((menu): menu is AppBarMenu => menu !== null);
 

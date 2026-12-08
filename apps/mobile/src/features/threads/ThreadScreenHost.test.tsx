@@ -16,6 +16,18 @@ vi.mock("react-native", () => ({
 vi.mock("../../components/ui/ScreenContent", () => ({
   ScreenContent: ({ children }: { children: ReactNode }) => children,
 }));
+vi.mock("../../components/ui/useBarInset", async () => {
+  const { createContext } = await import("react");
+  return { FloatingBarInsetContext: createContext(0) };
+});
+vi.mock("./thread-floating-header", async () => {
+  const { createContext } = await import("react");
+  return {
+    ThreadFloatingHeaderContext: createContext<ReactNode>(null),
+    useThreadGlassBarLayout: () => ({ height: 44, top: 0, inset: 0 }),
+    useThreadHeaderCanFloat: () => false,
+  };
+});
 vi.mock("./ThreadDetailScreen", () => ({
   ThreadDetailScreen: (props: Record<string, unknown>) => {
     screen.renders += 1;
