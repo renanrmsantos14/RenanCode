@@ -21,16 +21,16 @@ description: "Verifica o vidro do mobile Android (estilo One UI): pílula de aba
    `gh workflow run fork-release-android.yml -R renanrmsantos14/RenanCode --ref <branch> -f publish=false`.
    O APK sai como artefato do run (`gh run download <id> -R renanrmsantos14/RenanCode`). Sem `-f publish=false` o run publica um release real e os apps instalados atualizam: não faça isso de branch.
 
-## Roteiro em aparelho (Android 13+; promover quando rodar)
+## Roteiro em aparelho (Android 13+)
 
 Preparar: instalar o APK do artefato por `adb install -r` (POCO X5 Pro pareado por QR). Settings › Aparência › estilo One UI. Um erro de compilação do shader aparece em `adb logcat | grep -i -E "T3Glass|RuntimeShader|AGSL"`.
 
 1. Pílula em Chats com lista longa e em Settings: o que rola por trás aparece desfocado no miolo e dobrado na borda (refração), sem aro em degradê nem brilho por cima. Tema claro e escuro: rótulos legíveis, selecionado e não selecionado.
 2. Botão Nova thread: redondo, tingido com a cor de destaque, ícone legível, abre a nova thread; some com o teclado.
-3. Chat com thread longa: composer, controle "Trabalhando", botão de ir ao fim e popover de comandos (`/`) em vidro; digitar, enviar, parar e rolar continuam funcionando; o feed não muda de tamanho nem de posição.
+3. Chat com thread longa: composer, controle "Trabalhando", botão de ir ao fim e popover de comandos (`/`) em vidro; digitar, enviar, parar e rolar continuam funcionando; o feed não muda de tamanho nem de posição. Abrir pelo menos duas threads **já sincronizadas**, três vezes cada: as mensagens aparecem em todas. Thread que ainda está sincronizando esconde o defeito do feed vazio (a lista monta depois do layout do alvo).
 4. Lista de threads: selecionar várias e conferir a barra de seleção em vidro, com as ações funcionando.
 5. Menu de filtro da lista (e um menu da barra do topo): abre em vidro ancorado ao botão, dentro da área segura; toque fora fecha; Voltar fecha (ou volta um nível do submenu); item executa; menu longo rola.
-6. Rolagem rápida da lista e do chat no POCO sem engasgo (comparar com o estilo Material na mesma tela).
+6. Rolagem rápida da lista e do chat no POCO sem engasgo, medida: `adb shell dumpsys gfxinfo <pacote> reset`, 10 rolagens, `adb shell dumpsys gfxinfo <pacote>`. Vale a linha `Janky frames` (a `legacy` não): sem vidro fica perto de 0,5%; acima de ~5% o vidro regrediu (o defeito de redesenhar o fundo por vidro dava 38%).
 7. Trocar de aba: o indicador desliza; com "Remover animações" ligado, pula seco. Fonte do sistema no máximo: a pílula mostra só ícones.
 8. Estilo Material: nada muda (FAB estendido, menus em popup nativo, superfícies sólidas). Android 12: blur + aro, sem refração. Android 11 ou anterior: sólido, sem crash, menus em popup nativo.
 
@@ -43,4 +43,5 @@ Preparar: instalar o APK do artefato por `adb install -r` (POCO X5 Pro pareado p
 - iOS não muda (Liquid Glass nativo) e `apps/mobile-nitro` não usa este vidro. Sem animação em loop no vidro.
 - Tablet/split view: a pílula não aparece; a barra de seleção da sidebar fica sólida (sem alvo).
 - A apresentação in-window do menu não isola o foco do TalkBack como o popup nativo fazia.
-- Em 08/12/2026 o vidro novo ainda não foi provado em aparelho.
+- Provado no POCO X5 Pro (Android 14) em 08/12/2026. Android 12 e Android 11 ou anterior seguem sem aparelho de prova.
+- `T3GlassTargetView` herda de `ExpoView`, que é um `LinearLayout`: um alvo com mais de um filho precisa manter o `onMeasure`/`onLayout` anulados, senão o Android enfileira os filhos e o segundo sai da tela.
