@@ -300,15 +300,11 @@ function useThreadGitControlModel(props: ThreadGitMenuProps) {
 export function useThreadHeaderPullRequestLabel(threadRef: ScopedThreadRef | null): string | null {
   const messages = useMessages();
   const thread = useThreadShell(threadRef);
-  const runtime = useRemoteEnvironmentRuntime(threadRef?.environmentId ?? null);
   const links = useReconciledThreadPullRequests(
     thread?.environmentId ?? null,
     thread?.pullRequests ?? NO_LINKED_PULL_REQUESTS,
   );
-  // The git menu lists linked pull requests only once the server config loads; match it.
-  return (runtime?.serverConfig ?? null) === null
-    ? null
-    : threadHeaderPullRequestLabel(links, messages);
+  return threadHeaderPullRequestLabel(links, messages);
 }
 
 export function threadTerminalMenu(

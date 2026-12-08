@@ -73,7 +73,10 @@ export function AndroidScreenHeader(props: {
     if (id.startsWith(OVERFLOW_ACTION_PREFIX)) {
       overflowActions[Number(id.slice(OVERFLOW_ACTION_PREFIX.length))]?.onPress();
     } else {
-      overflowMenus.some((menu) => selectAppBarMenuItem(menu.items, id));
+      selectAppBarMenuItem(
+        overflowMenus.flatMap((menu) => menu.items),
+        id,
+      );
     }
   };
 

@@ -146,9 +146,10 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
     );
   }
 
-  const overflowMenus = props.menus?.filter((menu) => menu.overflow);
+  // An inline search row replaces the whole bar, overflow button included: every menu is a button.
+  const overflowMenus = inline ? undefined : props.menus?.filter((menu) => menu.overflow);
   const menuView = props.menus
-    ?.filter((menu) => !menu.overflow)
+    ?.filter((menu) => inline || !menu.overflow)
     .map((menu) => (
       <AndroidAnchoredMenu
         key={menu.title}
