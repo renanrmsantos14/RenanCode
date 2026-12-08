@@ -9,14 +9,7 @@ import {
 } from "@expo/ui/jetpack-compose/modifiers";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
-import {
-  I18nManager,
-  Pressable,
-  StyleSheet,
-  View,
-  type StyleProp,
-  type ViewStyle,
-} from "react-native";
+import { I18nManager, Pressable, View, type StyleProp, type ViewStyle } from "react-native";
 import { NativeGlass, type GlassTargetId } from "./ui/NativeGlass";
 import { useAndroidControlSizing } from "./ui/useAndroidControlSizing";
 import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
@@ -83,7 +76,15 @@ export function ScrollComposeButton(props: {
             accessibilityRole="button"
             accessibilityLabel={gt`New thread`}
             android_ripple={{ foreground: true }}
-            style={[StyleSheet.absoluteFill, { borderRadius: fabSize / 2, overflow: "hidden" }]}
+            style={{
+              position: "absolute",
+              right: 0,
+              top: 0,
+              bottom: 0,
+              width: fabSize,
+              borderRadius: fabSize / 2,
+              overflow: "hidden",
+            }}
           />
         </View>
       </View>
