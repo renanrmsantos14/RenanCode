@@ -3,7 +3,6 @@ import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
-import * as NodeURL from "node:url";
 
 import * as Electron from "electron";
 
@@ -38,33 +37,39 @@ export function selectExpiredTokens(
   return [...entries].filter(([, e]) => now - e.createdAt > FILE_DRAG_TTL_MS).map(([t]) => t);
 }
 
-// Electron's clipboard cannot hold a file on Windows, so PowerShell writes the file drop list.
-// The path travels in the environment, never in the command text.
+// Electron's clipboard cannot hold a file, so the OS tool writes it. The path travels as an
+// argument or in the environment, never in the script text.
 function copyFileToClipboard(platform: NodeJS.Platform, file: string): Promise<boolean> {
-  if (platform === "darwin") {
-    Electron.clipboard.writeBuffer(
-      "public.file-url",
-      Buffer.from(NodeURL.pathToFileURL(file).href),
-    );
-    return Promise.resolve(true);
-  }
-  if (platform === "linux") {
-    Electron.clipboard.writeBuffer(
-      "text/uri-list",
-      Buffer.from(`${NodeURL.pathToFileURL(file).href}\r\n`),
-    );
-    return Promise.resolve(true);
-  }
-  if (platform !== "win32") return Promise.resolve(false);
+  const command =
+    platform === "darwin"
+      ? {
+          file: "osascript",
+          args: [
+            "-e",
+            "on run argv",
+            "-e",
+            "set the clipboard to (POSIX file (item 1 of argv))",
+            "-e",
+            "end run",
+            file,
+          ],
+        }
+      : platform === "win32"
+        ? {
+            file: "powershell.exe",
+            args: [
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              "Set-Clipboard -LiteralPath $env:T3_COPY_FILE_PATH",
+            ],
+          }
+        : null;
+  if (command === null) return Promise.resolve(false);
   return new Promise((resolve) => {
     NodeChildProcess.execFile(
-      "powershell.exe",
-      [
-        "-NoProfile",
-        "-NonInteractive",
-        "-Command",
-        "Set-Clipboard -LiteralPath $env:T3_COPY_FILE_PATH",
-      ],
+      command.file,
+      command.args,
       { windowsHide: true, timeout: 15_000, env: { ...process.env, T3_COPY_FILE_PATH: file } },
       (error) => resolve(error === null),
     );

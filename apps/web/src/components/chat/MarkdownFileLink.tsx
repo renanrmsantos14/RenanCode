@@ -23,7 +23,7 @@ import { saveAssetFile } from "../../assets/saveAssetFile";
 import { useFileDrag } from "../../assets/useFileDrag";
 import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../../contextMenuSource";
 import { readLocalApi } from "../../localApi";
-import { cn } from "../../lib/utils";
+import { cn, isMacPlatform, isWindowsPlatform } from "../../lib/utils";
 import { shouldOpenMarkdownFileLinkInEditor } from "../../markdown-links";
 import type { markdownFileCopyPaths } from "../../markdownFileHostPath";
 import { documentChipKindForFileName } from "../../pierre-icons";
@@ -114,7 +114,10 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
   const canDownload = downloadResource !== null && environmentId !== null;
   const handleDownload = () => void downloadCitedFile(prepareDownload, downloadName);
   const desktopBridge = typeof window === "undefined" ? undefined : window.desktopBridge;
-  const canCopyFile = canDownload && desktopBridge?.copyStagedFile !== undefined;
+  const canCopyFile =
+    canDownload &&
+    desktopBridge?.copyStagedFile !== undefined &&
+    (isMacPlatform(navigator.platform) || isWindowsPlatform(navigator.platform));
   const nativeDrag = useNativeFileDrag(environmentId, resolveDragPath);
   const isDirectory = useFileMetadata(environmentId, iconPath)?.kind === "directory";
   const handleOpenInEditor = () => {
