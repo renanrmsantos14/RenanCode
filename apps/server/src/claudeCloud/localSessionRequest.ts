@@ -4,6 +4,8 @@ import * as NodeCrypto from "node:crypto";
 import {
   ProviderDriverKind,
   TurnItemId,
+  type HostPressure,
+  type HostResourcesSnapshot,
   type ModelSelection,
   type OrchestrationV2DomainEvent,
   type ServerProvider,
@@ -78,6 +80,50 @@ export function localSessionRequestId(
     .update(`${threadId}\n${request.task}\n${request.reason}`)
     .digest("hex")
     .slice(0, 12);
+}
+
+/**
+ * Each machine claims a request in the cloud session; the cloud's event order makes the first
+ * claim win everywhere. The bracketed environment id tells the machines whose claim it was.
+ */
+export const localSessionClaimText = (requestId: string, label: string, environmentId: string) =>
+  `${LOCAL_SESSION_RESULT_PREFIX} ${requestId} accepted on ${label} [${environmentId}]`;
+
+const CLAIM_OWNER_PATTERN = /accepted on .*\[(\S+)\]\s*$/u;
+
+/**
+ * Who answered `requestId` first, from the session's user messages in cloud order: an environment
+ * id for a claim, `"other"` for a human answer or a result, `undefined` while nothing answered.
+ */
+export function firstLocalSessionAnswer(
+  messages: ReadonlyArray<{ readonly text: string }>,
+  requestId: string,
+): string | undefined {
+  const answer = messages.find(
+    (message) => parseLocalSessionResultRequestId(message.text) === requestId,
+  );
+  if (answer === undefined) return undefined;
+  return CLAIM_OWNER_PATTERN.exec(answer.text.split("\n")[0]!)?.[1] ?? "other";
+}
+
+/**
+ * How long this machine waits before claiming, so the least loaded machine usually claims first.
+ * A starved machine still claims last, so a request never waits on a human.
+ */
+export function localSessionClaimDelayMillis(
+  resources: HostResourcesSnapshot,
+  pressure: Pick<HostPressure, "memory" | "io" | "disk">,
+): number {
+  if (pressure.memory === "severe" || pressure.io === "severe" || pressure.disk === "severe") {
+    return 90_000;
+  }
+  const cpuFree = 1 - (resources.cpuUtilization ?? 1);
+  const memoryFree =
+    resources.totalMemoryBytes > 0
+      ? resources.availableMemoryBytes / resources.totalMemoryBytes
+      : 0;
+  const free = Math.min(1, Math.max(0, cpuFree * memoryFree * 2));
+  return Math.round(2_000 + 28_000 * (1 - free));
 }
 
 export const localSessionRequestTurnItemId = (threadId: ThreadId, requestId: string) =>

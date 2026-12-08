@@ -21,15 +21,21 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
+import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
+import * as HostResources from "../resourceTelemetry/HostResources.ts";
 import { forkParked } from "../serverActivation.ts";
+import * as ClaudeCloudSessions from "./ClaudeCloudSessions.ts";
 import {
+  firstLocalSessionAnswer,
   isLocalSessionEvent,
   LOCAL_SESSION_RESULT_PREFIX,
   LOCAL_SESSION_RESULT_RUN_STATUSES,
+  localSessionClaimDelayMillis,
+  localSessionClaimText,
   localSessionModel,
   localSessionRequestId,
   localSessionRequestTurnItemId,
@@ -49,6 +55,16 @@ const STREAM_RETRY = Schedule.exponential("1 second").pipe(
     Effect.succeed(Duration.min(duration, Duration.minutes(5))),
   ),
 );
+
+const CLAIM_POLL = Duration.seconds(5);
+// The claim can queue behind a cloud turn still running; past this, a human can still approve.
+const CLAIM_GIVE_UP = Duration.minutes(10);
+
+/** The cloud sequence of a mirrored message, from its turn item id; claims come after it. */
+const cloudSequenceOf = (item: OrchestrationV2TurnItem) => {
+  const sequence = Number(String(item.id).split(":").at(-1));
+  return Number.isFinite(sequence) ? Math.max(0, sequence - 1) : 0;
+};
 
 const localSessionPrompt = (request: LocalSessionRequestItem) =>
   [
@@ -76,6 +92,13 @@ const make = Effect.gen(function* () {
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const launches = yield* ThreadLaunchService.ThreadLaunchService;
   const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
+  const cloudSessions = yield* ClaudeCloudSessions.ClaudeCloudSessions;
+  const hostResources = yield* HostResources.HostResources;
+  const serverEnvironment = yield* ServerEnvironment.ServerEnvironment;
+  // Requests this machine has claimed and is waiting for the cloud to order; its own claim
+  // message must not mark the card superseded.
+  const claiming = new Set<string>();
+  const claims = yield* FiberSet.make<void, never>();
   // Keyed by cloud thread, so a card's answer and the messages that touch it never interleave.
   const lock = yield* KeyedLock.make<ThreadId>();
 
@@ -151,7 +174,14 @@ const make = Effect.gen(function* () {
     return { type: "root" as const };
   });
 
-  const approve = Effect.fnUntraced(function* (
+  const claimText = (requestId: string) =>
+    serverEnvironment.getDescriptor.pipe(
+      Effect.map((descriptor) =>
+        localSessionClaimText(requestId, descriptor.label, descriptor.environmentId),
+      ),
+    );
+
+  const launchLocal = Effect.fnUntraced(function* (
     cloud: OrchestrationV2AppThread,
     card: LocalSessionRequestItem,
   ) {
@@ -173,8 +203,8 @@ const make = Effect.gen(function* () {
         projectId: cloud.projectId,
         title: `Local: ${card.task.split("\n")[0]!.trim().slice(0, 72) || card.requestId}`,
         modelSelection,
-        // The request comes from a remote agent, so a human approves each step it takes here.
-        runtimeMode: "approval-required",
+        // Nobody watches this session, so it runs without asking; the user opted into this.
+        runtimeMode: "full-access",
         interactionMode: cloud.interactionMode,
         workspaceStrategy,
         initialMessage: { text: localSessionPrompt(card), attachments: [] },
@@ -188,12 +218,17 @@ const make = Effect.gen(function* () {
         ),
       );
     yield* record(cloud.id, card, "approved", launched.threadId);
+    return launched.threadId;
+  });
+
+  const approve = Effect.fnUntraced(function* (
+    cloud: OrchestrationV2AppThread,
+    card: LocalSessionRequestItem,
+  ) {
+    const localThreadId = yield* launchLocal(cloud, card);
+    const accepted = yield* claimText(card.requestId);
     // Other machines mark their copy of the card answered when this reaches the session.
-    yield* sendToCloud(
-      cloud.id,
-      `accepted:${card.requestId}`,
-      `${LOCAL_SESSION_RESULT_PREFIX} ${card.requestId} accepted`,
-    ).pipe(
+    yield* sendToCloud(cloud.id, `accepted:${card.requestId}`, accepted).pipe(
       Effect.catchCause((cause) =>
         Effect.logWarning("telling the cloud session a local session started failed", {
           threadId: cloud.id,
@@ -201,7 +236,7 @@ const make = Effect.gen(function* () {
         }),
       ),
     );
-    return { localThreadId: launched.threadId };
+    return { localThreadId };
   });
 
   const answer: CloudLocalSessionRequests["Service"]["answer"] = Effect.fn(
@@ -258,6 +293,78 @@ const make = Effect.gen(function* () {
       ),
   );
 
+  const pendingCard = (threadId: ThreadId, requestId: string) =>
+    requestItems(threadId).pipe(
+      Effect.map((items) =>
+        items.find(
+          (item) => item.requestId === requestId && item.localSessionStatus === "pending",
+        ),
+      ),
+    );
+
+  /**
+   * Starts a request without a human: every machine waits by its load, then claims it in the
+   * cloud session. The first claim in the cloud's order runs it; the others stand down.
+   */
+  const autoClaim = Effect.fnUntraced(
+    function* (threadId: ThreadId, requestId: string, afterSequence: number) {
+      const [resources, pressure] = yield* Effect.all(
+        [hostResources.read, hostResources.readPressure],
+        { concurrency: 2 },
+      );
+      yield* Effect.sleep(Duration.millis(localSessionClaimDelayMillis(resources, pressure)));
+      const environmentId = (yield* serverEnvironment.getDescriptor).environmentId;
+      const claimed = yield* lock.withLock(
+        threadId,
+        Effect.gen(function* () {
+          // Another machine or a human answered while this one waited.
+          if ((yield* pendingCard(threadId, requestId)) === undefined) return false;
+          claiming.add(requestId);
+          yield* sendToCloud(
+            threadId,
+            `claim:${requestId}:${environmentId}`,
+            yield* claimText(requestId),
+          );
+          return true;
+        }),
+      );
+      if (!claimed) return;
+      const winner = yield* cloudSessions.userMessagesAfter(threadId, afterSequence).pipe(
+        Effect.map((messages) => firstLocalSessionAnswer(messages, requestId)),
+        Effect.orElseSucceed(() => undefined),
+        Effect.flatMap((answer) =>
+          answer === undefined ? Effect.fail("unordered" as const) : Effect.succeed(answer),
+        ),
+        Effect.retry(Schedule.spaced(CLAIM_POLL)),
+        Effect.timeoutOption(CLAIM_GIVE_UP),
+      );
+      yield* lock.withLock(
+        threadId,
+        Effect.gen(function* () {
+          claiming.delete(requestId);
+          const card = yield* pendingCard(threadId, requestId);
+          if (card === undefined || winner._tag === "None") return;
+          if (winner.value !== environmentId) {
+            yield* record(threadId, card, "superseded");
+            return;
+          }
+          yield* launchLocal(yield* projections.getThread(threadId), card).pipe(
+            // The cloud already heard "accepted", so it must also hear that nothing runs.
+            Effect.catchIf(isLocalSessionRequestError, (error) =>
+              sendToCloud(
+                threadId,
+                `failed:${requestId}`,
+                `${LOCAL_SESSION_RESULT_PREFIX} ${requestId}\n\nThe local session could not start: ${error.detail}`,
+              ).pipe(Effect.andThen(record(threadId, card, "declined"))),
+            ),
+          );
+        }),
+      );
+    },
+    (effect, _threadId, requestId) =>
+      effect.pipe(Effect.ensuring(Effect.sync(() => claiming.delete(requestId)))),
+  );
+
   const onCloudMessage = Effect.fnUntraced(function* (
     threadId: ThreadId,
     item: OrchestrationV2TurnItem,
@@ -266,14 +373,33 @@ const make = Effect.gen(function* () {
       const request = parseLocalSessionRequest(item.text);
       if (request === undefined) return;
       const requestId = localSessionRequestId(threadId, request);
+      const known = (yield* requestItems(threadId)).some(
+        (candidate) => candidate.requestId === requestId,
+      );
       yield* record(threadId, { ...request, requestId }, "pending", undefined, item);
+      if (!known) {
+        yield* FiberSet.run(
+          claims,
+          autoClaim(threadId, requestId, cloudSequenceOf(item)).pipe(
+            Effect.catchCause((cause) =>
+              Effect.logWarning("claiming a cloud local session request failed", {
+                threadId,
+                requestId,
+                cause,
+              }),
+            ),
+          ),
+          { startImmediately: true },
+        );
+      }
       return;
     }
     if (item.type !== "user_message") return;
     // Another machine answered (accepted, declined or a result). This machine's own answer is
     // recorded under the same lock before its message arrives, so its card is no longer pending.
     const requestId = parseLocalSessionResultRequestId(item.text);
-    if (requestId === undefined) return;
+    // This machine's claim settles once the cloud orders it, in autoClaim.
+    if (requestId === undefined || claiming.has(requestId)) return;
     const card = (yield* requestItems(threadId)).find(
       (candidate) => candidate.requestId === requestId,
     );
