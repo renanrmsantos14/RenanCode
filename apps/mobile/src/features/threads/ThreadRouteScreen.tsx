@@ -95,6 +95,7 @@ import {
 } from "../terminal/terminalLaunchContext";
 import type { ThreadDetailScreenProps } from "./ThreadDetailScreen";
 import { ThreadScreenBinding, ThreadScreenFallback, ThreadScreenHost } from "./ThreadScreenHost";
+import { useThreadHeaderIsFloating } from "./thread-floating-header";
 import { draftRouteIdentity } from "./thread-route-state";
 import { NewTaskDraftRouteScreen, type NewTaskDraftRouteParams } from "./NewTaskDraftRouteScreen";
 import { GitOverviewSheet } from "./git/GitOverviewSheet";
@@ -139,7 +140,7 @@ import {
   type ThreadUnavailableReason,
 } from "./thread-route-hydration";
 import { ThreadHeader } from "./ThreadHeader";
-import { useThreadHeaderPullRequestLabel } from "./ThreadGitControls";
+import { useThreadHeaderPullRequest } from "./ThreadGitControls";
 import { resumeThread } from "@t3tools/client-runtime/state/resume-thread";
 import {
   useAndroidWorkspaceBack,
@@ -677,8 +678,11 @@ function ThreadRouteHeader(
   const projectTitle = project
     ? resolveProjectDisplayTitle(project, projects, projectGroupingSettings)
     : null;
-  const pullRequestLabel = useThreadHeaderPullRequestLabel(props.threadRef ?? null);
-  const subtitle =
+  const pullRequest = useThreadHeaderPullRequest(props.threadRef ?? null);
+  // The glass bar draws the checks as a mark, so its subtitle names only the pull request.
+  const floating = useThreadHeaderIsFloating();
+  const checks = floating && statusLabel === null ? pullRequest.checks : null;
+  const describe = (pullRequestLabel: string | null) =>
     statusLabel ??
     [
       projectTitle,
@@ -686,7 +690,14 @@ function ThreadRouteHeader(
     ]
       .filter(Boolean)
       .join(" · ");
-  return <ThreadHeader {...headerProps} subtitle={subtitle} />;
+  return (
+    <ThreadHeader
+      {...headerProps}
+      subtitle={describe(checks === null ? pullRequest.label : pullRequest.title)}
+      spokenSubtitle={describe(pullRequest.label)}
+      checks={checks}
+    />
+  );
 }
 
 function ThreadRouteContent(

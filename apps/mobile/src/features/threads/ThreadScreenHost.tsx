@@ -9,6 +9,12 @@ import {
 import { View } from "react-native";
 
 import { ScreenContent } from "../../components/ui/ScreenContent";
+import { FloatingBarInsetContext } from "../../components/ui/useBarInset";
+import {
+  ThreadFloatingHeaderContext,
+  useThreadGlassBarLayout,
+  useThreadHeaderCanFloat,
+} from "./thread-floating-header";
 import { ThreadDetailScreen, type ThreadDetailScreenProps } from "./ThreadDetailScreen";
 
 type ThreadScreenContent =
@@ -114,15 +120,24 @@ const ThreadScreenContext = createContext<ReturnType<typeof createThreadScreenSt
 function ThreadScreenOutlet() {
   const store = useContext(ThreadScreenContext)!;
   const content = useSyncExternalStore(store.subscribe, store.getSnapshot);
+  const floats = useThreadHeaderCanFloat();
+  const { inset } = useThreadGlassBarLayout();
   if (content === null) return null;
   const screenProps = "props" in content ? content.props : null;
   const fallback = "fallback" in content ? content.fallback : null;
+  // A draft or a fallback has no feed for the glass to read, so its bar stays in flow.
+  const floating =
+    floats && screenProps !== null && !screenProps.draftMode && content.header != null;
   return (
     <>
-      {content.header}
-      <ScreenContent surface="canvas">
-        {screenProps === null ? fallback : <ThreadDetailScreen {...screenProps} />}
-      </ScreenContent>
+      {floating ? null : content.header}
+      <ThreadFloatingHeaderContext value={floating ? content.header : null}>
+        <FloatingBarInsetContext value={floating ? inset : 0}>
+          <ScreenContent surface="canvas" flushTop={floating}>
+            {screenProps === null ? fallback : <ThreadDetailScreen {...screenProps} />}
+          </ScreenContent>
+        </FloatingBarInsetContext>
+      </ThreadFloatingHeaderContext>
     </>
   );
 }

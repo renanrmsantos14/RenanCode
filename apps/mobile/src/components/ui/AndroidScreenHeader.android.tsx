@@ -42,6 +42,57 @@ export function AndroidHeaderIconButton(props: {
 
 const OVERFLOW_ACTION_PREFIX = "overflow-action-";
 
+/** A bar's ⋮ button: each menu as a submenu, then the actions as rows. Nothing to list, no button. */
+export function AndroidOverflowMenu(props: {
+  readonly actions: ReadonlyArray<AndroidHeaderAction>;
+  readonly menus: ReadonlyArray<AppBarMenu>;
+  readonly tintColorClassName?: string;
+}) {
+  const gt = useGT();
+  if (props.actions.length === 0 && props.menus.length === 0) return null;
+  const select = (id: string) => {
+    if (id.startsWith(OVERFLOW_ACTION_PREFIX)) {
+      props.actions[Number(id.slice(OVERFLOW_ACTION_PREFIX.length))]?.onPress();
+    } else {
+      selectAppBarMenuItem(
+        props.menus.flatMap((menu) => menu.items),
+        id,
+      );
+    }
+  };
+  return (
+    <AndroidAnchoredMenu
+      actions={[
+        ...props.menus.map((menu, index) => ({
+          id: `overflow-menu-${index}`,
+          title: menu.title,
+          subactions: menuActionsFromAppBarItems(menu.items),
+        })),
+        ...props.actions.map((action, index) => ({
+          id: `${OVERFLOW_ACTION_PREFIX}${index}`,
+          title: action.accessibilityLabel,
+          subtitle: action.subtitle,
+          state: action.selected ? ("on" as const) : undefined,
+          attributes: {
+            disabled: Boolean(action.disabled),
+            destructive: action.destructive,
+          },
+        })),
+      ]}
+      onPressAction={({ nativeEvent }) => select(nativeEvent.event)}
+    >
+      {(open) => (
+        <IconButton
+          accessibilityLabel={gt`More actions`}
+          icon="ellipsis"
+          tintColorClassName={props.tintColorClassName ?? "accent-header-foreground"}
+          onPress={open}
+        />
+      )}
+    </AndroidAnchoredMenu>
+  );
+}
+
 export function AndroidScreenHeader(props: {
   readonly title: string;
   readonly titleContent?: ReactNode;
@@ -69,16 +120,6 @@ export function AndroidScreenHeader(props: {
   );
   const overflowMenus = props.overflowMenus ?? [];
   const hasOverflow = overflowActions.length > 0 || overflowMenus.length > 0;
-  const selectOverflow = (id: string) => {
-    if (id.startsWith(OVERFLOW_ACTION_PREFIX)) {
-      overflowActions[Number(id.slice(OVERFLOW_ACTION_PREFIX.length))]?.onPress();
-    } else {
-      selectAppBarMenuItem(
-        overflowMenus.flatMap((menu) => menu.items),
-        id,
-      );
-    }
-  };
 
   return (
     <View
@@ -175,37 +216,7 @@ export function AndroidScreenHeader(props: {
                 ),
               )}
               {props.menus}
-              {hasOverflow ? (
-                <AndroidAnchoredMenu
-                  actions={[
-                    ...overflowMenus.map((menu, index) => ({
-                      id: `overflow-menu-${index}`,
-                      title: menu.title,
-                      subactions: menuActionsFromAppBarItems(menu.items),
-                    })),
-                    ...overflowActions.map((action, index) => ({
-                      id: `${OVERFLOW_ACTION_PREFIX}${index}`,
-                      title: action.accessibilityLabel,
-                      subtitle: action.subtitle,
-                      state: action.selected ? ("on" as const) : undefined,
-                      attributes: {
-                        disabled: Boolean(action.disabled),
-                        destructive: action.destructive,
-                      },
-                    })),
-                  ]}
-                  onPressAction={({ nativeEvent }) => selectOverflow(nativeEvent.event)}
-                >
-                  {(open) => (
-                    <IconButton
-                      accessibilityLabel={gt`More actions`}
-                      icon="ellipsis"
-                      tintColorClassName="accent-header-foreground"
-                      onPress={open}
-                    />
-                  )}
-                </AndroidAnchoredMenu>
-              ) : null}
+              <AndroidOverflowMenu actions={overflowActions} menus={overflowMenus} />
               {props.trailing}
             </View>
           ) : undefined

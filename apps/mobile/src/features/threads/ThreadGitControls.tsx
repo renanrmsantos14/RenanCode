@@ -39,7 +39,7 @@ import {
   compactMenuStatus,
   linkedPullRequestMenuIcon,
   linkedPullRequestMenuSubtitle,
-  threadHeaderPullRequestLabel,
+  threadHeaderPullRequest,
 } from "./ThreadGitControls.logic";
 
 const NO_LINKED_PULL_REQUESTS: ReadonlyArray<ThreadPullRequestLink> = [];
@@ -297,14 +297,14 @@ function useThreadGitControlModel(props: ThreadGitMenuProps) {
   };
 }
 
-export function useThreadHeaderPullRequestLabel(threadRef: ScopedThreadRef | null): string | null {
+export function useThreadHeaderPullRequest(threadRef: ScopedThreadRef | null) {
   const messages = useMessages();
   const thread = useThreadShell(threadRef);
   const links = useReconciledThreadPullRequests(
     thread?.environmentId ?? null,
     thread?.pullRequests ?? NO_LINKED_PULL_REQUESTS,
   );
-  return threadHeaderPullRequestLabel(links, messages);
+  return threadHeaderPullRequest(links, messages);
 }
 
 export function threadTerminalMenu(

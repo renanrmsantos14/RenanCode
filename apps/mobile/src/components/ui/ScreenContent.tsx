@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Platform, View, type LayoutChangeEvent } from "react-native";
 
 import { useAdaptiveWorkspaceLayout } from "../../features/layout/adaptive-workspace-context";
+import { cn } from "../../lib/cn";
 
 const SURFACE_CLASS_NAMES = {
   sheet: "bg-sheet-solid",
@@ -19,6 +20,7 @@ export function ScreenContent({
   surface = "sheet",
   insetHorizontal,
   fitToContents = false,
+  flushTop = false,
   onLayout,
 }: {
   readonly children: ReactNode;
@@ -26,6 +28,8 @@ export function ScreenContent({
   /** Keeps the card off the window edge. Defaults to on wherever the workspace is split. */
   readonly insetHorizontal?: boolean;
   readonly fitToContents?: boolean;
+  /** Android: a square top edge, for a body that runs under a floating bar. */
+  readonly flushTop?: boolean;
   readonly onLayout?: (event: LayoutChangeEvent) => void;
 }) {
   const { layout } = useAdaptiveWorkspaceLayout();
@@ -42,7 +46,11 @@ export function ScreenContent({
   return (
     <View className={fitToContents ? "shrink bg-header" : "flex-1 bg-header"}>
       <View
-        className={`overflow-hidden rounded-t-[28px] ${SURFACE_CLASS_NAMES[surface]}`}
+        className={cn(
+          "overflow-hidden",
+          !flushTop && "rounded-t-[28px]",
+          SURFACE_CLASS_NAMES[surface],
+        )}
         collapsable={false}
         onLayout={onLayout}
         style={{

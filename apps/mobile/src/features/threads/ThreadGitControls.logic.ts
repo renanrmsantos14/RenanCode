@@ -80,6 +80,20 @@ export function linkedPullRequestMenuSubtitle(
   );
 }
 
+/** The thread bar's pull request: its label, and the parts a glass bar draws apart. */
+export function threadHeaderPullRequest(
+  links: ReadonlyArray<ThreadPullRequestLink>,
+  resolve: MessageResolver = m,
+) {
+  const link = resolveThreadCurrentPullRequestLink(links);
+  const snapshot = link?.snapshot;
+  return {
+    label: threadHeaderPullRequestLabel(links, resolve),
+    title: link ? linkedPullRequestMenuTitle(link) : null,
+    checks: snapshot?.state === "open" ? (snapshot.checksState ?? null) : null,
+  };
+}
+
 /** The thread bar's pull request part: the one its list row names, with its checks while open. */
 export function threadHeaderPullRequestLabel(
   links: ReadonlyArray<ThreadPullRequestLink>,

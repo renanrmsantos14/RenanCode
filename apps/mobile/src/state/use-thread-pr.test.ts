@@ -10,6 +10,7 @@ import { PullRequestGlyph } from "../features/pull-requests/pullRequestGlyphs";
 import {
   linkedPullRequestMenuIcon,
   linkedPullRequestMenuSubtitle,
+  threadHeaderPullRequest,
   threadHeaderPullRequestLabel,
 } from "../features/threads/ThreadGitControls.logic";
 import { resolveThreadPrSource } from "./thread-pr-presentation";
@@ -173,6 +174,12 @@ describe("git menu linked pull requests", () => {
     expect(threadHeaderPullRequestLabel([merged, open])).toBe("PR #42 · Open");
     expect(threadHeaderPullRequestLabel([merged, failing])).toBe("PR #43 · Checks failing");
     expect(threadHeaderPullRequestLabel([linkedPr(44, { snapshot: null })])).toBe("PR #44");
+    expect(threadHeaderPullRequest([merged, failing])).toEqual({
+      label: "PR #43 · Checks failing",
+      title: "PR #43",
+      checks: "failing",
+    });
+    expect(threadHeaderPullRequest([merged]).checks).toBeNull();
   });
 
   it("formats native menu titles, subtitles, and SF Symbol icons by PR state", () => {
