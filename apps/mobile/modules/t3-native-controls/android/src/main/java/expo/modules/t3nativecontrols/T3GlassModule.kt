@@ -113,6 +113,17 @@ class T3GlassTargetView(context: Context, appContext: AppContext) : ExpoView(con
     super.onDetachedFromWindow()
   }
 
+  // ExpoView is a horizontal LinearLayout. Left alone it re-places React's children side by side
+  // whenever Android lays this view out again, which pushed the chat feed off screen.
+  override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+    setMeasuredDimension(
+      MeasureSpec.getSize(widthMeasureSpec),
+      MeasureSpec.getSize(heightMeasureSpec),
+    )
+  }
+
+  override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) = Unit
+
   internal fun addDependent(glass: T3GlassView) {
     if (dependents.add(glass)) recorder?.setTextureBacked(true)
   }
