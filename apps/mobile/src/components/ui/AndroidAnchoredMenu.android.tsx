@@ -385,7 +385,7 @@ export function AndroidAnchoredMenu(props: AndroidAnchoredMenuProps) {
                   ...verticalPlacement,
                 }}
               >
-                <NativeGlass radius={glassRadius} target={glassTarget} />
+                <NativeGlass radius={glassRadius} variant="panel" target={glassTarget} />
                 {menuList}
               </View>
             ) : (

@@ -42,6 +42,8 @@ interface GlassSurfaceProps extends ViewProps {
   readonly fallbackClassName?: string;
   // Corner radius for the Android glass when `style` carries an animated radius.
   readonly glassRadius?: number;
+  // Android glass material: "panel" for surfaces that hold a list of labels.
+  readonly glassVariant?: "regular" | "panel";
 }
 
 export function GlassSurface({
@@ -54,6 +56,7 @@ export function GlassSurface({
   fallbackColor,
   fallbackClassName,
   glassRadius,
+  glassVariant,
   className,
   style,
   ...props
@@ -114,7 +117,7 @@ export function GlassSurface({
           style,
         ]}
       >
-        <NativeGlass radius={radius} target={glassTarget} />
+        <NativeGlass radius={radius} variant={glassVariant} target={glassTarget} />
         {children}
       </View>
     );

@@ -116,11 +116,11 @@ class T3GlassTargetView(context: Context, appContext: AppContext) : ExpoView(con
   }
 
   internal fun addDependent(glass: T3GlassView) {
-    dependents.add(glass)
+    if (dependents.add(glass)) recorder?.setTextureBacked(true)
   }
 
   internal fun removeDependent(glass: T3GlassView) {
-    dependents.remove(glass)
+    if (dependents.remove(glass)) recorder?.setTextureBacked(dependents.isNotEmpty())
   }
 
   internal fun drawChildren(canvas: Canvas) {
@@ -148,6 +148,12 @@ class T3GlassTargetView(context: Context, appContext: AppContext) : ExpoView(con
 @RequiresApi(Build.VERSION_CODES.S)
 internal class T3GlassRecorder {
   val node = RenderNode("T3GlassTarget")
+
+  // Each glass pass draws this node again. Without a layer that replays the whole subtree on the
+  // render thread once per pass; with one, glass samples a texture rasterized once per frame.
+  fun setTextureBacked(enabled: Boolean) {
+    node.setUseCompositingLayer(enabled, null)
+  }
 
   fun record(target: T3GlassTargetView, canvas: Canvas) {
     node.setPosition(0, 0, target.width, target.height)
@@ -402,6 +408,7 @@ internal class T3GlassRefractionRenderer : T3GlassRenderer {
   private val frostedNode = RenderNode("T3GlassFrosted")
   private val sharpNode = RenderNode("T3GlassSharp")
   private var configured = false
+  private var sharpRim = false
   private var margin = 0
 
   override fun invalidateConfig() {
@@ -448,8 +455,13 @@ internal class T3GlassRefractionRenderer : T3GlassRenderer {
         frosted
       },
     )
+    sharpRim = glass.material.rimFrost < 1f
     sharpNode.setRenderEffect(
-      RenderEffect.createRuntimeShaderEffect(shader(glass, true), "content")
+      if (sharpRim) {
+        RenderEffect.createRuntimeShaderEffect(shader(glass, true), "content")
+      } else {
+        null
+      },
     )
     configured = true
   }
@@ -463,8 +475,9 @@ internal class T3GlassRefractionRenderer : T3GlassRenderer {
   ) {
     if (!configured) configure(glass)
     recorder.drawInto(frostedNode, glass, margin, dx, dy)
-    recorder.drawInto(sharpNode, glass, margin, dx, dy)
     canvas.drawRenderNode(frostedNode)
+    if (!sharpRim) return
+    recorder.drawInto(sharpNode, glass, margin, dx, dy)
     canvas.drawRenderNode(sharpNode)
   }
 }
@@ -498,6 +511,7 @@ internal object T3GlassColor {
 
 // Port of the approved WebGL prototype's fragment shader: one shape per view, frost comes from the
 // RenderEffect blur, and the sharp pass keeps only the rim band so the edge refracts unblurred.
+// A material with rimFrost 1 skips the sharp pass.
 private const val T3_GLASS_AGSL = """
 uniform shader content;
 uniform float2 size;
