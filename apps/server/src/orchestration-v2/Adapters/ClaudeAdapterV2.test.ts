@@ -672,6 +672,7 @@ describe("ClaudeAdapterV2 on-demand MCP servers", () => {
     { name: "memsearch", status: "pending", source: "user" },
     { name: "org-docs", status: "connected", source: "managed" },
     { name: "from-old-cli", status: "connected" },
+    { name: "claude-in-chrome", status: "connected", source: "dynamic" },
   ];
 
   it("switches only the user's servers whose state differs from the thread's choice", () => {
@@ -682,6 +683,7 @@ describe("ClaudeAdapterV2 on-demand MCP servers", () => {
       [
         { name: "claude.ai Infleet", enabled: false },
         { name: "claude.ai Spotify", enabled: true },
+        { name: "claude-in-chrome", enabled: false },
       ],
     );
     assert.deepEqual(
@@ -700,6 +702,7 @@ describe("ClaudeAdapterV2 on-demand MCP servers", () => {
         { name: "claude.ai Infleet", status: "connected", alwaysOn: false },
         { name: "claude.ai Spotify", status: "disabled", alwaysOn: false },
         { name: "memsearch", status: "pending", alwaysOn: true },
+        { name: "claude-in-chrome", status: "connected", alwaysOn: false },
         { name: "beta", status: "failed", alwaysOn: false },
       ],
     );
