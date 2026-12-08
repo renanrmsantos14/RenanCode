@@ -11,8 +11,10 @@ import {
   menuActionsFromAppBarItems,
   selectAppBarMenuItem,
 } from "../../components/ui/menuActionItems";
+import { themeColorWithAlpha } from "../../lib/mobileTheme";
 import { NativeStackScreenOptions } from "../../native/StackHeader";
 import { pullRequestChecksStatus } from "../pull-requests/pullRequestStatus";
+import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { useThreadGlassBarLayout } from "./thread-floating-header";
 import type { ThreadGlassBarProps } from "./ThreadGlassBar.types";
 
@@ -24,17 +26,22 @@ export function ThreadGlassBar(props: ThreadGlassBarProps) {
   const { height, top, inset } = useThreadGlassBarLayout();
   const checks = props.checks ? pullRequestChecksStatus(props.checks) : null;
   const shape = { height, borderRadius: height / 2 };
+  const canvas = useAppearancePreferences().themeVariables["--color-thread-canvas"];
   const { gitMenu } = props;
   const hasOverflow = props.overflowActions.length > 0 || props.overflowMenus.length > 0;
 
   return (
     <>
       <NativeStackScreenOptions options={{ headerShown: false, title: props.title }} />
-      {/* The chat scrolls under the status bar, so it fades out before reaching it. */}
+      {/* The chat scrolls under the status bar, so it fades out before reaching it.
+          A class gradient with opacity stops did not draw on Android, so the colors are explicit. */}
       <View
         pointerEvents="none"
-        className="absolute inset-x-0 top-0 bg-linear-to-b from-thread-canvas/95 via-thread-canvas/60 to-thread-canvas/0"
-        style={{ height: inset }}
+        className="absolute inset-x-0 top-0"
+        style={{
+          height: inset,
+          experimental_backgroundImage: `linear-gradient(to bottom, ${themeColorWithAlpha(canvas, 0.95)} 0%, ${themeColorWithAlpha(canvas, 0.6)} 45%, ${themeColorWithAlpha(canvas, 0)} 100%)`,
+        }}
       />
       <View
         pointerEvents="box-none"
