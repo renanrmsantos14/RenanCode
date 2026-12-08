@@ -1,10 +1,13 @@
-import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
+import { createContext, type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import { View } from "react-native";
 
 // RN Modals move native window focus and close the keyboard. Keep composer menus in-window.
 type Entries = ReadonlyMap<number, ReactNode>;
 
 let nextKey = 0;
+
+/** Android only: the glass target recording the navigator that overlays sit above. */
+export const OverlayGlassTargetContext = createContext<string | null>(null);
 
 function allocateKey() {
   return nextKey++;
