@@ -296,9 +296,7 @@ const make = Effect.gen(function* () {
   const pendingCard = (threadId: ThreadId, requestId: string) =>
     requestItems(threadId).pipe(
       Effect.map((items) =>
-        items.find(
-          (item) => item.requestId === requestId && item.localSessionStatus === "pending",
-        ),
+        items.find((item) => item.requestId === requestId && item.localSessionStatus === "pending"),
       ),
     );
 

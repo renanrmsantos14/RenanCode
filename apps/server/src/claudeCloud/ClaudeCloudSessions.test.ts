@@ -1385,7 +1385,9 @@ describe("cloud requests for a local session", () => {
       calm,
     );
     expect(localSessionClaimDelayMillis(resources, calm)).toBeLessThan(busy);
-    expect(localSessionClaimDelayMillis(resources, { ...calm, memory: "severe" })).toBeGreaterThan(busy);
+    expect(localSessionClaimDelayMillis(resources, { ...calm, memory: "severe" })).toBeGreaterThan(
+      busy,
+    );
   });
 
   it("runs the requested Claude model when offered here, else Sonnet on the Claude login", () => {
