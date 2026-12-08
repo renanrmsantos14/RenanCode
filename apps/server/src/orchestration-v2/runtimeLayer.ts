@@ -408,11 +408,6 @@ const layerThreadHandoffProvided = ThreadHandoffService.layer.pipe(
     Layer.mergeAll(layerOrchestratorProvided, ProjectionStore.layer, layerThreadLaunchProvided),
   ),
 );
-const layerCloudLocalSessionRequestsProvided = CloudLocalSessionRequests.layer.pipe(
-  Layer.provide(
-    Layer.mergeAll(layerOrchestratorProvided, ProjectionStore.layer, layerThreadLaunchProvided),
-  ),
-);
 const layerThreadContinuationProvided = ThreadContinuationService.layer.pipe(
   Layer.provide(Layer.mergeAll(layerOrchestratorProvided, layerEventSink, layerProjectService)),
 );
@@ -425,6 +420,16 @@ const layerClaudeCloudSessionsProvided = ClaudeCloudSessions.layer.pipe(
       layerEventSink,
       FetchHttpClient.layer,
       TextGeneration.layer.pipe(Layer.provide(ProviderInstallationGate.layer)),
+    ),
+  ),
+);
+const layerCloudLocalSessionRequestsProvided = CloudLocalSessionRequests.layer.pipe(
+  Layer.provide(
+    Layer.mergeAll(
+      layerOrchestratorProvided,
+      ProjectionStore.layer,
+      layerThreadLaunchProvided,
+      layerClaudeCloudSessionsProvided,
     ),
   ),
 );

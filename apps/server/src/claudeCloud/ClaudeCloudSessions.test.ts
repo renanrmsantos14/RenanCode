@@ -56,7 +56,10 @@ import {
   type CloudSession,
 } from "./ClaudeCloudSessions.ts";
 import {
+  firstLocalSessionAnswer,
   LOCAL_SESSION_REQUEST_NOTE,
+  localSessionClaimDelayMillis,
+  localSessionClaimText,
   localSessionModel,
   localSessionRequestId,
   parseLocalSessionRequest,
@@ -1353,6 +1356,38 @@ describe("cloud requests for a local session", () => {
     expect(
       parseLocalSessionResultRequestId(`Quoting t3-local-session-result ${id}`),
     ).toBeUndefined();
+  });
+
+  it("lets the first answer in cloud order decide which machine runs a request", () => {
+    const id = "abc123def456";
+    const desktop = { text: localSessionClaimText(id, "Desktop [casa]", "env-desktop") };
+    const notebook = {
+      text: `${localSessionClaimText(id, "Notebook", "env-notebook")}\n\nReply in pt-BR`,
+    };
+    expect(firstLocalSessionAnswer([{ text: "hello" }], id)).toBeUndefined();
+    expect(firstLocalSessionAnswer([notebook, desktop], id)).toBe("env-notebook");
+    expect(firstLocalSessionAnswer([desktop, notebook], id)).toBe("env-desktop");
+    const declined = { text: `t3-local-session-result ${id} declined` };
+    expect(firstLocalSessionAnswer([declined, desktop], id)).toBe("other");
+    const elsewhere = { text: localSessionClaimText("other-id", "X", "env-x") };
+    expect(firstLocalSessionAnswer([elsewhere], id)).toBeUndefined();
+
+    const resources = {
+      sampledAt: 0,
+      cpuUtilization: 0.1,
+      cpuCount: 8,
+      availableMemoryBytes: 8,
+      totalMemoryBytes: 16,
+    };
+    const calm = { memory: "none", io: "none", disk: "none" } as const;
+    const busy = localSessionClaimDelayMillis(
+      { ...resources, cpuUtilization: 0.9, availableMemoryBytes: 1 },
+      calm,
+    );
+    expect(localSessionClaimDelayMillis(resources, calm)).toBeLessThan(busy);
+    expect(localSessionClaimDelayMillis(resources, { ...calm, memory: "severe" })).toBeGreaterThan(
+      busy,
+    );
   });
 
   it("runs the requested Claude model when offered here, else Sonnet on the Claude login", () => {

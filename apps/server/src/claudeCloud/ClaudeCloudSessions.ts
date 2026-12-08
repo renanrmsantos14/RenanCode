@@ -2671,7 +2671,17 @@ const make = Effect.gen(function* () {
     return { threadId };
   });
 
-  return { archive, respond, start, suggestPlacement };
+  /** The session's user messages after `afterSequence`, in cloud order, including this machine's. */
+  const userMessagesAfter = Effect.fn("ClaudeCloudSessions.userMessagesAfter")(function* (
+    threadId: ThreadId,
+    afterSequence: number,
+  ) {
+    const { sessionId, account } = yield* resolveThreadSession(threadId);
+    const events = yield* listEventsAfter(account, sessionId, afterSequence);
+    return cloudMessages(events).filter((message) => message.role === "user");
+  });
+
+  return { archive, respond, start, suggestPlacement, userMessagesAfter };
 });
 
 /**
