@@ -180,8 +180,9 @@ function enrichedStyle(
 }
 
 /**
- * Diagram and math fences, as web draws them, and code enriched-markdown cannot colour.
- * Diagrams and math stay native until the library reports them complete; fallback code keeps one block throughout.
+ * Diagram and math fences, as web draws them, and every other fence as a React code block.
+ * Diagrams and math stay native until the library reports them complete; code keeps one block throughout.
+ * Fences inside lists never reach here: the library keeps those native.
  */
 function codeBlockElement(
   block: MarkdownCodeBlock,
@@ -216,20 +217,18 @@ function codeBlockElement(
       />
     ) : undefined;
   }
-  if (renderer.kind === "highlight" && markdownStyle.codeBlock) {
-    return (
-      <HighlightedCodeBlock
-        code={block.code}
-        fence={block.language}
-        language={renderer.language}
-        complete={block.isComplete}
-        scheme={scheme}
-        textStyle={textStyle}
-        codeStyle={markdownStyle.codeBlock}
-      />
-    );
-  }
-  return undefined;
+  if (!markdownStyle.codeBlock) return undefined;
+  return (
+    <HighlightedCodeBlock
+      code={block.code}
+      fence={block.language}
+      language={renderer.language}
+      complete={block.isComplete}
+      scheme={scheme}
+      textStyle={textStyle}
+      codeStyle={markdownStyle.codeBlock}
+    />
+  );
 }
 
 export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
