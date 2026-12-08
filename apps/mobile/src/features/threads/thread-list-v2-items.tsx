@@ -16,7 +16,11 @@ import { RowPressable } from "../../components/ui/RowPressable";
 import { CustomSnoozeSheet } from "./CustomSnoozeSheet";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { threadArrangementOpenAtom } from "../../state/thread-order";
-import { startOpeningEnvironmentThread, threadEnvironment } from "../../state/threads";
+import {
+  staleThreadRowEnvironmentIdsAtom,
+  startOpeningEnvironmentThread,
+  threadEnvironment,
+} from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useVisibleSecondClock } from "./use-visible-second-clock";
 import type { ThreadMoveDestination } from "./threadOrder";
@@ -217,6 +221,8 @@ const STATUS_LABEL_BY_STATUS: Partial<Record<ThreadListV2Status, StatusLabel>> =
     iconTintClassName: "accent-warning-foreground",
   },
 };
+/** A row whose environment is checking in, so its content can be out of date. */
+const SYNC_DIMMED_STYLE = { opacity: 0.76 } as const;
 const DONE_STATUS_LABEL: StatusLabel = {
   label: msg({ context: "thread status, turn finished" })`Done`,
   icon: "checkmark.circle",
@@ -1284,6 +1290,10 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   const status = resolveThreadListV2RowStatus(thread);
   const isUnread = status === "ready" && threadHasUnseenCompletion(thread);
   const showsWoke = status === "ready" && props.wokeAt !== null;
+  const liveSyncing = useAtomValue(staleThreadRowEnvironmentIdsAtom, (ids) =>
+    ids.has(thread.environmentId),
+  );
+  const syncing = !props.preview && liveSyncing;
   // "Done" or "Waiting" is not the end while the pull request still runs checks or awaits a merge.
   const deliveryLabel = deliveryStatusLabel(
     threadPullRequestDeliveryForStatus(thread.pullRequests, status),
@@ -1292,7 +1302,8 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     deliveryLabel ??
     threadRowStatusLabel(status, {
       goalActive: thread.goal?.status === "active",
-      unread: isUnread,
+      // A completion read from rows that are still checking in can be old news.
+      unread: isUnread && !syncing,
     });
   const statusLabel = statusEntry && {
     ...statusEntry,
@@ -1311,6 +1322,8 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     (threads) => threads.has(thread.id),
   );
   const pendingSync = !props.preview && livePendingSync;
+  // Busy rows already fade, and rows that ask for something or wait to send stay clear.
+  const syncDimmed = syncing && status === "ready" && !pendingSync;
   const isRegeneratingTitle = thread.titleRegeneration != null;
   const pendingLabel = gt({ context: "thread waiting to sync with its environment" })`Pending`;
   const timeLabel = pendingSync ? pendingLabel : props.timeLabel;
@@ -2081,7 +2094,13 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
         </Text>
       ) : null}
       <View className="ml-1 border-l border-border-subtle pl-3">
-        {fadeCard ? <View style={{ opacity: 0.55 }}>{cardContent}</View> : cardContent}
+        {fadeCard ? (
+          <View style={{ opacity: 0.55 }}>{cardContent}</View>
+        ) : syncDimmed ? (
+          <View style={SYNC_DIMMED_STYLE}>{cardContent}</View>
+        ) : (
+          cardContent
+        )}
         {snoozedRow && snoozeWakeLabelText ? (
           <Text className={cn("text-xs", rowItemContent.tone.text)}>{snoozeWakeLabelText}</Text>
         ) : null}
@@ -2089,6 +2108,8 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     </View>
   ) : fadeCard ? (
     <View style={{ opacity: 0.55 }}>{cardContent}</View>
+  ) : syncDimmed ? (
+    <View style={SYNC_DIMMED_STYLE}>{cardContent}</View>
   ) : (
     cardContent
   );
@@ -2261,6 +2282,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
         style={slimStyle}
       >
         <View
+          style={syncDimmed ? SYNC_DIMMED_STYLE : undefined}
           className={cn(
             "flex-row items-center gap-2",
             inFolder
