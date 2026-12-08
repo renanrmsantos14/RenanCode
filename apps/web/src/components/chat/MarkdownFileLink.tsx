@@ -113,6 +113,8 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
   const dragProps = useFileDrag(environmentId, downloadResource, downloadName);
   const canDownload = downloadResource !== null && environmentId !== null;
   const handleDownload = () => void downloadCitedFile(prepareDownload, downloadName);
+  const desktopBridge = typeof window === "undefined" ? undefined : window.desktopBridge;
+  const canCopyFile = canDownload && desktopBridge?.copyStagedFile !== undefined;
   const nativeDrag = useNativeFileDrag(environmentId, resolveDragPath);
   const isDirectory = useFileMetadata(environmentId, iconPath)?.kind === "directory";
   const handleOpenInEditor = () => {
@@ -308,6 +310,9 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
                 { id: "download", label: gt({ context: "verb, saves a file" })`Download` },
               ] as const)
             : []),
+          ...(canCopyFile && !isDirectory
+            ? ([{ id: "copy-file", label: gt`Copy file` }] as const)
+            : []),
           ...copyItems.map(({ id, label }) => ({ id, label })),
           ...(readContents
             ? ([{ id: "copy-contents", label: gt`Copy file contents` }] as const)
@@ -336,6 +341,10 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
       if (clicked === "download") {
         if (onDownload) onDownload();
         else handleDownload();
+        return;
+      }
+      if (clicked === "copy-file") {
+        void copyCitedFile(prepareDownload, downloadName);
         return;
       }
       if (clicked === "copy-contents" && readContents) {
@@ -539,6 +548,26 @@ async function downloadCitedFile(prepare: () => Promise<string | null>, name: st
     toastManager.add({
       type: "error",
       title: m(msg("Could not download file")),
+      description: cause instanceof Error ? cause.message : m(msg("Please try again.")),
+    });
+  }
+}
+
+async function copyCitedFile(prepare: () => Promise<string | null>, name: string) {
+  try {
+    const bridge = window.desktopBridge;
+    if (!bridge?.copyStagedFile) throw new Error(m(msg("An error occurred.")));
+    const url = await prepare();
+    if (url === null) throw new Error(m(msg("Reconnect to the environment and try again.")));
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(m(msg("The file could not be loaded.")));
+    const { token } = await bridge.prepareFileDrag({ name, bytes: await response.arrayBuffer() });
+    if (!(await bridge.copyStagedFile(token))) throw new Error(m(msg("Please try again.")));
+    toastManager.add({ type: "success", title: m(msg("File copied")) });
+  } catch (cause) {
+    toastManager.add({
+      type: "error",
+      title: m(msg("Failed to copy")),
       description: cause instanceof Error ? cause.message : m(msg("Please try again.")),
     });
   }

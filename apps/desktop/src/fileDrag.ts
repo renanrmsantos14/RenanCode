@@ -1,7 +1,9 @@
 // @effect-diagnostics nodeBuiltinImport:off globalDate:off - Plain Electron IPC module: startDrag must run synchronously in the event handler.
+import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
+import * as NodeUrl from "node:url";
 
 import * as Electron from "electron";
 
@@ -34,6 +36,39 @@ export function selectExpiredTokens(
   now: number,
 ): string[] {
   return [...entries].filter(([, e]) => now - e.createdAt > FILE_DRAG_TTL_MS).map(([t]) => t);
+}
+
+// Electron's clipboard cannot hold a file on Windows, so PowerShell writes the file drop list.
+// The path travels in the environment, never in the command text.
+function copyFileToClipboard(file: string): Promise<boolean> {
+  if (process.platform === "darwin") {
+    Electron.clipboard.writeBuffer(
+      "public.file-url",
+      Buffer.from(NodeUrl.pathToFileURL(file).href),
+    );
+    return Promise.resolve(true);
+  }
+  if (process.platform === "linux") {
+    Electron.clipboard.writeBuffer(
+      "text/uri-list",
+      Buffer.from(`${NodeUrl.pathToFileURL(file).href}\r\n`),
+    );
+    return Promise.resolve(true);
+  }
+  if (process.platform !== "win32") return Promise.resolve(false);
+  return new Promise((resolve) => {
+    NodeChildProcess.execFile(
+      "powershell.exe",
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        "Set-Clipboard -LiteralPath $env:T3_COPY_FILE_PATH",
+      ],
+      { windowsHide: true, timeout: 15_000, env: { ...process.env, T3_COPY_FILE_PATH: file } },
+      (error) => resolve(error === null),
+    );
+  });
 }
 
 export function installFileDrag(iconPath: string | undefined): void {
@@ -83,6 +118,16 @@ export function installFileDrag(iconPath: string | undefined): void {
       .createFromPath(iconPath ?? "")
       .resize({ width: ICON_SIZE, height: ICON_SIZE });
     event.sender.startDrag({ file: entry.path, icon });
+  });
+
+  Electron.ipcMain.removeHandler(IpcChannels.COPY_STAGED_FILE_CHANNEL);
+  Electron.ipcMain.handle(IpcChannels.COPY_STAGED_FILE_CHANNEL, (event, token: unknown) => {
+    if (typeof token !== "string" || !isTrustedSender(event.sender)) return false;
+    const entry = entries.get(token);
+    if (!entry) return false;
+    // The pasted copy must outlive the drag TTL, so the clipboard owns the file until quit.
+    entries.delete(token);
+    return copyFileToClipboard(entry.path);
   });
 
   Electron.app.once("will-quit", () => {

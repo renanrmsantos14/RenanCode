@@ -125,6 +125,7 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   // Fire-and-forget: startDrag must run synchronously inside the renderer's dragstart.
   startStagedFileDrag: (token) =>
     ipcRenderer.send(IpcChannels.START_STAGED_FILE_DRAG_CHANNEL, token),
+  copyStagedFile: (token) => ipcRenderer.invoke(IpcChannels.COPY_STAGED_FILE_CHANNEL, token),
   getClientPlatform: () => clientPlatform,
   restartAudioService: () => ipcRenderer.invoke(IpcChannels.RESTART_AUDIO_SERVICE_CHANNEL),
   setNotificationBadge: (badge) =>
