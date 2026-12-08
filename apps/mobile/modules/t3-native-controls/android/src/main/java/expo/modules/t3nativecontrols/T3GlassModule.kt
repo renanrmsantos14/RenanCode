@@ -59,7 +59,7 @@ internal data class T3GlassMaterial(
   val gain: Float,
   val contrast: Float,
   val rim: Float,
-  val rimFrost: Float,
+  val rimFrost: Float
 ) {
   companion object {
     val DEFAULT = T3GlassMaterial(6f, 2f, 1.8f, 0.06f, 0.86f, 1f, 0.32f, 0.08f)
@@ -128,8 +128,8 @@ class T3GlassTargetView(context: Context, appContext: AppContext) : ExpoView(con
   }
 
   override fun dispatchDraw(canvas: Canvas) {
-    val recorder = recorder
-    if (recorder == null || !canvas.isHardwareAccelerated || width <= 0 || height <= 0) {
+    val recorder = recorder?.takeIf { canvas.isHardwareAccelerated && width > 0 && height > 0 }
+    if (recorder == null) {
       super.dispatchDraw(canvas)
       return
     }
@@ -231,18 +231,21 @@ class T3GlassView(context: Context, appContext: AppContext) : ExpoView(context, 
   }
 
   private fun resolveTarget(): T3GlassTargetView? {
-    target?.let {
-      if (it.isAttachedToWindow) return it
-      it.removeDependent(this)
+    val cached = target
+    if (cached != null && !cached.isAttachedToWindow) {
+      cached.removeDependent(this)
       target = null
     }
-    val key = targetKey ?: return null
-    if (!isAttachedToWindow) return null
-    val found = T3GlassTargets.find(key) ?: return null
-    if (isDescendantOf(found)) return null
-    found.addDependent(this)
-    target = found
-    return found
+    return target ?: findTarget()?.also {
+      it.addDependent(this)
+      target = it
+    }
+  }
+
+  private fun findTarget(): T3GlassTargetView? {
+    val key = targetKey
+    val found = if (key != null && isAttachedToWindow) T3GlassTargets.find(key) else null
+    return found?.takeUnless { isDescendantOf(it) }
   }
 
   private fun isDescendantOf(view: View): Boolean {
@@ -278,10 +281,9 @@ class T3GlassView(context: Context, appContext: AppContext) : ExpoView(context, 
     super.onDraw(canvas)
     if (width <= 0 || height <= 0) return
     val current = resolveTarget()
-    val recorder = current?.recorder
-    if (current == null || recorder == null || renderer == null || !canvas.isHardwareAccelerated ||
-      !renderer.canDraw(recorder)
-    ) {
+    val recorder = current?.recorder?.takeIf { canvas.isHardwareAccelerated }
+    val renderer = renderer?.takeIf { recorder != null && it.canDraw(recorder) }
+    if (current == null || recorder == null || renderer == null) {
       drawSolid(canvas)
       return
     }
@@ -366,7 +368,13 @@ internal class T3GlassBlurRenderer : T3GlassRenderer {
     configured = true
   }
 
-  override fun draw(canvas: Canvas, glass: T3GlassView, recorder: T3GlassRecorder, dx: Float, dy: Float) {
+  override fun draw(
+    canvas: Canvas,
+    glass: T3GlassView,
+    recorder: T3GlassRecorder,
+    dx: Float,
+    dy: Float
+  ) {
     if (!configured) configure(glass)
     recorder.drawInto(node, glass, margin, dx, dy)
     val save = canvas.save()
@@ -375,7 +383,8 @@ internal class T3GlassBlurRenderer : T3GlassRenderer {
     canvas.drawPath(clip, tintPaint)
     canvas.restoreToCount(save)
     val inset = rimPaint.strokeWidth / 2f
-    val radius = maxOf(0f, minOf(glass.cornerRadiusPx, bounds.width() / 2f, bounds.height() / 2f) - inset)
+    val fit = minOf(glass.cornerRadiusPx, bounds.width() / 2f, bounds.height() / 2f)
+    val radius = maxOf(0f, fit - inset)
     canvas.drawRoundRect(
       bounds.left + inset,
       bounds.top + inset,
@@ -439,11 +448,19 @@ internal class T3GlassRefractionRenderer : T3GlassRenderer {
         frosted
       },
     )
-    sharpNode.setRenderEffect(RenderEffect.createRuntimeShaderEffect(shader(glass, true), "content"))
+    sharpNode.setRenderEffect(
+      RenderEffect.createRuntimeShaderEffect(shader(glass, true), "content")
+    )
     configured = true
   }
 
-  override fun draw(canvas: Canvas, glass: T3GlassView, recorder: T3GlassRecorder, dx: Float, dy: Float) {
+  override fun draw(
+    canvas: Canvas,
+    glass: T3GlassView,
+    recorder: T3GlassRecorder,
+    dx: Float,
+    dy: Float
+  ) {
     if (!configured) configure(glass)
     recorder.drawInto(frostedNode, glass, margin, dx, dy)
     recorder.drawInto(sharpNode, glass, margin, dx, dy)
@@ -453,8 +470,12 @@ internal class T3GlassRefractionRenderer : T3GlassRenderer {
 }
 
 internal object T3GlassColor {
-  fun withAlpha(color: Int, alpha: Float) =
-    Color.argb((alpha.coerceIn(0f, 1f) * 255f).toInt(), Color.red(color), Color.green(color), Color.blue(color))
+  fun withAlpha(color: Int, alpha: Float) = Color.argb(
+    (alpha.coerceIn(0f, 1f) * 255f).toInt(),
+    Color.red(color),
+    Color.green(color),
+    Color.blue(color)
+  )
 
   fun matrix(material: T3GlassMaterial): ColorMatrix {
     val scale = material.gain * material.contrast
