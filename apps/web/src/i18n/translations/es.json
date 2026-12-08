@@ -23820,5 +23820,9 @@
   "fd7ec0819b7570e9": "Tarea",
   "7005e256dc4cabe1": "Motivo",
   "024ef65524e4d099": "Modelo solicitado",
-  "8aff5a2d4c4f2763": "Solo quien puede ejecutar agentes en esta máquina puede responder esto."
+  "8aff5a2d4c4f2763": "Solo quien puede ejecutar agentes en esta máquina puede responder esto.",
+  "b6b373dd217d8ca9": "Preguntar en chat lateral",
+  "00599d4c3d46849e": "Buscar en el archivo",
+  "9cbfb8fc9be6b579": ["Siguiendo las solicitudes de incorporación ", ["references"]],
+  "8aa9ad39cfb09049": "El relay está limitando las actualizaciones de actividad del agente de este entorno."
 }

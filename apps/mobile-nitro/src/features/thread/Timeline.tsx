@@ -529,6 +529,7 @@ const UserMessage = memo(function UserMessage(props: {
                       fontWeight="medium"
                       color={theme.userBubbleForeground}
                       numberOfLines={1}
+                      iosRenderer="label"
                     >
                       {assistantCitationLabel(match.citation)}
                     </Text>
@@ -720,6 +721,7 @@ const RunFold = memo(function RunFold(props: {
             fontWeight="medium"
             color={theme.muted}
             numberOfLines={1}
+            iosRenderer="core-text"
             layout={FLEX_SHRINK}
           >
             {label}
@@ -759,7 +761,7 @@ function ThinkingRow(props: { readonly entry: Extract<ThreadFeedEntry, { type: "
       }}
     >
       <Icon name="brain" size={14} color={theme.iconSubtle} />
-      <Text fontSize={14} color={theme.working} numberOfLines={1}>
+      <Text fontSize={14} color={theme.working} numberOfLines={1} iosRenderer="label">
         {label}
       </Text>
     </View>
@@ -800,6 +802,7 @@ const WorkToggle = memo(function WorkToggle(props: {
           fontSize={14}
           color={entry.shimmer ? theme.working : theme.secondary}
           numberOfLines={1}
+          iosRenderer="label"
           layout={FLEX_ONE}
         >
           {entry.summary}
@@ -1311,7 +1314,13 @@ function Subagents(props: {
         >
           <Icon name="person.2" size={16} color={theme.iconMuted} />
           <View layout={{ flex: 1, gap: 2 }}>
-            <Text fontSize={14} fontWeight="medium" color={theme.foreground} numberOfLines={1}>
+            <Text
+              fontSize={14}
+              fontWeight="medium"
+              color={theme.foreground}
+              numberOfLines={1}
+              iosRenderer="label"
+            >
               {m(
                 msg`${plural({ count: agents.length }, { one: part`${{ count: agents.length }} subagent`, other: part`${{ count: agents.length }} subagents` })}`,
               )}
@@ -1324,6 +1333,7 @@ function Subagents(props: {
                   : theme.muted
               }
               numberOfLines={1}
+              iosRenderer="label"
             >
               {summary}
             </Text>
@@ -1379,6 +1389,7 @@ function Subagents(props: {
                   fontWeight="medium"
                   color={theme.foreground}
                   numberOfLines={1}
+                  iosRenderer="label"
                   layout={{ flexShrink: 1 }}
                 >
                   {formatSubagentDisplayTitle(agent.title || m(msg("Subagent")))}
@@ -1388,6 +1399,7 @@ function Subagents(props: {
                   color={live ? theme.working : theme.muted}
                   layout={{ flex: 1 }}
                   numberOfLines={1}
+                  iosRenderer="label"
                 >
                   {summarizeSubagentStatuses([agent.status], m)}
                 </Text>

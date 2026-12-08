@@ -23824,5 +23824,9 @@
   "fd7ec0819b7570e9": "Tarefa",
   "7005e256dc4cabe1": "Motivo",
   "024ef65524e4d099": "Modelo solicitado",
-  "8aff5a2d4c4f2763": "Só quem pode executar agentes nesta máquina pode responder a isso."
+  "8aff5a2d4c4f2763": "Só quem pode executar agentes nesta máquina pode responder a isso.",
+  "b6b373dd217d8ca9": "Perguntar no chat paralelo",
+  "00599d4c3d46849e": "Localizar no arquivo",
+  "9cbfb8fc9be6b579": ["Monitorando os pull requests ", ["references"]],
+  "8aa9ad39cfb09049": "O relay está limitando as atualizações de atividade do agente deste ambiente."
 }

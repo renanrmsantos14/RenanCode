@@ -12692,7 +12692,6 @@
   "0492d000917ad57f": "Tu prompt contiene \"ultrathink\" en el texto. Quítalo para cambiar esta opción.",
   "cd31d4062208981f": "Todos los proveedores",
   "fd0e3dabf28f6c06": "Ajustes del hilo",
-  "172840d0f1bef435": "Cerrar ajustes del hilo",
   "686ff5c5493e3e5b": "Filtros de modelos",
   "056a7d2d40da10d3": "Solo favoritos",
   "c1899370994a56c8": "Proveedor",
@@ -14217,5 +14216,12 @@
   "b293e00ebc511666": "Abrir hilo local",
   "77e1232579272635": "¿Abrir una sesión local?",
   "5a0f073cc96e5256": "La sesión en la nube pide un trabajo que necesita esta máquina.",
-  "360da29fcaabb1bb": "Solo quien puede ejecutar agentes en esta máquina puede aprobar o rechazar."
+  "360da29fcaabb1bb": "Solo quien puede ejecutar agentes en esta máquina puede aprobar o rechazar.",
+  "de533f3b7a625f7b": "Modelo no disponible",
+  "a7a253c5faa4cd0d": "Configura este proveedor en la web o el escritorio, o selecciona otro modelo.",
+  "92482884b20a2264": "Cancelar ajustes del hilo",
+  "6981a79a41fb2188": "Guardar",
+  "58ca2fa0558f5710": "Hecho",
+  "9cbfb8fc9be6b579": ["Siguiendo las solicitudes de incorporación ", ["references"]],
+  "8aa9ad39cfb09049": "El relay está limitando las actualizaciones de actividad del agente de este entorno."
 }
