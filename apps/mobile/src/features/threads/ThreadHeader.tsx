@@ -32,6 +32,7 @@ import { useCanShareWithGuest } from "./useCanShareWithGuest";
 export function ThreadHeader(props: {
   readonly title: string;
   readonly subtitle: string;
+  readonly subtitleAccent?: boolean;
   /** The floating glass bar: the subtitle a screen reader hears, with the checks it draws as a mark. */
   readonly spokenSubtitle?: string;
   readonly checks?: PullRequestChecksState | null;
@@ -48,7 +49,7 @@ export function ThreadHeader(props: {
   const gt = useGT();
   const m = useMessages();
   const goBack = useWorkspaceBackNavigation();
-  const { toggleAuxiliaryPane, startNewTask, layout } = useAdaptiveWorkspaceLayout();
+  const { toggleAuxiliaryPane, layout } = useAdaptiveWorkspaceLayout();
   // A phone's bar keeps only Git beside the title; a split view has room for the rest.
   const compact = !layout.usesSplitView;
   const floating = useThreadHeaderIsFloating();
@@ -130,8 +131,8 @@ export function ThreadHeader(props: {
     <AppBar
       title={props.title}
       subtitle={props.subtitle}
+      subtitleAccent={props.subtitleAccent}
       onBackToList={goBack}
-      onCompose={props.draft ? undefined : startNewTask}
       backInSplitView={
         props.onReturnToThread
           ? {

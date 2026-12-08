@@ -97,6 +97,7 @@ export function AndroidScreenHeader(props: {
   readonly title: string;
   readonly titleContent?: ReactNode;
   readonly subtitle?: string | null;
+  readonly subtitleAccent?: boolean;
   readonly actions?: ReadonlyArray<AndroidHeaderAction>;
   readonly leading?: ReactNode;
   /** Menu buttons. The overflow button follows them, last among the actions. */
@@ -180,7 +181,11 @@ export function AndroidScreenHeader(props: {
               </NativeText>
               {props.subtitle ? (
                 <NativeText
-                  color={colors["--color-foreground-muted"]}
+                  color={
+                    props.subtitleAccent
+                      ? colors["--color-primary-text"]
+                      : colors["--color-foreground-muted"]
+                  }
                   maxLines={1}
                   overflow="ellipsis"
                   style={subtitleTypography}
