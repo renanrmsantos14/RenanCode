@@ -330,8 +330,9 @@ const make = Effect.gen(function* () {
       const winner = yield* cloudSessions.userMessagesAfter(threadId, afterSequence).pipe(
         Effect.map((messages) => firstLocalSessionAnswer(messages, requestId)),
         Effect.orElseSucceed(() => undefined),
-        Effect.flatMap((answer) =>
-          answer === undefined ? Effect.fail("unordered" as const) : Effect.succeed(answer),
+        Effect.filterOrFail(
+          (answer): answer is string => answer !== undefined,
+          () => "unordered" as const,
         ),
         Effect.retry(Schedule.spaced(CLAIM_POLL)),
         Effect.timeoutOption(CLAIM_GIVE_UP),
