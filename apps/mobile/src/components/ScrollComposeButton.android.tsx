@@ -83,11 +83,7 @@ export function ScrollComposeButton(props: {
             accessibilityRole="button"
             accessibilityLabel={gt`New thread`}
             android_ripple={{ foreground: true }}
-            style={{
-              ...StyleSheet.absoluteFillObject,
-              borderRadius: fabSize / 2,
-              overflow: "hidden",
-            }}
+            style={[StyleSheet.absoluteFill, { borderRadius: fabSize / 2, overflow: "hidden" }]}
           />
         </View>
       </View>
