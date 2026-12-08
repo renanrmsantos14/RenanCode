@@ -3,7 +3,7 @@ import {
   linkedPullRequestMenuIcon as resolveLinkedPullRequestMenuIcon,
   linkedPullRequestMenuTitle,
   MAX_LINKED_PR_SUBTITLE_LENGTH,
-  selectInlineLinkedPullRequests,
+  resolveThreadCurrentPullRequestLink,
   truncateEnd,
 } from "@t3tools/client-runtime/thread-pull-requests";
 import type { ThreadPullRequestLink, VcsStatusResult } from "@t3tools/contracts";
@@ -80,13 +80,13 @@ export function linkedPullRequestMenuSubtitle(
   );
 }
 
-/** The thread bar's pull request part: an open linked one first, with its checks while open. */
+/** The thread bar's pull request part: the one its list row names, with its checks while open. */
 export function threadHeaderPullRequestLabel(
   links: ReadonlyArray<ThreadPullRequestLink>,
   resolve: MessageResolver = m,
 ): string | null {
-  const link = selectInlineLinkedPullRequests(links, null, "", 1).inline[0]?.link;
-  if (!link) return null;
+  const link = resolveThreadCurrentPullRequestLink(links);
+  if (link === null) return null;
   const title = linkedPullRequestMenuTitle(link);
   const snapshot = link.snapshot;
   if (snapshot === null) return title;
