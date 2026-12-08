@@ -26,7 +26,7 @@ import { use, useMemo, useRef, useState } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import { GestureDetector, useNativeGesture } from "react-native-gesture-handler";
 import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
-import { FLOATING_TABS } from "../layout/workspace/floating-workspace-tabs";
+import { FLOATING_TABS, floatingTabsSize } from "../layout/workspace/floating-workspace-tabs";
 import { useWorkspaceTabControls } from "../layout/workspace/WorkspaceTabsContext";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -432,7 +432,8 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     noticeClearance - insets.bottom,
     floatingTabsEnabled
       ? (workspace?.bottomClearance ??
-          insets.bottom + FLOATING_TABS.bottom + FLOATING_TABS.edge + fabSize) - insets.bottom
+          insets.bottom + FLOATING_TABS.bottom + FLOATING_TABS.edge + floatingTabsSize(fabSize)) -
+          insets.bottom
       : 16,
   );
   const shelfAnchor = useThreadListShelfAnchor({

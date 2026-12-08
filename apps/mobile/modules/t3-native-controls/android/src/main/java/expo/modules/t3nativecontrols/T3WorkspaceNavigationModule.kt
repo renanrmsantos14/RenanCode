@@ -305,7 +305,7 @@ class T3WorkspaceNavigationView(
     ) {
       // A pill squeezed by a narrow pane or a large font keeps the icon and drops the label.
       BoxWithConstraints(contentAlignment = Alignment.Center) {
-        val showLabel = maxHeight >= (37 * textScale).dp
+        val showLabel = maxHeight >= (40 * textScale).dp
         Column(
           modifier = Modifier.clearAndSetSemantics {},
           horizontalAlignment = Alignment.CenterHorizontally,
@@ -313,15 +313,15 @@ class T3WorkspaceNavigationView(
           Icon(
             tabIconPainter(tab),
             contentDescription = null,
-            modifier = Modifier.size((22 * textScale).dp),
+            modifier = Modifier.size((26 * textScale).dp),
             tint = tint,
           )
           if (showLabel) {
             Text(
               tabTitle(tab),
               color = tint,
-              fontSize = (11 * textScale).sp,
-              lineHeight = (13 * textScale).sp,
+              fontSize = (12 * textScale).sp,
+              lineHeight = (14 * textScale).sp,
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
             )

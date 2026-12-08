@@ -33,6 +33,7 @@ export function ScrollComposeButton(props: {
   const nativeSize = Math.max(56, fabSize);
   const scale = fabSize / nativeSize;
   const nativeIconSize = Math.round(iconSize / scale);
+  const glassIconSize = Math.round((iconSize * fabSize) / scaledFabSize);
   const [buttonWidth, setButtonWidth] = useState(nativeSize);
   const rememberWidth = ({ width }: { width: number }) => {
     setButtonWidth((previous) => Math.max(previous, width));
@@ -62,10 +63,10 @@ export function ScrollComposeButton(props: {
             style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
           >
             <NativeThemeHost matchContents ignoreSafeAreaKeyboardInsets>
-              <Box modifiers={[size(iconSize, iconSize)]}>
+              <Box modifiers={[size(glassIconSize, glassIconSize)]}>
                 <Icon
                   source={require("../../assets/icons/compose.xml")}
-                  size={iconSize}
+                  size={glassIconSize}
                   tint={colors["--color-primary-foreground"]}
                 />
               </Box>

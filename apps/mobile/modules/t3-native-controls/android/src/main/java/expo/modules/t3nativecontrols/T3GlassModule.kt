@@ -58,11 +58,10 @@ internal data class T3GlassMaterial(
   val tintAlpha: Float,
   val gain: Float,
   val contrast: Float,
-  val rim: Float,
-  val rimFrost: Float
+  val rim: Float
 ) {
   companion object {
-    val DEFAULT = T3GlassMaterial(6f, 2f, 1.8f, 0.06f, 0.86f, 1f, 0.32f, 0.08f)
+    val DEFAULT = T3GlassMaterial(6f, 2f, 1.8f, 0.06f, 0.86f, 1f, 0.32f)
 
     fun from(map: Map<String, Double>) = T3GlassMaterial(
       frost = map["frost"]?.toFloat() ?: DEFAULT.frost,
@@ -72,7 +71,6 @@ internal data class T3GlassMaterial(
       gain = map["gain"]?.toFloat() ?: DEFAULT.gain,
       contrast = map["contrast"]?.toFloat() ?: DEFAULT.contrast,
       rim = map["rim"]?.toFloat() ?: DEFAULT.rim,
-      rimFrost = map["rimFrost"]?.toFloat() ?: DEFAULT.rimFrost,
     )
   }
 }
@@ -405,10 +403,8 @@ internal class T3GlassBlurRenderer : T3GlassRenderer {
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 internal class T3GlassRefractionRenderer : T3GlassRenderer {
-  private val frostedNode = RenderNode("T3GlassFrosted")
-  private val sharpNode = RenderNode("T3GlassSharp")
+  private val node = RenderNode("T3GlassRefraction")
   private var configured = false
-  private var sharpRim = false
   private var margin = 0
 
   override fun invalidateConfig() {
@@ -417,7 +413,7 @@ internal class T3GlassRefractionRenderer : T3GlassRenderer {
 
   override fun canDraw(recorder: T3GlassRecorder) = recorder.node.hasDisplayList()
 
-  private fun shader(glass: T3GlassView, sharp: Boolean): RuntimeShader {
+  private fun shader(glass: T3GlassView): RuntimeShader {
     val material = glass.material
     return RuntimeShader(T3_GLASS_AGSL).apply {
       setFloatUniform("size", glass.width.toFloat(), glass.height.toFloat())
@@ -436,16 +432,14 @@ internal class T3GlassRefractionRenderer : T3GlassRenderer {
       setFloatUniform("gain", material.gain)
       setFloatUniform("contrast", material.contrast)
       setFloatUniform("rim", material.rim)
-      setFloatUniform("rimFrost", material.rimFrost)
-      setFloatUniform("sharp", if (sharp) 1f else 0f)
     }
   }
 
   private fun configure(glass: T3GlassView) {
     val sigma = glass.material.frost * glass.density
     margin = blurMargin(sigma)
-    val frosted = RenderEffect.createRuntimeShaderEffect(shader(glass, false), "content")
-    frostedNode.setRenderEffect(
+    val frosted = RenderEffect.createRuntimeShaderEffect(shader(glass), "content")
+    node.setRenderEffect(
       if (sigma >= 0.5f) {
         RenderEffect.createChainEffect(
           frosted,
@@ -453,14 +447,6 @@ internal class T3GlassRefractionRenderer : T3GlassRenderer {
         )
       } else {
         frosted
-      },
-    )
-    sharpRim = glass.material.rimFrost < 1f
-    sharpNode.setRenderEffect(
-      if (sharpRim) {
-        RenderEffect.createRuntimeShaderEffect(shader(glass, true), "content")
-      } else {
-        null
       },
     )
     configured = true
@@ -474,11 +460,8 @@ internal class T3GlassRefractionRenderer : T3GlassRenderer {
     dy: Float
   ) {
     if (!configured) configure(glass)
-    recorder.drawInto(frostedNode, glass, margin, dx, dy)
-    canvas.drawRenderNode(frostedNode)
-    if (!sharpRim) return
-    recorder.drawInto(sharpNode, glass, margin, dx, dy)
-    canvas.drawRenderNode(sharpNode)
+    recorder.drawInto(node, glass, margin, dx, dy)
+    canvas.drawRenderNode(node)
   }
 }
 
@@ -509,9 +492,8 @@ internal object T3GlassColor {
   }
 }
 
-// Port of the approved WebGL prototype's fragment shader: one shape per view, frost comes from the
-// RenderEffect blur, and the sharp pass keeps only the rim band so the edge refracts unblurred.
-// A material with rimFrost 1 skips the sharp pass.
+// Port of the approved WebGL prototype's fragment shader: one shape per view. Frost comes from the
+// RenderEffect blur that runs first, so the rim bends an already frosted backdrop.
 private const val T3_GLASS_AGSL = """
 uniform shader content;
 uniform float2 size;
@@ -524,8 +506,6 @@ uniform float4 tint;
 uniform float gain;
 uniform float contrast;
 uniform float rim;
-uniform float rimFrost;
-uniform float sharp;
 
 float3 sd(float2 p, float2 h, float r) {
   float2 q = abs(p) - (h - r);
@@ -581,7 +561,6 @@ half4 main(float2 coord) {
   c = mix(c, float3(1.0), min(1.0, (ln + so) * aa * rim));
   float dz = (Dd - 1.6 * rw) / (0.9 * rw);
   c = mix(c, float3(0.0), exp(-dz * dz) * 0.03 * aa * (1.0 - lit));
-  float a = cov * mix(1.0, (1.0 - smoothstep(0.0, 1.0, t)) * (1.0 - rimFrost), sharp);
-  return half4(half3(c * a), half(a));
+  return half4(half3(c * cov), half(cov));
 }
 """
