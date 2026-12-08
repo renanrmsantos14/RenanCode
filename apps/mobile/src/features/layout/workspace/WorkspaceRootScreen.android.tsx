@@ -24,7 +24,7 @@ import {
   FloatingWorkspaceTabs,
   GlassBlurTarget,
 } from "./AndroidWorkspaceNavigation";
-import { FLOATING_TABS } from "./floating-workspace-tabs";
+import { FLOATING_TABS, floatingTabsSize } from "./floating-workspace-tabs";
 import {
   WorkspaceTabsContext,
   useWorkspaceTabControls,
@@ -66,7 +66,7 @@ function WorkspaceRoot() {
     const bottomClearance = layout.usesSplitView
       ? controls.bottomClearance
       : floatingTabsEnabled
-        ? insets.bottom + FLOATING_TABS.bottom + FLOATING_TABS.edge + fabSize
+        ? insets.bottom + FLOATING_TABS.bottom + FLOATING_TABS.edge + floatingTabsSize(fabSize)
         : fabClearance + 16;
     return { ...controls, bottomClearance };
   }, [controls, layout.usesSplitView, floatingTabsEnabled, insets.bottom, fabClearance, fabSize]);
