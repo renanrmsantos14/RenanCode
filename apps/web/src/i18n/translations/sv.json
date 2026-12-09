@@ -23805,5 +23805,11 @@
   "56a3cb02e961194c": "Inga subagenter ännu",
   "1108860eb12b1a2c": "Öppna panelerna för subagenter, pull requests och ändringar proaktivt",
   "5343a6d5a58c9fee": "Öppna aktiva subagenter och länkade pull requests först. Annars öppnas Ändringar för redigeringar av minst 3 filer eller 50 rader.",
-  "03f05e395eb0ecad": "proaktiv öppna automatiskt subagenter agenter diff pull request pr högerpanel agent slutförd"
+  "03f05e395eb0ecad": "proaktiv öppna automatiskt subagenter agenter diff pull request pr högerpanel agent slutförd",
+  "ebd5e7a2c7a41e9f": "Panelvyer",
+  "159fa8ceb4831d65": "Fler panelvyer",
+  "627f9a089dcc1689": "Visar en vy i taget i högerpanelen, med ikongenvägar i stället för flikar.",
+  "1d5b15dc19ab21df": "Återställ enkel panel till standard",
+  "64996c984aa13946": "Enkel panel",
+  "599706810b7c50c7": "högerpanel flikar rubrik ikoner pull request terminal en vy"
 }

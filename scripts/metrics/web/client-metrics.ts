@@ -1213,7 +1213,7 @@ const openPanel = Effect.fn("clientMetrics.openPanel")(function* (
     }
     if (name === "surfaces") {
       await page.waitForTimeout(1_000);
-      await page.getByRole("button", { name: "Add panel surface" }).click();
+      await page.getByRole("button", { name: /^(Add panel surface|More panel views)$/ }).click();
       await page.getByRole("menuitem", { name: /^Diff/ }).first().click({ timeout: 10_000 });
     }
     await page.waitForTimeout(3_000);

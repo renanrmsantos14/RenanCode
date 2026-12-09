@@ -7,6 +7,12 @@ test(
   "Dragging a side-panel tab cannot reorder the tabs in another thread",
   WEB,
   async ({ t3, app, browser, screen }) => {
+    await browser.addInitScript(() => {
+      localStorage.setItem(
+        "t3code:client-settings:v1",
+        JSON.stringify({ simpleRightPanel: false }),
+      );
+    });
     const project = await t3.project("demo");
     const first = await t3.thread({ project, title: "First panel thread", messages: ["Start"] });
     const second = await t3.thread({ project, title: "Second panel thread", messages: ["Start"] });

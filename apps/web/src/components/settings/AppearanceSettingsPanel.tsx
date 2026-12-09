@@ -409,6 +409,7 @@ export function AppearanceSettingsPanel() {
             // Environment identification's search result lands on this section.
             "appearance-interface",
             searchableSetting("composer-context").id,
+            searchableSetting("simple-right-panel").id,
           ]}
         >
           <SettingsRow
@@ -528,6 +529,29 @@ export function AppearanceSettingsPanel() {
                   updateSettings({ persistComposerContextStrip: Boolean(checked) })
                 }
                 aria-label={gt`Keep composer context visible in active threads`}
+              />
+            }
+          />
+          <SettingsRow
+            {...searchableSetting("simple-right-panel")}
+            description={gt`Show one view at a time in the right panel, with icon shortcuts instead of tabs.`}
+            resetAction={
+              settings.simpleRightPanel !== DEFAULT_UNIFIED_SETTINGS.simpleRightPanel ? (
+                <SettingResetButton
+                  ariaLabel={gt`Reset simple panel to default`}
+                  onClick={() =>
+                    updateSettings({ simpleRightPanel: DEFAULT_UNIFIED_SETTINGS.simpleRightPanel })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <Switch
+                checked={settings.simpleRightPanel}
+                onCheckedChange={(checked) =>
+                  updateSettings({ simpleRightPanel: Boolean(checked) })
+                }
+                aria-label={gt`Simple panel`}
               />
             }
           />

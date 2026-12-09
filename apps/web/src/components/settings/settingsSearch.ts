@@ -527,6 +527,12 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/appearance",
   },
   {
+    id: "simple-right-panel",
+    title: msg("Simple panel"),
+    to: "/settings/appearance",
+    searchTerms: [msg("right panel tabs header icons pull request terminal one view")],
+  },
+  {
     id: "project-grouping",
     title: msg("Project grouping"),
     to: "/settings/general",

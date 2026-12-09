@@ -1001,12 +1001,76 @@ function cloudToolResultText(output: ClaudeNativeToolOutput): string {
 }
 
 const GITHUB_PULL_REQUEST_URL = /https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+/g;
+const GITHUB_PULL_REQUEST_HTML_URL =
+  /"html_url"\s*:\s*"(https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+)"/;
+// `gh api` also takes `{owner}/{repo}` or `:owner/:repo` placeholders for the current repository.
+const REST_PULLS_COLLECTION = /\brepos\/[\w.{}:-]+\/[\w.{}:-]+\/pulls(?![\w/])/;
 
-/** Pull requests the cloud agent opened in these events, by `gh pr create` or a GitHub tool. */
-export function cloudCreatedPullRequestUrls(events: ReadonlyArray<CloudEvent>): string[] {
+// `gh api` and curl POST once a field or body is given; without one, or with GET, they only read.
+const GITHUB_API_CLIENTS = [
+  {
+    args: /\bgh\s+api\b(.*)/,
+    method: /(?:\s-X|--method)[\s=]*['"]?([A-Za-z]+)/,
+    body: /\s(?:-[fF]|--field|--raw-field|--input)[\s=]/,
+  },
+  {
+    args: /\bcurl\b(.*api\.github\.com\/.*)/,
+    method: /(?:\s-X|--request)[\s=]*['"]?([A-Za-z]+)/,
+    body: /\s(?:-d|--data(?:-raw|-binary)?|--json)[\s=]/,
+    // `-G` sends the data as a query string on a GET.
+    read: /\s(?:-G|--get)(?=\s|$)/,
+  },
+];
+
+function shellLineOpensPullRequest(line: string): boolean {
+  return GITHUB_API_CLIENTS.some(({ args, method, body, read }) => {
+    const rest = line.match(args)?.[1];
+    if (rest === undefined || !REST_PULLS_COLLECTION.test(rest)) return false;
+    if (read?.test(rest)) return false;
+    const verb = rest.match(method)?.[1]?.toUpperCase();
+    return verb === undefined ? body.test(rest) : verb === "POST";
+  });
+}
+
+function shellCommandOpensPullRequest(command: string): boolean {
+  if (/\bgh\s+pr\s+create\b/.test(command)) return true;
+  if (
+    /\b(?:gh\s+api\s+graphql|api\.github\.com\/graphql)\b/.test(command) &&
+    /\bcreatePullRequest\b/.test(command)
+  ) {
+    return true;
+  }
+  // A `\` line continuation keeps one call's flags together.
+  return command
+    .replace(/\\\r?\n/g, " ")
+    .split("\n")
+    .some(shellLineOpensPullRequest);
+}
+
+// Claude cloud's own PR watch: the agent subscribes to each PR it opens or takes over.
+function cloudSubscribedPullRequestUrl(call: CloudToolCall): string | undefined {
+  if (!/(?:^|__)subscribe_pr_activity$/i.test(call.toolName)) return undefined;
+  if (call.input.type !== "record") return undefined;
+  const { owner, repo, pullNumber } = call.input.value;
+  if (typeof owner !== "string" || typeof repo !== "string") return undefined;
+  const number = Number(pullNumber);
+  if (!Number.isInteger(number) || number <= 0) return undefined;
+  return `https://github.com/${owner}/${repo}/pull/${number}`;
+}
+
+/**
+ * Pull requests the cloud agent opened or watches in these events: `gh pr create`, a POST to the
+ * REST or GraphQL API (`gh api`, curl), a GitHub tool, or Claude cloud's PR subscription.
+ */
+export function cloudAgentPullRequestUrls(events: ReadonlyArray<CloudEvent>): string[] {
   const urls = new Set<string>();
   for (const call of cloudToolCalls(events)) {
     if (call.result === null || call.result.failed) continue;
+    const subscribed = cloudSubscribedPullRequestUrl(call);
+    if (subscribed !== undefined) {
+      urls.add(subscribed);
+      continue;
+    }
     const command =
       call.input.type === "record" && typeof call.input.value.command === "string"
         ? call.input.value.command
@@ -1014,11 +1078,13 @@ export function cloudCreatedPullRequestUrls(events: ReadonlyArray<CloudEvent>): 
     const opensPullRequest =
       /(?:^|__)create_pull_request$/i.test(call.toolName) ||
       (classifyClaudeNativeTool(call.toolName).normalizedName === "bash" &&
-        /\bgh\s+pr\s+create\b/.test(command));
+        shellCommandOpensPullRequest(command));
     if (!opensPullRequest) continue;
     const text = cloudToolResultText(call.result.output);
+    // An API response names the new PR in its first `html_url`; its body can link other PRs.
     // `gh pr create` prints the new PR's URL last; earlier matches can be other PRs it mentions.
-    const url = text.match(GITHUB_PULL_REQUEST_URL)?.at(-1);
+    const url =
+      text.match(GITHUB_PULL_REQUEST_HTML_URL)?.[1] ?? text.match(GITHUB_PULL_REQUEST_URL)?.at(-1);
     if (url !== undefined) urls.add(url);
   }
   return [...urls];
@@ -1786,10 +1852,18 @@ const make = Effect.gen(function* () {
       const { thread } = yield* orchestrator.getThreadRecords(threadId, []);
       const key = threadPullRequestKeyOf(target);
       if (threadPullRequestsOf(thread).some((link) => threadPullRequestKeyOf(link) === key)) return;
+      const found = yield* findGitHubProject(projectId);
+      const projectRepository =
+        found === null ? null : `${found.repository.owner}/${found.repository.name}`.toLowerCase();
+      // The project's PRs keep the number-only id earlier links used, so their unlinks still hold.
+      const prId =
+        target.repository.toLowerCase() === projectRepository
+          ? `${target.number}`
+          : `${target.repository.toLowerCase()}#${target.number}`;
       yield* orchestrator.dispatch({
         type: "thread.pull-request.link",
         // One id per PR: the receipt keeps a later unlink from being undone by the next poll.
-        commandId: CommandId.make(`server:claude-cloud-pr:${session.id}:${target.number}`),
+        commandId: CommandId.make(`server:claude-cloud-pr:${session.id}:${prId}`),
         threadId,
         host: target.host,
         repository: target.repository,
@@ -1817,10 +1891,8 @@ const make = Effect.gen(function* () {
       const eventAt = session.last_event_at ?? session.created_at;
       if (pullRequestCheckedAt.get(session.id) === eventAt) return;
       pullRequestCheckedAt.set(session.id, eventAt);
-      const threadId = cloudThreadId(session.id);
-      const { thread } = yield* orchestrator.getThreadRecords(threadId, []);
-      // Any link, even a dismissed one, means the user or agent already chose what to show.
-      if (threadPullRequestsOf(thread).length > 0) return;
+      // A session reuses its branch for PR after PR, so an earlier link must not stop this one;
+      // `linkPullRequest` skips PRs already linked and its command id keeps an unlink in place.
       const found = yield* findGitHubProject(projectId);
       if (found === null) return;
       const cwd = found.project.workspaceRoot;
@@ -2202,7 +2274,7 @@ const make = Effect.gen(function* () {
     syncedEventAt.set(session.id, session.last_event_at ?? session.created_at);
     // Read from the session's own log, so every machine mirroring it links the same PRs.
     yield* Effect.forEach(
-      cloudCreatedPullRequestUrls(events),
+      cloudAgentPullRequestUrls(events),
       (url) => linkPullRequest(session, projectId, url),
       { discard: true },
     );
