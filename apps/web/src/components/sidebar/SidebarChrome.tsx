@@ -74,7 +74,7 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
         <div className="flex shrink-0 items-center gap-1">
           <h2
             className={cn(
-              "ml-[var(--workspace-titlebar-content-left)] hidden text-sm font-semibold md:block",
+              "ml-[var(--workspace-titlebar-content-left)] hidden pl-2 text-sm font-semibold md:block",
               backdropVariant !== null ? "text-white" : "text-foreground",
             )}
           >
