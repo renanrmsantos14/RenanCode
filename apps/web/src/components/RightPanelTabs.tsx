@@ -1893,20 +1893,13 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
           render={
             <Button
               aria-label={simplePanel ? gt`More panel views` : gt`Add panel surface`}
-              className={cn(
-                "shrink-0",
-                simplePanel && ownsDesktopTitleBar && NO_DRAG_CLASS,
-              )}
+              className={cn("shrink-0", simplePanel && ownsDesktopTitleBar && NO_DRAG_CLASS)}
               size="icon-xs"
               variant="ghost-muted"
             />
           }
         >
-          {simplePanel ? (
-            <Ellipsis className="size-3.5" />
-          ) : (
-            <Plus className="size-3.5" />
-          )}
+          {simplePanel ? <Ellipsis className="size-3.5" /> : <Plus className="size-3.5" />}
         </MenuTrigger>
         <MenuPopup
           align="start"
