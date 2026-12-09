@@ -77,7 +77,8 @@ describe("sidebar toggle shortcut", () => {
             .querySelector<SVGElement>('[data-sidebar="trigger"] svg')!
             .getBoundingClientRect();
           expect(triggerRect.left + triggerRect.width / 2).toBeCloseTo(
-            railRect.left + rail.clientWidth / 2,
+            railRect.left +
+              (railRect.width - Number.parseFloat(getComputedStyle(rail).borderRightWidth)) / 2,
             1,
           );
         });
