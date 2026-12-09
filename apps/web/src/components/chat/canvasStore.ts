@@ -180,7 +180,9 @@ export function resolveChatCanvasModel({
   const resolveLayout = (card: typeof detailsCard) =>
     resolveChatCanvasLayout({
       container,
-      laneRightLimit: widestDetailsCard ? widestDetailsCard.x - DETAILS_CARD_CLEARANCE : undefined,
+      laneRightLimit: widestDetailsCard
+        ? widestDetailsCard.x - DETAILS_CARD_CLEARANCE
+        : Number.POSITIVE_INFINITY,
       preview,
       padding: measurements.padding,
       maxChatWidth: measurements.maxChatWidth,
