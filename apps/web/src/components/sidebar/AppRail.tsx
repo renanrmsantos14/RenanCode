@@ -75,14 +75,16 @@ function UsageRing({ used }: { readonly used: number }) {
 function RailItem({
   item,
   active,
-  label = item.label,
-  icon = item.icon,
+  label: labelOverride,
+  icon: iconOverride,
 }: {
   readonly item: UtilityNavItem;
   readonly active: boolean;
   readonly label?: string;
   readonly icon?: UtilityNavItem["icon"];
 }) {
+  const label = labelOverride ?? item.label;
+  const icon = iconOverride ?? item.icon;
   return (
     <SidebarMenuItem className="shrink-0">
       <SharedTooltipTrigger
