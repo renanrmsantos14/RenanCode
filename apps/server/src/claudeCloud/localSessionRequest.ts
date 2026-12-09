@@ -2,15 +2,17 @@
 import * as NodeCrypto from "node:crypto";
 
 import {
+  EnvironmentId,
   ProviderDriverKind,
+  ThreadId,
   TurnItemId,
   type HostPressure,
   type HostResourcesSnapshot,
   type ModelSelection,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2LocalSessionPlatform,
+  type OrchestrationV2LocalSessionProgress,
   type ServerProvider,
-  type ThreadId,
   isClaudeCloudThreadId,
 } from "@t3tools/contracts";
 
@@ -127,22 +129,73 @@ export function localSessionRequestId(
 export const localSessionClaimText = (requestId: string, label: string, environmentId: string) =>
   `${LOCAL_SESSION_RESULT_PREFIX} ${requestId} accepted on ${label} [${environmentId}]`;
 
-const CLAIM_OWNER_PATTERN = /accepted on .*\[(\S+)\]\s*$/u;
+const LOCAL_SESSION_THREAD_PREFIX = "local-session-";
+// A relayed question is shown on every machine's card, so a long one is cut.
+const LOCAL_SESSION_QUESTION_MAX = 2_000;
+
+const CLAIM_OWNER_PATTERN = /accepted on (.*) \[(\S+)\]\s*$/u;
+
+export interface LocalSessionEnvironment {
+  readonly environmentId: EnvironmentId;
+  readonly label: string;
+}
+
+export interface LocalSessionStatus {
+  readonly requestId: string;
+  /** Absent for a decline or a message this version does not know. */
+  readonly progress?: OrchestrationV2LocalSessionProgress;
+  /** The machine that claimed the request, on its `accepted` message. */
+  readonly environment?: LocalSessionEnvironment;
+  readonly question?: string;
+}
+
+/** What a `t3-local-session-result <id> ...` message says about the request's local session. */
+export function parseLocalSessionStatus(text: string): LocalSessionStatus | undefined {
+  const trimmed = text.trimStart();
+  const result = RESULT_PATTERN.exec(trimmed);
+  if (result === null) return undefined;
+  const requestId = result[1]!;
+  const newline = trimmed.indexOf("\n");
+  const firstLine = newline === -1 ? trimmed : trimmed.slice(0, newline);
+  const verb = firstLine.slice(result[0].length).trim();
+  if (verb === "") return { requestId, progress: "finished" };
+  if (verb === "resumed") return { requestId, progress: "running" };
+  if (verb === "waiting") {
+    const body = newline === -1 ? "" : trimmed.slice(newline + 1);
+    const question = body.trim().slice(0, LOCAL_SESSION_QUESTION_MAX);
+    return { requestId, progress: "needs_input", ...(question === "" ? {} : { question }) };
+  }
+  if (verb.startsWith("accepted")) {
+    const owner = CLAIM_OWNER_PATTERN.exec(firstLine);
+    return owner === null
+      ? { requestId, progress: "running" }
+      : {
+          requestId,
+          progress: "running",
+          environment: { environmentId: EnvironmentId.make(owner[2]!), label: owner[1]!.trim() },
+        };
+  }
+  return { requestId };
+}
 
 /**
- * Who answered `requestId` first, from the session's user messages in cloud order: an environment
- * id for a claim, `"other"` for a human answer or a result, `undefined` while nothing answered.
+ * Who answered `requestId` first, from the session's user messages in cloud order: the machine
+ * for a claim, `"other"` for a human answer or a result, `undefined` while nothing answered.
  */
 export function firstLocalSessionAnswer(
   messages: ReadonlyArray<{ readonly text: string }>,
   requestId: string,
-): string | undefined {
-  const answer = messages.find(
-    (message) => parseLocalSessionResultRequestId(message.text) === requestId,
-  );
-  if (answer === undefined) return undefined;
-  return CLAIM_OWNER_PATTERN.exec(answer.text.split("\n")[0]!)?.[1] ?? "other";
+): LocalSessionEnvironment | "other" | undefined {
+  for (const message of messages) {
+    const status = parseLocalSessionStatus(message.text);
+    if (status?.requestId === requestId) return status.environment ?? "other";
+  }
+  return undefined;
 }
+
+/** The local thread a request runs in; every machine derives it, so any card can point at it. */
+export const localSessionThreadId = (requestId: string) =>
+  ThreadId.make(`${LOCAL_SESSION_THREAD_PREFIX}${requestId}`);
 
 /**
  * How long this machine waits before claiming, so the least loaded machine usually claims first.

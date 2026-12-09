@@ -2083,8 +2083,12 @@ const waitsOnUser = (
     (item.type !== "link_request" || cardStillAsks(item, latestCompletedRunRequestedAt))) ||
   (item.type === "secret_request" && item.runId !== null && liveRunIds.has(item.runId));
 
+// The question a local session relays is itself a user-authored cloud message, so that card
+// asks until its progress moves on.
 const cardStillAsks = (item: OrchestrationV2TurnItem, movedOnAt: DateTime.Utc | null) =>
-  movedOnAt === null || !DateTime.isGreaterThan(movedOnAt, item.startedAt ?? item.updatedAt);
+  (item.type === "local_session_request" && item.localSessionProgress === "needs_input") ||
+  movedOnAt === null ||
+  !DateTime.isGreaterThan(movedOnAt, item.startedAt ?? item.updatedAt);
 
 export function threadShellFromProjection(
   projection: OrchestrationV2ThreadProjection,

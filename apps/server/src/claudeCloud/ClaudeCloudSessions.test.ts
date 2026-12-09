@@ -65,6 +65,7 @@ import {
   localSessionRequestId,
   parseLocalSessionRequest,
   parseLocalSessionResultRequestId,
+  parseLocalSessionStatus,
 } from "./localSessionRequest.ts";
 import { cloudPermissionRequests } from "./ClaudeCloudPermissions.ts";
 import { OrchestratorProjectionError } from "../orchestration-v2/Orchestrator.ts";
@@ -1452,8 +1453,14 @@ describe("cloud requests for a local session", () => {
       text: `${localSessionClaimText(id, "Notebook", "env-notebook")}\n\nReply in pt-BR`,
     };
     expect(firstLocalSessionAnswer([{ text: "hello" }], id)).toBeUndefined();
-    expect(firstLocalSessionAnswer([notebook, desktop], id)).toBe("env-notebook");
-    expect(firstLocalSessionAnswer([desktop, notebook], id)).toBe("env-desktop");
+    expect(firstLocalSessionAnswer([notebook, desktop], id)).toEqual({
+      environmentId: "env-notebook",
+      label: "Notebook",
+    });
+    expect(firstLocalSessionAnswer([desktop, notebook], id)).toEqual({
+      environmentId: "env-desktop",
+      label: "Desktop [casa]",
+    });
     const declined = { text: `t3-local-session-result ${id} declined` };
     expect(firstLocalSessionAnswer([declined, desktop], id)).toBe("other");
     const elsewhere = { text: localSessionClaimText("other-id", "X", "env-x") };
@@ -1475,6 +1482,25 @@ describe("cloud requests for a local session", () => {
     expect(localSessionClaimDelayMillis(resources, { ...calm, memory: "severe" })).toBeGreaterThan(
       busy,
     );
+  });
+
+  it("reads how the local session runs from the replies every machine mirrors", () => {
+    const id = "abc123def456";
+    const reply = (rest: string) => parseLocalSessionStatus(`t3-local-session-result ${id}${rest}`);
+    expect(parseLocalSessionStatus(localSessionClaimText(id, "Desktop", "env-desktop"))).toEqual({
+      requestId: id,
+      progress: "running",
+      environment: { environmentId: "env-desktop", label: "Desktop" },
+    });
+    expect(reply(" waiting\n\nWhich port?")).toEqual({
+      requestId: id,
+      progress: "needs_input",
+      question: "Which port?",
+    });
+    expect(reply(" resumed")?.progress).toBe("running");
+    expect(reply("\n\nAll green")?.progress).toBe("finished");
+    expect(reply(" declined")).toEqual({ requestId: id });
+    expect(parseLocalSessionStatus("Quoting t3-local-session-result abc")).toBeUndefined();
   });
 
   it("runs the requested Claude model when offered here, else Sonnet on the Claude login", () => {
