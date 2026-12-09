@@ -1,25 +1,24 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId } from "@t3tools/contracts";
-import {
-  claudeWeeklyReading,
-  collectLimitAccounts,
-  limitAccountsBesideClaude,
-  selectClaudeUsageAccounts,
-  tightestLimitWindow,
-} from "@t3tools/shared/usageLimits";
+import { claudeWeeklyReading, tightestLimitWindow } from "@t3tools/shared/usageLimits";
 import { Link, useLocation } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 
 import { isElectron } from "../../env";
-import { useNowMinute } from "../../hooks/useNowMinute";
 import { shortcutLabelForCommand } from "../../keybindings";
 import { cn, isMacPlatform } from "../../lib/utils";
 import { usePrimaryEnvironmentId } from "../../state/environments";
-import { environmentPresentations } from "../../state/presentation";
-import { primaryServerKeybindingsAtom, serverEnvironment } from "../../state/server";
+import { primaryServerKeybindingsAtom } from "../../state/server";
 import { T3AppIcon } from "../T3AppIcon";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarTrigger } from "../ui/sidebar";
+import {
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarTrigger,
+  useSidebar,
+} from "../ui/sidebar";
+import { useUsageLimitAccounts } from "../usage/useUsageLimitAccounts";
 import { useUtilityNavItems, type UtilityNavItem } from "./utilityNavItems";
 
 const RING_RADIUS = 9;
@@ -27,23 +26,12 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 /** The tightest weekly reading across the environment's accounts, or null without data. */
 function useUsedPercent(environmentId: EnvironmentId): number | null {
-  const nowMinute = useNowMinute();
-  const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
-  const presentation = useAtomValue(environmentPresentations.presentationsWithProvidersAtom).get(
-    environmentId,
-  );
-  const now = Date.parse(`${nowMinute}:00Z`);
-  const claudeUsed = selectClaudeUsageAccounts({
-    providers: config?.providers ?? [],
-    sources: config?.usageLimitSources,
-    now,
-  }).flatMap((account) => {
+  const { claudeAccounts, otherAccounts } = useUsageLimitAccounts(environmentId);
+  const claudeUsed = claudeAccounts.flatMap((account) => {
     const reading = claudeWeeklyReading(account);
     return reading ? [reading.used] : [];
   });
-  const otherUsed = limitAccountsBesideClaude(
-    collectLimitAccounts(presentation ? new Map([[environmentId, presentation]]) : new Map()),
-  ).flatMap((account) => {
+  const otherUsed = otherAccounts.flatMap((account) => {
     if (account.limits.unavailable) return [];
     const tightest = tightestLimitWindow(account.limits.windows);
     return tightest ? [tightest.used] : [];
@@ -141,6 +129,7 @@ function UsageRailItem({
 /** A 52px column of destinations at the far left; it stays when the thread sidebar collapses. */
 export function AppRail() {
   const gt = useGT();
+  const { isMobile } = useSidebar();
   const items = useUtilityNavItems();
   const pathname = useLocation({ select: (location) => location.pathname });
   const environmentId = usePrimaryEnvironmentId();
@@ -165,9 +154,12 @@ export function AppRail() {
     </Link>
   );
 
+  if (isMobile) return null;
+
   return (
-    <div
-      className="fixed inset-y-0 left-0 z-20 hidden w-13 flex-col items-center border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex"
+    <nav
+      aria-label={gt`Navigation`}
+      className="fixed inset-y-0 left-0 z-20 flex w-13 flex-col items-center border-r border-sidebar-border bg-sidebar text-sidebar-foreground"
       data-app-rail=""
     >
       {/* The traffic lights sit over this strip on macOS, so it stays empty there. */}
@@ -188,9 +180,7 @@ export function AppRail() {
       <SidebarMenu className="shrink-0 items-center pb-3">
         <SidebarMenuItem className="shrink-0">
           <SharedTooltipTrigger
-            render={
-              <SidebarTrigger aria-label={gt`Toggle main sidebar`} />
-            }
+            render={<SidebarTrigger aria-label={gt`Toggle main sidebar`} />}
             label={
               shortcutLabel
                 ? gt`Toggle main sidebar (${{ shortcut: shortcutLabel }})`
@@ -208,6 +198,6 @@ export function AppRail() {
         ) : null}
         {settings ? <RailItem item={settings} active={isActive(settings)} /> : null}
       </SidebarMenu>
-    </div>
+    </nav>
   );
 }

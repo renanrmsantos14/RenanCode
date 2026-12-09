@@ -36,6 +36,7 @@ import {
   useSidebarMobile,
 } from "../ui/sidebar";
 import { isSidebarUtilityPage, useNavigateToMainApp } from "./mainAppLocation";
+import { useUtilityNavItems } from "./utilityNavItems";
 import { SidebarThreadUndoNotice } from "./SidebarThreadUndoNotice";
 import { SidebarHostPressureWarning } from "./SidebarHostPressureWarning";
 import { SidebarProviderUpdatePill } from "./SidebarProviderUpdatePill";
@@ -230,10 +231,12 @@ function SidebarBrandMark({ onBackdrop }: { onBackdrop: boolean }) {
   );
 }
 
-/** The utility destinations live in the icon rail; the footer keeps the way back from a page. */
+/** Wide screens get the utility destinations from the icon rail; below md the footer carries them. */
 const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const navigateToMainApp = useNavigateToMainApp();
   const { isMobile, setOpenMobile } = useSidebarMobile();
+  const utilityItems = useUtilityNavItems();
+  const pathname = useLocation({ select: (location) => location.pathname });
   const isOnUtilityPage = useLocation({
     select: (location) => isSidebarUtilityPage(location.pathname),
   });
@@ -256,6 +259,28 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
           </SidebarMenuButton>
         </SidebarMenuItem>
       ) : null}
+      {utilityItems.map((item) => {
+        const active = pathname === item.route || pathname.startsWith(`${item.route}/`);
+        return (
+          <SidebarMenuItem className="md:hidden" key={item.key}>
+            <SharedTooltipTrigger
+              render={
+                <SidebarMenuButton
+                  aria-current={active ? "page" : undefined}
+                  aria-label={item.label}
+                  isActive={active}
+                  onClick={item.onClick}
+                  size="icon"
+                >
+                  {item.icon}
+                </SidebarMenuButton>
+              }
+              label={item.label}
+              side="top"
+            />
+          </SidebarMenuItem>
+        );
+      })}
       <SidebarThreadUndoNotice />
       <SidebarUpdatePill />
     </SidebarMenu>

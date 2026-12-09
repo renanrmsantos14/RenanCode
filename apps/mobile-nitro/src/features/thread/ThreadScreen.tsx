@@ -52,6 +52,7 @@ import {
   type ThreadGuestMessage,
 } from "@t3tools/contracts";
 import { formatModelSlugName } from "@t3tools/shared/model";
+import { resolveProjectAccentColor } from "@t3tools/shared/projectAccentColor";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
@@ -464,6 +465,15 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   const toolCallVisibility = useAtomValue(preferencesAtom, (p) => p.toolCallVisibility);
   const projectId = shell?.projectId ?? thread?.projection.thread.projectId ?? null;
   const project = useAtomValue(projectAtomOrNone(environmentId, projectId));
+  const accentTitle = project?.title;
+  const accentIcon = project?.projectIcon;
+  const userBubbleAccent = useMemo(
+    () =>
+      accentTitle === undefined
+        ? null
+        : resolveProjectAccentColor({ title: accentTitle, projectIcon: accentIcon }),
+    [accentTitle, accentIcon],
+  );
   const projectGroupingMode = useAtomValue(preferencesAtom, (p) => p.projectGroupingMode);
   // A stable selector runs once per change to the project list, not once per render.
   const selectProjectTitle = useCallback(
@@ -1406,8 +1416,9 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
           environmentId,
           input: { threadId },
         }),
+      userBubbleAccent,
     }),
-    [canQuote, cwd, environmentId, foldExpansion, threadId, threadRef],
+    [canQuote, cwd, environmentId, foldExpansion, threadId, threadRef, userBubbleAccent],
   );
 
   const timeline = useMemo(

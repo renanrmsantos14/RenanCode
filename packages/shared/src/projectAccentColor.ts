@@ -22,6 +22,30 @@ export const PROJECT_ICON_COLOR_HEX: Readonly<Record<ProjectIconColor, string>> 
   rose: "#f43f5e",
 };
 
+/** Tailwind 600-level shades, for colors whose 500 shade reaches no 4.5:1 text contrast. */
+const PROJECT_ICON_COLOR_HEX_600: Readonly<Record<ProjectIconColor, string>> = {
+  gray: "#4b5563",
+  red: "#dc2626",
+  orange: "#ea580c",
+  amber: "#d97706",
+  yellow: "#ca8a04",
+  lime: "#65a30d",
+  green: "#16a34a",
+  emerald: "#059669",
+  teal: "#0d9488",
+  cyan: "#0891b2",
+  sky: "#0284c7",
+  blue: "#2563eb",
+  indigo: "#4f46e5",
+  violet: "#7c3aed",
+  purple: "#9333ea",
+  fuchsia: "#c026d3",
+  pink: "#db2777",
+  rose: "#e11d48",
+};
+
+const MIN_TEXT_CONTRAST = 4.5;
+
 // Same order and hash as the web sidebar monogram, so the bubble matches the project icon.
 const DERIVED_COLORS = Object.keys(PROJECT_ICON_COLOR_HEX) as ProjectIconColor[];
 
@@ -39,10 +63,32 @@ function relativeLuminance(hex: string): number {
   return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
 }
 
+function bestContrast(background: string): {
+  readonly foreground: "#ffffff" | "#0a0a0a";
+  readonly ratio: number;
+} {
+  const luminance = relativeLuminance(background);
+  const withWhite = 1.05 / (luminance + 0.05);
+  const withBlack = (luminance + 0.05) / 0.053;
+  return withWhite >= withBlack
+    ? { foreground: "#ffffff", ratio: withWhite }
+    : { foreground: "#0a0a0a", ratio: withBlack };
+}
+
 /** Picks the better-contrasting of near-white and near-black for text over `background`. */
 export function contrastForeground(background: string): "#ffffff" | "#0a0a0a" {
-  const luminance = relativeLuminance(background);
-  return 1.05 / (luminance + 0.05) >= (luminance + 0.05) / 0.053 ? "#ffffff" : "#0a0a0a";
+  return bestContrast(background).foreground;
+}
+
+/** The stable icon color a project gets from its name, shared by every client. */
+export function deriveProjectIconColor(title: string): ProjectIconColor {
+  // Same result as toLocaleLowerCase("en-US"), without Hermes routing it through Java.
+  const seed = title.normalize("NFKC").trim().toLowerCase() || "project";
+  let index = 0;
+  for (const glyph of seed) {
+    index = (index * 31 + (glyph.codePointAt(0) ?? 0)) % DERIVED_COLORS.length;
+  }
+  return DERIVED_COLORS[index] ?? "blue";
 }
 
 export function resolveProjectAccentColor(input: {
@@ -51,16 +97,10 @@ export function resolveProjectAccentColor(input: {
 }): ProjectAccentColor {
   const explicit =
     input.projectIcon && "color" in input.projectIcon ? input.projectIcon.color : undefined;
-  let color: ProjectIconColor;
-  if (explicit) {
-    color = explicit;
-  } else {
-    let index = 0;
-    for (const char of input.title.normalize("NFKC").trim().toLocaleLowerCase("en-US") || "project") {
-      index = (index * 31 + (char.codePointAt(0) ?? 0)) % DERIVED_COLORS.length;
-    }
-    color = DERIVED_COLORS[index] ?? "blue";
+  const color = explicit ?? deriveProjectIconColor(input.title);
+  let background = PROJECT_ICON_COLOR_HEX[color];
+  if (bestContrast(background).ratio < MIN_TEXT_CONTRAST) {
+    background = PROJECT_ICON_COLOR_HEX_600[color];
   }
-  const background = PROJECT_ICON_COLOR_HEX[color];
   return { color, background, foreground: contrastForeground(background) };
 }

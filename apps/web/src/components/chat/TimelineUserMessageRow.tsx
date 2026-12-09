@@ -975,20 +975,22 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
       </div>
     </div>
   );
+  const bubbleAccent = ctx.userBubbleAccent;
+  // Only messages the user wrote take the project color, not guest, agent or RenanCode ones.
   const projectBubble =
-    ctx.userBubbleAccent !== undefined &&
-    userMessage.attribution !== "guest" &&
+    bubbleAccent !== undefined &&
+    userMessage.attribution === null &&
     !mediaOnly &&
     !fileCardsOnly &&
     !audioOnly;
   // Inner prose, code and links read the message foreground variables, so they follow the bubble.
   const projectBubbleStyle =
-    projectBubble && ctx.userBubbleAccent
+    projectBubble
       ? ({
-          "--user-bubble-bg": ctx.userBubbleAccent.background,
-          "--user-bubble-fg": ctx.userBubbleAccent.foreground,
-          "--color-message-foreground": ctx.userBubbleAccent.foreground,
-          "--contrast-message-foreground": ctx.userBubbleAccent.foreground,
+          "--user-bubble-bg": bubbleAccent.background,
+          "--user-bubble-fg": bubbleAccent.foreground,
+          "--color-message-foreground": bubbleAccent.foreground,
+          "--contrast-message-foreground": bubbleAccent.foreground,
         } as CSSProperties)
       : undefined;
   return (
@@ -1029,12 +1031,13 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
       ) : null}
       <div
         className={cn(
-          "relative min-w-0 max-w-[80%] rounded-2xl text-message-foreground",
+          "relative min-w-0 max-w-[80%] text-message-foreground",
+          projectBubble ? "rounded-[18px] rounded-br-[4px]" : "rounded-2xl",
           (mediaAboveText || row.groupedWithPrevious) && "rounded-tr-md",
           row.groupedWithNext && "rounded-br-md",
           BUBBLE_CHIP_CLASS_NAME,
           projectBubble &&
-            "rounded-[18px] rounded-br-[4px] bg-(--user-bubble-bg) text-(--user-bubble-fg) [&_[data-slot=context-chip]]:[--context-chip-message-ink:currentColor]",
+            "bg-(--user-bubble-bg) text-(--user-bubble-fg) [&_[data-slot=context-chip]]:[--context-chip-message-ink:currentColor]",
           userMessage.attribution === "guest"
             ? guestBubbleClassName(false)
             : !mediaOnly && !fileCardsOnly && !audioOnly && !projectBubble && "bg-message",

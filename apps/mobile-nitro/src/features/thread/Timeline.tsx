@@ -81,13 +81,12 @@ import { appAtomRegistry } from "../../state/registry.ts";
 import {
   environmentThreadDetails,
   environmentThreadShells,
-  projectAtomOrNone,
 } from "../../state/threads.ts";
 import { Button } from "../../ui/Button.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { bubbleThemeFor, type Theme, ThemeOverrideContext, useTheme } from "../../ui/theme.ts";
-import { resolveProjectAccentColor } from "@t3tools/shared/projectAccentColor";
+import type { ProjectAccentColor } from "@t3tools/shared/projectAccentColor";
 import { alert, prompt } from "../../ui/uikit.ts";
 import { AgentRequestCard, isAgentRequestActivityGroup } from "./AgentRequestCards.tsx";
 import {
@@ -134,6 +133,8 @@ export interface TimelineActions {
   readonly toggleGroup: (groupId: string) => void;
   readonly toggleFold: (runId: RunId, deferredWorkItemIds?: ReadonlyArray<string>) => void;
   readonly loadEarlier: () => void;
+  /** The thread's project color for the user's own bubbles; null keeps the theme's bubble. */
+  readonly userBubbleAccent: ProjectAccentColor | null;
 }
 
 export const TimelineContext = createContext<TimelineActions | null>(null);
@@ -434,20 +435,16 @@ const UserMessage = memo(function UserMessage(props: {
 }) {
   const baseTheme = useTheme();
   const m = useMessages();
-  const { threadRef } = useActions();
-  const shell = useAtomValue(environmentThreadShells.threadShellAtom(threadRef));
-  const project = useAtomValue(projectAtomOrNone(threadRef.environmentId, shell?.projectId));
-  const projectTitle = project?.title;
-  const projectIcon = project?.projectIcon;
-  const accent =
-    projectTitle === undefined
-      ? null
-      : resolveProjectAccentColor({ title: projectTitle, projectIcon });
-  // An unknown project keeps the theme's own bubble color.
-  const bubbleTheme = accent === null ? null : bubbleThemeFor(baseTheme, accent);
+  const { threadRef, userBubbleAccent } = useActions();
+  const { message } = props.entry;
+  const presentation = resolveUserMessagePresentation(message);
+  // Only the user's own messages take the project color; agent, guest and RenanCode ones keep the theme's.
+  const bubbleTheme =
+    presentation.attribution === null && userBubbleAccent !== null
+      ? bubbleThemeFor(baseTheme, userBubbleAccent)
+      : null;
   const theme = bubbleTheme ?? baseTheme;
   const styles = getTimelineThemeStyles(theme);
-  const { message } = props.entry;
   // The column right of USER_OUTER_LAYOUT's 56 pt inset.
   const mediaWidth = Math.max(0, useTimelineEmbedWidth() - 40);
   const bubbleViews = useState(() => new Map<string, NativeView>())[0];
@@ -463,7 +460,6 @@ const UserMessage = memo(function UserMessage(props: {
     message.projectedItem?.item.type === "user_message"
       ? message.projectedItem.item.modelSwitch
       : undefined;
-  const presentation = resolveUserMessagePresentation(message);
   const citations = collectAssistantCitations(presentation.text);
   // Context chips, such as review comments, read as their labels.
   const withoutRefs = replaceComposerContextReferences(
@@ -528,7 +524,7 @@ const UserMessage = memo(function UserMessage(props: {
         ))}
         {fileCards === null &&
         (text.length > 0 || bubbleAttachments.length > 0 || citations.length > 0) ? (
-          <ThemeOverrideContext.Provider value={bubbleTheme}>
+          <ThemeOverrideContext value={bubbleTheme}>
             <View layout={USER_BUBBLE_LAYOUT} style={styles.userBubble}>
               {presentation.attribution === "guest" ? <GuestBubbleTint /> : null}
               {citations.length > 0 ? (
@@ -598,7 +594,7 @@ const UserMessage = memo(function UserMessage(props: {
                 </Text>
               ) : null}
             </View>
-          </ThemeOverrideContext.Provider>
+          </ThemeOverrideContext>
         ) : null}
         <View layout={USER_META_LAYOUT}>
           <Text fontSize={12} fontWeight="medium" color={theme.secondary}>

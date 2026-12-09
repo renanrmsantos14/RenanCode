@@ -18,6 +18,7 @@ import {
   DEFAULT_MOBILE_THEME_ID,
   flattenThemeColor,
   getMobileThemeVariables,
+  resolveMobileThemeAppearance,
   resolveMobileThemeIds,
   themeColorWithAlpha,
   themeColorToNativeColor,
@@ -53,17 +54,19 @@ describe("mobile themes", () => {
   });
 
   it.each(MOBILE_THEME_IDS)("uses the web color roles for %s in both appearances", (themeId) => {
-    for (const appearance of ["light", "dark"] as const) {
+    for (const requestedAppearance of ["light", "dark"] as const) {
+      // A one-palette theme such as Grafite keeps its own appearance in either slot.
+      const appearance = resolveMobileThemeAppearance(themeId, requestedAppearance);
       const theme = BUILT_IN_THEMES.find((candidate) => candidate.id === themeId);
       const colors = theme
-        ? (getThemeColorsForAppearance(theme, appearance) ?? theme.colors)
+        ? getThemeColorsForAppearance(theme, appearance)!
         : appearance === "dark"
           ? T3_CODE_DARK_THEME_COLORS
           : T3_CODE_LIGHT_THEME_COLORS;
       const variables =
         themeId === DEFAULT_MOBILE_THEME_ID
           ? readDefaultMobileThemeVariables(appearance)
-          : getMobileThemeVariables(themeId, appearance);
+          : getMobileThemeVariables(themeId, requestedAppearance);
       expect(variables["--color-screen"]).toBe(themeColorToNativeColor(colors.canvas));
       expect(variables["--color-thread-canvas"]).toBe(variables["--color-screen"]);
       expect(variables["--color-drawer"]).toBe(themeColorToNativeColor(colors.sidebar));

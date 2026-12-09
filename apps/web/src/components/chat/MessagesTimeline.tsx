@@ -783,7 +783,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
   });
   const rows = useStableRows(rawRows, listIdentityKey);
   const [entryTracker] = useState(createTimelineRowEntryTracker);
-  entryTracker.sync(listIdentityKey, rows);
   const scrollToRevealedRow = useStableCallback((target: ReviewReveal) => {
     const index = rows.findIndex((row) => row.id === target.rowId);
     const list = listRef.current;
@@ -1709,6 +1708,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
             />
           ))
       : null;
+  // After the last hook: it updates an external tracker, so it must not sit between hooks.
+  entryTracker.sync(listIdentityKey, rows);
   const renderItem = ({ item }: { item: MessagesTimelineRow }) => (
     <TimelineRowCtx value={sharedState}>
       {gapControls(item.id)}

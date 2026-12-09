@@ -1,31 +1,25 @@
 import type { EnvironmentId } from "@t3tools/contracts";
-import { useAtomValue } from "@effect/atom-react";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
 import {
   type ClaudeAccountUsage,
   claudeAccountText,
   claudeWeeklyReading,
-  collectLimitAccounts,
   type LimitAccount,
-  limitAccountsBesideClaude,
   limitMeterLabel,
-  selectClaudeUsageAccounts,
   tightestLimitWindow,
 } from "@t3tools/shared/usageLimits";
 import { useGT } from "gt-react";
 import { GaugeIcon } from "lucide-react";
 import { useRef, useState } from "react";
 
-import { useNowMinute } from "../../hooks/useNowMinute";
 import { cn } from "../../lib/utils";
-import { environmentPresentations } from "../../state/presentation";
-import { serverEnvironment } from "../../state/server";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { Button } from "../ui/button";
 import { Popover, PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { toastManager } from "../ui/toast";
 import { useResetCredit, ResetCreditDialog } from "../usage/UsageLimits";
 import { PROVIDER_PRESENTATION } from "../usage/usageProviders";
+import { useUsageLimitAccounts } from "../usage/useUsageLimitAccounts";
 import { barColor } from "../usage/UsageLimits";
 import { providerClients } from "../settings/providerDriverMeta";
 import { ClaudeUsageDetail, type ResetCreditTarget, UsageBar } from "./ClaudeUsageDetail";
@@ -211,24 +205,10 @@ export function ClaudeUsageIndicator({
   readonly detail: ClaudeUsageDetailControl;
 }) {
   const gt = useGT();
-  const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
-  const nowMinute = useNowMinute();
-  const now = Date.parse(`${nowMinute}:00Z`);
+  const { now, claudeAccounts: accounts, otherAccounts } = useUsageLimitAccounts(environmentId);
   const [redeemTarget, setRedeemTarget] = useState<ResetCreditTarget | null>(null);
   const popupRef = useRef<HTMLDivElement>(null);
-  const presentation = useAtomValue(environmentPresentations.presentationsWithProvidersAtom).get(
-    environmentId,
-  );
-  const accounts = selectClaudeUsageAccounts({
-    providers: config?.providers ?? [],
-    sources: config?.usageLimitSources,
-    now,
-  });
-  const others = otherReadings(
-    limitAccountsBesideClaude(
-      collectLimitAccounts(presentation ? new Map([[environmentId, presentation]]) : new Map()),
-    ),
-  );
+  const others = otherReadings(otherAccounts);
   if (accounts.length === 0 && others.length === 0) return null;
   const anyOver = accounts.some((account) => claudeWeeklyReading(account)?.over);
   const summary = [

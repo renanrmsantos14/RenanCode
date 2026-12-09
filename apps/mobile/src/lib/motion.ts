@@ -14,7 +14,6 @@ export const MOTION_ENTER_UP = FadeInDown.duration(180).reduceMotion(ReduceMotio
 export const MOTION_EXIT = FadeOut.duration(120).reduceMotion(ReduceMotion.System);
 export const MOTION_LAYOUT = LinearTransition.duration(180).reduceMotion(ReduceMotion.System);
 
-
 /** New message rows: rise 8px and scale .97 to rest, with a slight overshoot. */
 export const MOTION_MESSAGE_ENTER: EntryExitAnimationFunction = () => {
   "worklet";

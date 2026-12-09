@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { ProjectIconColor } from "@t3tools/contracts";
+import type { ProjectIconColor } from "@t3tools/contracts";
 import {
   DEFAULT_MOBILE_THEME_ID,
   flattenThemeColor,
@@ -10,7 +10,11 @@ import {
   themeColorWithAlpha,
   themeColorWithContrast,
 } from "@t3tools/shared/mobileTheme";
-import type { ProjectAccentColor } from "@t3tools/shared/projectAccentColor";
+import {
+  deriveProjectIconColor,
+  PROJECT_ICON_COLOR_HEX,
+  type ProjectAccentColor,
+} from "@t3tools/shared/projectAccentColor";
 import { createContext, useContext, useSyncExternalStore } from "react";
 import { Platform } from "nitro-ui-core";
 import { Appearance } from "nitro-ui-renderer";
@@ -344,44 +348,11 @@ export function useTheme(): Theme {
   return override ?? themeFor(themeId, appearance);
 }
 
-// apps/mobile's project monogram colors: Tailwind 500, on a 15% tint of itself.
-const PROJECT_ICON_COLORS: Record<ProjectIconColor, string> = {
-  gray: "#6b7280",
-  red: "#ef4444",
-  orange: "#f97316",
-  amber: "#f59e0b",
-  yellow: "#eab308",
-  lime: "#84cc16",
-  green: "#22c55e",
-  emerald: "#10b981",
-  teal: "#14b8a6",
-  cyan: "#06b6d4",
-  sky: "#0ea5e9",
-  blue: "#3b82f6",
-  indigo: "#6366f1",
-  violet: "#8b5cf6",
-  purple: "#a855f7",
-  fuchsia: "#d946ef",
-  pink: "#ec4899",
-  rose: "#f43f5e",
-};
-
-/** apps/mobile's projectMonogramColor: a stable hue from the project's name. */
-function projectMonogramColor(title: string): ProjectIconColor {
-  // Same mapping as en-US, but Hermes on Android routes the locale-aware call through Java (~5 ms each).
-  const seed = title.normalize("NFKC").trim().toLowerCase() || "project";
-  let index = 0;
-  for (const glyph of seed) {
-    index = (index * 31 + (glyph.codePointAt(0) ?? 0)) % ProjectIconColor.literals.length;
-  }
-  return ProjectIconColor.literals[index] ?? "blue";
-}
-
 export function projectChipColors(
   title: string,
   color?: ProjectIconColor,
 ): { background: string; foreground: string } {
-  const foreground = PROJECT_ICON_COLORS[color ?? projectMonogramColor(title)];
+  const foreground = PROJECT_ICON_COLOR_HEX[color ?? deriveProjectIconColor(title)];
   return { background: `${foreground}26`, foreground };
 }
 
