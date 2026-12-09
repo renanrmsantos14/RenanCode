@@ -145,6 +145,7 @@ import {
 } from "./TimelineWorkGroupRows";
 import { ViewedImagesTimelineRow } from "./TimelineWorkEntryRow";
 import { UserMessageRow } from "./TimelineUserMessageRow";
+import { createTimelineRowEntryTracker } from "./timelineRowEntry";
 import {
   AssistantTimelineRow,
   AssistantMetaTimelineRow,
@@ -781,6 +782,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
     revealedMessageId,
   });
   const rows = useStableRows(rawRows, listIdentityKey);
+  const [entryTracker] = useState(createTimelineRowEntryTracker);
+  entryTracker.sync(listIdentityKey, rows);
   const scrollToRevealedRow = useStableCallback((target: ReviewReveal) => {
     const index = rows.findIndex((row) => row.id === target.rowId);
     const list = listRef.current;
@@ -1722,7 +1725,11 @@ const ConversationTimeline = memo(function ConversationTimeline({
           data-timeline-root="true"
         >
           <AudioPreviewUnmountContext value={onAudioUnmount}>
-            <TimelineRowContent row={item} />
+            <TimelineRowContent
+              row={item}
+              enter={entryTracker.entering(item.id)}
+              onEntered={entryTracker.done}
+            />
           </AudioPreviewUnmountContext>
         </div>
       </div>
@@ -2040,7 +2047,15 @@ function getItemType(item: MessagesTimelineRow) {
     : `message:${item.message.id}`;
 }
 
-const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: TimelineRow }) {
+const TimelineRowContent = memo(function TimelineRowContent({
+  row,
+  enter,
+  onEntered,
+}: {
+  row: TimelineRow;
+  enter?: "user" | "assistant" | undefined;
+  onEntered?: ((id: string) => void) | undefined;
+}) {
   const isExpandedToolGroup = row.kind === "work" && row.isExpandedToolGroup;
   const isSubagentGroup = row.kind === "event" && row.projectedItem.item.type === "subagent";
   const isWorkLogRow =
@@ -2081,6 +2096,14 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
       )}
       data-timeline-row-id={row.id}
       data-timeline-row-kind={row.kind}
+      data-enter={enter}
+      onAnimationEnd={
+        enter === undefined
+          ? undefined
+          : (event) => {
+              if (event.target === event.currentTarget) onEntered?.(row.id);
+            }
+      }
       data-message-id={
         row.kind === "message" || row.kind === "assistant-meta" ? row.message.id : undefined
       }

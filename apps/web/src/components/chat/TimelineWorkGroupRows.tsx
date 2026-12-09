@@ -372,8 +372,11 @@ export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
       <div className="flex h-6 min-w-0 items-baseline gap-2 px-1 text-sm leading-relaxed text-muted-foreground tabular-nums">
         <Mascot state={rowMascotState(mascotState)} size={24} className="self-center" />
         <span
-          ref={shimmer ? observeVisibleAnimation : undefined}
-          className="relative shrink-0 overflow-hidden whitespace-nowrap"
+          ref={observeVisibleAnimation}
+          className={cn(
+            "relative shrink-0 overflow-hidden whitespace-nowrap",
+            !shimmer && "working-shine",
+          )}
         >
           {label}
           {shimmer ? <ActivityShimmerOverlay>{label}</ActivityShimmerOverlay> : null}
