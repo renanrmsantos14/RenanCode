@@ -118,6 +118,10 @@ import { TURN_FOLD_CLASSIFICATION_TEXT_MAX_CHARS } from "@t3tools/shared/turnFol
 import { threadHtmlRenderAttachmentIds } from "../attachmentStore.ts";
 import { DELEGATED_TASK_MESSAGE_CONDITION } from "./delegatedTaskMessage.ts";
 import {
+  LOCAL_SESSION_RESULT_PREFIX,
+  localSessionWaitingText,
+} from "../claudeCloud/localSessionRequest.ts";
+import {
   DEFERRED_COMMAND_MESSAGE_CONDITION,
   JAVASCRIPT_TRIM_WHITESPACE,
 } from "./deferredCommandMessage.ts";
@@ -2056,11 +2060,17 @@ function waitingCardAsPendingInput(
   return {
     id: RuntimeRequestId.make(item.id),
     kind: "user_input",
-    createdAt: item.startedAt ?? item.updatedAt,
+    createdAt: cardAskedAt(item),
     blocking: true,
     userOnly: true,
   };
 }
+
+/** A local session card asks again from the moment its session got stuck on a question. */
+const cardAskedAt = (item: OrchestrationV2TurnItem) =>
+  item.type === "local_session_request" && item.localSessionProgress === "needs_input"
+    ? item.updatedAt
+    : (item.startedAt ?? item.updatedAt);
 
 /**
  * A secret card is answered while its agent waits in the run. Link, MCP server and local
@@ -2075,16 +2085,28 @@ export const waitsOnUserAfterRun = (item: Pick<OrchestrationV2TurnItem, "type">)
 const waitsOnUser = (
   item: OrchestrationV2TurnItem,
   liveRunIds: ReadonlySet<RunId>,
-  latestUserAuthoredMessageAt: DateTime.Utc | null,
+  userAuthoredMessages: ReadonlyArray<CardReplyMessage>,
   latestCompletedRunRequestedAt: DateTime.Utc | null,
 ) =>
   (waitsOnUserAfterRun(item) &&
-    cardStillAsks(item, latestUserAuthoredMessageAt) &&
+    !userAuthoredMessages.some((message) => answersCard(item, message)) &&
     (item.type !== "link_request" || cardStillAsks(item, latestCompletedRunRequestedAt))) ||
   (item.type === "secret_request" && item.runId !== null && liveRunIds.has(item.runId));
 
+type CardReplyMessage = Pick<OrchestrationV2ConversationMessage, "text" | "updatedAt">;
+
 const cardStillAsks = (item: OrchestrationV2TurnItem, movedOnAt: DateTime.Utc | null) =>
-  movedOnAt === null || !DateTime.isGreaterThan(movedOnAt, item.startedAt ?? item.updatedAt);
+  movedOnAt === null || !DateTime.isGreaterThan(movedOnAt, cardAskedAt(item));
+
+// The server relays a local session's question as a user-authored cloud message; only a message
+// the user writes after it answers the card. The shell SQL repeats this for its card reads.
+const answersCard = (item: OrchestrationV2TurnItem, message: CardReplyMessage) =>
+  !cardStillAsks(item, message.updatedAt) &&
+  !(
+    item.type === "local_session_request" &&
+    item.localSessionProgress === "needs_input" &&
+    message.text.startsWith(localSessionWaitingText(item.requestId))
+  );
 
 export function threadShellFromProjection(
   projection: OrchestrationV2ThreadProjection,
@@ -2129,10 +2151,10 @@ export function threadShellFromProjection(
       (left, right) =>
         DateTime.toEpochMillis(right.updatedAt) - DateTime.toEpochMillis(left.updatedAt),
     );
-  const latestUserAuthoredMessageAt =
-    userMessages.find(
-      (message) => message.createdBy === "user" && message.scheduledTaskId === undefined,
-    )?.updatedAt ?? null;
+  const userAuthoredMessages = userMessages.filter(
+    (message) => message.createdBy === "user" && message.scheduledTaskId === undefined,
+  );
+  const latestUserAuthoredMessageAt = userAuthoredMessages[0]?.updatedAt ?? null;
   const latestCompletedRunRequestedAt =
     runs
       .filter((run) => run.status === "completed")
@@ -2146,12 +2168,7 @@ export function threadShellFromProjection(
         .filter(
           (item) =>
             item.status === "waiting" &&
-            waitsOnUser(
-              item,
-              liveRunIds,
-              latestUserAuthoredMessageAt,
-              latestCompletedRunRequestedAt,
-            ),
+            waitsOnUser(item, liveRunIds, userAuthoredMessages, latestCompletedRunRequestedAt),
         )
         .toSorted(
           (left, right) =>
@@ -10715,6 +10732,32 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                   AND mcp_request.type IN ('mcp_server_request', 'local_session_request')
                   AND mcp_request.status IN ('pending', 'running', 'waiting')
                   AND mcp_request.status = 'waiting'
+                  -- answersCard: a card the user wrote past stops asking, so it cannot hide an
+                  -- older card that still asks.
+                  AND NOT EXISTS (
+                    SELECT 1 FROM orchestration_v2_projection_messages message
+                    WHERE message.thread_id = t.thread_id AND message.role = 'user'
+                      AND json_extract(message.payload_json, '$.createdBy') = 'user'
+                      AND json_extract(message.payload_json, '$.scheduledTaskId') IS NULL
+                      AND NOT ${isIdleCompactionMessage("message")}
+                      AND message.updated_at > CASE
+                        WHEN json_extract(mcp_request.payload_json, '$.localSessionProgress')
+                          = 'needs_input'
+                        THEN mcp_request.updated_at
+                        ELSE COALESCE(
+                          json_extract(mcp_request.payload_json, '$.startedAt'),
+                          mcp_request.updated_at
+                        )
+                      END
+                      AND NOT (
+                        json_extract(mcp_request.payload_json, '$.localSessionProgress')
+                          = 'needs_input'
+                        AND json_extract(message.payload_json, '$.text') LIKE
+                          ${LOCAL_SESSION_RESULT_PREFIX} || ' '
+                            || json_extract(mcp_request.payload_json, '$.requestId')
+                            || ' waiting%'
+                      )
+                  )
                 ORDER BY mcp_request.updated_at DESC, mcp_request.turn_item_id DESC
                 LIMIT 1
               ) AS pending_mcp_server_request_payload_json,
@@ -11412,9 +11455,10 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             : yield* decodeTurnItemPayload(row.pending_mcp_server_request_payload_json),
         ]
           .filter((item) => item !== null)
+          // The SQL already dropped MCP server and local session cards the user wrote past.
           .filter(
             (item) =>
-              !waitsOnUserAfterRun(item) || cardStillAsks(item, latestUserAuthoredMessageAt),
+              item.type !== "link_request" || cardStillAsks(item, latestUserAuthoredMessageAt),
           );
         let pendingRuntimeRequest =
           row.pending_request_payload_json !== null

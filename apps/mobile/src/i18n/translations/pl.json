@@ -15410,5 +15410,11 @@
   "fc81bc22e1922b68": ["Wygląd ", ["mode"]],
   "8d545d54c0a9e950": "Ukrywa polecenia, edycje i wyszukiwania uruchamiane przez agentów. Ukryj udane zachowuje niepowodzenia. Zen pokazuje tylko końcowe odpowiedzi. Zatwierdzenia, pytania i błędy są zawsze widoczne.",
   "702686f194689cec": "Nie pytaj ponownie",
-  "20102b1884591f73": "Brak agentów"
+  "20102b1884591f73": "Brak agentów",
+  "97d3ac831b3b29ee": "Oczekiwanie na komputer z Windows",
+  "c6c3e79951b6eaa0": "Oczekiwanie na Maca",
+  "d5839568d766cd61": "Oczekiwanie na komputer z Linuksem",
+  "6a189211577187b2": ["Sesja lokalna · Działa na: ", ["label"]],
+  "ce852cc30a03a172": ["Sesja lokalna · Czeka na Ciebie na: ", ["label"]],
+  "f650934fa56464f8": ["Sesja lokalna · Zakończono na: ", ["label"]]
 }

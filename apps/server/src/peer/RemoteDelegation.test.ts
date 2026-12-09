@@ -910,6 +910,7 @@ const parentScope: McpInvocationContext.McpInvocationScope = {
 const seedParent = (
   laptopEnv: Effect.Success<ReturnType<typeof makeLaptop>>,
   parentModelSelection: ModelSelection = modelSelection,
+  openedBy?: ThreadId,
 ) =>
   Effect.gen(function* () {
     const now = yield* DateTime.now;
@@ -927,6 +928,9 @@ const seedParent = (
       interactionMode: "default",
       branch: null,
       worktreePath: null,
+      ...(openedBy === undefined
+        ? {}
+        : { subagentParent: { threadId: openedBy, rootThreadId: openedBy } }),
     });
     yield* laptopEnv.sink.write({
       commandId: CommandId.make("command:seed:laptop-parent"),
@@ -1424,6 +1428,48 @@ it.effect("a task named only by environment inherits the parent's model, within 
         clientRequestId: "broader",
       });
       expect(broader.isError).toBe(true);
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("a cloud session's local session and its subagents cannot delegate elsewhere", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const thread = yield* makeBoxThread;
+      const b = yield* serveBox(thread);
+      const offers = yield* SubscriptionRef.make<
+        ReadonlyArray<ProviderContinuationRequests.ProviderContinuationRequest>
+      >([]);
+      const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
+      const a = yield* makeLaptop(database, offers);
+      yield* linkTo(a.links, b, "full-access");
+      const cloud = ThreadId.make("claude-cloud:session_local");
+      const localSession = ThreadId.make("local-session-abc123def456");
+      yield* a.orchestrator.dispatch({
+        type: "thread.create",
+        createdBy: "user",
+        creationSource: "server",
+        commandId: CommandId.make("command:create:local-session"),
+        threadId: localSession,
+        projectId: ProjectId.make("project:laptop"),
+        title: "Local session",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+        subagentParent: { threadId: cloud, rootThreadId: cloud },
+      });
+      // The caller is the local session's own subagent, a grandchild of the cloud session.
+      yield* seedParent(a, modelSelection, localSession);
+
+      const result = yield* a.call("delegate_task", {
+        task: "Run the suite on the box.",
+        target: { environmentId: box.environmentId },
+      });
+      expect(result.isError).toBe(true);
+      expect(JSON.stringify(result.content)).toContain("invalid_request");
+      expect(yield* Ref.get(thread.launched)).toBeNull();
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

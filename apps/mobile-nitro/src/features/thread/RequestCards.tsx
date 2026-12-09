@@ -109,10 +109,15 @@ export function RequestError(props: { readonly message: string | null }) {
   );
 }
 
-export function RequestNote(props: { readonly children: string }) {
+export function RequestNote(props: { readonly children: string; readonly numberOfLines?: number }) {
   const theme = useTheme();
   return (
-    <Text fontSize={12} lineHeight={17} color={theme.muted}>
+    <Text
+      fontSize={12}
+      lineHeight={17}
+      color={theme.muted}
+      {...(props.numberOfLines === undefined ? {} : { numberOfLines: props.numberOfLines })}
+    >
       {props.children}
     </Text>
   );

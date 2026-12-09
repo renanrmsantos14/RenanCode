@@ -14364,5 +14364,11 @@
   "fc81bc22e1922b68": ["Apparence ", ["mode"]],
   "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours.",
   "702686f194689cec": "Ne plus demander",
-  "20102b1884591f73": "Pas encore d’agent"
+  "20102b1884591f73": "Pas encore d’agent",
+  "97d3ac831b3b29ee": "En attente d'une machine Windows",
+  "c6c3e79951b6eaa0": "En attente d'un Mac",
+  "d5839568d766cd61": "En attente d'une machine Linux",
+  "6a189211577187b2": ["Session locale · En cours sur ", ["label"]],
+  "ce852cc30a03a172": ["Session locale · En attente de votre réponse sur ", ["label"]],
+  "f650934fa56464f8": ["Session locale · Terminée sur ", ["label"]]
 }

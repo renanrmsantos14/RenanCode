@@ -24047,5 +24047,11 @@
   "1d5b15dc19ab21df": "Einfaches Panel auf Standard zurücksetzen",
   "64996c984aa13946": "Einfaches Panel",
   "599706810b7c50c7": "rechtes panel tabs kopfzeile symbole pull request terminal eine ansicht",
+  "97d3ac831b3b29ee": "Warte auf einen Windows-Rechner",
+  "c6c3e79951b6eaa0": "Warte auf einen Mac",
+  "d5839568d766cd61": "Warte auf einen Linux-Rechner",
+  "e4353c9df1c13f66": ["Läuft auf ", ["label"]],
+  "9a149a850bae3f41": ["Wartet auf deine Eingabe auf ", ["label"]],
+  "cf2108420019d5c5": ["Beendet auf ", ["label"]],
   "2037ef971c4b7232": "Subagenten ausblenden"
 }

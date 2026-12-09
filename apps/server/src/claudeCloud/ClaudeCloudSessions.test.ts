@@ -57,13 +57,17 @@ import {
 } from "./ClaudeCloudSessions.ts";
 import {
   firstLocalSessionAnswer,
+  holdsLocalSessionResult,
   LOCAL_SESSION_REQUEST_NOTE,
   localSessionClaimDelayMillis,
   localSessionClaimText,
   localSessionModel,
+  localSessionQuestionText,
   localSessionRequestId,
+  localSessionWaitingText,
   parseLocalSessionRequest,
   parseLocalSessionResultRequestId,
+  parseLocalSessionStatus,
 } from "./localSessionRequest.ts";
 import { cloudPermissionRequests } from "./ClaudeCloudPermissions.ts";
 import { OrchestratorProjectionError } from "../orchestration-v2/Orchestrator.ts";
@@ -1408,6 +1412,28 @@ describe("cloud requests for a local session", () => {
     expect(parseLocalSessionRequest(LOCAL_SESSION_REQUEST_NOTE)).toBeUndefined();
   });
 
+  it("reads the OS a request needs by its common names and drops a request for an unknown one", () => {
+    const withPlatform = (platform: string) =>
+      parseLocalSessionRequest(block(`{"task":"T","reason":"R","platform":"${platform}"}`));
+    expect(withPlatform("Win")?.platform).toBe("windows");
+    expect(withPlatform("macOS")?.platform).toBe("darwin");
+    expect(withPlatform("osx")?.platform).toBe("darwin");
+    expect(withPlatform(" linux ")?.platform).toBe("linux");
+    expect(parseLocalSessionRequest(block('{"task":"Test","reason":"Needs it"}'))).toEqual({
+      task: "Test",
+      reason: "Needs it",
+    });
+    expect(withPlatform("beos")).toBeUndefined();
+  });
+
+  it("holds the result only while a completed run still has a subagent running", () => {
+    expect(holdsLocalSessionResult("completed", 1)).toBe(true);
+    expect(holdsLocalSessionResult("completed", 0)).toBe(false);
+    expect(holdsLocalSessionResult("completed", undefined)).toBe(false);
+    expect(holdsLocalSessionResult("failed", 2)).toBe(false);
+    expect(holdsLocalSessionResult("interrupted", 2)).toBe(false);
+  });
+
   it("gives every machine the same id for the same request, so re-syncs add no second card", () => {
     const request = { task: "Test on the desktop app", reason: "Electron is not in the VM" };
     expect(localSessionRequestId(threadId, request)).toBe(localSessionRequestId(threadId, request));
@@ -1429,8 +1455,14 @@ describe("cloud requests for a local session", () => {
       text: `${localSessionClaimText(id, "Notebook", "env-notebook")}\n\nReply in pt-BR`,
     };
     expect(firstLocalSessionAnswer([{ text: "hello" }], id)).toBeUndefined();
-    expect(firstLocalSessionAnswer([notebook, desktop], id)).toBe("env-notebook");
-    expect(firstLocalSessionAnswer([desktop, notebook], id)).toBe("env-desktop");
+    expect(firstLocalSessionAnswer([notebook, desktop], id)).toEqual({
+      environmentId: "env-notebook",
+      label: "Notebook",
+    });
+    expect(firstLocalSessionAnswer([desktop, notebook], id)).toEqual({
+      environmentId: "env-desktop",
+      label: "Desktop [casa]",
+    });
     const declined = { text: `t3-local-session-result ${id} declined` };
     expect(firstLocalSessionAnswer([declined, desktop], id)).toBe("other");
     const elsewhere = { text: localSessionClaimText("other-id", "X", "env-x") };
@@ -1452,6 +1484,46 @@ describe("cloud requests for a local session", () => {
     expect(localSessionClaimDelayMillis(resources, { ...calm, memory: "severe" })).toBeGreaterThan(
       busy,
     );
+  });
+
+  it("reads how the local session runs from the replies every machine mirrors", () => {
+    const id = "abc123def456";
+    const reply = (rest: string) => parseLocalSessionStatus(`t3-local-session-result ${id}${rest}`);
+    expect(parseLocalSessionStatus(localSessionClaimText(id, "Desktop", "env-desktop"))).toEqual({
+      requestId: id,
+      progress: "running",
+      environment: { environmentId: "env-desktop", label: "Desktop" },
+    });
+    expect(reply(" waiting\n\nWhich port?")).toEqual({
+      requestId: id,
+      progress: "needs_input",
+      question: "Which port?",
+    });
+    expect(reply(" resumed")?.progress).toBe("running");
+    expect(reply("\n\nAll green")?.progress).toBe("finished");
+    expect(reply(" declined")).toEqual({ requestId: id });
+    expect(parseLocalSessionStatus("Quoting t3-local-session-result abc")).toBeUndefined();
+    // Edges: a bare question, a claim from an older build, an oversized question.
+    expect(reply(" waiting")).toEqual({ requestId: id, progress: "needs_input" });
+    expect(reply(" accepted")).toEqual({ requestId: id, progress: "running" });
+    expect(reply(` waiting\n\n${"x".repeat(5_000)}`)?.question).toHaveLength(2_000);
+    expect(parseLocalSessionStatus(`  ${localSessionWaitingText(id)}\n\nPort?`)).toEqual({
+      requestId: id,
+      progress: "needs_input",
+      question: "Port?",
+    });
+    expect(
+      localSessionQuestionText([
+        { question: "Which port?", options: [] },
+        {
+          question: "Reset the database?",
+          options: [
+            { label: "Yes", description: "Drop it" },
+            { label: "No", description: "Keep it" },
+          ],
+        },
+      ]),
+    ).toBe("Which port?\nReset the database? (Yes / No)");
   });
 
   it("runs the requested Claude model when offered here, else Sonnet on the Claude login", () => {

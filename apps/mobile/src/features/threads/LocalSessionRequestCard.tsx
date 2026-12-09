@@ -4,7 +4,11 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts";
+import {
+  ThreadId,
+  type EnvironmentId,
+  type OrchestrationV2ProjectedTurnItem,
+} from "@t3tools/contracts";
 import { T, useGT } from "gt-react-native";
 import { useRef, useState } from "react";
 import { View, type ColorValue } from "react-native";
@@ -13,6 +17,8 @@ import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { claudeCloudEnvironment } from "../../state/claudeCloud";
+import { useEnvironments } from "../../state/environments";
+import { useLinkedEnvironments } from "../../state/peerLinks";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useOpenThreadLink } from "./useOpenThreadLink";
 
@@ -48,20 +54,51 @@ function AnsweredLocalSessionRequest(props: {
 }) {
   const gt = useGT();
   const openThreadLink = useOpenThreadLink(props.environmentId);
+  const { presentationById } = useEnvironments();
   const { item } = props;
+  const linkedEnvironments = useLinkedEnvironments(
+    props.environmentId,
+    item.localEnvironment === undefined ? [] : [item.localEnvironment.environmentId],
+  );
   const icon: AppSymbolName =
     item.localSessionStatus === "approved"
       ? "checkmark"
       : item.localSessionStatus === "superseded"
         ? { ios: "lock", android: "lock" }
         : "minus";
+  const machine = item.localEnvironment;
+  const progress = item.localSessionStatus === "declined" ? undefined : item.localSessionProgress;
+  const machineLabel = machine?.label ?? "";
   const label =
-    item.localSessionStatus === "approved"
-      ? gt`Local session · Approved`
-      : item.localSessionStatus === "superseded"
-        ? gt`Local session · Answered on another machine`
-        : gt`Local session · Declined`;
-  const localThreadId = item.localSessionStatus === "approved" ? item.localThreadId : undefined;
+    machine !== undefined && progress === "running"
+      ? gt`Local session · Running on ${{ label: machineLabel }}`
+      : machine !== undefined && progress === "needs_input"
+        ? gt`Local session · Waiting for you on ${{ label: machineLabel }}`
+        : machine !== undefined && progress === "finished"
+          ? gt`Local session · Finished on ${{ label: machineLabel }}`
+          : item.localSessionStatus === "approved"
+            ? gt`Local session · Approved`
+            : item.localSessionStatus === "superseded"
+              ? gt`Local session · Answered on another machine`
+              : gt`Local session · Declined`;
+  const question = progress === "needs_input" ? item.localSessionQuestion?.trim() : undefined;
+  const target =
+    item.localSessionStatus === "declined"
+      ? undefined
+      : machine !== undefined
+        ? {
+            environmentId: machine.environmentId,
+            threadId: item.localThreadId ?? ThreadId.make(`local-session-${item.requestId}`),
+          }
+        : item.localSessionStatus === "approved" && item.localThreadId !== undefined
+          ? { environmentId: props.environmentId, threadId: item.localThreadId }
+          : undefined;
+  const targetEnvironmentId = target?.environmentId ?? null;
+  const reachable =
+    targetEnvironmentId !== null &&
+    (targetEnvironmentId === props.environmentId ||
+      presentationById.get(targetEnvironmentId)?.connection.phase === "connected" ||
+      linkedEnvironments.has(targetEnvironmentId));
   return (
     <View className="mb-3 gap-1 px-1">
       <View className="min-h-9 flex-row items-center gap-2">
@@ -70,11 +107,16 @@ function AnsweredLocalSessionRequest(props: {
           {label}
         </Text>
       </View>
-      {localThreadId !== undefined ? (
+      {question ? (
+        <Text className="font-sans text-xs text-foreground-muted" numberOfLines={3}>
+          {question}
+        </Text>
+      ) : null}
+      {target !== undefined && reachable ? (
         <Button
           label={gt`Open local thread`}
           tone="text"
-          onPress={() => openThreadLink(scopeThreadRef(props.environmentId, localThreadId))}
+          onPress={() => openThreadLink(scopeThreadRef(target.environmentId, target.threadId))}
         />
       ) : null}
     </View>
@@ -93,6 +135,8 @@ function PendingLocalSessionRequest(props: {
   const answerCommand = useAtomCommand(claudeCloudEnvironment.answerLocalSessionRequest, {
     reportFailure: false,
   });
+  const waitingForPlatform =
+    item.status === "pending" && item.platform !== undefined ? item.platform : undefined;
   const [busy, setBusy] = useState<"approve" | "decline" | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Two taps can land before a re-render; this guard is synchronous.
@@ -140,6 +184,15 @@ function PendingLocalSessionRequest(props: {
           </Text>
         ) : null}
       </View>
+      {waitingForPlatform !== undefined ? (
+        <Text className="font-sans text-xs text-foreground-muted">
+          {waitingForPlatform === "windows"
+            ? gt`Waiting for a Windows machine`
+            : waitingForPlatform === "darwin"
+              ? gt`Waiting for a Mac`
+              : gt`Waiting for a Linux machine`}
+        </Text>
+      ) : null}
       {error !== null ? (
         <Text accessibilityRole="alert" className="font-sans text-sm text-danger-foreground">
           {error}
@@ -149,14 +202,16 @@ function PendingLocalSessionRequest(props: {
           <T>Only someone who can run agents on this machine can approve or decline.</T>
         </Text>
       ) : null}
-      <Button
-        label={gt`Approve`}
-        tone="primary"
-        fullWidth
-        loading={busy === "approve"}
-        disabled={busy !== null || !canAnswer}
-        onPress={() => void answer(true)}
-      />
+      {waitingForPlatform === undefined ? (
+        <Button
+          label={gt`Approve`}
+          tone="primary"
+          fullWidth
+          loading={busy === "approve"}
+          disabled={busy !== null || !canAnswer}
+          onPress={() => void answer(true)}
+        />
+      ) : null}
       <Button
         label={gt`Decline`}
         tone="text"
