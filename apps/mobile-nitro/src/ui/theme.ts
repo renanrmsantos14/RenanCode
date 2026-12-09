@@ -10,7 +10,8 @@ import {
   themeColorWithAlpha,
   themeColorWithContrast,
 } from "@t3tools/shared/mobileTheme";
-import { useSyncExternalStore } from "react";
+import type { ProjectAccentColor } from "@t3tools/shared/projectAccentColor";
+import { createContext, useContext, useSyncExternalStore } from "react";
 import { Platform } from "nitro-ui-core";
 import { Appearance } from "nitro-ui-renderer";
 
@@ -293,14 +294,54 @@ function getAppearance() {
   return observedAppearance ?? Appearance.getColorScheme();
 }
 
+const bubbleThemes = new WeakMap<Theme, Map<string, Theme>>();
+
+/**
+ * The theme with the user bubble painted in a project's accent. Cached per theme and color, so
+ * the markdown style JSON (keyed by theme identity) is built once per accent.
+ */
+export function bubbleThemeFor(theme: Theme, accent: ProjectAccentColor): Theme {
+  let byColor = bubbleThemes.get(theme);
+  if (byColor === undefined) {
+    byColor = new Map();
+    bubbleThemes.set(theme, byColor);
+  }
+  let derived = byColor.get(accent.color);
+  if (derived === undefined) {
+    const { background, foreground } = accent;
+    derived = {
+      ...theme,
+      userBubble: background,
+      userBubbleForeground: foreground,
+      variables: {
+        ...theme.variables,
+        "--color-user-bubble": background,
+        "--color-user-bubble-foreground": foreground,
+        "--color-user-bubble-foreground-muted": themeColorWithAlpha(foreground, 0.8),
+        "--color-user-bubble-skill-foreground": foreground,
+        "--color-md-user-code-bg": themeColorWithAlpha(foreground, 0.2),
+        "--color-md-user-code-text": foreground,
+        "--color-md-user-fence-bg": themeColorWithAlpha(foreground, 0.15),
+        "--color-md-user-fence-text": foreground,
+      },
+    };
+    byColor.set(accent.color, derived);
+  }
+  return derived;
+}
+
+/** Set around a user bubble so everything drawn inside reads the bubble's accent theme. */
+export const ThemeOverrideContext = createContext<Theme | null>(null);
+
 /** The chosen color theme for the current appearance, like apps/mobile's per-appearance themes. */
 export function useTheme(): Theme {
+  const override = useContext(ThemeOverrideContext);
   const appearance =
     useSyncExternalStore(subscribeAppearance, getAppearance) === "dark" ? "dark" : "light";
   const themeId = useAtomValue(preferencesAtom, (preferences) =>
     appearance === "dark" ? preferences.darkThemeId : preferences.lightThemeId,
   );
-  return themeFor(themeId, appearance);
+  return override ?? themeFor(themeId, appearance);
 }
 
 // apps/mobile's project monogram colors: Tailwind 500, on a 15% tint of itself.
