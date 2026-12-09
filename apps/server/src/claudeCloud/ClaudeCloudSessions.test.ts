@@ -1409,6 +1409,20 @@ describe("cloud requests for a local session", () => {
     expect(parseLocalSessionRequest(LOCAL_SESSION_REQUEST_NOTE)).toBeUndefined();
   });
 
+  it("reads the OS a request needs by its common names and drops a request for an unknown one", () => {
+    const withPlatform = (platform: string) =>
+      parseLocalSessionRequest(block(`{"task":"T","reason":"R","platform":"${platform}"}`));
+    expect(withPlatform("Win")?.platform).toBe("windows");
+    expect(withPlatform("macOS")?.platform).toBe("darwin");
+    expect(withPlatform("osx")?.platform).toBe("darwin");
+    expect(withPlatform(" linux ")?.platform).toBe("linux");
+    expect(parseLocalSessionRequest(block('{"task":"Test","reason":"Needs it"}'))).toEqual({
+      task: "Test",
+      reason: "Needs it",
+    });
+    expect(withPlatform("beos")).toBeUndefined();
+  });
+
   it("holds the result only while a completed run still has a subagent running", () => {
     expect(holdsLocalSessionResult("completed", 1)).toBe(true);
     expect(holdsLocalSessionResult("completed", 0)).toBe(false);

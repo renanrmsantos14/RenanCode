@@ -12714,6 +12714,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     if (existing !== undefined && command.localSessionStatus === "pending") return;
     const now = yield* DateTime.now;
     const pending = command.localSessionStatus === "pending";
+    const platform = command.platform ?? existing?.platform;
     yield* emit(
       events,
       command,
@@ -12731,8 +12732,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         nativeItemRef: null,
         parentItemId: null,
         ordinal: existing?.ordinal ?? (yield* nextTurnItemOrdinal(projection)),
+        // A request for another OS waits without asking this machine's user for input.
         status: pending
-          ? "waiting"
+          ? command.runnableHere === false
+            ? "pending"
+            : "waiting"
           : command.localSessionStatus === "approved"
             ? "completed"
             : "cancelled",
@@ -12745,6 +12749,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         task: command.task,
         reason: command.reason,
         ...(command.model === undefined ? {} : { model: command.model }),
+        ...(platform === undefined ? {} : { platform }),
         localSessionStatus: command.localSessionStatus,
         ...(command.localThreadId === undefined ? {} : { localThreadId: command.localThreadId }),
       },

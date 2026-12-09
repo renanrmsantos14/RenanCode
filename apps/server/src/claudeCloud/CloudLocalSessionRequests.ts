@@ -7,6 +7,7 @@ import {
   type ClaudeCloudAnswerLocalSessionRequestResult,
   type OrchestrationV2AppThread,
   type OrchestrationV2DomainEvent,
+  type OrchestrationV2LocalSessionPlatform,
   type OrchestrationV2LocalSessionRequestStatus,
   type OrchestrationV2TurnItem,
   type ThreadId,
@@ -38,6 +39,7 @@ import {
   localSessionClaimDelayMillis,
   localSessionClaimText,
   localSessionModel,
+  localSessionPlatformLabel,
   localSessionRequestId,
   localSessionRequestTurnItemId,
   parseLocalSessionRequest,
@@ -48,6 +50,13 @@ type LocalSessionRequestItem = Extract<
   OrchestrationV2TurnItem,
   { readonly type: "local_session_request" }
 >;
+
+interface RecordOptions {
+  readonly localThreadId?: ThreadId;
+  /** The run and node of the cloud message that asked, so the card sits beside it. */
+  readonly askedIn?: Pick<OrchestrationV2TurnItem, "runId" | "nodeId">;
+  readonly runnableHere?: boolean;
+}
 
 const isLocalSessionRequestError = Schema.is(ClaudeCloudLocalSessionRequestError);
 
@@ -120,10 +129,9 @@ const make = Effect.gen(function* () {
 
   const record = (
     threadId: ThreadId,
-    request: Pick<LocalSessionRequestItem, "requestId" | "task" | "reason" | "model">,
+    request: Pick<LocalSessionRequestItem, "requestId" | "task" | "reason" | "model" | "platform">,
     status: OrchestrationV2LocalSessionRequestStatus,
-    localThreadId?: ThreadId,
-    askedIn?: Pick<OrchestrationV2TurnItem, "runId" | "nodeId">,
+    { localThreadId, askedIn, runnableHere }: RecordOptions = {},
   ) =>
     orchestrator.dispatch({
       type: "local_session_request.record",
@@ -138,8 +146,10 @@ const make = Effect.gen(function* () {
       task: request.task,
       reason: request.reason,
       ...(request.model === undefined ? {} : { model: request.model }),
+      ...(request.platform === undefined ? {} : { platform: request.platform }),
       localSessionStatus: status,
       ...(localThreadId === undefined ? {} : { localThreadId }),
+      ...(runnableHere === undefined ? {} : { runnableHere }),
     });
 
   // `key` makes each message's ids deterministic, so a retry or a replayed event sends it once.
@@ -175,6 +185,13 @@ const make = Effect.gen(function* () {
     }
     return { type: "root" as const };
   });
+
+  const runsHere = (platform: OrchestrationV2LocalSessionPlatform | undefined) =>
+    platform === undefined
+      ? Effect.succeed(true)
+      : serverEnvironment.getDescriptor.pipe(
+          Effect.map((descriptor) => descriptor.platform.os === platform),
+        );
 
   const claimText = (requestId: string) =>
     serverEnvironment.getDescriptor.pipe(
@@ -219,7 +236,7 @@ const make = Effect.gen(function* () {
           fail("launch-failed", cause.message.trim() || "The local session could not start."),
         ),
       );
-    yield* record(cloud.id, card, "approved", launched.threadId);
+    yield* record(cloud.id, card, "approved", { localThreadId: launched.threadId });
     return launched.threadId;
   });
 
@@ -269,6 +286,12 @@ const make = Effect.gen(function* () {
         );
         yield* record(input.threadId, card, "declined");
         return {};
+      }
+      if (card.platform !== undefined && !(yield* runsHere(card.platform))) {
+        return yield* new ClaudeCloudLocalSessionRequestError({
+          reason: "unavailable",
+          detail: `This request needs a ${localSessionPlatformLabel(card.platform)} machine.`,
+        });
       }
       const cloud = yield* projections.getThread(input.threadId);
       return yield* approve(cloud, card);
@@ -377,8 +400,13 @@ const make = Effect.gen(function* () {
       const known = (yield* requestItems(threadId)).some(
         (candidate) => candidate.requestId === requestId,
       );
-      yield* record(threadId, { ...request, requestId }, "pending", undefined, item);
-      if (!known) {
+      // Another OS's request waits here without asking; a machine that can run it claims it.
+      const runnableHere = yield* runsHere(request.platform);
+      yield* record(threadId, { ...request, requestId }, "pending", {
+        askedIn: item,
+        runnableHere,
+      });
+      if (!known && runnableHere) {
         yield* FiberSet.run(
           claims,
           autoClaim(threadId, requestId, cloudSequenceOf(item)).pipe(

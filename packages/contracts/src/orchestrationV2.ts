@@ -2190,6 +2190,10 @@ export const OrchestrationV2LocalSessionRequestStatus = Schema.Literals([
 export type OrchestrationV2LocalSessionRequestStatus =
   typeof OrchestrationV2LocalSessionRequestStatus.Type;
 
+/** The OS a local session request needs, in the environment descriptor's `platform.os` terms. */
+export const OrchestrationV2LocalSessionPlatform = Schema.Literals(["darwin", "linux", "windows"]);
+export type OrchestrationV2LocalSessionPlatform = typeof OrchestrationV2LocalSessionPlatform.Type;
+
 /**
  * A Claude cloud session asked for a local session for work its VM cannot do. Approving opens a
  * local subagent thread whose final answer goes back to the cloud thread; `superseded` means
@@ -2203,6 +2207,8 @@ const OrchestrationV2LocalSessionRequestFields = {
   model: Schema.optional(Schema.String),
   localSessionStatus: OrchestrationV2LocalSessionRequestStatus,
   localThreadId: Schema.optional(ThreadId),
+  /** Only a machine on this OS may run it. */
+  platform: Schema.optional(OrchestrationV2LocalSessionPlatform),
 } as const;
 
 /**
@@ -4752,7 +4758,10 @@ const OrchestrationV2InternalCommand = Schema.Union([
     model: Schema.optional(Schema.String),
     localSessionStatus: OrchestrationV2LocalSessionRequestStatus,
     localThreadId: Schema.optional(ThreadId),
-  }),
+    platform: Schema.optional(OrchestrationV2LocalSessionPlatform),
+    /** False when this machine's OS cannot run it: the card waits without asking for input. */
+    runnableHere: Schema.optional(Schema.Boolean),
+    }),
   /** Shows the card for an MCP server an agent asked the user to switch on. */
   Schema.Struct({
     type: Schema.Literal("mcp_server_request.record"),

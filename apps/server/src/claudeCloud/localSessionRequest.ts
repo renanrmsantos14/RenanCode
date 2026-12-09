@@ -8,6 +8,7 @@ import {
   type HostResourcesSnapshot,
   type ModelSelection,
   type OrchestrationV2DomainEvent,
+  type OrchestrationV2LocalSessionPlatform,
   type ServerProvider,
   type ThreadId,
   isClaudeCloudThreadId,
@@ -23,8 +24,10 @@ export const LOCAL_SESSION_REQUEST_NOTE = `
 Note from T3 Code: you run on a cloud VM, not on the user's machines. When a step needs something only a local machine has (a real login, data or secrets on the user's machine, the desktop/Electron app, a physical device, or several machines at once), do not fake or skip it. Finish what you can, then end your reply with exactly one block in this shape, with each <placeholder> replaced by a JSON string, and end your turn:
 
 \`\`\`${LOCAL_SESSION_FENCE}
-{"task": <what the local session must do, self-contained>, "reason": <why it cannot run in the cloud>, "model": <optional model id>}
+{"task": <what the local session must do, self-contained>, "reason": <why it cannot run in the cloud>, "model": <optional model id>, "platform": <optional "windows", "macos" or "linux">}
 \`\`\`
+
+Set "platform" only when the task needs that OS; then only a machine on it runs the task.
 
 A human approves or declines it. Replies arrive as messages that start with \`${LOCAL_SESSION_RESULT_PREFIX} <id>\`: \`... <id> accepted\` means a local session started, \`... <id> declined\` means the human said no, and otherwise the rest of the message is the local session's answer. Continue from that message. Do not ask again with the same task and reason after a decline.`;
 
@@ -32,6 +35,7 @@ export interface LocalSessionRequestBlock {
   readonly task: string;
   readonly reason: string;
   readonly model?: string;
+  readonly platform?: OrchestrationV2LocalSessionPlatform;
 }
 
 const FENCE_PATTERN = new RegExp(
@@ -42,6 +46,33 @@ const RESULT_PATTERN = new RegExp(`^${LOCAL_SESSION_RESULT_PREFIX}[ \\t]+(\\S+)`
 
 const nonEmptyString = (value: unknown) =>
   typeof value === "string" && value.trim().length > 0 ? value.trim() : undefined;
+
+const PLATFORM_ALIASES: Readonly<Record<string, OrchestrationV2LocalSessionPlatform>> = {
+  windows: "windows",
+  win: "windows",
+  darwin: "darwin",
+  mac: "darwin",
+  macos: "darwin",
+  osx: "darwin",
+  linux: "linux",
+};
+
+/** The OS a block names, `null` when it names none, `undefined` when it names an unknown one. */
+const requestedPlatform = (value: unknown) => {
+  if (value === undefined || value === null || value === "") return null;
+  if (typeof value !== "string") return undefined;
+  const name = value.trim().toLowerCase();
+  return Object.hasOwn(PLATFORM_ALIASES, name) ? PLATFORM_ALIASES[name] : undefined;
+};
+
+const PLATFORM_LABELS: Record<OrchestrationV2LocalSessionPlatform, string> = {
+  windows: "Windows",
+  darwin: "macOS",
+  linux: "Linux",
+};
+
+export const localSessionPlatformLabel = (platform: OrchestrationV2LocalSessionPlatform) =>
+  PLATFORM_LABELS[platform];
 
 /** The first valid ```t3-local-session block in an assistant message; anything malformed is no request. */
 export function parseLocalSessionRequest(text: string): LocalSessionRequestBlock | undefined {
@@ -57,8 +88,15 @@ export function parseLocalSessionRequest(text: string): LocalSessionRequestBlock
     const task = nonEmptyString(record.task);
     const reason = nonEmptyString(record.reason);
     if (task === undefined || reason === undefined) continue;
+    const platform = requestedPlatform(record.platform);
+    if (platform === undefined) continue;
     const model = nonEmptyString(record.model);
-    return model === undefined ? { task, reason } : { task, reason, model };
+    return {
+      task,
+      reason,
+      ...(model === undefined ? {} : { model }),
+      ...(platform === null ? {} : { platform }),
+    };
   }
   return undefined;
 }
