@@ -18,7 +18,13 @@ async function bootThenFailLazyChunk(sessionStorage: Map<string, string>) {
     location: { reload },
   });
   vi.stubGlobal("window", page);
-  vi.stubGlobal("document", { getElementById: () => ({}) });
+  vi.stubGlobal("document", {
+    getElementById: () => ({}),
+    documentElement: { toggleAttribute: () => false },
+    addEventListener: () => {},
+    visibilityState: "visible",
+  });
+  vi.stubGlobal("requestAnimationFrame", () => 0);
   try {
     const { boot } = await import("./bootstrap");
     await boot;

@@ -3078,7 +3078,6 @@ code {
 @media (prefers-reduced-motion: no-preference) {
   :is(
       [data-slot="menu-popup"],
-      [data-slot="select-popup"],
       [data-slot="popover-popup"],
       [data-slot="tooltip-popup"],
       [data-slot="preview-card-popup"]
@@ -3092,7 +3091,6 @@ code {
   }
   :is(
       [data-slot="menu-popup"],
-      [data-slot="select-popup"],
       [data-slot="popover-popup"],
       [data-slot="tooltip-popup"],
       [data-slot="preview-card-popup"]
@@ -3110,17 +3108,11 @@ code {
   /* First five rows only, so no row stays invisible yet clickable for long.
      The animation runs once when the popup starts matching, so keyboard
      navigation does not replay it. */
-  :is(
-    [data-slot="menu-popup"][data-open]:not([data-instant]) > div > *,
-    [data-slot="select-popup"][data-open]:not([data-instant]) [data-slot="select-list"] > *
-  ):nth-child(-n + 5) {
+  [data-slot="menu-popup"][data-open]:not([data-instant]) > div > *:nth-child(-n + 5) {
     animation: popup-item-in var(--duration-base) var(--ease-out-quint) var(--popup-item-delay, 0s)
       backwards;
   }
-  :is(
-    [data-slot="menu-popup"] > div > *,
-    [data-slot="select-popup"] [data-slot="select-list"] > *
-  ) {
+  [data-slot="menu-popup"] > div > * {
     &:nth-child(2) {
       --popup-item-delay: 45ms;
     }
@@ -3133,6 +3125,16 @@ code {
     &:nth-child(5) {
       --popup-item-delay: 180ms;
     }
+  }
+
+  /* Select only fades: Base UI measures item rects on open to align the
+     selected row with the trigger, and a scale or row offset skews that. */
+  [data-slot="select-popup"]:not([data-instant])[data-open] {
+    animation: popup-fade-in var(--duration-fast) ease-out;
+  }
+  [data-slot="select-popup"]:not([data-instant])[data-ending-style] {
+    opacity: 0;
+    transition: opacity var(--duration-exit) ease-out;
   }
 }
 
