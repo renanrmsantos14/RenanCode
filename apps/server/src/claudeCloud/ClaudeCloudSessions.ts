@@ -1041,7 +1041,10 @@ function shellCommandOpensPullRequest(command: string): boolean {
     return true;
   }
   // A `\` line continuation keeps one call's flags together.
-  return command.replace(/\\\r?\n/g, " ").split("\n").some(shellLineOpensPullRequest);
+  return command
+    .replace(/\\\r?\n/g, " ")
+    .split("\n")
+    .some(shellLineOpensPullRequest);
 }
 
 // Claude cloud's own PR watch: the agent subscribes to each PR it opens or takes over.
@@ -1851,9 +1854,7 @@ const make = Effect.gen(function* () {
       if (threadPullRequestsOf(thread).some((link) => threadPullRequestKeyOf(link) === key)) return;
       const found = yield* findGitHubProject(projectId);
       const projectRepository =
-        found === null
-          ? null
-          : `${found.repository.owner}/${found.repository.name}`.toLowerCase();
+        found === null ? null : `${found.repository.owner}/${found.repository.name}`.toLowerCase();
       // The project's PRs keep the number-only id earlier links used, so their unlinks still hold.
       const prId =
         target.repository.toLowerCase() === projectRepository
