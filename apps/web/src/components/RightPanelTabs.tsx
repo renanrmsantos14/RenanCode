@@ -1362,7 +1362,7 @@ type SimplePanelView = {
 function SimplePanelViewButton(props: {
   view: SimplePanelView;
   withLabel?: boolean;
-  revealClass?: string;
+  revealClass?: string | undefined;
 }) {
   const { view } = props;
   const Icon = view.icon;
@@ -1582,7 +1582,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       ? [
           {
             label: msg("Checklist"),
-            kind: "checklist",
+            kind: "checklist" as const,
             icon: ListChecks,
             shortcut: "C",
             available: true,
@@ -1595,7 +1595,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       ? [
           {
             label: msg("Subagents"),
-            kind: "subagents",
+            kind: "subagents" as const,
             icon: Bot,
             shortcut: "A",
             available: props.subagentsAvailable === true,
@@ -1608,7 +1608,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       ? [
           {
             label: msg("Side chat"),
-            kind: "thread",
+            kind: "thread" as const,
             icon: MessagesSquare,
             shortcut: "S",
             available: props.sideChatAvailable === true && !props.sideChatDisabledReason,
