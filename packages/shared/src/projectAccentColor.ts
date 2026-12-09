@@ -22,7 +22,7 @@ export const PROJECT_ICON_COLOR_HEX: Readonly<Record<ProjectIconColor, string>> 
   rose: "#f43f5e",
 };
 
-/** Tailwind 600-level shades, for colors whose 500 shade reaches no 4.5:1 text contrast. */
+/** Tailwind 600-level shades, for colors whose 500 shade reaches no 4.5:1 with white text. */
 const PROJECT_ICON_COLOR_HEX_600: Readonly<Record<ProjectIconColor, string>> = {
   gray: "#4b5563",
   red: "#dc2626",
@@ -63,21 +63,8 @@ function relativeLuminance(hex: string): number {
   return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
 }
 
-function bestContrast(background: string): {
-  readonly foreground: "#ffffff" | "#0a0a0a";
-  readonly ratio: number;
-} {
-  const luminance = relativeLuminance(background);
-  const withWhite = 1.05 / (luminance + 0.05);
-  const withBlack = (luminance + 0.05) / 0.053;
-  return withWhite >= withBlack
-    ? { foreground: "#ffffff", ratio: withWhite }
-    : { foreground: "#0a0a0a", ratio: withBlack };
-}
-
-/** Picks the better-contrasting of near-white and near-black for text over `background`. */
-function contrastForeground(background: string): "#ffffff" | "#0a0a0a" {
-  return bestContrast(background).foreground;
+function whiteTextContrast(background: string): number {
+  return 1.05 / (relativeLuminance(background) + 0.05);
 }
 
 /** The stable icon color a project gets from its name, shared by every client. */
@@ -98,9 +85,14 @@ export function resolveProjectAccentColor(input: {
   const explicit =
     input.projectIcon && "color" in input.projectIcon ? input.projectIcon.color : undefined;
   const color = explicit ?? deriveProjectIconColor(input.title);
-  let background = PROJECT_ICON_COLOR_HEX[color];
-  if (bestContrast(background).ratio < MIN_TEXT_CONTRAST) {
-    background = PROJECT_ICON_COLOR_HEX_600[color];
+  // White text reads best on saturated bubbles; dark text only for light hues (yellow, green, cyan).
+  const base = PROJECT_ICON_COLOR_HEX[color];
+  if (whiteTextContrast(base) >= MIN_TEXT_CONTRAST) {
+    return { color, background: base, foreground: "#ffffff" };
   }
-  return { color, background, foreground: contrastForeground(background) };
+  const darker = PROJECT_ICON_COLOR_HEX_600[color];
+  if (whiteTextContrast(darker) >= MIN_TEXT_CONTRAST) {
+    return { color, background: darker, foreground: "#ffffff" };
+  }
+  return { color, background: base, foreground: "#0a0a0a" };
 }

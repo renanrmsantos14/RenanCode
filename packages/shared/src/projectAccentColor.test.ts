@@ -10,6 +10,14 @@ describe("resolveProjectAccentColor", () => {
     expect(accent).toEqual({ color: "orange", background: "#f97316", foreground: "#0a0a0a" });
   });
 
+  it("darkens saturated hues so they keep white text", () => {
+    const accent = resolveProjectAccentColor({
+      title: "Any",
+      projectIcon: { kind: "lucide", name: "folder", color: "purple" },
+    });
+    expect(accent).toEqual({ color: "purple", background: "#9333ea", foreground: "#ffffff" });
+  });
+
   it("derives a stable color from the title", () => {
     const first = resolveProjectAccentColor({ title: "RenanCode" });
     expect(resolveProjectAccentColor({ title: "RenanCode", projectIcon: null })).toEqual(first);
