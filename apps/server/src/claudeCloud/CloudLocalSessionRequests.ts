@@ -72,6 +72,7 @@ const localSessionPrompt = (request: LocalSessionRequestItem) =>
     `Task:\n${request.task}`,
     `Why it needs this machine:\n${request.reason}`,
     "You were opened by a cloud session; your final answer goes back to it. End with a complete, self-contained report of what you did and found.",
+    "Nobody is watching this session. Do not ask the user questions or wait for answers. If you are blocked, stop and end with what you did, what is missing, and what the user must provide. Do the work on this machine and never delegate it to another machine.",
   ].join("\n\n");
 
 export class CloudLocalSessionRequests extends Context.Service<
