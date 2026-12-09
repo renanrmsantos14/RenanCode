@@ -76,7 +76,7 @@ function bestContrast(background: string): {
 }
 
 /** Picks the better-contrasting of near-white and near-black for text over `background`. */
-export function contrastForeground(background: string): "#ffffff" | "#0a0a0a" {
+function contrastForeground(background: string): "#ffffff" | "#0a0a0a" {
   return bestContrast(background).foreground;
 }
 
