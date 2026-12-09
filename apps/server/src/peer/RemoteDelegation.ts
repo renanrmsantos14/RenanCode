@@ -1,6 +1,7 @@
 import {
   CommandId,
   type EnvironmentId,
+  isClaudeCloudThreadId,
   NodeId,
   OrchestratorMcpCapabilitiesInput,
   OrchestratorMcpCapabilitiesResult,
@@ -278,6 +279,14 @@ const make = Effect.gen(function* () {
             }),
         ),
       );
+      const openedBy = parent.thread.lineage.parentThreadId;
+      if (openedBy !== null && isClaudeCloudThreadId(openedBy)) {
+        return yield* new OrchestratorMcpFailure({
+          code: "invalid_request",
+          message:
+            "A local session opened by a cloud session runs on this machine; report what is missing instead of delegating to another machine.",
+        });
+      }
       const parentRun = parent.runs
         .filter(ThreadManagement.isActiveRun)
         .toSorted((left, right) => right.ordinal - left.ordinal)[0];
