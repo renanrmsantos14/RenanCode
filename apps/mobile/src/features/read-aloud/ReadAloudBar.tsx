@@ -4,14 +4,13 @@ import { memo, useEffect, useSyncExternalStore } from "react";
 import { Pressable, View } from "react-native";
 import Animated, {
   Easing,
-  FadeInDown,
-  FadeOut,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withTiming,
   type SharedValue,
 } from "react-native-reanimated";
+import { MOTION_ENTER_UP, MOTION_EXIT } from "../../lib/motion";
 
 import { ComposerSurface } from "../../components/ComposerSurface";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
@@ -54,11 +53,7 @@ export function ReadAloudBar(props: {
   )
     return null;
   return (
-    <Animated.View
-      className="shrink-0 px-3 pb-2"
-      entering={FadeInDown.duration(180)}
-      exiting={FadeOut.duration(120)}
-    >
+    <Animated.View className="shrink-0 px-3 pb-2" entering={MOTION_ENTER_UP} exiting={MOTION_EXIT}>
       <ReadAloudBarControls id={id} status={state.status} />
     </Animated.View>
   );

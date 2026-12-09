@@ -5,7 +5,8 @@ import * as Option from "effect/Option";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
-import Animated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated";
+import Animated from "react-native-reanimated";
+import { MOTION_ENTER, MOTION_EXIT } from "../../lib/motion";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { useAppForeground } from "../../lib/appState";
@@ -16,8 +17,8 @@ import { useThreadServerBrowserTabs } from "../../state/preview";
 import { usePreparedConnection } from "../../state/session";
 
 const PLAYER_LONG_SIDE = 184;
-const PLAYER_ENTERING = FadeIn.duration(180).reduceMotion(ReduceMotion.System);
-const PLAYER_EXITING = FadeOut.duration(120).reduceMotion(ReduceMotion.System);
+const PLAYER_ENTERING = MOTION_ENTER;
+const PLAYER_EXITING = MOTION_EXIT;
 
 export function ThreadBrowserFloat(props: {
   readonly environmentId: EnvironmentId;

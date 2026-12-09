@@ -6,7 +6,8 @@ import { AsyncResult } from "effect/reactivity";
 import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync } from "expo-audio";
 import { useState } from "react";
 import { Linking, Platform, useWindowDimensions, View } from "react-native";
-import Reanimated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
+import Reanimated, { useAnimatedStyle, withTiming } from "react-native-reanimated";
+import { MOTION_TIMING } from "../../lib/motion";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { type AppSymbolName } from "../../components/ui/AppSymbol";
@@ -427,9 +428,7 @@ function MicrophoneRow(props: {
   const style = useAnimatedStyle(() => ({
     transform: [
       {
-        translateY: lifted
-          ? offset
-          : withTiming(offset, { duration: 160, reduceMotion: ReduceMotion.System }),
+        translateY: lifted ? offset : withTiming(offset, MOTION_TIMING),
       },
     ],
     zIndex: lifted ? 1 : 0,
