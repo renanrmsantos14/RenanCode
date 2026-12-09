@@ -4445,6 +4445,33 @@ export function claudeAutoModeUnavailableNotice(
   }
 }
 
+/** What a thread shows when Fast Mode was asked for and Claude answered at standard speed. */
+function claudeFastModeUnavailableNotice(
+  reason: SDKResultMessage["fast_mode_disabled_reason"],
+): string {
+  const lead = "Fast Mode is on for this thread, but Claude answered at standard speed";
+  switch (reason) {
+    case "sdk_opt_in_required":
+      return `${lead}: Claude Code does not offer fast mode to apps built on its Agent SDK yet.`;
+    case "free":
+      return `${lead}: fast mode needs a paid Claude plan.`;
+    case "preference":
+      return `${lead}: fast mode is turned off in this account's Claude Code preferences.`;
+    case "extra_usage_disabled":
+      return `${lead}: fast mode is billed as extra usage, which is off for this account.`;
+    case "model_not_allowed":
+      return `${lead}: this model is not allowed for fast mode on this account.`;
+    case "not_first_party":
+      return `${lead}: fast mode is not available on this API provider.`;
+    case "disabled_by_env":
+      return `${lead}: CLAUDE_CODE_DISABLE_FAST_MODE turns it off on this machine.`;
+    case "network_error":
+      return `${lead}: Claude could not check fast mode availability.`;
+    default:
+      return `${lead}, and Claude did not say why.`;
+  }
+}
+
 function requiresClaudeApproval(context: ActiveClaudeTurnContext): boolean {
   // CLI-forwarded requests need a person's decision even under bypass (ask rules,
   // safety checks, or settings fallback). Do not wait for queued init/status updates.
@@ -6866,6 +6893,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
   const announcedBypassDowngrades = new Set<ThreadId>();
   // Native session ids, so a resumed session does not repeat its notice.
   const announcedAutoFallbacks = new Set<string>();
+  const announcedFastModeFallbacks = new Set<string>();
   // Sessions Claude Code reported gone on resume; resumeThread fails them into a fresh session.
   // Adapter-wide because an idle provider session closes before the user resends.
   const missingNativeThreads = new Set<string>();
@@ -7198,35 +7226,11 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             bypassCache.availability,
           );
         });
-        // Claude says at init whether it runs in auto mode; settings are only one of its reasons.
-        const announceAutoFallback = Effect.fnUntraced(function* (
+        const emitSystemNotice = Effect.fnUntraced(function* (
           turn: ActiveClaudeTurnContext,
-          live: ClaudeLiveQueryContext,
+          nativeItemId: string,
+          notice: string,
         ) {
-          const nativeSessionId = live.nativeThreadId;
-          if (
-            !live.receivedInit ||
-            live.requestedPermissionMode !== "auto" ||
-            live.openedPermissionMode === "auto" ||
-            turn.nativeThreadId !== live.nativeThreadId ||
-            isClaudeProviderContinuationTurn(turn.input) ||
-            permissionModeForClaudeRuntimePolicy(turn.input.runtimePolicy) !== "auto" ||
-            announcedAutoFallbacks.has(nativeSessionId)
-          ) {
-            return;
-          }
-          announcedAutoFallbacks.add(nativeSessionId);
-          if (announcedAutoFallbacks.size > 1000) {
-            const oldest = announcedAutoFallbacks.values().next().value;
-            if (oldest !== undefined) announcedAutoFallbacks.delete(oldest);
-          }
-          const availability = yield* resolveBypassAvailability(turn.input.runtimePolicy.cwd).pipe(
-            Effect.option,
-          );
-          const notice = claudeAutoModeUnavailableNotice(
-            Option.getOrUndefined(availability)?.autoDisabledBy,
-          );
-          const nativeItemId = `auto-mode-unavailable:${turn.providerTurnId}`;
           const now = yield* DateTime.now;
           yield* emitProviderEvent({
             type: "turn_item.updated",
@@ -7257,6 +7261,64 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               updatedAt: now,
             },
           });
+        });
+        // Claude says at init whether it runs in auto mode; settings are only one of its reasons.
+        const announceAutoFallback = Effect.fnUntraced(function* (
+          turn: ActiveClaudeTurnContext,
+          live: ClaudeLiveQueryContext,
+        ) {
+          const nativeSessionId = live.nativeThreadId;
+          if (
+            !live.receivedInit ||
+            live.requestedPermissionMode !== "auto" ||
+            live.openedPermissionMode === "auto" ||
+            turn.nativeThreadId !== live.nativeThreadId ||
+            isClaudeProviderContinuationTurn(turn.input) ||
+            permissionModeForClaudeRuntimePolicy(turn.input.runtimePolicy) !== "auto" ||
+            announcedAutoFallbacks.has(nativeSessionId)
+          ) {
+            return;
+          }
+          announcedAutoFallbacks.add(nativeSessionId);
+          if (announcedAutoFallbacks.size > 1000) {
+            const oldest = announcedAutoFallbacks.values().next().value;
+            if (oldest !== undefined) announcedAutoFallbacks.delete(oldest);
+          }
+          const availability = yield* resolveBypassAvailability(turn.input.runtimePolicy.cwd).pipe(
+            Effect.option,
+          );
+          const notice = claudeAutoModeUnavailableNotice(
+            Option.getOrUndefined(availability)?.autoDisabledBy,
+          );
+          yield* emitSystemNotice(turn, `auto-mode-unavailable:${turn.providerTurnId}`, notice);
+        });
+        // Claude Code can refuse fast mode (for SDK hosts it does), and the request then runs at
+        // standard speed without an error, so the thread says once per session why.
+        const announceFastModeFallback = Effect.fnUntraced(function* (
+          turn: ActiveClaudeTurnContext,
+          live: ClaudeLiveQueryContext,
+          result: SDKResultMessage,
+        ) {
+          const reason = result.fast_mode_disabled_reason;
+          const nativeSessionId = live.nativeThreadId;
+          if (
+            live.selection.settings.fastMode !== true ||
+            result.fast_mode_state !== "off" ||
+            reason === undefined ||
+            reason === "pending" ||
+            turn.nativeThreadId !== live.nativeThreadId ||
+            isClaudeProviderContinuationTurn(turn.input) ||
+            announcedFastModeFallbacks.has(nativeSessionId)
+          ) {
+            return;
+          }
+          announcedFastModeFallbacks.add(nativeSessionId);
+          if (announcedFastModeFallbacks.size > 1000) {
+            const oldest = announcedFastModeFallbacks.values().next().value;
+            if (oldest !== undefined) announcedFastModeFallbacks.delete(oldest);
+          }
+          const notice = claudeFastModeUnavailableNotice(reason);
+          yield* emitSystemNotice(turn, `fast-mode-unavailable:${turn.providerTurnId}`, notice);
         });
         const openedNativeThreads = yield* Ref.make(new Set<string>());
         const markOpenedNativeThread = (nativeThreadId: string) =>
@@ -15714,6 +15776,16 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                         yield* adapterOptions.onSessionInit(reportedCwd);
                       }
                     }
+                  }
+                  if (
+                    message.type === "result" &&
+                    !context.stopping &&
+                    !isClaudeEmptyTaskNotificationSuccess(message) &&
+                    (yield* Ref.get(queryContext))?.query === querySession
+                  ) {
+                    // Before the result settles the turn, so the notice lands inside it.
+                    const turn = yield* Ref.get(activeTurn);
+                    if (turn !== null) yield* announceFastModeFallback(turn, context, message);
                   }
                   yield* handleSdkMessage({ query: querySession, message });
                   if (isInit) {
