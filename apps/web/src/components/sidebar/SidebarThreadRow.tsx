@@ -861,6 +861,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     variant === "folder" || variant === "folder-multiline" ? threadRef : null,
   );
   const [subagentsExpanded, setSubagentsExpanded] = useState(false);
+  // Only the selected thread keeps its subagent list open: leaving it folds the list.
+  const [wasActive, setWasActive] = useState(props.isActive);
+  if (wasActive !== props.isActive) {
+    setWasActive(props.isActive);
+    if (!props.isActive) setSubagentsExpanded(false);
+  }
   const threadKey = scopedThreadKey(threadRef);
   const canOperateThread = useEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
   const canTriageThread = !useEnvironmentScopeDenied(
