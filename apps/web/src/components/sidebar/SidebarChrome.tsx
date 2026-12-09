@@ -1,9 +1,7 @@
 import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
-import type { MouseEvent as ReactMouseEvent } from "react";
 import { T, useGT } from "gt-react";
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { memo } from "react";
-import { Link, useLocation } from "@tanstack/react-router";
+import { useLocation } from "@tanstack/react-router";
 
 import { useAtomValue } from "@effect/atom-react";
 import { useEnvironmentIdentificationMode } from "../../hooks/useSettings";
@@ -14,9 +12,6 @@ import {
   type HistoryDirection,
 } from "../../navigationHistory";
 import { primaryServerKeybindingsAtom } from "../../state/server";
-import { readProjects, readThreadShells } from "../../state/entities";
-import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
-import { sortScopedProjectsForSidebar } from "../Sidebar.logic";
 import { cn } from "../../lib/utils";
 import {
   resolveEnvironmentIdentificationPillLabel,
@@ -24,7 +19,6 @@ import {
   SidebarStageBackdrop,
   useEnvironmentStageLabel,
 } from "../SidebarStageBackdrop";
-import { T3AppIcon } from "../T3AppIcon";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import {
@@ -78,7 +72,14 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
       </div>
       <div className="relative z-10 flex h-8 min-w-0 flex-1 flex-wrap content-start items-center gap-x-2 overflow-hidden py-0.5">
         <div className="flex shrink-0 items-center gap-1">
-          <SidebarBrand onBackdrop={backdropVariant !== null} />
+          <h2
+            className={cn(
+              "ml-[var(--workspace-titlebar-content-left)] hidden text-sm font-semibold md:block",
+              backdropVariant !== null ? "text-white" : "text-foreground",
+            )}
+          >
+            {gt`Threads`}
+          </h2>
           {isElectron ? (
             <div className="hidden items-center md:flex">
               <HistoryNavigationButton direction="back" onBackdrop={backdropVariant !== null} />
@@ -87,7 +88,7 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
           ) : null}
         </div>
         {pillLabel ? (
-          <div className="ml-1 flex h-7 items-center">
+          <div className="ml-1 flex h-7 items-center md:hidden">
             <Badge data-environment-identification="pill" size="sm" variant="secondary">
               {pillLabel}
             </Badge>
@@ -166,50 +167,6 @@ function HistoryNavigationButton({
     >
       <Icon className="size-3.5" />
     </SharedTooltipTrigger>
-  );
-}
-
-const HOME_PROJECT_NAME = "renancode";
-
-function isHomeProject(project: { title: string; workspaceRoot: string }) {
-  const folder = project.workspaceRoot.split(/[\\/]/).findLast((part) => part !== "") ?? "";
-  return (
-    project.title.toLowerCase() === HOME_PROJECT_NAME || folder.toLowerCase() === HOME_PROJECT_NAME
-  );
-}
-
-function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
-  const gt = useGT();
-  const handleNewThread = useNewThreadHandler();
-  const { isMobile, setOpenMobile } = useSidebarMobile();
-  const openHomeProject = (event: ReactMouseEvent<HTMLAnchorElement>) => {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
-    // Read at click time so the brand does not re-render on every project or thread change.
-    const [project] = sortScopedProjectsForSidebar(
-      readProjects().filter(
-        (candidate) => candidate.archivedAt == null && isHomeProject(candidate),
-      ),
-      readThreadShells(),
-      "updated_at",
-    );
-    if (project === undefined) return;
-    event.preventDefault();
-    if (isMobile) setOpenMobile(false);
-    void handleNewThread(scopeProjectRef(project.environmentId, project.id));
-  };
-  return (
-    <Link
-      aria-label={gt`New RenanCode thread`}
-      onClick={openHomeProject}
-      className={cn(
-        "relative z-10 ml-[var(--workspace-titlebar-content-left)] hidden h-7 w-fit min-w-0 shrink-0 items-center overflow-hidden rounded-md outline-hidden ring-ring focus-visible:ring-2 focus-visible:ring-inset md:flex",
-        onBackdrop ? "text-white" : "text-foreground",
-      )}
-      to="/"
-    >
-      <SidebarBrandMark onBackdrop={onBackdrop} />
-      <T3AppIcon className="ml-1.5 size-7 shrink-0" />
-    </Link>
   );
 }
 

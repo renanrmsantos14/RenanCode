@@ -44,7 +44,7 @@ describe("sidebar toggle shortcut", () => {
     await vi.waitFor(() => expect(wrapper.getAttribute("data-sidebar-state")).toBe("collapsed"));
   });
 
-  it("centers the rail toggle icon on wide screens and aligns the floating toggle on mobile", async () => {
+  it("centers the rail Threads icon on wide screens and aligns the floating toggle on mobile", async () => {
     await page.viewport(1280, 800);
     using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
     document.documentElement.classList.add("wco");
@@ -74,7 +74,7 @@ describe("sidebar toggle shortcut", () => {
           const rail = screen.container.querySelector<HTMLElement>("[data-app-rail]")!;
           const railRect = rail.getBoundingClientRect();
           const triggerRect = rail
-            .querySelector<SVGElement>('[data-sidebar="trigger"] svg')!
+            .querySelector<SVGElement>("[data-rail-threads] svg")!
             .getBoundingClientRect();
           expect(triggerRect.left + triggerRect.width / 2).toBeCloseTo(
             railRect.left +

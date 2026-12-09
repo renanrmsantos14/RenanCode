@@ -11,7 +11,14 @@ import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { readPullRequestListPreferences } from "../pullRequest/pullRequestListPreferences";
 import { useSidebarMobile } from "../ui/sidebar";
 
-export type UtilityNavKey = "settings" | "pullRequests" | "issues" | "actions" | "usage";
+export type UtilityNavKey =
+  | "settings"
+  | "pullRequests"
+  | "issues"
+  | "actions"
+  | "workflows"
+  | "scheduledTasks"
+  | "usage";
 
 export interface UtilityNavItem {
   readonly key: UtilityNavKey;
