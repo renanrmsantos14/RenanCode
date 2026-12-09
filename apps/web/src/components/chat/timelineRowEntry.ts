@@ -51,7 +51,8 @@ export function createTimelineRowEntryTracker() {
         const rowSide = side(row);
         if (rowSide === null || index < lastKnown) continue;
         const created = row.kind === "message" ? Date.parse(row.createdAt) : Number.NaN;
-        if (Math.abs(now - created) <= FRESH_WINDOW_MS) entering.set(row.id, { side: rowSide, at: now });
+        if (Math.abs(now - created) <= FRESH_WINDOW_MS)
+          entering.set(row.id, { side: rowSide, at: now });
       }
     },
     entering: (id: string) => {

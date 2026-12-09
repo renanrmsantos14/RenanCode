@@ -984,15 +984,14 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
     !fileCardsOnly &&
     !audioOnly;
   // Inner prose, code and links read the message foreground variables, so they follow the bubble.
-  const projectBubbleStyle =
-    projectBubble
-      ? ({
-          "--user-bubble-bg": bubbleAccent.background,
-          "--user-bubble-fg": bubbleAccent.foreground,
-          "--color-message-foreground": bubbleAccent.foreground,
-          "--contrast-message-foreground": bubbleAccent.foreground,
-        } as CSSProperties)
-      : undefined;
+  const projectBubbleStyle = projectBubble
+    ? ({
+        "--user-bubble-bg": bubbleAccent.background,
+        "--user-bubble-fg": bubbleAccent.foreground,
+        "--color-message-foreground": bubbleAccent.foreground,
+        "--contrast-message-foreground": bubbleAccent.foreground,
+      } as CSSProperties)
+    : undefined;
   return (
     <div
       className="group @container flex flex-col items-end gap-1"

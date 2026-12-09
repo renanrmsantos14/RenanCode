@@ -486,7 +486,11 @@ export function AppSidebarLayout({
   return (
     <PanelAnimationSuppressionProvider value={panelAnimationsSuppressed}>
       <SidebarProvider
-        className={cn("h-dvh! min-h-0!", showSidebar && "md:pl-(--app-rail-width) md:[--app-rail-on:1] md:[--app-rail-width:3.25rem]")}
+        className={cn(
+          "h-dvh! min-h-0!",
+          showSidebar &&
+            "md:pl-(--app-rail-width) md:[--app-rail-on:1] md:[--app-rail-width:3.25rem]",
+        )}
         data-panel-animations={routePanelAnimationsActive ? "true" : "false"}
         storageKey="chat_thread_sidebar_open"
         style={sidebarProviderStyle}
