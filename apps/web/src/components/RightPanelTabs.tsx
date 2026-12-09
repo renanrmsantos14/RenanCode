@@ -1339,6 +1339,7 @@ function SimplePanelHeader(props: {
   title: string | null;
   onPullRequest: () => void;
   onTerminal: () => void;
+  questions: { label: string; waiting: boolean; onOpen: () => void } | null;
 }) {
   const gt = useGT();
   return (
@@ -1396,6 +1397,24 @@ function SimplePanelHeader(props: {
             </>
           }
         />
+        {props.questions ? (
+          <SharedTooltipTrigger
+            render={
+              <span className="inline-flex">
+                <Button
+                  aria-label={props.questions.label}
+                  className={cn(props.questions.waiting && "text-warning")}
+                  onClick={props.questions.onOpen}
+                  size="icon-xs"
+                  variant="ghost-muted"
+                >
+                  <MessageCircleQuestion className="size-3.5" />
+                </Button>
+              </span>
+            }
+            label={props.questions.label}
+          />
+        ) : null}
         {props.menu}
       </div>
       {props.title ? (
@@ -1613,10 +1632,10 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       if (terminalSurface) props.onActivate(terminalSurface);
       else props.onAddTerminal();
     });
-  const questionsWaiting =
-    props.waitingQuestionKey != null &&
-    focusedSurface?.kind !== "questions" &&
-    props.surfaces.some((surface) => surface.kind === "questions");
+  const questionsSurface =
+    focusedSurface?.kind === "questions"
+      ? undefined
+      : props.surfaces.find((surface) => surface.kind === "questions");
 
   if ((props.open === false || !canAddSurface) && addSurfaceMenuOpen) setAddSurfaceMenuOpen(false);
 
@@ -1875,7 +1894,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             <Button
               aria-label={simplePanel ? gt`More panel views` : gt`Add panel surface`}
               className={cn(
-                "relative shrink-0",
+                "shrink-0",
                 simplePanel && ownsDesktopTitleBar && NO_DRAG_CLASS,
               )}
               size="icon-xs"
@@ -1884,15 +1903,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
           }
         >
           {simplePanel ? (
-            <>
-              <Ellipsis className="size-3.5" />
-              {questionsWaiting ? (
-                <span
-                  className="pointer-events-none absolute top-0.5 right-0.5 size-1.5 rounded-full bg-warning"
-                  aria-hidden
-                />
-              ) : null}
-            </>
+            <Ellipsis className="size-3.5" />
           ) : (
             <Plus className="size-3.5" />
           )}
@@ -2027,6 +2038,15 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
               }
               onPullRequest={openPullRequestView}
               onTerminal={openTerminalView}
+              questions={
+                questionsSurface
+                  ? {
+                      label: messages(msg("Questions")),
+                      waiting: props.waitingQuestionKey != null,
+                      onOpen: () => openOneView(() => props.onActivate(questionsSurface)),
+                    }
+                  : null
+              }
             />
           ) : (
             <ScrollArea
