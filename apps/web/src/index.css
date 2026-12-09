@@ -2988,7 +2988,7 @@ code {
     [data-slot="select-popup"],
     [data-slot="popover-popup"],
     [data-slot="combobox-popup"]
-  )[data-open]:not([data-instant]) {
+  )[data-open]:not([data-instant], [data-variant="panel"]) {
     animation: popup-enter 150ms var(--ease-menu);
   }
 }
