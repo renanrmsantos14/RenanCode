@@ -4446,7 +4446,7 @@ export function claudeAutoModeUnavailableNotice(
 }
 
 /** What a thread shows when Fast Mode was asked for and Claude answered at standard speed. */
-export function claudeFastModeUnavailableNotice(
+function claudeFastModeUnavailableNotice(
   reason: SDKResultMessage["fast_mode_disabled_reason"],
 ): string {
   const lead = "Fast Mode is on for this thread, but Claude answered at standard speed";
