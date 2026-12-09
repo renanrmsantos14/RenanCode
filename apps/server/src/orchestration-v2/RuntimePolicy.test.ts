@@ -125,6 +125,7 @@ const layerWithPolicy = (
             autoPull: false,
             faviconPath: null,
             projectIcon: null,
+            accentColor: null,
             scripts: [],
             trackedFolders: [],
             pinnedAt: null,
