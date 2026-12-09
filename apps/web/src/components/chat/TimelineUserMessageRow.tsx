@@ -22,7 +22,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import { composerFileLinksToPlainText } from "@t3tools/shared/composerInlineTokens";
-import { memo, use, useState, type ReactNode } from "react";
+import { memo, use, useState, type CSSProperties, type ReactNode } from "react";
 import {
   createMessageAttachmentPreviewProjector,
   selectMessageImageResources,
@@ -975,6 +975,22 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
       </div>
     </div>
   );
+  const projectBubble =
+    ctx.userBubbleAccent !== undefined &&
+    userMessage.attribution !== "guest" &&
+    !mediaOnly &&
+    !fileCardsOnly &&
+    !audioOnly;
+  // Inner prose, code and links read the message foreground variables, so they follow the bubble.
+  const projectBubbleStyle =
+    projectBubble && ctx.userBubbleAccent
+      ? ({
+          "--user-bubble-bg": ctx.userBubbleAccent.background,
+          "--user-bubble-fg": ctx.userBubbleAccent.foreground,
+          "--color-message-foreground": ctx.userBubbleAccent.foreground,
+          "--contrast-message-foreground": ctx.userBubbleAccent.foreground,
+        } as CSSProperties)
+      : undefined;
   return (
     <div
       className="group @container flex flex-col items-end gap-1"
@@ -1017,13 +1033,17 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
           (mediaAboveText || row.groupedWithPrevious) && "rounded-tr-md",
           row.groupedWithNext && "rounded-br-md",
           BUBBLE_CHIP_CLASS_NAME,
+          projectBubble &&
+            "rounded-[18px] rounded-br-[4px] bg-(--user-bubble-bg) text-(--user-bubble-fg) [&_[data-slot=context-chip]]:[--context-chip-message-ink:currentColor]",
           userMessage.attribution === "guest"
             ? guestBubbleClassName(false)
-            : !mediaOnly && !fileCardsOnly && !audioOnly && "bg-message",
+            : !mediaOnly && !fileCardsOnly && !audioOnly && !projectBubble && "bg-message",
           !folded && !mediaOnly && !fileCardsOnly && !audioOnly && "p-3",
           folded && expanded && "w-full",
         )}
         data-user-message-bubble=""
+        data-project-bubble={projectBubble ? "" : undefined}
+        style={projectBubbleStyle}
       >
         {/* Outside the fold so a collapsed message still has a heading to navigate to. */}
         {mediaAboveText ? null : (

@@ -2347,6 +2347,14 @@ code {
   color: var(--contrast-message-foreground);
 }
 
+/* The project-colored bubble has no theme surface behind it, so links keep the bubble ink. */
+[data-project-bubble]
+  .chat-markdown
+  a:not(.chat-markdown-file-link, :has([data-slot="context-chip-label"])) {
+  color: inherit;
+  text-decoration: underline;
+}
+
 .chat-markdown strong {
   font-weight: 700;
 }
