@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
-import { PROJECT_ICON_COLOR_HEX, resolveProjectAccentColor } from "./projectAccentColor.ts";
+import {
+  nearestProjectIconColor,
+  PROJECT_ICON_COLOR_HEX,
+  resolveProjectAccentColor,
+} from "./projectAccentColor.ts";
 
 describe("resolveProjectAccentColor", () => {
   it("prefers the explicit project icon color", () => {
@@ -16,6 +20,31 @@ describe("resolveProjectAccentColor", () => {
       projectIcon: { kind: "lucide", name: "folder", color: "purple" },
     });
     expect(accent).toEqual({ color: "purple", background: "#9333ea", foreground: "#ffffff" });
+  });
+
+  it("ranks accent color, icon color, image color, then the name", () => {
+    const icon = { kind: "lucide", name: "folder", color: "orange" } as const;
+    expect(
+      resolveProjectAccentColor({
+        title: "A",
+        projectIcon: icon,
+        accentColor: "blue",
+        imageColor: "red",
+      }).color,
+    ).toBe("blue");
+    expect(
+      resolveProjectAccentColor({ title: "A", projectIcon: icon, imageColor: "red" }).color,
+    ).toBe("orange");
+    expect(resolveProjectAccentColor({ title: "A", imageColor: "red" }).color).toBe("red");
+    expect(
+      resolveProjectAccentColor({ title: "A", accentColor: null, imageColor: null }).color,
+    ).toBe(resolveProjectAccentColor({ title: "A" }).color);
+  });
+
+  it("maps a hex to the nearest project icon color", () => {
+    expect(nearestProjectIconColor("#ee3333")).toBe("red");
+    expect(nearestProjectIconColor("#3355ee")).toBe("blue");
+    expect(nearestProjectIconColor(PROJECT_ICON_COLOR_HEX.teal)).toBe("teal");
   });
 
   it("derives a stable color from the title", () => {

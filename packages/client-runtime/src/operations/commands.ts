@@ -18,6 +18,7 @@ import {
   type OrchestrationV2GetThreadProjectionInput,
   type PlanId,
   type ProjectId,
+  type ProjectIconColor,
   type ProjectIconOverride,
   type ProjectScript,
   type ProjectTrackedFolder,
@@ -81,6 +82,7 @@ export interface UpdateProjectInput extends CommandMetadata {
   readonly defaultModelSelection?: ModelSelection | null;
   readonly autoPull?: boolean;
   readonly projectIcon?: ProjectIconOverride | null;
+  readonly accentColor?: ProjectIconColor | null;
   readonly faviconPath?: string | null;
   readonly defaultThreadEnvMode?: ThreadEnvMode | null;
   readonly scripts?: ReadonlyArray<ProjectScript>;
@@ -556,6 +558,7 @@ export const updateProject = Effect.fn("EnvironmentCommands.updateProject")(func
       : { defaultModelSelection: input.defaultModelSelection }),
     ...(input.autoPull === undefined ? {} : { autoPull: input.autoPull }),
     ...(input.projectIcon === undefined ? {} : { projectIcon: input.projectIcon }),
+    ...(input.accentColor === undefined ? {} : { accentColor: input.accentColor }),
     ...(input.faviconPath === undefined ? {} : { faviconPath: input.faviconPath }),
     ...(input.defaultThreadEnvMode === undefined
       ? {}

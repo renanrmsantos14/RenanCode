@@ -78,13 +78,41 @@ export function deriveProjectIconColor(title: string): ProjectIconColor {
   return DERIVED_COLORS[index] ?? "blue";
 }
 
+function parseHex(hex: string): readonly [number, number, number] {
+  return [
+    Number.parseInt(hex.slice(1, 3), 16),
+    Number.parseInt(hex.slice(3, 5), 16),
+    Number.parseInt(hex.slice(5, 7), 16),
+  ];
+}
+
+/** The project icon color whose 500-level hex is closest (RGB distance) to the given `#rrggbb`. */
+export function nearestProjectIconColor(hex: string): ProjectIconColor {
+  const [r, g, b] = parseHex(hex);
+  let best: ProjectIconColor = "gray";
+  let bestDistance = Number.POSITIVE_INFINITY;
+  for (const color of DERIVED_COLORS) {
+    const [cr, cg, cb] = parseHex(PROJECT_ICON_COLOR_HEX[color]);
+    const distance = (r - cr) ** 2 + (g - cg) ** 2 + (b - cb) ** 2;
+    if (distance < bestDistance) {
+      best = color;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
+
+/** Priority: chosen accent, icon color, color read from the image, then the name hash. */
 export function resolveProjectAccentColor(input: {
   readonly title: string;
   readonly projectIcon?: ProjectIconOverride | null | undefined;
+  readonly accentColor?: ProjectIconColor | null | undefined;
+  readonly imageColor?: ProjectIconColor | null | undefined;
 }): ProjectAccentColor {
-  const explicit =
+  const iconColor =
     input.projectIcon && "color" in input.projectIcon ? input.projectIcon.color : undefined;
-  const color = explicit ?? deriveProjectIconColor(input.title);
+  const color =
+    input.accentColor ?? iconColor ?? input.imageColor ?? deriveProjectIconColor(input.title);
   // White text reads best on saturated bubbles; dark text only for light hues (yellow, green, cyan).
   const base = PROJECT_ICON_COLOR_HEX[color];
   if (whiteTextContrast(base) >= MIN_TEXT_CONTRAST) {

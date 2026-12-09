@@ -3636,6 +3636,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         ? resolveProjectAccentColor({
             title: threadProject.title,
             projectIcon: threadProject.projectIcon,
+            accentColor: threadProject.accentColor,
           })
         : null,
     [threadProject],

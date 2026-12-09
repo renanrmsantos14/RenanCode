@@ -168,6 +168,7 @@ import {
 import { formatModelSlugName, resolveSelectableModel } from "@t3tools/shared/model";
 import { projectScriptCwd, resolveProjectScripts } from "@t3tools/shared/projectScripts";
 import { resolveProjectAccentColor } from "@t3tools/shared/projectAccentColor";
+import { useProjectImageColor } from "../projectImageColor";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { orchestrationV2WorktreePending } from "@t3tools/shared/orchestrationV2ThreadError";
 import { resolveThreadReferenceCopyTarget } from "@t3tools/client-runtime/thread-reference";
@@ -1482,10 +1483,13 @@ export default function ChatView(props: ChatViewProps) {
       ? scopeProjectRef(activeThreadEnvironmentId, activeThreadProjectId)
       : null;
   const activeProject = useProject(activeProjectRef);
+  const activeProjectImageColor = useProjectImageColor(activeProject);
   const userBubbleAccent = activeProject
     ? resolveProjectAccentColor({
         title: activeProject.title,
         projectIcon: activeProject.projectIcon,
+        accentColor: activeProject.accentColor,
+        imageColor: activeProjectImageColor,
       })
     : undefined;
   const canMoveWorkspace = useAtomValue(canMoveThreadWorkspaceAtom(environmentId));
