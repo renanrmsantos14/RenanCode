@@ -1358,12 +1358,11 @@ function SimplePanelHeader(props: {
               <Button
                 aria-label={gt`Pull request`}
                 aria-pressed={props.pullRequestActive}
-                className={cn(props.pullRequestActive && "bg-accent text-foreground")}
                 disabled={!props.pullRequestEnabled}
                 onClick={props.onPullRequest}
                 onPointerEnter={preloadPullRequestDetailPanel}
                 size="icon-xs"
-                variant="ghost-muted"
+                variant={props.pullRequestActive ? "secondary" : "ghost-muted"}
               >
                 <PullRequestGlyph.pullRequest className="size-3.5" />
               </Button>
@@ -1381,11 +1380,10 @@ function SimplePanelHeader(props: {
               <Button
                 aria-label={gt`Terminal`}
                 aria-pressed={props.terminalActive}
-                className={cn(props.terminalActive && "bg-accent text-foreground")}
                 disabled={!props.terminalEnabled}
                 onClick={props.onTerminal}
                 size="icon-xs"
-                variant="ghost-muted"
+                variant={props.terminalActive ? "secondary" : "ghost-muted"}
               >
                 <TerminalSquare className="size-3.5" />
               </Button>
@@ -1403,10 +1401,9 @@ function SimplePanelHeader(props: {
               <span className="inline-flex">
                 <Button
                   aria-label={props.questions.label}
-                  className={cn(props.questions.waiting && "text-warning")}
                   onClick={props.questions.onOpen}
                   size="icon-xs"
-                  variant="ghost-muted"
+                  variant={props.questions.waiting ? "ghost-warning" : "ghost-muted"}
                 >
                   <MessageCircleQuestion className="size-3.5" />
                 </Button>
