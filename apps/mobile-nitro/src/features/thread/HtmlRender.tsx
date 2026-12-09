@@ -13,6 +13,7 @@ import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navi
 import { Text, View } from "nitro-ui-renderer";
 
 import { useMessages } from "../../i18n/messages.ts";
+import { t3Platform } from "../../platform/native.ts";
 import type { DetailRoutes } from "../../routes.ts";
 import { refreshAssetUrl, useAssetUrlState } from "../../state/assets.ts";
 import { ActivityIndicator } from "../../ui/ActivityIndicator.tsx";
@@ -186,44 +187,34 @@ export function TimelineHtmlRender(props: {
     });
   };
   const showing = uri !== null && !failed;
+  const unavailable = failed || asset._tag === "Failure";
+  const retry = () => {
+    retried.current = false;
+    setFailed(false);
+    if (uri === null) {
+      void refreshAssetUrl(props.environmentId, resource).then(
+        (next) => next !== null && setUri(next),
+      );
+    }
+  };
+  const openInBrowser = () => {
+    void refreshAssetUrl(props.environmentId, resource).then((next) => {
+      if (next !== null) void t3Platform().openURL(next);
+    });
+  };
+  const openFullScreen = () =>
+    navigation.navigate("HtmlRender", {
+      environmentId: props.environmentId,
+      threadId: props.threadId,
+      attachmentId,
+      title,
+    });
   return (
     <View layout={{ paddingLeft: 16, paddingRight: 16, marginBottom: ROW_BOTTOM_MARGIN }}>
       <View
-        layout={{
-          height: ACTION_ROW_HEIGHT,
-          flexDirection: "row",
-          alignItems: "flex-start",
-          justifyContent: "flex-end",
-        }}
+        layout={{ height, borderWidth: 1, overflow: "hidden" }}
+        style={{ background: theme.card, borderColor: theme.border, cornerRadius: 12 }}
       >
-        {showing ? (
-          <Pressable
-            onPress={() =>
-              navigation.navigate("HtmlRender", {
-                environmentId: props.environmentId,
-                threadId: props.threadId,
-                attachmentId,
-                title,
-              })
-            }
-            layout={{
-              width: 28,
-              height: 28,
-              alignItems: "center",
-              justifyContent: "center",
-              borderWidth: 1,
-            }}
-            style={{
-              background: `${theme.card}cc`,
-              borderColor: `${theme.border}99`,
-              cornerRadius: 14,
-            }}
-          >
-            <Icon name="arrow.up.left.and.arrow.down.right" size={12} color={theme.iconSubtle} />
-          </Pressable>
-        ) : null}
-      </View>
-      <View layout={{ height }}>
         {showing ? (
           <HtmlRenderFrame
             key={`${uri}:${attempt}`}
@@ -231,30 +222,110 @@ export function TimelineHtmlRender(props: {
             nested
             onLoadError={handleLoadError}
           />
-        ) : failed || asset._tag === "Failure" ? (
-          <Pressable
-            onPress={() => {
-              retried.current = false;
-              setFailed(false);
-              if (uri === null) {
-                void refreshAssetUrl(props.environmentId, resource).then(
-                  (next) => next !== null && setUri(next),
-                );
-              }
+        ) : unavailable ? (
+          <View
+            layout={{
+              flex: 1,
+              alignItems: "center",
+              justifyContent: "center",
+              padding: 24,
+              gap: 6,
             }}
-            layout={{ flex: 1, alignItems: "center", justifyContent: "center" }}
           >
-            <Text fontSize={14} color={theme.muted}>
-              {m(msg("Page unavailable"))}
+            <Icon name="exclamationmark.triangle" size={18} color={theme.muted} />
+            <Text fontSize={14} fontWeight="medium" color={theme.foreground} numberOfLines={1}>
+              {m(msg`Unable to load ${{ title }}`)}
             </Text>
-          </Pressable>
+            <Text fontSize={12} color={theme.muted}>
+              {m(msg("The link may have expired or the environment is offline."))}
+            </Text>
+            <Pressable
+              onPress={retry}
+              layout={{
+                marginTop: 6,
+                height: 28,
+                paddingLeft: 10,
+                paddingRight: 10,
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 6,
+                borderWidth: 1,
+              }}
+              style={{ borderColor: theme.border, cornerRadius: 8 }}
+            >
+              <Icon name="arrow.clockwise" size={12} color={theme.foreground} />
+              <Text fontSize={12} fontWeight="medium" color={theme.foreground}>
+                {m(msg("Try again"))}
+              </Text>
+            </Pressable>
+          </View>
         ) : (
-          <View layout={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-            <ActivityIndicator />
+          <View layout={{ flex: 1, padding: 16, gap: 10 }}>
+            <View
+              layout={{ height: 12, width: "40%" }}
+              style={{ background: theme.subtle, cornerRadius: 4 }}
+            />
+            <View
+              layout={{ height: 8, width: "70%" }}
+              style={{ background: theme.subtle, cornerRadius: 4 }}
+            />
+            <View
+              layout={{ flex: 1, marginTop: 6 }}
+              style={{ background: theme.subtle, cornerRadius: 8 }}
+            />
           </View>
         )}
       </View>
+      <View
+        layout={{ height: ACTION_ROW_HEIGHT, flexDirection: "row", alignItems: "center", gap: 6 }}
+      >
+        <Icon name="chevron.left.forwardslash.chevron.right" size={12} color={theme.muted} />
+        <Text fontSize={12} color={theme.muted} numberOfLines={1} layout={{ flex: 1 }}>
+          {title}
+        </Text>
+        {showing ? (
+          <>
+            <CaptionAction
+              icon="arrow.up.right"
+              label={m(msg("New tab"))}
+              onPress={openInBrowser}
+            />
+            <CaptionAction
+              icon="arrow.up.left.and.arrow.down.right"
+              label={m(msg("Full screen"))}
+              onPress={openFullScreen}
+            />
+          </>
+        ) : null}
+      </View>
     </View>
+  );
+}
+
+function CaptionAction(props: {
+  readonly icon: string;
+  readonly label: string;
+  readonly onPress: () => void;
+}) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={props.onPress}
+      layout={{
+        height: 28,
+        paddingLeft: 8,
+        paddingRight: 8,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 4,
+      }}
+      style={{ cornerRadius: 6 }}
+    >
+      <Icon name={props.icon} size={12} color={theme.muted} />
+      <Text fontSize={12} fontWeight="medium" color={theme.muted}>
+        {props.label}
+      </Text>
+    </Pressable>
   );
 }
 

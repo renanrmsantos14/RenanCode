@@ -14095,7 +14095,6 @@
   "91f3a9f94ef9aaf7": ["Pokaż wariant ", ["letter"]],
   "af547bf534ba18a6": "Wybierz",
   "2a1478318da3e35d": ["Wybierz ", ["letter"]],
-  "12f0890f800baa7a": "Strona niedostępna",
   "a3d2f88fc265c465": [
     "Wybrano ",
     {
@@ -15416,5 +15415,21 @@
   "d5839568d766cd61": "Oczekiwanie na komputer z Linuksem",
   "6a189211577187b2": ["Sesja lokalna · Działa na: ", ["label"]],
   "ce852cc30a03a172": ["Sesja lokalna · Czeka na Ciebie na: ", ["label"]],
-  "f650934fa56464f8": ["Sesja lokalna · Zakończono na: ", ["label"]]
+  "f650934fa56464f8": ["Sesja lokalna · Zakończono na: ", ["label"]],
+  "09b199345ed2da1b": ["Nie można wczytać: ", ["title"]],
+  "deb7c49d5a2da408": "Link mógł wygasnąć lub środowisko jest offline.",
+  "6c2d7560f06ab8b3": "Pełny ekran",
+  "66b259b17cecf438": ["Wczytywanie: ", ["title"]],
+  "41757d0b18021733": ["Otwórz ", ["title"], " w przeglądarce"],
+  "4488906ebf9bef95": [
+    "Nie można wczytać: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "01da49a378eb89cf": "Link mógł wygasnąć lub środowisko jest offline.",
+  "be1da3273ffdb5bd": "Spróbuj ponownie",
+  "b9a3f2efa8473c45": "Nowa karta",
+  "1b8d26e54bea3bbc": "Pełny ekran"
 }

@@ -13055,7 +13055,6 @@
   "91f3a9f94ef9aaf7": ["Mostrar variante ", ["letter"]],
   "af547bf534ba18a6": "Elegir",
   "2a1478318da3e35d": ["Elegir ", ["letter"]],
-  "12f0890f800baa7a": "Página no disponible",
   "a3d2f88fc265c465": [
     "Elegiste ",
     {
@@ -14325,5 +14324,21 @@
   "d5839568d766cd61": "Esperando un equipo con Linux",
   "6a189211577187b2": ["Sesión local · En ejecución en ", ["label"]],
   "ce852cc30a03a172": ["Sesión local · Esperando tu respuesta en ", ["label"]],
-  "f650934fa56464f8": ["Sesión local · Finalizada en ", ["label"]]
+  "f650934fa56464f8": ["Sesión local · Finalizada en ", ["label"]],
+  "09b199345ed2da1b": ["No se pudo cargar ", ["title"]],
+  "deb7c49d5a2da408": "Es posible que el enlace haya caducado o que el entorno esté sin conexión.",
+  "6c2d7560f06ab8b3": "Pantalla completa",
+  "66b259b17cecf438": ["Cargando ", ["title"]],
+  "41757d0b18021733": ["Abrir ", ["title"], " en el navegador"],
+  "4488906ebf9bef95": [
+    "No se pudo cargar ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "01da49a378eb89cf": "Es posible que el enlace haya caducado o que el entorno esté sin conexión.",
+  "be1da3273ffdb5bd": "Reintentar",
+  "b9a3f2efa8473c45": "Nueva pestaña",
+  "1b8d26e54bea3bbc": "Pantalla completa"
 }

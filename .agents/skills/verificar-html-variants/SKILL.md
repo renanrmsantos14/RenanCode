@@ -1,6 +1,6 @@
 ---
 name: verificar-html-variants
-description: "Verifica a ferramenta MCP html_variants, o bloco Comparar e decidir (escolher, recolher) e a tela cheia de render HTML com o chat ao lado (web, mobile, convidado). Use após mudar packages/shared/src/htmlRender.ts, apps/server/src/htmlRender/**, apps/server/src/mcp/toolkits/html/**, apps/web/src/components/chat/HtmlVariantsTimelineRow.tsx, review/useHtmlFullscreenChat.ts, review/MockupViewer.tsx, review/useMockupViewer.ts, review/HtmlVariantStage.tsx, guest/GuestHtmlRender.tsx, chat/ReadOnlyThreadTimeline.tsx, a linha html-variants da timeline ou apps/mobile/src/lib/htmlVariantChoice.ts."
+description: "Verifica a ferramenta MCP html_variants, o bloco Comparar e decidir (escolher, recolher) e a tela cheia de render HTML com o chat ao lado (web, mobile, convidado). Use após mudar packages/shared/src/htmlRender.ts, apps/server/src/htmlRender/**, apps/server/src/mcp/toolkits/html/**, apps/web/src/components/chat/HtmlVariantsTimelineRow.tsx, chat/HtmlRenderFrame.tsx, chat/HtmlRenderDialog.tsx, files/AttachmentFilePreview.tsx (zoom do render), files/BrowserDocumentFrame.tsx, review/useHtmlFullscreenChat.ts, review/MockupViewer.tsx, review/useMockupViewer.ts, review/HtmlVariantStage.tsx, guest/GuestHtmlRender.tsx, chat/ReadOnlyThreadTimeline.tsx, a linha html-variants da timeline apps/mobile/src/lib/htmlVariantChoice.ts, apps/mobile/src/features/threads/HtmlRenderWebView.tsx ou apps/mobile-nitro/src/features/thread/HtmlRender.tsx."
 ---
 
 # Verificar html_variants
@@ -11,8 +11,9 @@ description: "Verifica a ferramenta MCP html_variants, o bloco Comparar e decidi
 - Shared: `findHtmlVariantChoice` / `htmlVariantChoiceTag` (escolha reconhecida no histórico, em qualquer idioma e na forma antiga `Continue with variant`).
 - Web: `HtmlVariantsTimelineRow.tsx` (rádios, "Choose X", linha recolhida, "Show all"), `MessagesTimeline.logic.ts` (`choice`), `chat/review/useHtmlFullscreenChat.ts` + `ChatView.tsx` (tela cheia com chat), `FullscreenChatToggleControl` na `WorkspaceTitlebarControls`.
 - Visualizador ao vivo: `chat/review/{MockupViewer,useMockupViewer,HtmlVariantStage}` (web/desktop), ligado em `ChatView.tsx` e, para o convidado, em `ReadOnlyThreadTimeline.tsx` (`renderHtmlVariantStage`) com `GuestHtmlRender fill`.
+- Bloco `html_render`: `HtmlRenderFrame.tsx` (moldura, legenda com ícone, título, "New tab" e "Full screen"; esqueleto estático; erro com "Try again"); `caption={false}` dentro das células de variações. Tela cheia em diálogo: `HtmlRenderDialog.tsx` (barra no topo com título, zoom −/%/+, "New tab", fechar). Tela cheia no painel: `AttachmentFilePreview.tsx` + `BrowserDocumentFrame` (`zoom`).
 - Limite: de 2 a 26 opções (`HTML_VARIANTS_MAX`, letras A–Z).
-- Mobile: `lib/htmlVariantChoice.ts`, `threadActivity.ts`, `ThreadHtmlVariants` em `HtmlRenderWebView.tsx`, botão Chat em `features/files/AttachmentFileScreen.tsx`.
+- Mobile: legenda do bloco (`ThreadHtmlRender`, "Nova aba" abre o navegador, "Tela cheia" abre `ThreadAttachment`) e o mesmo em `apps/mobile-nitro/src/features/thread/HtmlRender.tsx`; `lib/htmlVariantChoice.ts`, `threadActivity.ts`, `ThreadHtmlVariants` em `HtmlRenderWebView.tsx`, botão Chat em `features/files/AttachmentFileScreen.tsx`.
 
 ## Roteiro
 
@@ -22,9 +23,10 @@ description: "Verifica a ferramenta MCP html_variants, o bloco Comparar e decidi
 4. Bloco: 3 células lado a lado (coluna ≥ 600 px), mockup de 440 px reduzido sem corte, "Choose" desativado até marcar um rádio. "Choose B" → composer com `I chose B (<rótulo>): ` (pt-BR: `Escolhi B …`), foco no fim, nada enviado.
 5. Enviar → o bloco vira uma linha: miniatura, "You chose B · rótulo", nota, "Show all"; "Show all" reabre e mostra "Collapse". Recarregar mantém recolhido.
 6. Tela cheia (botão no canto da célula ou de um `html_render`): painel maximizado com coluna de chat (~26 rem) e composer utilizável. No topo à direita, "Hide chat"/"Show chat": esconder zera a coluna e grava `t3code:html-fullscreen-chat-hidden=true` no localStorage; mostrar volta. Esc ou "Restore panel size" sai.
+   6b. Bloco `html_render`: moldura com borda; legenda embaixo com título, "New tab" (abre a página no navegador do sistema, URL assinada renovada) e "Full screen", desativados enquanto carrega. Carregando: esqueleto parado (sem animação). Erro (desligar o servidor ou expirar a URL): "Unable to load <título>" + "Try again". Tela cheia: barra no topo com título, −/100%/+ (o % volta a 100), "New tab" e fechar; o mesmo zoom aparece nas ações do painel maximizado.
 7. Largura < 768 px (`preview_resize` pixel-7): render ocupa a tela, chat numa folha inferior com alça "Chat"; tocar abre a folha com o composer.
 8. Mobile (precisa de Device hub ligado, test-t3-mobile): bloco com chips A/B/C, "Escolher X", recolher depois de enviar; tela cheia de um render → botão "Chat" no cabeçalho abre o feed com composer, Voltar retorna ao render.
-9. Visualizador (web/desktop): com 6 opções, a faixa de letras do bloco rola. Clicar numa célula só marca o rádio; o botão "Open X" do cabeçalho da célula (ou a tela cheia do quadro) abre o visualizador na opção. Topo: seletor A…F, título, "Choose X", esconder chat, "Close". Só um iframe no DOM (`document.querySelectorAll('iframe')` dentro do visualizador). ←/→ e o seletor trocam; com foco no composer ou dentro do mockup as setas não trocam. "Choose B" preenche o composer com `I chose B (<rótulo>): ` sem enviar; enviar recolhe o bloco. Rodapé com miniaturas (letra + rótulo, sem iframe). Esc fecha; trocar de thread fecha; o painel direito volta como estava. Em < 768 px o chat vira folha inferior e "Choose X" abre a folha em meia altura.
+9. Visualizador (web/desktop): seletor Uma · Comparar · Todas no topo. Comparar (só ≥ 768 px e 2+ opções): dois iframes lado a lado, cada lado com suas letras (a do outro lado desativada) e "Choose X"; ←/→ trocam o lado direito. Todas: grade de miniaturas ao vivo (`inert`, n iframes); clicar abre Uma naquela opção. Com 6 opções, a faixa de letras do bloco rola. Clicar numa célula só marca o rádio; o botão "Open X" do cabeçalho da célula (ou a tela cheia do quadro) abre o visualizador na opção. Topo: seletor Uma · Comparar · Todas, título, "Choose X", esconder chat, "Close"; as letras A…F ficam nas miniaturas do rodapé (modo Uma) e em cada lado (Comparar). No modo Uma, só um iframe no DOM (`document.querySelectorAll('iframe')` dentro do visualizador). ←/→ e o seletor trocam; com foco no composer ou dentro do mockup as setas não trocam. "Choose B" preenche o composer com `I chose B (<rótulo>): ` sem enviar; enviar recolhe o bloco. Rodapé com miniaturas (letra + rótulo, sem iframe). Esc fecha; trocar de thread fecha; o painel direito volta como estava. Em < 768 px o chat vira folha inferior e "Choose X" abre a folha em meia altura.
 10. Convidado: compartilhar a thread; variações visíveis, sem "Choose"; o mesmo visualizador abre pelo botão "Open X" e pelas setas, sem "Choose X".
 
 ## Dicas
@@ -36,5 +38,6 @@ description: "Verifica a ferramenta MCP html_variants, o bloco Comparar e decidi
 
 ## Limites
 
-- Mobile não tem o visualizador ao vivo (só os chips rolando com 5+ opções).
+- Comparar e Todas montam 2 e n iframes: medir CPU com 10+ opções.
+- Mobile não tem o visualizador ao vivo nem zoom na tela cheia (cabeçalho nativo) (só os chips rolando com 5+ opções).
 - Antigravity/ACP (recuperação só reconstrói `html_render`) não coberto.

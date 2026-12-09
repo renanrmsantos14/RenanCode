@@ -24054,5 +24054,22 @@
   "e4353c9df1c13f66": ["Läuft auf ", ["label"]],
   "9a149a850bae3f41": ["Wartet auf deine Eingabe auf ", ["label"]],
   "cf2108420019d5c5": ["Beendet auf ", ["label"]],
-  "2037ef971c4b7232": "Subagenten ausblenden"
+  "2037ef971c4b7232": "Subagenten ausblenden",
+  "26c2b3f1a0eb84d8": "Zoom",
+  "b9a3f2efa8473c45": "Neuer Tab",
+  "01da49a378eb89cf": "Der Link ist möglicherweise abgelaufen oder die Umgebung ist offline.",
+  "1b8d26e54bea3bbc": "Vollbild",
+  "c7456bd260e43453": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " wird geladen"
+  ],
+  "1f3195aa1ef7a2be": "In neuem Tab öffnen",
+  "559b9c2584333c37": "Ansicht",
+  "9ff820b75c1a4a96": "Eine",
+  "e239a7ca4e20fa24": "Vergleichen",
+  "add4e12b7f94f921": "Alle",
+  "5110f7abc4560763": [["count"], " Optionen"]
 }
