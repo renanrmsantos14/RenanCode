@@ -25,7 +25,6 @@ import {
   PilcrowIcon,
   Rows3Icon,
   TextWrapIcon,
-  ChevronRightIcon,
   ChevronsDownUpIcon,
   ChevronsUpDownIcon,
 } from "lucide-react";
@@ -207,11 +206,12 @@ const DiffFileCollapseToggle = memo(function DiffFileCollapseToggle({
       }
       label={collapsed ? gt`Expand diff` : gt`Collapse diff`}
     >
-      {collapsed ? (
-        <ChevronRightIcon className="size-4 text-muted-foreground/80" />
-      ) : (
-        <ChevronDownIcon className="size-4 text-muted-foreground/80" />
-      )}
+      <ChevronDownIcon
+        className={cn(
+          "size-4 text-muted-foreground/80 motion-safe:transition-transform motion-safe:duration-(--duration-fast)",
+          collapsed && "-rotate-90",
+        )}
+      />
     </SharedTooltipTrigger>
   );
 });

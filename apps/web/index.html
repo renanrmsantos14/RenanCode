@@ -426,11 +426,14 @@
         color: #f5f5f5;
       }
 
+      /* Covers the app while it mounts underneath; bootSplash.ts fades it out. */
       #boot-shell {
-        position: relative;
+        position: fixed;
+        inset: 0;
+        z-index: 2147483647;
         overflow: hidden;
         display: flex;
-        min-height: 100%;
+        transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
         align-items: center;
         justify-content: center;
         background: inherit;
@@ -456,6 +459,26 @@
         width: 64px;
         height: 64px;
         object-fit: contain;
+      }
+
+      #boot-shell.boot-shell-leaving {
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      #boot-shell-logo {
+        transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      #boot-shell.boot-shell-leaving #boot-shell-logo {
+        transform: scale(1.04);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        #boot-shell,
+        #boot-shell-logo {
+          transition: none;
+        }
       }
 
       #boot-shell-progress {
@@ -706,12 +729,11 @@
     <title>RenanCode (Beta)</title>
   </head>
   <body>
-    <div id="root">
-      <div id="boot-shell">
-        <div id="boot-shell-card" aria-label="RenanCode splash screen">
-          <img id="boot-shell-logo" src="/apple-touch-icon.png" alt="RenanCode" />
-          <p id="boot-shell-progress" role="status" aria-live="polite"></p>
-        </div>
+    <div id="root"></div>
+    <div id="boot-shell">
+      <div id="boot-shell-card" aria-label="RenanCode splash screen">
+        <img id="boot-shell-logo" src="/apple-touch-icon.png" alt="RenanCode" />
+        <p id="boot-shell-progress" role="status" aria-live="polite"></p>
       </div>
     </div>
     <script>

@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { observeResize } from "../lib/observeResize";
 
-const HEIGHT_TRANSITION_FALLBACK_MS = 250;
+const HEIGHT_TRANSITION_FALLBACK_MS = 400;
 
 export function AnimatedHeight({
   children,
@@ -14,7 +14,8 @@ export function AnimatedHeight({
   const [heightState, setHeightState] = useState<{
     readonly height: number | null;
     readonly isClipping: boolean;
-  }>({ height: null, isClipping: false });
+    readonly isGrowing: boolean;
+  }>({ height: null, isClipping: false, isGrowing: false });
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fallback timer that ends clipping when the height transition never reports its end
   useEffect(() => {
@@ -46,6 +47,7 @@ export function AnimatedHeight({
         return {
           height: nextHeight,
           isClipping: currentState.height !== null,
+          isGrowing: currentState.height === null || nextHeight > currentState.height,
         };
       });
     };
@@ -83,7 +85,8 @@ export function AnimatedHeight({
   return (
     <div
       data-slot="animated-height"
-      className="transition-[height] duration-200 ease-out motion-reduce:transition-none [overflow-clip-margin:2px]"
+      data-growing={heightState.isGrowing ? "" : undefined}
+      className="transition-[height] duration-(--duration-exit) ease-(--ease-out-quint) data-growing:duration-(--duration-base) motion-reduce:transition-none [overflow-clip-margin:2px]"
       style={
         heightState.height === null
           ? undefined

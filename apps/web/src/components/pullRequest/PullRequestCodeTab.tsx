@@ -1243,11 +1243,12 @@ function PullRequestCodeTab({
           toggleFile(item.id);
         }}
       >
-        {collapsed ? (
-          <ChevronRightIcon className="size-4" />
-        ) : (
-          <ChevronDownIcon className="size-4" />
-        )}
+        <ChevronDownIcon
+          className={cn(
+            "size-4 motion-safe:transition-transform motion-safe:duration-(--duration-fast)",
+            collapsed && "-rotate-90",
+          )}
+        />
       </Button>
     );
   };
@@ -2053,7 +2054,10 @@ function PullRequestCodeTab({
                 </span>
                 <ChevronRightIcon
                   aria-hidden
-                  className={cn("size-3.5 transition-transform", orphansOpen && "rotate-90")}
+                  className={cn(
+                    "size-3.5 motion-safe:transition-transform motion-safe:duration-(--duration-fast)",
+                    orphansOpen && "rotate-90",
+                  )}
                 />
                 <span aria-hidden className="tabular-nums">
                   {orphanThreads.length}
