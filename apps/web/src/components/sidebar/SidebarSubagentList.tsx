@@ -1,0 +1,119 @@
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { isSubagentShellActive } from "@t3tools/client-runtime/state/thread-subagents";
+import type {
+  EnvironmentId,
+  OrchestrationV2ThreadShell,
+  ScopedThreadRef,
+  ThreadId,
+} from "@t3tools/contracts";
+import { useParams } from "@tanstack/react-router";
+import { useGT } from "gt-react";
+import { BotIcon, ChevronDownIcon } from "lucide-react";
+import type { MouseEvent as ReactMouseEvent } from "react";
+
+import { cn } from "~/lib/utils";
+import { Spinner } from "../ui/spinner";
+
+/** Depth-first, so each subagent sits right under the one that started it. */
+function orderSubagentTree(rootId: ThreadId, shells: ReadonlyArray<OrchestrationV2ThreadShell>) {
+  const byParent = new Map<ThreadId, OrchestrationV2ThreadShell[]>();
+  for (const shell of shells) {
+    const parentId = shell.lineage.parentThreadId;
+    if (parentId === null) continue;
+    const siblings = byParent.get(parentId);
+    if (siblings) siblings.push(shell);
+    else byParent.set(parentId, [shell]);
+  }
+  const ordered: { shell: OrchestrationV2ThreadShell; depth: number }[] = [];
+  const visit = (parentId: ThreadId, depth: number) => {
+    for (const shell of byParent.get(parentId) ?? []) {
+      ordered.push({ shell, depth });
+      visit(shell.id, depth + 1);
+    }
+  };
+  visit(rootId, 0);
+  return ordered;
+}
+
+export function SidebarSubagentToggle(props: {
+  readonly rowKey: string;
+  readonly expanded: boolean;
+  readonly onToggle: () => void;
+}) {
+  const gt = useGT();
+  return (
+    <button
+      type="button"
+      data-sidebar-action-for={props.rowKey}
+      aria-expanded={props.expanded}
+      aria-label={props.expanded ? gt`Hide subagents` : gt`Show subagents`}
+      onClick={props.onToggle}
+      // The row's <li> carries the drag listeners.
+      onPointerDown={(event) => event.stopPropagation()}
+      className="absolute start-3 top-2.5 z-10 inline-flex size-4 cursor-pointer items-center justify-center rounded-sm text-icon-muted opacity-60 outline-none hover:bg-sidebar-accent hover:text-foreground hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <ChevronDownIcon
+        aria-hidden
+        className={cn("size-3 transition-transform", !props.expanded && "-rotate-90")}
+      />
+    </button>
+  );
+}
+
+export function SidebarSubagentList(props: {
+  readonly rowKey: string;
+  readonly environmentId: EnvironmentId;
+  readonly rootThreadId: ThreadId;
+  readonly shells: ReadonlyArray<OrchestrationV2ThreadShell>;
+  readonly onOpen: (event: ReactMouseEvent, threadRef: ScopedThreadRef) => void;
+}) {
+  const gt = useGT();
+  const routeThreadKey = useParams({
+    strict: false,
+    select: (params) => `${params.environmentId}:${params.threadId}`,
+  });
+  return (
+    <ul
+      aria-label={gt`Subagents`}
+      // The row's <li> carries the drag listeners; pressing an item must not drag the row.
+      onPointerDown={(event) => event.stopPropagation()}
+      className="flex flex-col gap-px pb-1"
+    >
+      {orderSubagentTree(props.rootThreadId, props.shells).map(({ shell, depth }) => {
+        const current = routeThreadKey === `${props.environmentId}:${shell.id}`;
+        return (
+          <li key={shell.id}>
+            <button
+              type="button"
+              data-sidebar-row={`${props.rowKey}:subagent:${shell.id}`}
+              data-sidebar-parent={props.rowKey}
+              aria-current={current ? "page" : undefined}
+              onClick={(event) => {
+                // Selection only covers sidebar rows; a selected subagent would ride along in bulk actions.
+                if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+                props.onOpen(event, scopeThreadRef(props.environmentId, shell.id));
+              }}
+              style={{ paddingInlineStart: `calc(var(--spacing) * ${9 + depth * 3})` }}
+              className={cn(
+                "flex h-7 w-full cursor-pointer items-center gap-2 rounded-md pe-2.5 text-left text-xs outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                current ? "bg-sidebar-accent text-foreground" : "text-secondary-label",
+              )}
+            >
+              {isSubagentShellActive(shell) ? (
+                <Spinner
+                  size="xs"
+                  role={undefined}
+                  aria-hidden
+                  className="shrink-0 text-info-foreground"
+                />
+              ) : (
+                <BotIcon aria-hidden className="size-3 shrink-0 text-icon-muted" />
+              )}
+              <span className="min-w-0 flex-1 truncate">{shell.title}</span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
