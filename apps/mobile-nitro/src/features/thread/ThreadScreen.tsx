@@ -467,12 +467,17 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   const project = useAtomValue(projectAtomOrNone(environmentId, projectId));
   const accentTitle = project?.title;
   const accentIcon = project?.projectIcon;
+  const accentChoice = project?.accentColor;
   const userBubbleAccent = useMemo(
     () =>
       accentTitle === undefined
         ? null
-        : resolveProjectAccentColor({ title: accentTitle, projectIcon: accentIcon }),
-    [accentTitle, accentIcon],
+        : resolveProjectAccentColor({
+            title: accentTitle,
+            projectIcon: accentIcon,
+            accentColor: accentChoice,
+          }),
+    [accentTitle, accentIcon, accentChoice],
   );
   const projectGroupingMode = useAtomValue(preferencesAtom, (p) => p.projectGroupingMode);
   // A stable selector runs once per change to the project list, not once per render.
