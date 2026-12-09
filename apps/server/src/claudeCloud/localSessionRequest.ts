@@ -12,6 +12,7 @@ import {
   type OrchestrationV2DomainEvent,
   type OrchestrationV2LocalSessionPlatform,
   type OrchestrationV2LocalSessionProgress,
+  type OrchestrationV2UserInputQuestion,
   type ServerProvider,
   isClaudeCloudThreadId,
 } from "@t3tools/contracts";
@@ -31,7 +32,7 @@ Note from T3 Code: you run on a cloud VM, not on the user's machines. When a ste
 
 Set "platform" only when the task needs that OS; then only a machine on it runs the task.
 
-A human approves or declines it. Replies arrive as messages that start with \`${LOCAL_SESSION_RESULT_PREFIX} <id>\`: \`... <id> accepted\` means a local session started, \`... <id> declined\` means the human said no, and otherwise the rest of the message is the local session's answer. Continue from that message. Do not ask again with the same task and reason after a decline.`;
+A human approves or declines it. Replies arrive as messages that start with \`${LOCAL_SESSION_RESULT_PREFIX} <id>\`: \`... <id> accepted\` means a local session started, \`... <id> declined\` means the human said no, \`... <id> waiting\` carries a question the local session is stuck on (relay it to the user, who answers it in that local session), \`... <id> resumed\` means it got its answer (keep waiting), and otherwise the rest of the message is the local session's answer. Continue from that message. Do not ask again with the same task and reason after a decline.`;
 
 export interface LocalSessionRequestBlock {
   readonly task: string;
@@ -197,6 +198,21 @@ export function firstLocalSessionAnswer(
 export const localSessionThreadId = (requestId: string) =>
   ThreadId.make(`${LOCAL_SESSION_THREAD_PREFIX}${requestId}`);
 
+const isLocalSessionThread = (threadId: string) => threadId.startsWith(LOCAL_SESSION_THREAD_PREFIX);
+
+/** A local session's question as one compact text the cloud session can relay. */
+export const localSessionQuestionText = (
+  questions: ReadonlyArray<Pick<OrchestrationV2UserInputQuestion, "question" | "options">>,
+) =>
+  questions
+    .map(({ question, options }) =>
+      options.length === 0
+        ? question
+        : `${question} (${options.map((option) => option.label).join(" / ")})`,
+    )
+    .join("\n")
+    .slice(0, LOCAL_SESSION_QUESTION_MAX);
+
 /**
  * How long this machine waits before claiming, so the least loaded machine usually claims first.
  * A starved machine still claims last, so a request never waits on a human.
@@ -231,13 +247,29 @@ export const LOCAL_SESSION_RESULT_RUN_STATUSES: ReadonlySet<string> = new Set([
 export const holdsLocalSessionResult = (status: string, runningSubagentCount: number | undefined) =>
   status === "completed" && (runningSubagentCount ?? 0) > 0;
 
-// Checked inline for every domain event, so streaming deltas never fork a fiber.
-export const isLocalSessionEvent = (event: OrchestrationV2DomainEvent) =>
-  event.type === "turn-item.updated"
-    ? isClaudeCloudThreadId(event.threadId) &&
-      ((event.payload.type === "assistant_message" && !event.payload.streaming) ||
-        event.payload.type === "user_message")
-    : event.type === "run.updated" && LOCAL_SESSION_RESULT_RUN_STATUSES.has(event.payload.status);
+// Checked inline for every domain event, so streaming deltas never fork a fiber. A local
+// session's question is relayed from its card, which carries the text, not its runtime request.
+export const isLocalSessionEvent = (event: OrchestrationV2DomainEvent) => {
+  switch (event.type) {
+    case "turn-item.updated":
+      return isClaudeCloudThreadId(event.threadId)
+        ? (event.payload.type === "assistant_message" && !event.payload.streaming) ||
+          event.payload.type === "user_message"
+        : event.payload.type === "user_input_request" &&
+          event.payload.status === "waiting" &&
+          isLocalSessionThread(event.threadId);
+    case "runtime-request.updated":
+      return (
+        event.payload.kind === "user_input" &&
+        event.payload.status !== "pending" &&
+        isLocalSessionThread(event.threadId)
+      );
+    case "run.updated":
+      return LOCAL_SESSION_RESULT_RUN_STATUSES.has(event.payload.status);
+    default:
+      return false;
+  }
+};
 
 const advertisedSlug = (provider: ServerProvider, model: string) =>
   (

@@ -11,6 +11,7 @@ import {
   type OrchestrationV2LocalSessionProgress,
   type OrchestrationV2LocalSessionRequestStatus,
   type OrchestrationV2TurnItem,
+  type RuntimeRequestId,
   type ThreadId,
 } from "@t3tools/contracts";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
@@ -36,11 +37,11 @@ import {
   holdsLocalSessionResult,
   isLocalSessionEvent,
   LOCAL_SESSION_RESULT_PREFIX,
-  LOCAL_SESSION_RESULT_RUN_STATUSES,
   localSessionClaimDelayMillis,
   localSessionClaimText,
   localSessionModel,
   localSessionPlatformLabel,
+  localSessionQuestionText,
   localSessionRequestId,
   localSessionRequestTurnItemId,
   localSessionThreadId,
@@ -53,6 +54,17 @@ type LocalSessionRequestItem = Extract<
   OrchestrationV2TurnItem,
   { readonly type: "local_session_request" }
 >;
+type UserInputRequestItem = Extract<
+  OrchestrationV2TurnItem,
+  { readonly type: "user_input_request" }
+>;
+
+const ACTIVE_RUN_STATUSES: ReadonlySet<string> = new Set([
+  "preparing",
+  "starting",
+  "running",
+  "waiting",
+]);
 
 interface RecordOptions {
   readonly localThreadId?: ThreadId;
@@ -166,13 +178,16 @@ const make = Effect.gen(function* () {
     });
   };
 
+  const cloudMessageId = (threadId: ThreadId, key: string) =>
+    MessageId.make(`message:local-session-${key}:${threadId}`);
+
   // `key` makes each message's ids deterministic, so a retry or a replayed event sends it once.
   const sendToCloud = (threadId: ThreadId, key: string, text: string) =>
     orchestrator.dispatch({
       type: "message.dispatch",
       commandId: CommandId.make(`server:local-session-${key}:${threadId}`),
       threadId,
-      messageId: MessageId.make(`message:local-session-${key}:${threadId}`),
+      messageId: cloudMessageId(threadId, key),
       text,
       attachments: [],
       dispatchMode: { type: "queue_after_active" },
@@ -478,15 +493,86 @@ const make = Effect.gen(function* () {
     });
   });
 
+  const approvedCard = (cloudThreadId: ThreadId, localThreadId: ThreadId) =>
+    requestItems(cloudThreadId).pipe(
+      Effect.map((items) =>
+        items.find(
+          (candidate) =>
+            candidate.localThreadId === localThreadId &&
+            candidate.localSessionStatus === "approved",
+        ),
+      ),
+    );
+
+  /** The cloud thread that asked for this local session, if it is one. */
+  const cloudParentOf = (threadId: ThreadId) =>
+    projections.findThread(threadId).pipe(
+      Effect.map((local) => {
+        const parentThreadId = local?.lineage.parentThreadId ?? null;
+        return local !== null &&
+          parentThreadId !== null &&
+          local.lineage.relationshipToParent === "subagent" &&
+          isClaudeCloudThreadId(parentThreadId)
+          ? parentThreadId
+          : null;
+      }),
+    );
+
+  const waitingKey = (requestId: string, runtimeRequestId: string) =>
+    `waiting:${requestId}:${runtimeRequestId}`;
+
+  // Nobody may be watching the machine it runs on, so the cloud session relays the question.
+  const onLocalQuestion = Effect.fnUntraced(function* (
+    cloudThreadId: ThreadId,
+    localThreadId: ThreadId,
+    item: UserInputRequestItem,
+  ) {
+    const card = yield* approvedCard(cloudThreadId, localThreadId);
+    if (card === undefined || card.localSessionProgress === "finished") return;
+    const request = yield* projections.getRuntimeRequest(localThreadId, item.requestId);
+    if (request?.status !== "pending") return;
+    const question =
+      localSessionQuestionText(item.questions) || "The local session is waiting for an answer.";
+    yield* sendToCloud(
+      cloudThreadId,
+      waitingKey(card.requestId, item.requestId),
+      `${LOCAL_SESSION_RESULT_PREFIX} ${card.requestId} waiting\n\n${question}`,
+    );
+  });
+
+  const onLocalQuestionSettled = Effect.fnUntraced(function* (
+    cloudThreadId: ThreadId,
+    localThreadId: ThreadId,
+    runtimeRequestId: RuntimeRequestId,
+  ) {
+    const card = yield* approvedCard(cloudThreadId, localThreadId);
+    if (card === undefined || card.localSessionProgress === "finished") return;
+    const { runs } = yield* projections.getThreadRecords(localThreadId, ["runs"]);
+    // A run that ended reports its result instead.
+    if (!runs.some((run) => ACTIVE_RUN_STATUSES.has(run.status))) return;
+    // The card may not show the question yet while the cloud session is busy; its queued
+    // message still proves the question was relayed.
+    if (card.localSessionProgress !== "needs_input") {
+      const waitingMessageId = cloudMessageId(
+        cloudThreadId,
+        waitingKey(card.requestId, runtimeRequestId),
+      );
+      const cloud = yield* projections.getThreadRecords(cloudThreadId, ["runs"]);
+      if (!cloud.runs.some((run) => run.userMessageId === waitingMessageId)) return;
+    }
+    yield* sendToCloud(
+      cloudThreadId,
+      `resumed:${card.requestId}:${runtimeRequestId}`,
+      `${LOCAL_SESSION_RESULT_PREFIX} ${card.requestId} resumed`,
+    );
+  });
+
   const onLocalRunEnded = Effect.fnUntraced(function* (
     cloudThreadId: ThreadId,
     localThreadId: ThreadId,
     run: Extract<OrchestrationV2DomainEvent, { readonly type: "run.updated" }>["payload"],
   ) {
-    const card = (yield* requestItems(cloudThreadId)).find(
-      (candidate) =>
-        candidate.localThreadId === localThreadId && candidate.localSessionStatus === "approved",
-    );
+    const card = yield* approvedCard(cloudThreadId, localThreadId);
     if (card === undefined) return;
     const shell = yield* projections.getThreadShell(localThreadId);
     if (holdsLocalSessionResult(run.status, shell?.runningSubagentCount)) return;
@@ -513,26 +599,28 @@ const make = Effect.gen(function* () {
         yield* lock.withLock(event.threadId, onCloudMessage(event.threadId, event.payload));
         return;
       }
-      if (
-        event.type !== "run.updated" ||
-        !LOCAL_SESSION_RESULT_RUN_STATUSES.has(event.payload.status)
+      if (!isLocalSessionEvent(event)) return;
+      const cloudThreadId = yield* cloudParentOf(event.threadId);
+      if (cloudThreadId === null) return;
+      if (event.type === "run.updated") {
+        yield* lock.withLock(
+          cloudThreadId,
+          onLocalRunEnded(cloudThreadId, event.threadId, event.payload),
+        );
+      } else if (
+        event.type === "turn-item.updated" &&
+        event.payload.type === "user_input_request"
       ) {
-        return;
+        yield* lock.withLock(
+          cloudThreadId,
+          onLocalQuestion(cloudThreadId, event.threadId, event.payload),
+        );
+      } else if (event.type === "runtime-request.updated") {
+        yield* lock.withLock(
+          cloudThreadId,
+          onLocalQuestionSettled(cloudThreadId, event.threadId, event.payload.id),
+        );
       }
-      const local = yield* projections.findThread(event.threadId);
-      const parentThreadId = local?.lineage.parentThreadId ?? null;
-      if (
-        local === null ||
-        parentThreadId === null ||
-        local.lineage.relationshipToParent !== "subagent" ||
-        !isClaudeCloudThreadId(parentThreadId)
-      ) {
-        return;
-      }
-      yield* lock.withLock(
-        parentThreadId,
-        onLocalRunEnded(parentThreadId, local.id, event.payload),
-      );
     },
     (effect, event) =>
       effect.pipe(
