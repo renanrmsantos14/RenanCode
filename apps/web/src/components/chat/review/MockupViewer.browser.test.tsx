@@ -145,11 +145,13 @@ describe("MockupViewer", () => {
     await userEvent.click(screen.getByRole("button", { name: "open" }));
     await userEvent.click(screen.getByRole("button", { name: "Compare" }));
     expect(document.querySelectorAll("iframe")).toHaveLength(2);
-    await expect.element(screen.getByTitle("Airy")).toBeInTheDocument();
+    await expect.poll(() => document.querySelector(`iframe[title="Airy"]`)).not.toBeNull();
 
+    // The mode toggle keeps focus and owns the arrows, like any toggle group.
+    (document.activeElement as HTMLElement).blur();
     await userEvent.keyboard("{ArrowRight}");
-    await expect.element(screen.getByTitle("Bold")).toBeInTheDocument();
-    await expect.element(screen.getByTitle("Dense")).toBeInTheDocument();
+    await expect.poll(() => document.querySelector(`iframe[title="Bold"]`)).not.toBeNull();
+    await expect.poll(() => document.querySelector(`iframe[title="Dense"]`)).not.toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Choose C" }));
     expect(onChoose).toHaveBeenCalledWith({ index: 2, label: "Bold", text: "I chose C (Bold): " });
 
