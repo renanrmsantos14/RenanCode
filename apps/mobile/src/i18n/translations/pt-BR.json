@@ -14303,5 +14303,11 @@
   "fc81bc22e1922b68": ["Aparência ", ["mode"]],
   "8d545d54c0a9e950": "Oculta os comandos, edições e pesquisas que os agentes executam. \"Ocultar bem-sucedidas\" mantém as falhas. Zen mostra só as respostas finais. Aprovações, perguntas e erros sempre aparecem.",
   "702686f194689cec": "Não perguntar novamente",
-  "20102b1884591f73": "Nenhum agente ainda"
+  "20102b1884591f73": "Nenhum agente ainda",
+  "97d3ac831b3b29ee": "Aguardando uma máquina Windows",
+  "c6c3e79951b6eaa0": "Aguardando um Mac",
+  "d5839568d766cd61": "Aguardando uma máquina Linux",
+  "6a189211577187b2": ["Sessão local · Em execução em ", ["label"]],
+  "ce852cc30a03a172": ["Sessão local · Aguardando você em ", ["label"]],
+  "f650934fa56464f8": ["Sessão local · Concluída em ", ["label"]]
 }

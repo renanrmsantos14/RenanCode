@@ -23811,5 +23811,11 @@
   "627f9a089dcc1689": "Visar en vy i taget i högerpanelen, med ikongenvägar i stället för flikar.",
   "1d5b15dc19ab21df": "Återställ enkel panel till standard",
   "64996c984aa13946": "Enkel panel",
-  "599706810b7c50c7": "högerpanel flikar rubrik ikoner pull request terminal en vy"
+  "599706810b7c50c7": "högerpanel flikar rubrik ikoner pull request terminal en vy",
+  "97d3ac831b3b29ee": "Väntar på en Windows-dator",
+  "c6c3e79951b6eaa0": "Väntar på en Mac",
+  "d5839568d766cd61": "Väntar på en Linux-dator",
+  "e4353c9df1c13f66": ["Körs på ", ["label"]],
+  "9a149a850bae3f41": ["Väntar på dig på ", ["label"]],
+  "cf2108420019d5c5": ["Klar på ", ["label"]]
 }

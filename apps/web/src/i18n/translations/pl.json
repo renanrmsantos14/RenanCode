@@ -25637,5 +25637,11 @@
   "627f9a089dcc1689": "Pokazuje jeden widok naraz w prawym panelu, ze skrótami w postaci ikon zamiast kart.",
   "1d5b15dc19ab21df": "Przywróć domyślny prosty panel",
   "64996c984aa13946": "Prosty panel",
-  "599706810b7c50c7": "prawy panel karty nagłówek ikony pull request terminal jeden widok"
+  "599706810b7c50c7": "prawy panel karty nagłówek ikony pull request terminal jeden widok",
+  "97d3ac831b3b29ee": "Oczekiwanie na komputer z Windows",
+  "c6c3e79951b6eaa0": "Oczekiwanie na Maca",
+  "d5839568d766cd61": "Oczekiwanie na komputer z Linuksem",
+  "e4353c9df1c13f66": ["Działa na: ", ["label"]],
+  "9a149a850bae3f41": ["Czeka na Ciebie na: ", ["label"]],
+  "cf2108420019d5c5": ["Zakończono na: ", ["label"]]
 }

@@ -14360,5 +14360,11 @@
   "fc81bc22e1922b68": ["Darstellung ", ["mode"]],
   "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt.",
   "702686f194689cec": "Nicht mehr fragen",
-  "20102b1884591f73": "Noch keine Agenten"
+  "20102b1884591f73": "Noch keine Agenten",
+  "97d3ac831b3b29ee": "Warte auf einen Windows-Rechner",
+  "c6c3e79951b6eaa0": "Warte auf einen Mac",
+  "d5839568d766cd61": "Warte auf einen Linux-Rechner",
+  "6a189211577187b2": ["Lokale Sitzung · Läuft auf ", ["label"]],
+  "ce852cc30a03a172": ["Lokale Sitzung · Wartet auf deine Eingabe auf ", ["label"]],
+  "f650934fa56464f8": ["Lokale Sitzung · Beendet auf ", ["label"]]
 }

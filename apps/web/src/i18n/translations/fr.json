@@ -24086,5 +24086,11 @@
   "627f9a089dcc1689": "Affiche une seule vue à la fois dans le panneau de droite, avec des raccourcis en icônes à la place des onglets.",
   "1d5b15dc19ab21df": "Rétablir le panneau simple par défaut",
   "64996c984aa13946": "Panneau simple",
-  "599706810b7c50c7": "panneau droit onglets en-tête icônes pull request terminal une vue"
+  "599706810b7c50c7": "panneau droit onglets en-tête icônes pull request terminal une vue",
+  "97d3ac831b3b29ee": "En attente d'une machine Windows",
+  "c6c3e79951b6eaa0": "En attente d'un Mac",
+  "d5839568d766cd61": "En attente d'une machine Linux",
+  "e4353c9df1c13f66": ["En cours sur ", ["label"]],
+  "9a149a850bae3f41": ["En attente de votre réponse sur ", ["label"]],
+  "cf2108420019d5c5": ["Terminée sur ", ["label"]]
 }

@@ -14319,5 +14319,11 @@
   "fc81bc22e1922b68": ["Apariencia ", ["mode"]],
   "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran.",
   "702686f194689cec": "No volver a preguntar",
-  "20102b1884591f73": "Aún no hay agentes"
+  "20102b1884591f73": "Aún no hay agentes",
+  "97d3ac831b3b29ee": "Esperando un equipo con Windows",
+  "c6c3e79951b6eaa0": "Esperando un Mac",
+  "d5839568d766cd61": "Esperando un equipo con Linux",
+  "6a189211577187b2": ["Sesión local · En ejecución en ", ["label"]],
+  "ce852cc30a03a172": ["Sesión local · Esperando tu respuesta en ", ["label"]],
+  "f650934fa56464f8": ["Sesión local · Finalizada en ", ["label"]]
 }

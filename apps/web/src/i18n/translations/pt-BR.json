@@ -23974,5 +23974,11 @@
   "627f9a089dcc1689": "Mostra uma vista por vez no painel direito, com atalhos de ícone no lugar das abas.",
   "1d5b15dc19ab21df": "Restaurar painel simples ao padrão",
   "64996c984aa13946": "Painel simples",
-  "599706810b7c50c7": "painel direito abas cabeçalho ícones pull request terminal uma vista"
+  "599706810b7c50c7": "painel direito abas cabeçalho ícones pull request terminal uma vista",
+  "97d3ac831b3b29ee": "Aguardando uma máquina Windows",
+  "c6c3e79951b6eaa0": "Aguardando um Mac",
+  "d5839568d766cd61": "Aguardando uma máquina Linux",
+  "e4353c9df1c13f66": ["Em execução em ", ["label"]],
+  "9a149a850bae3f41": ["Aguardando você em ", ["label"]],
+  "cf2108420019d5c5": ["Concluída em ", ["label"]]
 }
