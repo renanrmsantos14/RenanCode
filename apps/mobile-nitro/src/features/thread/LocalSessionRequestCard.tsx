@@ -100,11 +100,7 @@ function AnsweredLocalSessionRequest(props: {
         : "minus";
   return (
     <View layout={{ gap: 2 }}>
-      <RequestOutcome
-        icon={icon}
-        label={outcome}
-        {...(onPress === undefined ? {} : { onPress })}
-      />
+      <RequestOutcome icon={icon} label={outcome} {...(onPress === undefined ? {} : { onPress })} />
       {question ? (
         <View layout={{ paddingLeft: 25, paddingRight: 4 }}>
           <RequestNote numberOfLines={3}>{question}</RequestNote>

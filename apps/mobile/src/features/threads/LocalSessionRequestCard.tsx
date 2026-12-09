@@ -115,9 +115,7 @@ function AnsweredLocalSessionRequest(props: {
         <Button
           label={gt`Open local thread`}
           tone="text"
-          onPress={() =>
-            openThreadLink(scopeThreadRef(target.environmentId, target.threadId))
-          }
+          onPress={() => openThreadLink(scopeThreadRef(target.environmentId, target.threadId))}
         />
       ) : null}
     </View>

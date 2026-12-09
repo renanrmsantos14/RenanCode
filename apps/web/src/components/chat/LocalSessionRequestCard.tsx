@@ -210,7 +210,9 @@ function PendingLocalSessionRequest(props: {
         )}
       </dl>
       {waitingForPlatform !== undefined ? (
-        <p className="text-xs text-muted-foreground">{m(WAITING_FOR_PLATFORM[waitingForPlatform])}</p>
+        <p className="text-xs text-muted-foreground">
+          {m(WAITING_FOR_PLATFORM[waitingForPlatform])}
+        </p>
       ) : null}
       {error !== null ? (
         <p role="alert" className="text-xs text-destructive">

@@ -278,10 +278,10 @@ export const isLocalSessionEvent = (event: OrchestrationV2DomainEvent) => {
     case "turn-item.updated":
       return isClaudeCloudThreadId(event.threadId)
         ? (event.payload.type === "assistant_message" && !event.payload.streaming) ||
-          event.payload.type === "user_message"
+            event.payload.type === "user_message"
         : event.payload.type === "user_input_request" &&
-          event.payload.status === "waiting" &&
-          isLocalSessionThread(event.threadId);
+            event.payload.status === "waiting" &&
+            isLocalSessionThread(event.threadId);
     case "runtime-request.updated":
       return (
         event.payload.kind === "user_input" &&

@@ -109,10 +109,7 @@ export function RequestError(props: { readonly message: string | null }) {
   );
 }
 
-export function RequestNote(props: {
-  readonly children: string;
-  readonly numberOfLines?: number;
-}) {
+export function RequestNote(props: { readonly children: string; readonly numberOfLines?: number }) {
   const theme = useTheme();
   return (
     <Text
