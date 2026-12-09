@@ -4,8 +4,8 @@ import { PROJECT_ICON_COLOR_HEX } from "@t3tools/shared/projectAccentColor";
 import { m } from "./i18n/messages";
 import { PROJECT_ICON_COLORS } from "./projectIconColors";
 
-export const PROJECT_COLOR_ACTION_PREFIX = "project-color:";
-export const PROJECT_COLOR_AUTOMATIC_ACTION = `${PROJECT_COLOR_ACTION_PREFIX}automatic`;
+const PROJECT_COLOR_ACTION_PREFIX = "project-color:";
+const PROJECT_COLOR_AUTOMATIC_ACTION = `${PROJECT_COLOR_ACTION_PREFIX}automatic`;
 
 const swatchCache = new Map<ProjectIconColor, string>();
 
