@@ -23678,5 +23678,6 @@
   "d5839568d766cd61": "Waiting for a Linux machine",
   "e4353c9df1c13f66": ["Running on ", ["label"]],
   "9a149a850bae3f41": ["Waiting for you on ", ["label"]],
-  "cf2108420019d5c5": ["Finished on ", ["label"]]
+  "cf2108420019d5c5": ["Finished on ", ["label"]],
+  "2037ef971c4b7232": "Hide subagents"
 }

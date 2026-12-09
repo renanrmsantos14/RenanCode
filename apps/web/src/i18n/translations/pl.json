@@ -25643,5 +25643,6 @@
   "d5839568d766cd61": "Oczekiwanie na komputer z Linuksem",
   "e4353c9df1c13f66": ["Działa na: ", ["label"]],
   "9a149a850bae3f41": ["Czeka na Ciebie na: ", ["label"]],
-  "cf2108420019d5c5": ["Zakończono na: ", ["label"]]
+  "cf2108420019d5c5": ["Zakończono na: ", ["label"]],
+  "2037ef971c4b7232": "Ukryj subagentów"
 }

@@ -75,7 +75,7 @@ import * as Haptics from "expo-haptics";
 import { KeyboardAwareLegendList } from "@legendapp/list/keyboard";
 import { KeyboardController } from "react-native-keyboard-controller";
 import { useViewabilityAmount, type LegendListRef } from "@legendapp/list/react-native";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { HandoffEndpoints } from "@t3tools/client-runtime/handoff";
 import {
   IDLE_COMPACTING_LABELS,
@@ -210,7 +210,7 @@ import { ThreadInlineFilePreview } from "./ThreadInlineFilePreview";
 import { flattenThemeColor, themeColorWithContrast } from "../../lib/mobileTheme";
 import { PresentationSource } from "../../components/ui/NativePresentation";
 import { NativeScrollViewMarker } from "../../native/NativeScrollViewMarker";
-import Animated, { FadeIn, FadeInDown, type SharedValue } from "react-native-reanimated";
+import Animated, { type SharedValue } from "react-native-reanimated";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { ThreadFeedSkeleton } from "./ThreadFeedSkeleton";
@@ -363,9 +363,15 @@ import {
   resolveThreadLink,
   useEnvironmentPreviewTunnelOff,
   useLiveThreadLinkLabels,
+  useProject,
   useQuietThreadShell,
   useThreadChipIcons,
 } from "../../state/entities";
+import {
+  resolveProjectAccentColor,
+  type ProjectAccentColor,
+} from "@t3tools/shared/projectAccentColor";
+import { MOTION_MESSAGE_ENTER } from "../../lib/motion";
 import { useEnvironmentPresentation } from "../../state/presentation";
 import { useThreadSelection } from "../../state/use-thread-selection";
 import { useEnvironmentQuery } from "../../state/query";
@@ -1391,6 +1397,8 @@ interface MarkdownLinkHandlers {
 
 interface MarkdownStyleSets {
   readonly user: MarkdownStyleSet;
+  /** The user's own bubbles: the project color when there is one, else the same as `user`. */
+  readonly ownUser: MarkdownStyleSet;
   readonly assistant: MarkdownStyleSet;
 }
 
@@ -1701,7 +1709,14 @@ function MarkdownDetailsFold(props: {
   );
 }
 
-function useMarkdownStyles(): MarkdownStyleSets {
+/** Foreground at a given alpha as 8-digit hex, the format the native markdown view parses. */
+function foregroundWithAlpha(foreground: string, alpha: number): string {
+  return `${foreground}${Math.round(alpha * 255)
+    .toString(16)
+    .padStart(2, "0")}`;
+}
+
+function useMarkdownStyles(accent: ProjectAccentColor | null): MarkdownStyleSets {
   const { appearance, fontFamilies, monoFontFamily } = useAppearancePreferences();
   const nativeMarkdownTypography = resolveNativeMarkdownTypography(appearance.baseFontSize);
   const theme = useUniwindTheme();
@@ -1718,29 +1733,35 @@ function useMarkdownStyles(): MarkdownStyleSets {
     theme["--color-border"],
     theme["--color-user-bubble"],
   );
-  const markdownUserBodyColor = theme["--color-user-bubble-foreground"];
-  const markdownUserCodeBg = theme["--color-md-user-code-bg"];
-  const markdownUserCodeText = theme["--color-md-user-code-text"];
-  const markdownUserInlineCodeText = theme["--color-user-bubble-foreground-muted"];
-  const markdownUserFenceBg = theme["--color-md-user-fence-bg"];
   const regularFontFamily = fontFamilies.regular;
   const boldFontFamily = fontFamilies.bold;
 
-  return {
-    user: {
+  const userStyle = (bubble: ProjectAccentColor | null): MarkdownStyleSet => {
+    const bodyColor = bubble?.foreground ?? theme["--color-user-bubble-foreground"];
+    return {
       nativeTextStyle: {
-        color: markdownUserBodyColor,
-        strongColor: markdownUserBodyColor,
-        mutedColor: markdownUserBodyColor,
-        linkColor: themeColorWithContrast(markdownLinkColor, theme["--color-user-bubble"]),
-        inlineCodeColor: markdownUserInlineCodeText,
-        codeColor: markdownUserCodeText,
-        codeBackgroundColor: markdownUserCodeBg,
-        codeBlockBackgroundColor: markdownUserFenceBg,
-        fileTextColor: markdownUserBodyColor,
-        quoteMarkerColor: markdownUserBodyColor,
-        dividerColor: markdownUserBodyColor,
-        contextChipBorderColor,
+        color: bodyColor,
+        strongColor: bodyColor,
+        mutedColor: bodyColor,
+        linkColor: bubble
+          ? bubble.foreground
+          : themeColorWithContrast(markdownLinkColor, theme["--color-user-bubble"]),
+        inlineCodeColor: bubble
+          ? foregroundWithAlpha(bubble.foreground, 0.8)
+          : theme["--color-user-bubble-foreground-muted"],
+        codeColor: bubble?.foreground ?? theme["--color-md-user-code-text"],
+        codeBackgroundColor: bubble
+          ? foregroundWithAlpha(bubble.foreground, 0.2)
+          : theme["--color-md-user-code-bg"],
+        codeBlockBackgroundColor: bubble
+          ? foregroundWithAlpha(bubble.foreground, 0.15)
+          : theme["--color-md-user-fence-bg"],
+        fileTextColor: bodyColor,
+        quoteMarkerColor: bodyColor,
+        dividerColor: bodyColor,
+        contextChipBorderColor: bubble
+          ? flattenThemeColor(theme["--color-border"], bubble.background)
+          : contextChipBorderColor,
         fontSize: nativeMarkdownTypography.fontSize,
         lineHeight: nativeMarkdownTypography.lineHeight,
         headingFontSizes: nativeMarkdownTypography.headingFontSizes,
@@ -1749,7 +1770,13 @@ function useMarkdownStyles(): MarkdownStyleSets {
         boldFontFamily,
         monoFontFamily,
       },
-    },
+    };
+  };
+
+  const user = userStyle(null);
+  return {
+    user,
+    ownUser: accent ? userStyle(accent) : user,
     assistant: {
       nativeTextStyle: {
         color: markdownBodyColor,
@@ -2166,6 +2193,7 @@ function renderFeedEntry(
     readonly replyActionSize: { readonly button: number; readonly icon: number };
     readonly screenColor: string;
     readonly userBubbleColor: string | import("react-native").ColorValue;
+    readonly userBubbleAccent: ProjectAccentColor | null;
     readonly markdownStyles: MarkdownStyleSets;
     readonly reviewCommentColors: ReviewCommentColors;
     readonly reviewCommentBubbleWidth: number;
@@ -2479,7 +2507,13 @@ function renderFeedEntry(
     const isUser = message.role === "user";
     const presentation = resolveUserMessagePresentation(message);
     const renderedText = presentation.text;
-    const styles = isUser ? markdownStyles.user : markdownStyles.assistant;
+    const presentationAccent =
+      isUser && presentation.attribution === null ? props.userBubbleAccent : null;
+    const styles = isUser
+      ? presentationAccent
+        ? markdownStyles.ownUser
+        : markdownStyles.user
+      : markdownStyles.assistant;
     const attachments = message.attachments ?? [];
     const hasReviewCommentContext = presentation.text.includes("<review_comment");
     // Android does not reposition children after maxWidth clamps bubbles; definite width prevents wide-block overlap.
@@ -2566,6 +2600,8 @@ function renderFeedEntry(
           : null);
       const foldExpanded = foldRowId !== null && (props.expandedWorkRows[foldRowId] ?? false);
       const bubbleBodyVisible = foldRowId === null || foldExpanded;
+      // Agent, guest and RenanCode messages keep the theme's bubble.
+      const bubbleColor = presentationAccent?.background ?? userBubbleColor;
       const intentBadge = props.userMessageGrouping.continuesSteer
         ? null
         : resolveUserMessageIntentBadge(
@@ -2614,7 +2650,7 @@ function renderFeedEntry(
         <Animated.View
           // A prompt sits close to its own response; the answer's margin separates turns.
           className={cn("items-end", props.userMessageGrouping.groupedWithNext ? "mb-1" : "mb-2")}
-          {...(enterAnimated ? { entering: FadeInDown.duration(220) } : {})}
+          {...(enterAnimated ? { entering: MOTION_MESSAGE_ENTER } : {})}
         >
           {presentation.attribution === "t3code" ? (
             <Text className="mb-1 pr-1 font-t3-medium text-2xs text-foreground-muted opacity-60">
@@ -2671,9 +2707,13 @@ function renderFeedEntry(
           ) : null}
           {hasBubble ? (
             <View
-              className="min-w-0 rounded-[20px]"
+              className="min-w-0"
               style={{
-                backgroundColor: userBubbleColor,
+                backgroundColor: bubbleColor,
+                borderTopLeftRadius: 18,
+                borderTopRightRadius: 18,
+                borderBottomLeftRadius: 18,
+                borderBottomRightRadius: 4,
                 maxWidth: props.duoColumns ? "85%" : props.userBubbleMaxWidth,
                 ...(!bubbleBodyVisible
                   ? null
@@ -2784,7 +2824,10 @@ function renderFeedEntry(
                         onToggle={() =>
                           props.onToggleUserMessage(`message:${message.id}`, entry.id)
                         }
-                        bubbleColor={userBubbleColor}
+                        bubbleColor={bubbleColor}
+                        {...(presentationAccent
+                          ? { foregroundColor: presentationAccent.foreground }
+                          : {})}
                       >
                         <UserMessageContent
                           text={renderedText}
@@ -2898,7 +2941,7 @@ function renderFeedEntry(
             : "mb-1 px-1",
           hasWideBlock && "w-full",
         )}
-        {...(enterAnimated ? { entering: FadeIn.duration(220) } : {})}
+        {...(enterAnimated ? { entering: MOTION_MESSAGE_ENTER } : {})}
       >
         {renderedText.trim().length > 0 ? (
           <MarkdownImageAvailableWidthContext value={props.markdownContentWidth}>
@@ -3581,6 +3624,22 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     [androidButtonSize, androidIconSize],
   );
   const screenColor = theme["--color-screen"];
+  const threadProjectId = useQuietThreadShell(
+    scopeThreadRef(props.environmentId, props.threadId),
+  )?.projectId;
+  const threadProject = useProject(
+    threadProjectId ? scopeProjectRef(props.environmentId, threadProjectId) : null,
+  );
+  const projectAccent = useMemo(
+    () =>
+      threadProject
+        ? resolveProjectAccentColor({
+            title: threadProject.title,
+            projectIcon: threadProject.projectIcon,
+          })
+        : null,
+    [threadProject],
+  );
   const userBubbleColor = theme["--color-user-bubble"];
   const openSkillInstructions = (path: string) => {
     void Haptics.selectionAsync();
@@ -4080,7 +4139,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       />
     ) : null;
   };
-  const markdownStyles = useMarkdownStyles();
+  const markdownStyles = useMarkdownStyles(projectAccent);
   const renderReasoning = (text: string, sourceId?: MessageId) => (
     <AssistantMarkdownContent
       markdown={text}
@@ -4132,6 +4191,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     reviewCommentColors,
     themeAppearance,
     userBubbleColor,
+    userBubbleAccent: projectAccent,
     viewportWidth,
     contentWidth,
     skills: props.skills,
@@ -5032,6 +5092,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             replyActionSize,
             screenColor,
             userBubbleColor,
+            userBubbleAccent: projectAccent,
             markdownStyles,
             reviewCommentColors,
             reviewCommentBubbleWidth,

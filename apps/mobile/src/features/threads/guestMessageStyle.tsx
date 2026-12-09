@@ -23,7 +23,16 @@ export function GuestMessageName(props: { readonly name: string }) {
  */
 export function GuestBubbleTint() {
   return (
-    <View pointerEvents="none" className="absolute inset-0 rounded-[20px] bg-fuchsia-500/14" />
+    <View
+      pointerEvents="none"
+      className="absolute inset-0 bg-fuchsia-500/14"
+      style={{
+        borderTopLeftRadius: 18,
+        borderTopRightRadius: 18,
+        borderBottomLeftRadius: 18,
+        borderBottomRightRadius: 4,
+      }}
+    />
   );
 }
 

@@ -343,7 +343,7 @@ function AndroidOverlayBackdrop(props: { readonly children: ReactNode }) {
 }
 
 function AppContent() {
-  const { themeAppearance } = useAppearancePreferences();
+  const { displayAppearance: themeAppearance } = useAppearancePreferences();
   const navigationTheme = useMobileNavigationTheme();
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- matches the Android navigation bar to the app theme, as StatusBar does for the status bar

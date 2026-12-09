@@ -448,6 +448,17 @@ export function createMobileThemeVariables(
   };
 }
 
+/** A theme with one palette (Grafite is dark only) keeps its own appearance in either slot. */
+export function resolveMobileThemeAppearance(
+  themeId: MobileThemeId,
+  appearance: MobileThemeAppearance,
+): MobileThemeAppearance {
+  const theme = BUILT_IN_THEMES.find((candidate) => candidate.id === themeId);
+  return theme && getThemeColorsForAppearance(theme, appearance) === null
+    ? theme.appearance
+    : appearance;
+}
+
 export function getMobileThemeColors(
   themeId: SharedMobileThemeId,
   appearance: MobileThemeAppearance,
@@ -461,9 +472,10 @@ export function getMobileThemeColors(
 
 export function getMobileThemeVariables(
   themeId: SharedMobileThemeId,
-  appearance: MobileThemeAppearance,
+  requestedAppearance: MobileThemeAppearance,
   overrides: Partial<MobileThemeVariables> | null = null,
 ): MobileThemeVariables {
+  const appearance = resolveMobileThemeAppearance(themeId, requestedAppearance);
   const colors = getMobileThemeColors(themeId, appearance);
   const groupedCard =
     themeId === DEFAULT_MOBILE_THEME_ID

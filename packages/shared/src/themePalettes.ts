@@ -6,6 +6,7 @@ export const BUILT_IN_THEME_IDS = [
   "iris",
   "amethyst",
   "fern",
+  "grafite",
 ] as const;
 
 export const MOBILE_DEFAULT_THEME_ID = "t3-code";
@@ -1196,6 +1197,66 @@ export const FERN_THEME: ThemeDefinition = {
   sidebarArtwork: true,
 };
 
+export const GRAFITE_THEME: ThemeDefinition = {
+  id: "grafite",
+  label: "Grafite",
+  appearance: "dark",
+  colors: {
+    ...T3_CODE_DARK_THEME_COLORS,
+    canvas: "#1b1b1b",
+    chrome: "#1b1b1b",
+    toolbar: "#1b1b1b",
+    toolbarForeground: "#ececec",
+    toolbarBorder: "#2c2c2c",
+    toolbarControl: "#232323",
+    toolbarControlForeground: "#ececec",
+    toolbarControlHover: "#2a2a2a",
+    surface: "#232323",
+    surfaceRaised: "#262626",
+    surfaceOverlay: "#262626",
+    text: "#ececec",
+    textMuted: "#8d8d8d",
+    border: "#2c2c2c",
+    input: "#333333",
+    focus: "#f28c28",
+    accent: "#f28c28",
+    accentForeground: "#1b1204",
+    secondary: "#232323",
+    secondaryForeground: "#ececec",
+    muted: "#232323",
+    mutedForeground: "#8d8d8d",
+    placeholder: "#8d8d8d",
+    secondaryLabel: "#8d8d8d",
+    iconMuted: "#8d8d8d",
+    update: "#f28c28",
+    updateForeground: "#f6a652",
+    updateSurface: "#33250f",
+    accentSurface: "#2a2a2a",
+    accentSurfaceForeground: "#ececec",
+    messageSurface: "#2a2a2a",
+    messageForeground: "#ececec",
+    messageAction: "#f28c28",
+    messageActionForeground: "#1b1204",
+    messageActionHover: "#d97b1d",
+    codeBackground: "#161616",
+    codeForeground: "#ececec",
+    sidebar: "#161616",
+    sidebarForeground: "#ececec",
+    sidebarMutedForeground: "#8d8d8d",
+    sidebarControlSurface: "#1b1b1b",
+    sidebarRowHover: "#202020",
+    sidebarRowActive: "#262626",
+    sidebarRowSelected: "#232323",
+    sidebarBorder: "#2c2c2c",
+    terminalBackground: "#1b1b1b",
+    terminalForeground: "#ececec",
+    terminalCursor: "#f28c28",
+    terminalSelection: "#3a3a3a",
+    terminalScrollbar: "#333333",
+    terminalScrollbarHover: "#464646",
+  },
+};
+
 export const BUILT_IN_THEMES: ReadonlyArray<ThemeDefinition> = [
   T3_CHAT_THEME,
   GROVE_THEME,
@@ -1204,6 +1265,7 @@ export const BUILT_IN_THEMES: ReadonlyArray<ThemeDefinition> = [
   IRIS_THEME,
   AMETHYST_THEME,
   FERN_THEME,
+  GRAFITE_THEME,
 ];
 
 export function getThemeColorsForAppearance(

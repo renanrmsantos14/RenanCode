@@ -8,6 +8,10 @@
       "types": "./src/formatBytes.ts",
       "import": "./src/formatBytes.ts"
     },
+    "./projectAccentColor": {
+      "types": "./src/projectAccentColor.ts",
+      "import": "./src/projectAccentColor.ts"
+    },
     "./messageTimestamp": {
       "types": "./src/messageTimestamp.ts",
       "import": "./src/messageTimestamp.ts"

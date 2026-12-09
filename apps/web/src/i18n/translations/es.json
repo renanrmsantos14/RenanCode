@@ -23980,5 +23980,6 @@
   "d5839568d766cd61": "Esperando un equipo con Linux",
   "e4353c9df1c13f66": ["En ejecución en ", ["label"]],
   "9a149a850bae3f41": ["Esperando tu respuesta en ", ["label"]],
-  "cf2108420019d5c5": ["Finalizada en ", ["label"]]
+  "cf2108420019d5c5": ["Finalizada en ", ["label"]],
+  "2037ef971c4b7232": "Ocultar subagentes"
 }

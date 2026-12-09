@@ -24092,5 +24092,6 @@
   "d5839568d766cd61": "En attente d'une machine Linux",
   "e4353c9df1c13f66": ["En cours sur ", ["label"]],
   "9a149a850bae3f41": ["En attente de votre réponse sur ", ["label"]],
-  "cf2108420019d5c5": ["Terminée sur ", ["label"]]
+  "cf2108420019d5c5": ["Terminée sur ", ["label"]],
+  "2037ef971c4b7232": "Masquer les sous-agents"
 }
