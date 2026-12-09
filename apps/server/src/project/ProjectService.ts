@@ -232,6 +232,7 @@ export const make = Effect.gen(function* () {
     defaultThreadEnvMode: row.defaultThreadEnvMode,
     autoPull: row.autoPull,
     projectIcon: row.projectIcon,
+    accentColor: row.accentColor,
     scripts: row.scripts,
     trackedFolders: row.trackedFolders,
     pinnedAt: row.pinnedAt,
@@ -698,6 +699,7 @@ export const make = Effect.gen(function* () {
           : { defaultModelSelection: input.defaultModelSelection }),
         ...(input.autoPull === undefined ? {} : { autoPull: input.autoPull }),
         ...(input.projectIcon === undefined ? {} : { projectIcon: input.projectIcon }),
+        ...(input.accentColor === undefined ? {} : { accentColor: input.accentColor }),
         ...(input.faviconPath === undefined ? {} : { faviconPath: input.faviconPath }),
         ...(input.defaultThreadEnvMode === undefined
           ? {}

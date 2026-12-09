@@ -83,6 +83,7 @@ export const layerTaskFoldersWithGit = (
     autoPull: false,
     faviconPath: null,
     projectIcon: null,
+    accentColor: null,
     scripts: [],
     pinnedAt: null,
     archivedAt: null,

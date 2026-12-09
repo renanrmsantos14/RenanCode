@@ -3,6 +3,7 @@ import {
   type EventId,
   MAX_SCRIPT_ID_LENGTH,
   type ModelSelection,
+  type ProjectIconColor,
   type ProjectIconOverride,
   ProjectId,
   type ProjectScript,
@@ -40,6 +41,7 @@ export interface ProjectMetaUpdateCommand {
   readonly autoPull?: boolean;
   readonly faviconPath?: string | null;
   readonly projectIcon?: ProjectIconOverride | null;
+  readonly accentColor?: ProjectIconColor | null;
   readonly scripts?: ReadonlyArray<ProjectScript>;
   readonly trackedFolders?: ReadonlyArray<ProjectTrackedFolder>;
   readonly pinned?: boolean;
@@ -230,6 +232,7 @@ export function planProjectCommand(input: {
           ...(command.autoPull === undefined ? {} : { autoPull: command.autoPull }),
           ...(command.faviconPath === undefined ? {} : { faviconPath: command.faviconPath }),
           ...(command.projectIcon === undefined ? {} : { projectIcon: command.projectIcon }),
+          ...(command.accentColor === undefined ? {} : { accentColor: command.accentColor }),
           ...(command.scripts === undefined ? {} : { scripts: command.scripts }),
           ...(command.trackedFolders === undefined
             ? {}
