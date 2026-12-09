@@ -14100,5 +14100,11 @@
   "fc81bc22e1922b68": [["mode"], " appearance"],
   "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show.",
   "702686f194689cec": "Don't ask again",
-  "20102b1884591f73": "No agents yet"
+  "20102b1884591f73": "No agents yet",
+  "97d3ac831b3b29ee": "Waiting for a Windows machine",
+  "c6c3e79951b6eaa0": "Waiting for a Mac",
+  "d5839568d766cd61": "Waiting for a Linux machine",
+  "6a189211577187b2": ["Local session · Running on ", ["label"]],
+  "ce852cc30a03a172": ["Local session · Waiting for you on ", ["label"]],
+  "f650934fa56464f8": ["Local session · Finished on ", ["label"]]
 }

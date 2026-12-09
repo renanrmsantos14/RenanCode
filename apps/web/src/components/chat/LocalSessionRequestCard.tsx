@@ -3,17 +3,20 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type {
-  EnvironmentId,
-  OrchestrationV2ProjectedTurnItem,
-  OrchestrationV2TurnItem,
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import {
   ThreadId,
+  type EnvironmentId,
+  type OrchestrationV2LocalSessionPlatform,
+  type OrchestrationV2ProjectedTurnItem,
+  type OrchestrationV2TurnItem,
 } from "@t3tools/contracts";
 import { T, msg, useGT, useMessages } from "gt-react";
 import { CheckIcon, LockIcon, MinusIcon, MonitorIcon } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { claudeCloudEnvironment } from "~/state/claudeCloud";
+import { useLinkedThreadOpener } from "~/state/linkedThreadView";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "../ui/button";
 import { WorkLogRow } from "./WorkLog";
@@ -25,12 +28,17 @@ type LocalSessionRequestItem = Extract<
 
 const TITLE = msg("Run a local session?");
 
+const WAITING_FOR_PLATFORM: Record<OrchestrationV2LocalSessionPlatform, string> = {
+  windows: msg("Waiting for a Windows machine"),
+  darwin: msg("Waiting for a Mac"),
+  linux: msg("Waiting for a Linux machine"),
+};
+
 /** A cloud session's ask to run work on this machine: the user approves it, which opens a local thread, or declines. */
 export function LocalSessionRequestCard(props: {
   readonly environmentId: EnvironmentId;
   readonly item: LocalSessionRequestItem;
   readonly visibility: OrchestrationV2ProjectedTurnItem["visibility"];
-  readonly onOpenThread: (threadId: ThreadId, environmentId?: EnvironmentId) => void;
 }) {
   const m = useMessages();
   const { item } = props;
@@ -49,16 +57,52 @@ export function LocalSessionRequestCard(props: {
       />
     );
   }
-  const localThreadId = item.localThreadId;
+  return <AnsweredLocalSessionRequest environmentId={props.environmentId} item={item} />;
+}
+
+function AnsweredLocalSessionRequest(props: {
+  readonly environmentId: EnvironmentId;
+  readonly item: LocalSessionRequestItem;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const { item } = props;
   const approved = item.localSessionStatus === "approved";
   const Icon =
     item.localSessionStatus === "superseded" ? LockIcon : approved ? CheckIcon : MinusIcon;
+  const machine = item.localEnvironment;
+  const progress = item.localSessionStatus === "declined" ? undefined : item.localSessionProgress;
+  const label = machine?.label ?? "";
   const outcome =
-    item.localSessionStatus === "approved"
-      ? m(msg("Approved"))
-      : item.localSessionStatus === "declined"
-        ? m(msg("Declined"))
-        : m(msg("Answered on another machine"));
+    machine !== undefined && progress === "running"
+      ? gt`Running on ${{ label }}`
+      : machine !== undefined && progress === "needs_input"
+        ? gt`Waiting for you on ${{ label }}`
+        : machine !== undefined && progress === "finished"
+          ? gt`Finished on ${{ label }}`
+          : approved
+            ? m(msg("Approved"))
+            : item.localSessionStatus === "declined"
+              ? m(msg("Declined"))
+              : m(msg("Answered on another machine"));
+  const question = progress === "needs_input" ? item.localSessionQuestion?.trim() : undefined;
+  const target =
+    item.localSessionStatus === "declined"
+      ? undefined
+      : machine !== undefined
+        ? {
+            environmentId: machine.environmentId,
+            threadId: item.localThreadId ?? ThreadId.make(`local-session-${item.requestId}`),
+            label: machine.label,
+          }
+        : approved && item.localThreadId !== undefined
+          ? { environmentId: props.environmentId, threadId: item.localThreadId, label: "" }
+          : undefined;
+  const opener = useLinkedThreadOpener(
+    scopeThreadRef(props.environmentId, item.threadId),
+    target,
+    null,
+  );
   return (
     <WorkLogRow
       data-v2-item-type={item.type}
@@ -69,18 +113,24 @@ export function LocalSessionRequestCard(props: {
         </>
       }
       trailing={
-        approved && localThreadId !== undefined ? (
+        opener !== null ? (
           <Button
             type="button"
             size="compact"
             variant="ghost-muted"
-            onClick={() => props.onOpenThread(localThreadId, props.environmentId)}
+            onClick={() => opener.open("primary")}
           >
             <T>Open local session</T>
           </Button>
         ) : undefined
       }
-    />
+    >
+      {question ? (
+        <p className="ml-7 line-clamp-3 min-w-0 whitespace-pre-wrap break-words text-xs text-muted-foreground">
+          {question}
+        </p>
+      ) : null}
+    </WorkLogRow>
   );
 }
 
@@ -118,6 +168,8 @@ function PendingLocalSessionRequest(props: {
     const failure = squashAtomCommandFailure(result);
     setError(failure instanceof Error ? failure.message : gt`The request could not be answered.`);
   };
+  const waitingForPlatform =
+    item.status === "pending" && item.platform !== undefined ? item.platform : undefined;
   const disabled = submitting || !canAnswer;
 
   return (
@@ -157,6 +209,11 @@ function PendingLocalSessionRequest(props: {
           </div>
         )}
       </dl>
+      {waitingForPlatform !== undefined ? (
+        <p className="text-xs text-muted-foreground">
+          {m(WAITING_FOR_PLATFORM[waitingForPlatform])}
+        </p>
+      ) : null}
       {error !== null ? (
         <p role="alert" className="text-xs text-destructive">
           {error}
@@ -176,9 +233,11 @@ function PendingLocalSessionRequest(props: {
         >
           <T>Decline</T>
         </Button>
-        <Button type="button" size="sm" disabled={disabled} onClick={() => void send(true)}>
-          <T>Approve</T>
-        </Button>
+        {waitingForPlatform === undefined ? (
+          <Button type="button" size="sm" disabled={disabled} onClick={() => void send(true)}>
+            <T>Approve</T>
+          </Button>
+        ) : null}
       </div>
     </section>
   );

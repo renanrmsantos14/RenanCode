@@ -12709,11 +12709,44 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         cause: `Turn item ${command.turnItemId} is not a local session request.`,
       });
     }
-    // An answered card stays answered, and a re-read request finds its card and records nothing.
-    if (existing !== undefined && existing.localSessionStatus !== "pending") return;
+    // A re-read request finds its card and records nothing. An answered card keeps its answer
+    // and the machine it chose; only that machine's session moves on, until it finished. A card
+    // answered without a machine (declined, or nobody claimed it) runs nothing.
     if (existing !== undefined && command.localSessionStatus === "pending") return;
+    const answered = existing !== undefined && existing.localSessionStatus !== "pending";
+    if (
+      existing !== undefined &&
+      answered &&
+      (command.localSessionStatus !== existing.localSessionStatus ||
+        existing.localSessionProgress === "finished" ||
+        existing.localEnvironment === undefined)
+    ) {
+      return;
+    }
     const now = yield* DateTime.now;
-    const pending = command.localSessionStatus === "pending";
+    const platform = command.platform ?? existing?.platform;
+    const localThreadId = command.localThreadId ?? existing?.localThreadId;
+    const localEnvironment = answered
+      ? existing?.localEnvironment
+      : (command.localEnvironment ?? existing?.localEnvironment);
+    const progress = command.localSessionProgress ?? existing?.localSessionProgress;
+    const question =
+      command.localSessionProgress === undefined
+        ? existing?.localSessionQuestion
+        : command.localSessionQuestion;
+    // A request for another OS waits without asking this machine's user for input, and an
+    // answered one asks again while its local session waits on a question.
+    const status =
+      command.localSessionStatus === "pending"
+        ? command.runnableHere === false
+          ? "pending"
+          : "waiting"
+        : progress === "needs_input"
+          ? "waiting"
+          : command.localSessionStatus === "approved"
+            ? "completed"
+            : "cancelled";
+    const open = status === "pending" || status === "waiting";
     yield* emit(
       events,
       command,
@@ -12731,22 +12764,24 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         nativeItemRef: null,
         parentItemId: null,
         ordinal: existing?.ordinal ?? (yield* nextTurnItemOrdinal(projection)),
-        status: pending
-          ? "waiting"
-          : command.localSessionStatus === "approved"
-            ? "completed"
-            : "cancelled",
+        status,
         title: "Local session",
         startedAt: existing?.startedAt ?? now,
-        completedAt: pending ? null : now,
+        completedAt: open ? null : (existing?.completedAt ?? now),
         updatedAt: now,
         type: "local_session_request",
         requestId: command.requestId,
         task: command.task,
         reason: command.reason,
         ...(command.model === undefined ? {} : { model: command.model }),
+        ...(platform === undefined ? {} : { platform }),
         localSessionStatus: command.localSessionStatus,
-        ...(command.localThreadId === undefined ? {} : { localThreadId: command.localThreadId }),
+        ...(localThreadId === undefined ? {} : { localThreadId }),
+        ...(localEnvironment === undefined ? {} : { localEnvironment }),
+        ...(progress === undefined ? {} : { localSessionProgress: progress }),
+        ...(progress === "needs_input" && question !== undefined
+          ? { localSessionQuestion: question }
+          : {}),
       },
     });
   });
@@ -18384,6 +18419,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           command.type === "thread.guest-share.close" ||
           // A group the thread already has changes nothing; a launch claims its command id this way.
           command.type === "thread.group.set" ||
+          // A late claim or progress for an answered local session card is ignored by design.
+          command.type === "local_session_request.record" ||
           (command.type === "thread.delete" && command.onlyIfUnused === true),
         (_planned) =>
           new OrchestratorDispatchError({

@@ -23674,5 +23674,11 @@
   "64996c984aa13946": "Simple panel",
   "599706810b7c50c7": "right panel tabs header icons pull request terminal one view",
   "42c550438a206e01": "Color",
+  "97d3ac831b3b29ee": "Waiting for a Windows machine",
+  "c6c3e79951b6eaa0": "Waiting for a Mac",
+  "d5839568d766cd61": "Waiting for a Linux machine",
+  "e4353c9df1c13f66": ["Running on ", ["label"]],
+  "9a149a850bae3f41": ["Waiting for you on ", ["label"]],
+  "cf2108420019d5c5": ["Finished on ", ["label"]],
   "2037ef971c4b7232": "Hide subagents"
 }

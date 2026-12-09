@@ -14165,5 +14165,11 @@
   "fc81bc22e1922b68": ["Utseende ", ["mode"]],
   "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid.",
   "702686f194689cec": "Fråga inte igen",
-  "20102b1884591f73": "Inga agenter än"
+  "20102b1884591f73": "Inga agenter än",
+  "97d3ac831b3b29ee": "Väntar på en Windows-dator",
+  "c6c3e79951b6eaa0": "Väntar på en Mac",
+  "d5839568d766cd61": "Väntar på en Linux-dator",
+  "6a189211577187b2": ["Lokal session · Körs på ", ["label"]],
+  "ce852cc30a03a172": ["Lokal session · Väntar på dig på ", ["label"]],
+  "f650934fa56464f8": ["Lokal session · Klar på ", ["label"]]
 }
