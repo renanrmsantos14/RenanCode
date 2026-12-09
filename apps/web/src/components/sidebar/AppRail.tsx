@@ -147,7 +147,7 @@ export function AppRail() {
   const logo = (
     <Link
       aria-label={gt`New RenanCode thread`}
-      className="flex size-8 items-center justify-center rounded-md outline-hidden ring-ring focus-visible:ring-2 [-webkit-app-region:no-drag]"
+      className="flex size-8 items-center justify-center rounded-md outline-hidden ring-ring focus-visible:ring-2 focus-visible:ring-inset [-webkit-app-region:no-drag]"
       to="/"
     >
       <T3AppIcon className="size-7 shrink-0" />
@@ -172,12 +172,12 @@ export function AppRail() {
         {isMacosDesktop ? null : logo}
       </div>
       {isMacosDesktop ? <div className="flex shrink-0 justify-center pb-2">{logo}</div> : null}
-      <SidebarMenu className="min-h-0 flex-1 items-center overflow-y-auto pt-1">
+      <SidebarMenu className="mt-1 min-h-0 flex-1 items-center overflow-y-auto">
         {main.map((item) => (
           <RailItem key={item.key} item={item} active={isActive(item)} />
         ))}
       </SidebarMenu>
-      <SidebarMenu className="shrink-0 items-center pb-3">
+      <SidebarMenu className="mb-3 shrink-0 items-center">
         <SidebarMenuItem className="shrink-0">
           <SharedTooltipTrigger
             render={<SidebarTrigger aria-label={gt`Toggle main sidebar`} />}

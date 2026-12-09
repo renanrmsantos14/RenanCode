@@ -480,6 +480,7 @@ export function AppSidebarLayout({
   const sidebarProviderStyle = {
     "--sidebar-width": `${clampThreadSidebarWidth(sidebarWidth, sidebarMinimumWidth, sidebarMaximumWidth)}px`,
     "--panel-animation-duration": `${panelAnimationDurationMs}ms`,
+    paddingLeft: "var(--app-rail-width, 0px)",
     ...windowControlsInsetStyle,
   } as CSSProperties;
 
@@ -488,8 +489,7 @@ export function AppSidebarLayout({
       <SidebarProvider
         className={cn(
           "h-dvh! min-h-0!",
-          showSidebar &&
-            "md:pl-(--app-rail-width) md:[--app-rail-on:1] md:[--app-rail-width:3.25rem]",
+          showSidebar && "md:[--app-rail-on:1] md:[--app-rail-width:3.25rem]",
         )}
         data-panel-animations={routePanelAnimationsActive ? "true" : "false"}
         storageKey="chat_thread_sidebar_open"

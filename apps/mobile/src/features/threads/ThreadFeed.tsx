@@ -3638,7 +3638,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             projectIcon: threadProject.projectIcon,
           })
         : null,
-    [threadProject?.title, threadProject?.projectIcon],
+    [threadProject],
   );
   const userBubbleColor = theme["--color-user-bubble"];
   const openSkillInstructions = (path: string) => {

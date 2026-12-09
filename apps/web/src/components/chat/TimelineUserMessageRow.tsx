@@ -1031,7 +1031,7 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
       <div
         className={cn(
           "relative min-w-0 max-w-[80%] text-message-foreground",
-          projectBubble ? "rounded-[18px] rounded-br-[4px]" : "rounded-2xl",
+          projectBubble ? "rounded-3xl rounded-br-sm" : "rounded-2xl",
           (mediaAboveText || row.groupedWithPrevious) && "rounded-tr-md",
           row.groupedWithNext && "rounded-br-md",
           BUBBLE_CHIP_CLASS_NAME,

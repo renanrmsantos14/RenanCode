@@ -4,13 +4,9 @@ const FRESH_WINDOW_MS = 15_000;
 // A bit longer than the entry animation: a row that mounts later, such as one scrolled into view, stays still.
 const ENTER_LIFETIME_MS = 1_000;
 
-/**
- * Decides which message rows play the one-shot entry animation. The timeline is
- * virtualized, so a row mounting is not proof it is new: only rows that appear
- * after the baseline captured for a thread, below the last row already known,
- * and created moments ago animate. An entry lasts about a second and `done`
- * forgets it once played, so a later remount never replays it.
- */
+// The timeline is virtualized, so mounting is not proof a row is new: only rows
+// after the thread's baseline, below the last known row, and created moments ago
+// animate, once; `done` forgets them so a remount never replays.
 export function createTimelineRowEntryTracker() {
   let identity: string | null = null;
   let known = new Set<string>();
