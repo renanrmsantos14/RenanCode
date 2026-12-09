@@ -23666,5 +23666,13 @@
   "56a3cb02e961194c": "No subagents yet",
   "1108860eb12b1a2c": "Open subagents, pull requests, and changes panels proactively",
   "5343a6d5a58c9fee": "Open active subagents and linked pull requests first. Otherwise, open Changes for edits to at least 3 files or 50 lines.",
-  "03f05e395eb0ecad": "proactive automatically open subagents agents diff pull request pr right panel agent completion"
+  "03f05e395eb0ecad": "proactive automatically open subagents agents diff pull request pr right panel agent completion",
+  "ebd5e7a2c7a41e9f": "Panel views",
+  "159fa8ceb4831d65": "More panel views",
+  "ecb840de2fc249ba": "Pull request",
+  "b0e84e35de44a0c3": "Terminal",
+  "627f9a089dcc1689": "Show one view at a time in the right panel, with icon shortcuts instead of tabs.",
+  "1d5b15dc19ab21df": "Reset simple panel to default",
+  "64996c984aa13946": "Simple panel",
+  "599706810b7c50c7": "right panel tabs header icons pull request terminal one view"
 }

@@ -23968,5 +23968,13 @@
   "56a3cb02e961194c": "Aún no hay subagentes",
   "1108860eb12b1a2c": "Abrir los paneles de subagentes, pull requests y cambios de forma proactiva",
   "5343a6d5a58c9fee": "Abre primero los subagentes activos y las pull requests vinculadas. Si no hay, abre Cambios cuando se editan al menos 3 archivos o 50 líneas.",
-  "03f05e395eb0ecad": "proactivo abrir automáticamente subagentes agentes diff pull request pr panel derecho agente finalización"
+  "03f05e395eb0ecad": "proactivo abrir automáticamente subagentes agentes diff pull request pr panel derecho agente finalización",
+  "ebd5e7a2c7a41e9f": "Vistas del panel",
+  "159fa8ceb4831d65": "Más vistas del panel",
+  "ecb840de2fc249ba": "Pull request",
+  "b0e84e35de44a0c3": "Terminal",
+  "627f9a089dcc1689": "Muestra una vista a la vez en el panel derecho, con atajos de iconos en lugar de pestañas.",
+  "1d5b15dc19ab21df": "Restablecer panel simple al valor predeterminado",
+  "64996c984aa13946": "Panel simple",
+  "599706810b7c50c7": "panel derecho pestañas encabezado iconos pull request terminal una vista"
 }
