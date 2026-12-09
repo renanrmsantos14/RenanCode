@@ -34,7 +34,8 @@ import {
   composerAttachmentsStillUploading,
   composerAttachmentUploadsAtom,
 } from "../../state/composer-attachment-uploads";
-import Animated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated";
+import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
+import { MOTION_EXIT, MOTION_POP_IN } from "../../lib/motion";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { themeColorWithAlpha } from "../../lib/mobileTheme";
 import { armAgentAwarenessLiveActivityForLocalWork } from "../agent-awareness/remoteRegistration";
@@ -202,10 +203,10 @@ export interface ThreadComposerProps {
 
 const COMPOSER_ATTACHMENT_ENTERING =
   Platform.OS === "android"
-    ? FadeIn.duration(160).reduceMotion(ReduceMotion.System)
+    ? MOTION_POP_IN
     : FadeIn.delay(COMPOSER_TRANSITION_DURATION_MS).duration(160).reduceMotion(ReduceMotion.System);
 
-const COMPOSER_ATTACHMENT_EXITING = FadeOut.duration(120).reduceMotion(ReduceMotion.System);
+const COMPOSER_ATTACHMENT_EXITING = MOTION_EXIT;
 
 const FOLLOW_UP_ACTION_LABEL = {
   queue: msg({ context: "verb, send after the current turn" })`Queue`,

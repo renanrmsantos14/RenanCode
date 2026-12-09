@@ -6,6 +6,7 @@ import Animated, {
   useReducedMotion,
   withTiming,
 } from "react-native-reanimated";
+import { MOTION_TIMING_OVERSHOOT } from "../../lib/motion";
 
 import { segmentedControlColors } from "./segmentedControlColors";
 import { AppText } from "./AppText";
@@ -26,7 +27,7 @@ export function SegmentedControl<Value extends string | number>(
   const direction = I18nManager.isRTL ? -1 : 1;
   // The index animates, not the offset, so a resize moves the selection without sliding it.
   const selectedPosition = useDerivedValue(() =>
-    withTiming(selectedIndex, { duration: reduceMotion ? 0 : 160 }),
+    withTiming(selectedIndex, reduceMotion ? { duration: 0 } : MOTION_TIMING_OVERSHOOT),
   );
   const selectionStyle = useAnimatedStyle(() => ({
     width: segmentWidth,

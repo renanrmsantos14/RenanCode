@@ -32,7 +32,8 @@ import { AsyncResult } from "effect/reactivity";
 import * as Option from "effect/Option";
 import { useState } from "react";
 import { Platform, Pressable, View } from "react-native";
-import Reanimated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
+import Reanimated, { useAnimatedStyle, withTiming } from "react-native-reanimated";
+import { MOTION_TIMING } from "../../lib/motion";
 
 import { type AppSymbolName, SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -301,9 +302,7 @@ function RouteRow(props: {
   const style = useAnimatedStyle(() => ({
     transform: [
       {
-        translateY: lifted
-          ? offset
-          : withTiming(offset, { duration: 160, reduceMotion: ReduceMotion.System }),
+        translateY: lifted ? offset : withTiming(offset, MOTION_TIMING),
       },
     ],
     zIndex: lifted ? 1 : 0,

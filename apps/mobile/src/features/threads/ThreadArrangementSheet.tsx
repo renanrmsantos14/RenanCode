@@ -12,7 +12,8 @@ import { msg, T, useGT, useMessages, plural, part } from "gt-react-native";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Modal, Pressable, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
-import Reanimated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
+import Reanimated, { useAnimatedStyle, withTiming } from "react-native-reanimated";
+import { MOTION_TIMING } from "../../lib/motion";
 import { threadDragGapOffset } from "./threadDragGap";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 
@@ -94,9 +95,7 @@ function ArrangementRow(props: {
   const style = useAnimatedStyle(() => ({
     transform: [
       {
-        translateY: dragging
-          ? withTiming(offset, { duration: 160, reduceMotion: ReduceMotion.System })
-          : offset,
+        translateY: dragging ? withTiming(offset, MOTION_TIMING) : offset,
       },
     ],
     opacity: lifted ? 0 : 1,

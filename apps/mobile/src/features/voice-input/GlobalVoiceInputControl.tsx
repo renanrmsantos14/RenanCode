@@ -5,13 +5,13 @@ import { Linking, Platform, Pressable, useWindowDimensions, View } from "react-n
 import Animated, {
   Easing,
   Extrapolation,
-  FadeIn,
   interpolate,
   ReduceMotion,
   useAnimatedStyle,
   useDerivedValue,
   withTiming,
 } from "react-native-reanimated";
+import { MOTION_ENTER } from "../../lib/motion";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FullWindowOverlay } from "react-native-screens";
 
@@ -32,7 +32,7 @@ const MORPH_TIMING = {
   easing: Easing.out(Easing.cubic),
   reduceMotion: ReduceMotion.System,
 } as const;
-const ENTERING = FadeIn.duration(180).reduceMotion(ReduceMotion.System);
+const ENTERING = MOTION_ENTER;
 
 export function GlobalVoiceInputControl(props: { readonly children: ReactNode }) {
   const voice = useGlobalVoiceInput();

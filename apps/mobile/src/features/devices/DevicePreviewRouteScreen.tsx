@@ -14,7 +14,8 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import * as Haptics from "expo-haptics";
 import { Accelerometer } from "expo-sensors";
 import { Pressable, View } from "react-native";
-import Animated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated";
+import Animated from "react-native-reanimated";
+import { MOTION_ENTER, MOTION_EXIT } from "../../lib/motion";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
@@ -47,8 +48,8 @@ import {
 } from "./threadDevicePreviews";
 import { createShakeDetector } from "./shakeDetector";
 
-const OVERLAY_ENTERING = FadeIn.duration(160).reduceMotion(ReduceMotion.System);
-const OVERLAY_EXITING = FadeOut.duration(120).reduceMotion(ReduceMotion.System);
+const OVERLAY_ENTERING = MOTION_ENTER;
+const OVERLAY_EXITING = MOTION_EXIT;
 
 type DevicePreviewRouteScreenProps = StaticScreenProps<{
   readonly environmentId: string;
