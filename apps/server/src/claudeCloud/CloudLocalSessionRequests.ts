@@ -31,6 +31,7 @@ import { forkParked } from "../serverActivation.ts";
 import * as ClaudeCloudSessions from "./ClaudeCloudSessions.ts";
 import {
   firstLocalSessionAnswer,
+  holdsLocalSessionResult,
   isLocalSessionEvent,
   LOCAL_SESSION_RESULT_PREFIX,
   LOCAL_SESSION_RESULT_RUN_STATUSES,
@@ -417,6 +418,8 @@ const make = Effect.gen(function* () {
         candidate.localThreadId === localThreadId && candidate.localSessionStatus === "approved",
     );
     if (card === undefined) return;
+    const shell = yield* projections.getThreadShell(localThreadId);
+    if (holdsLocalSessionResult(run.status, shell?.runningSubagentCount)) return;
     const { messages } = yield* projections.getThreadRecords(localThreadId, ["messages"], {
       messageRunIds: [run.id],
       messageRoles: ["assistant"],

@@ -57,6 +57,7 @@ import {
 } from "./ClaudeCloudSessions.ts";
 import {
   firstLocalSessionAnswer,
+  holdsLocalSessionResult,
   LOCAL_SESSION_REQUEST_NOTE,
   localSessionClaimDelayMillis,
   localSessionClaimText,
@@ -1406,6 +1407,14 @@ describe("cloud requests for a local session", () => {
     expect(parseLocalSessionRequest('```json\n{"task":"a","reason":"b"}\n```')).toBeUndefined();
     // A session quoting the note's example must not ask for a local session.
     expect(parseLocalSessionRequest(LOCAL_SESSION_REQUEST_NOTE)).toBeUndefined();
+  });
+
+  it("holds the result only while a completed run still has a subagent running", () => {
+    expect(holdsLocalSessionResult("completed", 1)).toBe(true);
+    expect(holdsLocalSessionResult("completed", 0)).toBe(false);
+    expect(holdsLocalSessionResult("completed", undefined)).toBe(false);
+    expect(holdsLocalSessionResult("failed", 2)).toBe(false);
+    expect(holdsLocalSessionResult("interrupted", 2)).toBe(false);
   });
 
   it("gives every machine the same id for the same request, so re-syncs add no second card", () => {

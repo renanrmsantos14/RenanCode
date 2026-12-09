@@ -136,6 +136,10 @@ export const LOCAL_SESSION_RESULT_RUN_STATUSES: ReadonlySet<string> = new Set([
   "interrupted",
 ]);
 
+/** A completed run with a subagent still running is not the session's result; its wake run ends later. */
+export const holdsLocalSessionResult = (status: string, runningSubagentCount: number | undefined) =>
+  status === "completed" && (runningSubagentCount ?? 0) > 0;
+
 // Checked inline for every domain event, so streaming deltas never fork a fiber.
 export const isLocalSessionEvent = (event: OrchestrationV2DomainEvent) =>
   event.type === "turn-item.updated"
