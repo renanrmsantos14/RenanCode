@@ -173,7 +173,9 @@ function SettingsContentLayout() {
           </header>
           <div key={`${contentScopeKey}:${restoreSignal}`} className="min-h-0 flex flex-1 flex-col">
             <SettingsScopeBoundary pathname={pathname}>
-              <Outlet />
+              <div key={pathname} className="route-enter flex min-h-0 flex-1 flex-col">
+                <Outlet />
+              </div>
             </SettingsScopeBoundary>
           </div>
         </div>

@@ -824,7 +824,11 @@ function CopyRow({ label, value }: { readonly label: string; readonly value: str
         aria-label={gt`Copy ${{ label }}`}
         onClick={() => copyToClipboard(value, undefined)}
       >
-        {isCopied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
+        {isCopied ? (
+          <CheckIcon className="motion-safe:animate-icon-pop size-3.5" />
+        ) : (
+          <CopyIcon className="size-3.5" />
+        )}
       </Button>
     </div>
   );

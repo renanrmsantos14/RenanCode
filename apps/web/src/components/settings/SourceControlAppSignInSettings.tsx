@@ -243,7 +243,11 @@ export function SourceControlAppSignInSettings({
               aria-label={gt`Copy code`}
               onClick={() => copyToClipboard(waiting.userCode, undefined)}
             >
-              {isCopied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
+              {isCopied ? (
+                <CheckIcon className="motion-safe:animate-icon-pop size-3.5" />
+              ) : (
+                <CopyIcon className="size-3.5" />
+              )}
             </Button>
           </div>
           <div className="grid gap-2 sm:justify-items-end">

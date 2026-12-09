@@ -1842,7 +1842,11 @@ function FilePreviewPanelContent({
               label={isCopied ? gt`Copied` : gt`Copy contents`}
               onPress={() => copyToClipboard(copyableContents, previewPath)}
             >
-              {isCopied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
+              {isCopied ? (
+                <CheckIcon className="motion-safe:animate-icon-pop size-3.5" />
+              ) : (
+                <CopyIcon className="size-3.5" />
+              )}
             </FileSurfaceAction>
           ) : null}
           {showsLargeText && absolutePath && relativePath ? (
@@ -2224,7 +2228,11 @@ function LargeFileActions(props: {
             .catch(showError);
         }}
       >
-        {isCopied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
+        {isCopied ? (
+          <CheckIcon className="motion-safe:animate-icon-pop size-3.5" />
+        ) : (
+          <CopyIcon className="size-3.5" />
+        )}
       </FileSurfaceAction>
       <FileSurfaceAction
         label={saving ? gt`Preparing file…` : gt`Save file`}
