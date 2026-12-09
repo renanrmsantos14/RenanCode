@@ -40,7 +40,11 @@ export function DiffFilePathCopyButton({
         </>
       }
     >
-      {isCopied ? <CheckIcon className="size-3 text-success" /> : <CopyIcon className="size-3" />}
+      {isCopied ? (
+        <CheckIcon className="motion-safe:animate-icon-pop size-3 text-success" />
+      ) : (
+        <CopyIcon className="size-3" />
+      )}
     </SharedTooltipTrigger>
   );
 }

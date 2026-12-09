@@ -124,7 +124,11 @@ export function useMcpSignInDialog(options: {
                   <T>Open sign-in page</T>
                 </Button>
                 <Button variant="ghost" size="sm" onClick={() => copyToClipboard(url)}>
-                  {isCopied ? <CheckIcon aria-hidden /> : <CopyIcon aria-hidden />}
+                  {isCopied ? (
+                    <CheckIcon className="motion-safe:animate-icon-pop" aria-hidden />
+                  ) : (
+                    <CopyIcon aria-hidden />
+                  )}
                   <T>Copy link</T>
                 </Button>
               </div>

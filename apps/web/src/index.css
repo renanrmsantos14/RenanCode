@@ -289,6 +289,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   /* One-off arrivals in a workflow run's timeline; nothing here loops. */
   --animate-step-in: step-in 180ms ease-out;
   --animate-fade-in: popup-fade-in var(--duration-fast) ease-out;
+  --animate-icon-pop: icon-pop var(--duration-base) var(--ease-spring);
   --animate-step-ping: step-ping 520ms ease-out;
   --animate-check-draw: check-draw 200ms ease-out;
   /* A question waiting elsewhere pings three times on arrival, then the dot holds still. */
@@ -411,6 +412,15 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     from {
       opacity: 0;
       translate: 0 4px;
+    }
+  }
+  @keyframes icon-pop {
+    from {
+      opacity: 0;
+      scale: 0.4;
+    }
+    40% {
+      opacity: 1;
     }
   }
   @keyframes step-ping {
@@ -2526,16 +2536,19 @@ code {
    each new block in so the chunk does not pop. @starting-style only applies
    when an element is first inserted, and ChatMarkdown leaves data-streaming off
    a reply it already showed until new text arrives, so remounting it (thread
-   switch, virtualized scroll) never replays the fade. Opacity only, one shot,
-   no layout change. */
+   switch, virtualized scroll) never replays the fade. Opacity and a 6px rise,
+   one shot, no layout change. */
 @media (prefers-reduced-motion: no-preference) {
   .chat-markdown[data-streaming] > *,
   .chat-markdown[data-streaming] .chat-markdown-shiki,
   .chat-markdown[data-streaming] .chat-markdown-mermaid {
-    transition: opacity 600ms ease-out;
+    transition:
+      opacity 600ms ease-out,
+      translate var(--duration-base) var(--ease-out-quint);
 
     @starting-style {
       opacity: 0;
+      translate: 0 6px;
     }
   }
 }
@@ -3031,6 +3044,21 @@ code {
 @keyframes disclosure-enter {
   from {
     opacity: 0;
+  }
+}
+
+/* A page or settings section that just mounted. No fill mode, so the transform
+   is gone once it ends and fixed descendants keep the viewport as their box. */
+@keyframes route-enter {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+@utility route-enter {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: route-enter var(--duration-base) var(--ease-out-quint);
   }
 }
 
