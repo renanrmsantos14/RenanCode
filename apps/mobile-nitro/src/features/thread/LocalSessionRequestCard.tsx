@@ -32,7 +32,6 @@ export function LocalSessionRequestCard(props: {
   readonly environmentId: EnvironmentId;
   readonly projectedItem: OrchestrationV2ProjectedTurnItem;
 }) {
-  const m = useMessages();
   const { item } = props.projectedItem;
   if (item.type !== "local_session_request") return null;
   if (item.localSessionStatus === "pending") {

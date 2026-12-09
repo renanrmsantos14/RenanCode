@@ -141,20 +141,21 @@ const LOCAL_SESSION_THREAD_PREFIX = "local-session-";
 const LINEAGE_DEPTH_MAX = 32;
 
 /** Whether a Claude cloud session opened this thread or one of its ancestors. */
-export const hasClaudeCloudAncestor = <E>(
-  lineage: OrchestrationV2AppThreadLineage,
-  findThread: (
-    threadId: ThreadId,
-  ) => Effect.Effect<{ readonly lineage: OrchestrationV2AppThreadLineage } | null, E>,
-): Effect.Effect<boolean, E> =>
-  Effect.gen(function* () {
+export const hasClaudeCloudAncestor = Effect.fn("localSessionRequest.hasClaudeCloudAncestor")(
+  function* <E>(
+    lineage: OrchestrationV2AppThreadLineage,
+    findThread: (
+      threadId: ThreadId,
+    ) => Effect.Effect<{ readonly lineage: OrchestrationV2AppThreadLineage } | null, E>,
+  ) {
     let parentThreadId = lineage.parentThreadId;
     for (let depth = 0; parentThreadId !== null && depth < LINEAGE_DEPTH_MAX; depth += 1) {
       if (isClaudeCloudThreadId(parentThreadId)) return true;
       parentThreadId = (yield* findThread(parentThreadId))?.lineage.parentThreadId ?? null;
     }
     return false;
-  });
+  },
+);
 // A relayed question is shown on every machine's card, so a long one is cut.
 const LOCAL_SESSION_QUESTION_MAX = 2_000;
 

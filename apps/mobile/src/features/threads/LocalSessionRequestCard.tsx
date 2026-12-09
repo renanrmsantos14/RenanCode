@@ -56,9 +56,10 @@ function AnsweredLocalSessionRequest(props: {
   const openThreadLink = useOpenThreadLink(props.environmentId);
   const { presentationById } = useEnvironments();
   const { item } = props;
-  const linkedEnvironments = useLinkedEnvironments(props.environmentId, [
-    ...(item.localEnvironment === undefined ? [] : [item.localEnvironment.environmentId]),
-  ]);
+  const linkedEnvironments = useLinkedEnvironments(
+    props.environmentId,
+    item.localEnvironment === undefined ? [] : [item.localEnvironment.environmentId],
+  );
   const icon: AppSymbolName =
     item.localSessionStatus === "approved"
       ? "checkmark"
