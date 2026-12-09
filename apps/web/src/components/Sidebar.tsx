@@ -150,6 +150,7 @@ import { useProjectGroupUpdate, useProjectPin } from "../hooks/useProjectGroupUp
 import { buildProjectColorMenuItems, parseProjectColorAction } from "../projectColorMenu";
 import { useSidebarProjectGroups } from "../hooks/useSidebarProjectGroups";
 import { isCommandPaletteOpen, openCommandPalette } from "../commandPaletteBus";
+import { contextMenuSourceOf } from "../contextMenuSource";
 import { registerAdvanceToNextThread } from "../advanceToNextThread";
 import { registerSettleAndAdvance } from "../settleAndAdvance";
 import { resolveThreadActionProjectRef, startNewThreadFromContext } from "../lib/chatThreadActions";
@@ -3800,7 +3801,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             // The icon badge marks selection; Base UI's single value would shade one row.
                             data-selected={undefined}
                             onContextMenu={(event) => {
-                              if (project) handleProjectSettings(event, project);
+                              if (!project) return;
+                              event.preventDefault();
+                              event.stopPropagation();
+                              handleProjectFolderContextMenu(
+                                project,
+                                { x: event.clientX, y: event.clientY },
+                                contextMenuSourceOf(event),
+                              );
                             }}
                           >
                             <ProjectScopeRowIcon isSelected={isSelected}>
