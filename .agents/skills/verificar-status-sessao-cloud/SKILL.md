@@ -58,3 +58,11 @@ O agente cloud escreve `![alt](url)` no corpo do PR, mas o link chega ao GitHub 
 15. Numa sessão cloud, peça um PR com um print commitado na branch. Esperado: depois do próximo sync, o corpo do PR no GitHub mostra a imagem, com a URL fixada no SHA; link de outro repositório ou arquivo não-imagem fica igual.
 
 Teste: `ClaudeCloudSessions.test.ts` ("cloud PR image links").
+
+## Vínculo dos PRs da sessão cloud
+
+O espelho lê o log da sessão e vincula todo PR que o agente abre ou acompanha: `gh pr create`, POST em `repos/<dono>/<repo>/pulls` por `gh api` ou curl, mutation `createPullRequest`, ferramenta `*create_pull_request` e `subscribe_pr_activity` do próprio Claude cloud. Com a sessão parada, ele também vincula o PR aberto da branch da sessão, mesmo que a thread já tenha outro PR (a nuvem reaproveita a branch de PR em PR).
+
+16. Numa sessão cloud, peça dois PRs em sequência na mesma branch (faça o merge do primeiro antes) e um PR noutro repositório. Esperado: os três aparecem em `list_thread_pull_requests` da thread, com `source: agent`. Se desvincular um, ele não volta no sync seguinte.
+
+Teste: `ClaudeCloudSessions.test.ts` ("GitHub API or watched by the cloud agent").

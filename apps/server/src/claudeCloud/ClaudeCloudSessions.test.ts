@@ -22,7 +22,7 @@ import {
   branchNeedsPush,
   chooseCloudEnvironment,
   cloudCallsAwaitingAsks,
-  cloudCreatedPullRequestUrls,
+  cloudAgentPullRequestUrls,
   cloudFramesByLaunch,
   cloudLastTurnEnd,
   cloudLaunchesAwaitingAsks,
@@ -328,7 +328,7 @@ describe("Claude cloud session mirroring", () => {
     });
 
     it("finds the pull requests the agent opened, by gh or a GitHub tool, not ones it read", () => {
-      const urls = cloudCreatedPullRequestUrls([
+      const urls = cloudAgentPullRequestUrls([
         event(1, toolUse("a", "Bash", { command: "gh pr create --fill" })),
         event(2, toolResult("a", "https://github.com/o/r/pull/19\n")),
         event(3, toolUse("b", "mcp__github__create_pull_request", { title: "x" })),
@@ -355,6 +355,70 @@ describe("Claude cloud session mirroring", () => {
         "https://github.com/o/r/pull/19",
         "https://github.com/o/r/pull/20",
         "https://github.com/o/r/pull/21",
+      ]);
+    });
+
+    it("finds pull requests opened through the GitHub API or watched by the cloud agent", () => {
+      const urls = cloudAgentPullRequestUrls([
+        event(
+          1,
+          toolUse("a", "Bash", {
+            command:
+              "cat > pr.md <<'EOF'\nsee https://github.com/o/r/pull/1\nEOF\ngh api repos/o/r/pulls -f base=develop -f head=x -F body=@pr.md --jq '.html_url,.number'",
+          }),
+        ),
+        event(2, toolResult("a", "https://github.com/O/R/pull/30\n30\n")),
+        event(3, toolUse("b", "Bash", { command: "gh api repos/o/r/pulls -f head=y" })),
+        event(
+          4,
+          toolResult(
+            "b",
+            '{"html_url":"https://github.com/o/r/pull/31","body":"after https://github.com/o/r/pull/2","_links":{"html":{"href":"https://github.com/o/r/pull/31"}},"merged_by":null}',
+          ),
+        ),
+        event(
+          5,
+          toolUse("c", "Bash", {
+            command: "curl -s -X POST https://api.github.com/repos/o/r/pulls -d @pr.json",
+          }),
+        ),
+        event(6, toolResult("c", '{"html_url":"https://github.com/o/r/pull/32"}')),
+        event(
+          7,
+          toolUse("d", "mcp__claude-code-remote__subscribe_pr_activity", {
+            owner: "o",
+            repo: "r",
+            pullNumber: 33,
+          }),
+        ),
+        event(8, toolResult("d", "Subscribed to activity on o/r#33.")),
+        event(9, toolUse("e", "Bash", { command: "gh api 'repos/o/r/pulls?state=open'" })),
+        event(10, toolResult("e", '[{"html_url":"https://github.com/o/r/pull/4"}]')),
+        event(11, toolUse("f", "Bash", { command: "gh api -X GET repos/o/r/pulls -f state=open" })),
+        event(12, toolResult("f", '[{"html_url":"https://github.com/o/r/pull/5"}]')),
+        event(13, toolUse("g", "Bash", { command: "gh api repos/o/r/pulls/6/comments -f body=x" })),
+        event(14, toolResult("g", '{"html_url":"https://github.com/o/r/pull/6#c"}')),
+        event(
+          15,
+          toolUse("h", "Bash", {
+            command: "gh api repos/{owner}/{repo}/pulls \\\n  -f head=z \\\n  -f base=main",
+          }),
+        ),
+        event(16, toolResult("h", '{"html_url":"https://github.com/o/r/pull/34"}')),
+        event(
+          17,
+          toolUse("i", "Bash", {
+            command: "curl -s -G https://api.github.com/repos/o/r/pulls -d state=open",
+          }),
+        ),
+        event(18, toolResult("i", '[{"html_url":"https://github.com/o/r/pull/7"}]')),
+      ]);
+      expect(urls).toEqual([
+        "https://github.com/O/R/pull/30",
+        "https://github.com/o/r/pull/31",
+        "https://github.com/o/r/pull/32",
+        "https://github.com/o/r/pull/33",
+        "https://github.com/o/r/pull/34",
       ]);
     });
 
