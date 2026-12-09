@@ -69,6 +69,12 @@ test(
         });
       }).pipe(Effect.provide(FetchHttpClient.layer)),
     );
+    await browser.addInitScript(() => {
+      localStorage.setItem(
+        "t3code:client-settings:v1",
+        JSON.stringify({ simpleRightPanel: false }),
+      );
+    });
     const thread = await t3.thread({ project, title: "Inspect API history", messages: ["first"] });
 
     await t3.open(thread);

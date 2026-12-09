@@ -2,11 +2,13 @@ import "~/index.css";
 
 import { EnvironmentId } from "@t3tools/contracts";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
 import type { RightPanelSurface } from "~/rightPanelStore";
+import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { act, render } from "../../test/render";
 import { RightPanelTabs, type RightPanelTabsProps } from "./RightPanelTabs";
 import { subscribePreviewAction } from "./preview/previewActionBus";
@@ -18,6 +20,10 @@ vi.mock(import("../localApi"), async (original) => ({
   ...(await original()),
   readLocalApi: () => ({ contextMenu: { show: showContextMenu } }) as never,
 }));
+
+beforeEach(() => {
+  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, simpleRightPanel: false });
+});
 
 const BROWSER_SURFACE: RightPanelSurface = {
   id: "browser:tab-1",
