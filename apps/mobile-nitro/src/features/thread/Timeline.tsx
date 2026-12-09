@@ -82,7 +82,8 @@ import { environmentThreadDetails, environmentThreadShells } from "../../state/t
 import { Button } from "../../ui/Button.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
-import { type Theme, useTheme } from "../../ui/theme.ts";
+import { bubbleThemeFor, type Theme, ThemeOverrideContext, useTheme } from "../../ui/theme.ts";
+import type { ProjectAccentColor } from "@t3tools/shared/projectAccentColor";
 import { alert, prompt } from "../../ui/uikit.ts";
 import { AgentRequestCard, isAgentRequestActivityGroup } from "./AgentRequestCards.tsx";
 import {
@@ -129,6 +130,8 @@ export interface TimelineActions {
   readonly toggleGroup: (groupId: string) => void;
   readonly toggleFold: (runId: RunId, deferredWorkItemIds?: ReadonlyArray<string>) => void;
   readonly loadEarlier: () => void;
+  /** The thread's project color for the user's own bubbles; null keeps the theme's bubble. */
+  readonly userBubbleAccent: ProjectAccentColor | null;
 }
 
 export const TimelineContext = createContext<TimelineActions | null>(null);
@@ -338,7 +341,11 @@ const ACTIVITY_GROUP_END = { paddingLeft: 20, paddingRight: 16, paddingBottom: 4
 const SENT_MESSAGE_OUTER = { paddingLeft: 16, paddingRight: 16, paddingBottom: 4 } as const;
 
 interface TimelineThemeStyles {
-  readonly userBubble: { readonly background: string; readonly cornerRadius: 20 };
+  readonly userBubble: {
+    readonly background: string;
+    readonly cornerRadius: 18;
+    readonly maskedCorners: Array<"topLeft" | "topRight" | "bottomLeft">;
+  };
   readonly divider: { readonly background: string };
   readonly skeletonIcon: { readonly background: string; readonly cornerRadius: 4 };
   readonly skeletonBar: { readonly background: string; readonly cornerRadius: 5 };
@@ -348,7 +355,12 @@ function getTimelineThemeStyles(theme: Theme): TimelineThemeStyles {
   let cached = timelineThemeStyles.get(theme);
   if (cached === undefined) {
     cached = {
-      userBubble: { background: theme.userBubble, cornerRadius: 20 },
+      // No per-corner radii: masking the bottom-right corner squares it, the bubble's tail.
+      userBubble: {
+        background: theme.userBubble,
+        cornerRadius: 18,
+        maskedCorners: ["topLeft", "topRight", "bottomLeft"],
+      },
       divider: { background: theme.borderSubtle },
       skeletonIcon: { background: theme.subtleStrong, cornerRadius: 4 },
       skeletonBar: { background: theme.subtleStrong, cornerRadius: 5 },
@@ -418,11 +430,18 @@ const EMPTY_IDS: ReadonlySet<string> = new Set();
 const UserMessage = memo(function UserMessage(props: {
   readonly entry: Extract<ThreadFeedEntry, { type: "message" }>;
 }) {
-  const theme = useTheme();
-  const styles = getTimelineThemeStyles(theme);
+  const baseTheme = useTheme();
   const m = useMessages();
-  const { threadRef } = useActions();
+  const { threadRef, userBubbleAccent } = useActions();
   const { message } = props.entry;
+  const presentation = resolveUserMessagePresentation(message);
+  // Only the user's own messages take the project color; agent, guest and RenanCode ones keep the theme's.
+  const bubbleTheme =
+    presentation.attribution === null && userBubbleAccent !== null
+      ? bubbleThemeFor(baseTheme, userBubbleAccent)
+      : null;
+  const theme = bubbleTheme ?? baseTheme;
+  const styles = getTimelineThemeStyles(theme);
   // The column right of USER_OUTER_LAYOUT's 56 pt inset.
   const mediaWidth = Math.max(0, useTimelineEmbedWidth() - 40);
   const bubbleViews = useState(() => new Map<string, NativeView>())[0];
@@ -438,7 +457,6 @@ const UserMessage = memo(function UserMessage(props: {
     message.projectedItem?.item.type === "user_message"
       ? message.projectedItem.item.modelSwitch
       : undefined;
-  const presentation = resolveUserMessagePresentation(message);
   const citations = collectAssistantCitations(presentation.text);
   // Context chips, such as review comments, read as their labels.
   const withoutRefs = replaceComposerContextReferences(
@@ -503,75 +521,77 @@ const UserMessage = memo(function UserMessage(props: {
         ))}
         {fileCards === null &&
         (text.length > 0 || bubbleAttachments.length > 0 || citations.length > 0) ? (
-          <View layout={USER_BUBBLE_LAYOUT} style={styles.userBubble}>
-            {presentation.attribution === "guest" ? <GuestBubbleTint /> : null}
-            {citations.length > 0 ? (
-              <View layout={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                {citations.map((match) => (
-                  <Pressable
-                    key={`${match.start}:${match.end}`}
-                    onPress={() => openAssistantCitationSheet({ citation: match.citation })}
-                    layout={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 4,
-                      paddingLeft: 8,
-                      paddingRight: 8,
-                      paddingTop: 4,
-                      paddingBottom: 4,
-                    }}
-                    style={{
-                      background: `${theme.userBubbleForeground}20`,
-                      cornerRadius: 10,
-                    }}
-                  >
-                    <Icon name="text.bubble" size={11} color={theme.userBubbleForeground} />
-                    <Text
-                      fontSize={12}
-                      fontWeight="medium"
-                      color={theme.userBubbleForeground}
-                      numberOfLines={1}
-                      iosRenderer="label"
+          <ThemeOverrideContext value={bubbleTheme}>
+            <View layout={USER_BUBBLE_LAYOUT} style={styles.userBubble}>
+              {presentation.attribution === "guest" ? <GuestBubbleTint /> : null}
+              {citations.length > 0 ? (
+                <View layout={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                  {citations.map((match) => (
+                    <Pressable
+                      key={`${match.start}:${match.end}`}
+                      onPress={() => openAssistantCitationSheet({ citation: match.citation })}
+                      layout={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 4,
+                        paddingLeft: 8,
+                        paddingRight: 8,
+                        paddingTop: 4,
+                        paddingBottom: 4,
+                      }}
+                      style={{
+                        background: `${theme.userBubbleForeground}20`,
+                        cornerRadius: 10,
+                      }}
                     >
-                      {assistantCitationLabel(match.citation)}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-            ) : null}
-            {bubbleAttachments.map((attachment) =>
-              isImageAttachment(attachment) ? (
-                <AttachmentImage
-                  key={attachment.id}
-                  threadRef={threadRef}
-                  attachment={attachment}
-                  gallery={bubbleImages}
-                  views={bubbleViews}
-                  size={
-                    inlineAttachmentIds.size > 0
-                      ? { width: 96, height: 96 }
-                      : { width: mediaWidth - 28, height: Math.round((mediaWidth - 28) / 1.3) }
-                  }
-                  cornerRadius={14}
-                  background={`${theme.userBubbleForeground}26`}
-                />
-              ) : (
-                <AttachmentFileCard
-                  key={attachment.id}
-                  threadRef={threadRef}
-                  attachment={attachment}
-                  maxWidth={mediaWidth - 28}
-                />
-              ),
-            )}
-            {markdown !== null ? (
-              <MessageMarkdown threadRef={threadRef} text={markdown} variant="userBubble" />
-            ) : text.length > 0 ? (
-              <Text fontSize={16} lineHeight={22} color={theme.userBubbleForeground}>
-                {shown}
-              </Text>
-            ) : null}
-          </View>
+                      <Icon name="text.bubble" size={11} color={theme.userBubbleForeground} />
+                      <Text
+                        fontSize={12}
+                        fontWeight="medium"
+                        color={theme.userBubbleForeground}
+                        numberOfLines={1}
+                        iosRenderer="label"
+                      >
+                        {assistantCitationLabel(match.citation)}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
+              {bubbleAttachments.map((attachment) =>
+                isImageAttachment(attachment) ? (
+                  <AttachmentImage
+                    key={attachment.id}
+                    threadRef={threadRef}
+                    attachment={attachment}
+                    gallery={bubbleImages}
+                    views={bubbleViews}
+                    size={
+                      inlineAttachmentIds.size > 0
+                        ? { width: 96, height: 96 }
+                        : { width: mediaWidth - 28, height: Math.round((mediaWidth - 28) / 1.3) }
+                    }
+                    cornerRadius={14}
+                    background={`${theme.userBubbleForeground}26`}
+                  />
+                ) : (
+                  <AttachmentFileCard
+                    key={attachment.id}
+                    threadRef={threadRef}
+                    attachment={attachment}
+                    maxWidth={mediaWidth - 28}
+                  />
+                ),
+              )}
+              {markdown !== null ? (
+                <MessageMarkdown threadRef={threadRef} text={markdown} variant="userBubble" />
+              ) : text.length > 0 ? (
+                <Text fontSize={16} lineHeight={22} color={theme.userBubbleForeground}>
+                  {shown}
+                </Text>
+              ) : null}
+            </View>
+          </ThemeOverrideContext>
         ) : null}
         <View layout={USER_META_LAYOUT}>
           <Text fontSize={12} fontWeight="medium" color={theme.secondary}>

@@ -122,6 +122,7 @@ function PopoverPopup({
             className,
           )}
           data-slot="popover-popup"
+          data-variant={variant}
           {...props}
         >
           <Viewport

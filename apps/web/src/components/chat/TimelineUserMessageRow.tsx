@@ -22,7 +22,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import { composerFileLinksToPlainText } from "@t3tools/shared/composerInlineTokens";
-import { memo, use, useState, type ReactNode } from "react";
+import { memo, use, useState, type CSSProperties, type ReactNode } from "react";
 import {
   createMessageAttachmentPreviewProjector,
   selectMessageImageResources,
@@ -975,6 +975,23 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
       </div>
     </div>
   );
+  const bubbleAccent = ctx.userBubbleAccent;
+  // Only messages the user wrote take the project color, not guest, agent or RenanCode ones.
+  const projectBubble =
+    bubbleAccent !== undefined &&
+    userMessage.attribution === null &&
+    !mediaOnly &&
+    !fileCardsOnly &&
+    !audioOnly;
+  // Inner prose, code and links read the message foreground variables, so they follow the bubble.
+  const projectBubbleStyle = projectBubble
+    ? ({
+        "--user-bubble-bg": bubbleAccent.background,
+        "--user-bubble-fg": bubbleAccent.foreground,
+        "--color-message-foreground": bubbleAccent.foreground,
+        "--contrast-message-foreground": bubbleAccent.foreground,
+      } as CSSProperties)
+    : undefined;
   return (
     <div
       className="group @container flex flex-col items-end gap-1"
@@ -1013,17 +1030,22 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
       ) : null}
       <div
         className={cn(
-          "relative min-w-0 max-w-[80%] rounded-2xl text-message-foreground",
+          "relative min-w-0 max-w-[80%] text-message-foreground",
+          projectBubble ? "rounded-3xl rounded-br-sm" : "rounded-2xl",
           (mediaAboveText || row.groupedWithPrevious) && "rounded-tr-md",
           row.groupedWithNext && "rounded-br-md",
           BUBBLE_CHIP_CLASS_NAME,
+          projectBubble &&
+            "bg-(--user-bubble-bg) text-(--user-bubble-fg) [&_[data-slot=context-chip]]:[--context-chip-message-ink:currentColor]",
           userMessage.attribution === "guest"
             ? guestBubbleClassName(false)
-            : !mediaOnly && !fileCardsOnly && !audioOnly && "bg-message",
+            : !mediaOnly && !fileCardsOnly && !audioOnly && !projectBubble && "bg-message",
           !folded && !mediaOnly && !fileCardsOnly && !audioOnly && "p-3",
           folded && expanded && "w-full",
         )}
         data-user-message-bubble=""
+        data-project-bubble={projectBubble ? "" : undefined}
+        style={projectBubbleStyle}
       >
         {/* Outside the fold so a collapsed message still has a heading to navigate to. */}
         {mediaAboveText ? null : (

@@ -24,18 +24,21 @@ description: "Verifica as transições e animações da UI web: command palette,
    `getComputedStyle(document.querySelector('[data-slot=command-dialog-popup]')).transitionProperty` → `none`; idem para `[data-slot=command-dialog-backdrop]` → `none`. Fechar com `Escape`.
 3. Botão de enviar: `getComputedStyle(document.querySelector('form button[type=submit]'))` → `transitionProperty` = `scale, background-color, box-shadow, filter`, `transitionTimingFunction` = `cubic-bezier(0.23, 1, 0.32, 1)`, `transitionDuration` = `0.15s`.
 4. Dialog: na palette digitar `link pull` e Enter (abre "Link pull request", um `[data-slot=dialog-popup]`; "Settings" é rota, não dialog) e conferir `transitionTimingFunction` = `cubic-bezier(0.23, 1, 0.32, 1)` e `transitionDuration` = `0.2s`; o backdrop `[data-slot=dialog-backdrop]` deve ter `transitionProperty` = `opacity`.
-5. Screenshot do estado final (palette aberta e thread) para a pasta de evidência.
+5. Entrada de mensagem: enviar uma mensagem na thread (provider `Replay (dev)`) e, logo após o envio, avaliar `getComputedStyle(document.querySelector('[data-timeline-row-id][data-enter]')).animationName` → `message-enter`, `animationDuration` = `0.28s`, `animationTimingFunction` = `cubic-bezier(0.2, 0.9, 0.3, 1.15)`. Depois da animação (`animationend`) o atributo `data-enter` pode continuar no DOM, mas rolar a lista para longe e voltar (remount) ou trocar de thread e voltar não pode criar nenhuma linha com `data-enter` (`document.querySelectorAll('[data-enter]').length` → `0` após a volta).
+6. Menus: abrir um menu (ex.: o menu de contexto de um projeto na sidebar) e, no mesmo frame da abertura, avaliar `getComputedStyle(document.querySelector('[data-slot=menu-popup][data-open]'))` → `animationName` = `popup-enter`, `animationDuration` = `0.15s`, `animationTimingFunction` = `cubic-bezier(0.16, 1, 0.3, 1)`. A palette segue instantânea (passo 2).
+7. Brilho do "Working": com uma resposta em andamento, `getComputedStyle(document.querySelector('.working-shine'))` → `animationName` = `working-shine`, `animationDuration` = `2.25s`, `animationTimingFunction` = `steps(5, end)`, `animationPlayState` = `running` com a linha na viewport. Com a aba oculta (ou a linha rolada para fora), `style.getPropertyValue('--visible-animation-state')` = `paused` no mesmo elemento.
+8. Screenshot do estado final (palette aberta e thread) para a pasta de evidência.
 
 ## Casos de borda (ainda não executados; promover ao roteiro quando rodarem)
 
 - Spinner com gate: em qualquer `<Spinner>` visível, `style.getPropertyValue('--visible-animation-state')` = `running` dentro da viewport e `paused` fora dela.
-- `prefers-reduced-motion: reduce` (emular no navegador): spinners e pulses param (`motion-safe:` some), dialogs seguem abrindo sem erro.
+- `prefers-reduced-motion: reduce` (emular no navegador): spinners e pulses param (`motion-safe:` some), dialogs seguem abrindo sem erro; `message-enter`, `popup-enter` e `working-shine` não aparecem como `animationName` (→ `none`).
 - Aba oculta: `document.visibilityState` ≠ `visible` → `--visible-animation-state` = `paused` nos spinners.
 - Palette aberta e fechada em sequência rápida (3× Ctrl+K/Esc) sem elemento órfão no DOM (`querySelectorAll('[data-slot=command-dialog-popup]').length` ≤ 1).
 
 ## Evidência obrigatória
 
-- Screenshot da thread com a palette aberta; JSON dos computed styles dos passos 2–4; console sem erros (`read_console_messages onlyErrors`).
+- Screenshot da thread com a palette aberta; JSON dos computed styles dos passos 2–7; console sem erros (`read_console_messages onlyErrors`).
 
 ## Limites
 

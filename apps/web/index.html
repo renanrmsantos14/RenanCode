@@ -122,6 +122,14 @@
               chrome: "oklch(0.225975 0.031062 293.741)",
             },
           },
+          grafite: {
+            dark: {
+              background: "#1b1b1b",
+              foreground: "#ececec",
+              accent: "#f28c28",
+              chrome: "#1b1b1b",
+            },
+          },
         };
         const BUILT_IN_THEME_MODES = Object.fromEntries(
           Object.entries(BUILT_IN_THEME_PALETTES).map(([id, palettes]) => [
@@ -138,6 +146,7 @@
           "ocean",
           "ember",
           "iris",
+          "grafite",
           "t3-chat-dark",
           "t3-grove",
           "t3-ocean",
@@ -248,7 +257,11 @@
             themeModes !== null;
           const theme = isKnownTheme && storedTheme ? storedTheme : "system";
           const isThemed = isKnownTheme && themeModes !== null;
-          const baseAppearance = customTheme ? customTheme.appearance : "light";
+          const baseAppearance = customTheme
+            ? customTheme.appearance
+            : builtInModes?.length === 1
+              ? builtInModes[0]
+              : "light";
           const systemMode = prefersDark ? "dark" : "light";
           const storedAppearanceMode = window.localStorage.getItem(
             THEME_APPEARANCE_MODE_STORAGE_KEY,

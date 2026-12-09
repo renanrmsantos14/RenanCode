@@ -211,6 +211,9 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   /* Strong ease-out for overlays entering or leaving; the native ease-out
      starts too slowly to read as immediate. */
   --ease-out-quint: cubic-bezier(0.23, 1, 0.32, 1);
+  /* Soft overshoot for new messages; menu is the quick settle for popups. */
+  --ease-spring-soft: cubic-bezier(0.2, 0.9, 0.3, 1.15);
+  --ease-menu: cubic-bezier(0.16, 1, 0.3, 1);
   /* The composer's elevation: a soft drop pulled in under the surface, shared
      by the composer, its context strip and attached banners. */
   --shadow-composer: 0 1px 2px rgb(0 0 0 / 5%);
@@ -672,6 +675,34 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     background-repeat: no-repeat;
     background-clip: text;
     animation: live-tool-shine 2.2s steps(30) infinite;
+    animation-play-state: var(--visible-animation-state, paused);
+  }
+}
+
+@keyframes working-shine {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+/* The "Working for ..." label. Five steps keep it from repainting every frame;
+   the visibility gate pauses it offscreen and in hidden tabs. */
+@utility working-shine {
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    color: transparent;
+    background-image: linear-gradient(
+      100deg,
+      color-mix(in srgb, var(--foreground) 55%, transparent) 40%,
+      var(--foreground) 50%,
+      color-mix(in srgb, var(--foreground) 55%, transparent) 60%
+    );
+    background-size: 250% 100%;
+    background-clip: text;
+    -webkit-background-clip: text;
+    animation: working-shine 2.25s steps(5, end) infinite;
     animation-play-state: var(--visible-animation-state, paused);
   }
 }
@@ -2347,6 +2378,14 @@ code {
   color: var(--contrast-message-foreground);
 }
 
+/* The project-colored bubble has no theme surface behind it, so links keep the bubble ink. */
+[data-project-bubble]
+  .chat-markdown
+  a:not(.chat-markdown-file-link, :has([data-slot="context-chip-label"])) {
+  color: inherit;
+  text-decoration: underline;
+}
+
 .chat-markdown strong {
   font-weight: 700;
 }
@@ -2910,6 +2949,47 @@ code {
   transform-origin: bottom center;
   @media (prefers-reduced-motion: no-preference) {
     animation: composer-menu-enter 140ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+}
+
+@keyframes message-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}
+
+/* One shot on the row of a message that arrived after the timeline mounted
+   (data-enter is set by timelineRowEntry.ts, never on virtualized remounts). */
+@media (prefers-reduced-motion: no-preference) {
+  [data-timeline-row-id][data-enter] {
+    animation: message-enter 280ms var(--ease-spring-soft);
+  }
+  [data-timeline-row-id][data-enter="user"] {
+    transform-origin: bottom right;
+  }
+  [data-timeline-row-id][data-enter="assistant"] {
+    transform-origin: bottom left;
+  }
+}
+
+@keyframes popup-enter {
+  from {
+    opacity: 0;
+    scale: 0.95;
+  }
+}
+
+/* Menus, selects, popovers and comboboxes. Closing stays on Base UI's own
+   ending-style; the command palette is deliberately left instant. */
+@media (prefers-reduced-motion: no-preference) {
+  :is(
+      [data-slot="menu-popup"],
+      [data-slot="select-popup"],
+      [data-slot="popover-popup"],
+      [data-slot="combobox-popup"]
+    )[data-open]:not([data-instant], [data-variant="panel"]) {
+    animation: popup-enter 150ms var(--ease-menu);
   }
 }
 

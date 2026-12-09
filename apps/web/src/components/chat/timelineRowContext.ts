@@ -24,6 +24,7 @@ import type { CommandOutputView } from "@t3tools/client-runtime/state/command-ou
 import type { WorkflowOpening } from "@t3tools/client-runtime/state/subagentRuntime";
 import { createContext, type MouseEvent, type ReactNode } from "react";
 import { type LegendListRef } from "@legendapp/list/react";
+import type { ProjectAccentColor } from "@t3tools/shared/projectAccentColor";
 import type { CodexArtifactTemplate } from "@t3tools/shared/codexArtifactTemplates";
 import type {
   HtmlRenderReference,
@@ -129,6 +130,8 @@ export interface TimelineRowSharedState {
   onWorktreeSetupWorkLocally: (() => void) | null;
   onOpenWorktreeSetupTerminal: ((terminalId: string) => void) | null;
   workGroupViewState: WorkGroupViewState;
+  /** The project color the user's own message bubbles use; unset keeps the theme message surface. */
+  userBubbleAccent?: ProjectAccentColor | undefined;
 }
 
 export interface TimelineRowActivityState {
