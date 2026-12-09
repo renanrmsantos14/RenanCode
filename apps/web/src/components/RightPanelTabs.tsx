@@ -70,6 +70,7 @@ import {
   WorkflowIcon,
 } from "lucide-react";
 import {
+  type ComponentType,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type ReactElement,
@@ -1329,17 +1330,73 @@ const SIMPLE_PANEL_PRUNABLE_KINDS: ReadonlySet<RightPanelSurface["kind"]> = new 
   "issue",
 ]);
 
+const SIMPLE_PANEL_EXTRA_KINDS: readonly RightPanelSurface["kind"][] = [
+  "diff",
+  "files",
+  "preview",
+  "thread",
+  "device",
+];
+
+// Literal classes so Tailwind can see them; extra views appear one by one as the panel widens.
+const SIMPLE_PANEL_EXTRA_REVEAL_CLASSES = [
+  "@[26rem]/views:inline-flex",
+  "@[28rem]/views:inline-flex",
+  "@[30rem]/views:inline-flex",
+  "@[32rem]/views:inline-flex",
+  "@[34rem]/views:inline-flex",
+] as const;
+
+type SimplePanelView = {
+  key: string;
+  label: string;
+  icon: ComponentType<{ className?: string }>;
+  active: boolean;
+  enabled: boolean;
+  onOpen: () => void;
+  onPreload?: () => void;
+  warning?: boolean;
+  compact?: boolean;
+};
+
+function SimplePanelViewButton(props: {
+  view: SimplePanelView;
+  withLabel?: boolean;
+  revealClass?: string;
+}) {
+  const { view } = props;
+  const Icon = view.icon;
+  return (
+    <SharedTooltipTrigger
+      render={
+        <span className={props.revealClass ? cn("hidden", props.revealClass) : "inline-flex"}>
+          <Button
+            aria-label={view.label}
+            aria-pressed={view.active}
+            disabled={!view.enabled}
+            onClick={view.onOpen}
+            {...(view.onPreload ? { onPointerEnter: view.onPreload } : {})}
+            size={props.withLabel ? "xs" : "icon-xs"}
+            variant={view.active ? "secondary" : view.warning ? "ghost-warning" : "ghost-muted"}
+          >
+            <Icon className="size-3.5" />
+            {props.withLabel ? (
+              <span className="hidden @[20rem]/views:inline">{view.label}</span>
+            ) : null}
+          </Button>
+        </span>
+      }
+      label={view.label}
+    />
+  );
+}
+
 function SimplePanelHeader(props: {
   ownsDesktopTitleBar: boolean;
   menu: ReactNode;
-  pullRequestActive: boolean;
-  terminalActive: boolean;
-  pullRequestEnabled: boolean;
-  terminalEnabled: boolean;
+  primary: readonly SimplePanelView[];
+  extras: readonly SimplePanelView[];
   title: string | null;
-  onPullRequest: () => void;
-  onTerminal: () => void;
-  questions: { label: string; waiting: boolean; onOpen: () => void } | null;
 }) {
   const gt = useGT();
   return (
@@ -1352,66 +1409,20 @@ function SimplePanelHeader(props: {
         role="group"
         aria-label={gt`Panel views`}
       >
-        <SharedTooltipTrigger
-          render={
-            <span className="inline-flex">
-              <Button
-                aria-label={gt`Pull request`}
-                aria-pressed={props.pullRequestActive}
-                disabled={!props.pullRequestEnabled}
-                onClick={props.onPullRequest}
-                onPointerEnter={preloadPullRequestDetailPanel}
-                size="icon-xs"
-                variant={props.pullRequestActive ? "secondary" : "ghost-muted"}
-              >
-                <PullRequestGlyph.pullRequest className="size-3.5" />
-              </Button>
-            </span>
-          }
-          label={
-            <>
-              <T>Pull request</T>
-            </>
-          }
-        />
-        <SharedTooltipTrigger
-          render={
-            <span className="inline-flex">
-              <Button
-                aria-label={gt`Terminal`}
-                aria-pressed={props.terminalActive}
-                disabled={!props.terminalEnabled}
-                onClick={props.onTerminal}
-                size="icon-xs"
-                variant={props.terminalActive ? "secondary" : "ghost-muted"}
-              >
-                <TerminalSquare className="size-3.5" />
-              </Button>
-            </span>
-          }
-          label={
-            <>
-              <T>Terminal</T>
-            </>
-          }
-        />
-        {props.questions ? (
-          <SharedTooltipTrigger
-            render={
-              <span className="inline-flex">
-                <Button
-                  aria-label={props.questions.label}
-                  onClick={props.questions.onOpen}
-                  size="icon-xs"
-                  variant={props.questions.waiting ? "ghost-warning" : "ghost-muted"}
-                >
-                  <MessageCircleQuestion className="size-3.5" />
-                </Button>
-              </span>
+        {props.primary.map((view) => (
+          <SimplePanelViewButton key={view.key} view={view} withLabel={!view.compact} />
+        ))}
+        {props.extras.map((view, index) => (
+          <SimplePanelViewButton
+            key={view.key}
+            view={view}
+            revealClass={
+              SIMPLE_PANEL_EXTRA_REVEAL_CLASSES[
+                Math.min(index, SIMPLE_PANEL_EXTRA_REVEAL_CLASSES.length - 1)
+              ]
             }
-            label={props.questions.label}
           />
-        ) : null}
+        ))}
         {props.menu}
       </div>
       {props.title ? (
@@ -1504,6 +1515,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   const addSurfaceActions = [
     {
       label: msg("Browser"),
+      kind: "preview",
       icon: Globe2,
       shortcut: "B",
       available: props.browserAvailable,
@@ -1512,6 +1524,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     },
     {
       label: msg("Terminal"),
+      kind: "terminal",
       icon: TerminalSquare,
       shortcut: "T",
       available: props.terminalAvailable,
@@ -1520,6 +1533,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     },
     {
       label: msg("Files"),
+      kind: "files",
       icon: Files,
       shortcut: "F",
       available: props.filesAvailable,
@@ -1528,6 +1542,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     },
     {
       label: msg("Diff"),
+      kind: "diff",
       icon: FileDiff,
       shortcut: "D",
       available: props.diffAvailable,
@@ -1536,6 +1551,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     },
     {
       label: msg("Pull request"),
+      kind: "pull-request",
       icon: PullRequestGlyph.pullRequest,
       shortcut: "P",
       available: props.pullRequestAvailable,
@@ -1545,6 +1561,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     },
     {
       label: msg("Linked items"),
+      kind: "pull-requests",
       icon: PullRequestGlyph.link,
       shortcut: "L",
       available: props.pullRequestsAvailable,
@@ -1554,6 +1571,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     },
     {
       label: msg("Device"),
+      kind: "device",
       icon: Smartphone,
       shortcut: "M",
       available: props.deviceAvailable,
@@ -1564,6 +1582,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       ? [
           {
             label: msg("Checklist"),
+            kind: "checklist",
             icon: ListChecks,
             shortcut: "C",
             available: true,
@@ -1576,6 +1595,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       ? [
           {
             label: msg("Subagents"),
+            kind: "subagents",
             icon: Bot,
             shortcut: "A",
             available: props.subagentsAvailable === true,
@@ -1588,6 +1608,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       ? [
           {
             label: msg("Side chat"),
+            kind: "thread",
             icon: MessagesSquare,
             shortcut: "S",
             available: props.sideChatAvailable === true && !props.sideChatDisabledReason,
@@ -1614,21 +1635,33 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       : props.surfaces.findLast(
           (surface) => surface.kind === "pull-request" || surface.kind === "pull-requests",
         );
-  const terminalSurface =
-    focusedSurface?.kind === "terminal"
+  const latestSurfaceOfKind = (kind: RightPanelSurface["kind"]) =>
+    focusedSurface?.kind === kind
       ? focusedSurface
-      : props.surfaces.find((surface) => surface.kind === "terminal");
+      : props.surfaces.findLast((surface) => surface.kind === kind);
+  const terminalSurface = latestSurfaceOfKind("terminal");
+  // One view at a time: reopen the view of this kind that is already open instead of stacking another.
+  const showView = (kind: RightPanelSurface["kind"], add: () => void) => {
+    if (!simplePanel) {
+      add();
+      return;
+    }
+    const existing = latestSurfaceOfKind(kind);
+    for (const surface of props.surfaces) {
+      if (surface !== existing && SIMPLE_PANEL_PRUNABLE_KINDS.has(surface.kind)) {
+        props.onCloseSurface(surface);
+      }
+    }
+    if (existing) props.onActivate(existing);
+    else add();
+  };
   const openPullRequestView = () =>
     openOneView(() => {
       if (pullRequestSurface) props.onActivate(pullRequestSurface);
       else if (props.pullRequestsAvailable) props.onAddPullRequests();
       else props.onAddPullRequest();
     });
-  const openTerminalView = () =>
-    openOneView(() => {
-      if (terminalSurface) props.onActivate(terminalSurface);
-      else props.onAddTerminal();
-    });
+  const openTerminalView = () => showView("terminal", props.onAddTerminal);
   const questionsSurface =
     focusedSurface?.kind === "questions"
       ? undefined
@@ -1677,7 +1710,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     event.preventDefault();
     event.stopPropagation();
     setAddSurfaceMenuOpen(false);
-    openOneView(action.onClick);
+    showView(action.kind, action.onClick);
   };
 
   const handleTabContextMenu = async (event: ReactMouseEvent, surface: RightPanelSurface) => {
@@ -1920,7 +1953,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                           : undefined;
                       if (!shouldOpenDefaultBrowserProfileFromMenuClick(pointerType)) return;
                       setAddSurfaceMenuOpen(false);
-                      openOneView(action.onClick);
+                      showView(action.kind, action.onClick);
                     }}
                   >
                     <Icon />
@@ -1947,7 +1980,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                 disabledReason={action.disabledReason}
                 shortcut={action.shortcut}
                 {...("onPreload" in action ? { onPreload: action.onPreload } : {})}
-                onClick={() => openOneView(action.onClick)}
+                onClick={() => showView(action.kind, action.onClick)}
               >
                 <Icon />
                 {messages(action.label)}
@@ -1957,6 +1990,58 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
         </MenuPopup>
       </Menu>
     ) : null;
+
+  const simplePanelPrimaryViews: SimplePanelView[] = [
+    {
+      key: "pull-request",
+      label: gt`Pull request`,
+      icon: PullRequestGlyph.pullRequest,
+      active: focusedSurface?.kind === "pull-request" || focusedSurface?.kind === "pull-requests",
+      enabled:
+        pullRequestSurface !== undefined ||
+        props.pullRequestsAvailable ||
+        props.pullRequestAvailable,
+      onOpen: openPullRequestView,
+      onPreload: preloadPullRequestDetailPanel,
+    },
+    {
+      key: "terminal",
+      label: gt`Terminal`,
+      icon: TerminalSquare,
+      active: focusedSurface?.kind === "terminal",
+      enabled: terminalSurface !== undefined || props.terminalAvailable,
+      onOpen: openTerminalView,
+    },
+    ...(questionsSurface
+      ? [
+          {
+            key: "questions",
+            label: messages(msg("Questions")),
+            icon: MessageCircleQuestion,
+            active: false,
+            enabled: true,
+            warning: props.waitingQuestionKey != null,
+            compact: true,
+            onOpen: () => openOneView(() => props.onActivate(questionsSurface)),
+          },
+        ]
+      : []),
+  ];
+  const simplePanelExtraViews: SimplePanelView[] = SIMPLE_PANEL_EXTRA_KINDS.flatMap((kind) => {
+    const action = addSurfaceActions.find((candidate) => candidate.kind === kind);
+    const existing = latestSurfaceOfKind(kind);
+    if (!action || (!action.available && !existing)) return [];
+    return [
+      {
+        key: kind,
+        label: messages(action.label),
+        icon: action.icon,
+        active: focusedSurface?.kind === kind,
+        enabled: true,
+        onOpen: () => showView(kind, action.onClick),
+      },
+    ];
+  });
 
   return (
     <PreviewPanelShell
@@ -2001,21 +2086,19 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
         )}
         data-right-panel-tabbar
       >
-        <div ref={attachTabStrip} className="flex h-full min-w-0 flex-1 items-center gap-1">
+        <div
+          ref={attachTabStrip}
+          className={cn(
+            "flex h-full min-w-0 flex-1 items-center gap-1",
+            simplePanel && "@container/views",
+          )}
+        >
           {simplePanel ? (
             <SimplePanelHeader
               ownsDesktopTitleBar={ownsDesktopTitleBar}
               menu={addSurfaceMenu}
-              pullRequestActive={
-                focusedSurface?.kind === "pull-request" || focusedSurface?.kind === "pull-requests"
-              }
-              terminalActive={focusedSurface?.kind === "terminal"}
-              pullRequestEnabled={
-                pullRequestSurface !== undefined ||
-                props.pullRequestsAvailable ||
-                props.pullRequestAvailable
-              }
-              terminalEnabled={terminalSurface !== undefined || props.terminalAvailable}
+              primary={simplePanelPrimaryViews}
+              extras={simplePanelExtraViews}
               title={
                 focusedSurface
                   ? surfaceTitle(
@@ -2024,17 +2107,6 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                       props.terminalLabelsById,
                       messages,
                     )
-                  : null
-              }
-              onPullRequest={openPullRequestView}
-              onTerminal={openTerminalView}
-              questions={
-                questionsSurface
-                  ? {
-                      label: messages(msg("Questions")),
-                      waiting: props.waitingQuestionKey != null,
-                      onOpen: () => openOneView(() => props.onActivate(questionsSurface)),
-                    }
                   : null
               }
             />
