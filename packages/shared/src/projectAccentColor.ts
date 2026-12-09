@@ -22,9 +22,8 @@ export const PROJECT_ICON_COLOR_HEX: Readonly<Record<ProjectIconColor, string>> 
   rose: "#f43f5e",
 };
 
-const DERIVED_COLORS = (Object.keys(PROJECT_ICON_COLOR_HEX) as ProjectIconColor[]).filter(
-  (color) => color !== "gray",
-);
+// Same order and hash as the web sidebar monogram, so the bubble matches the project icon.
+const DERIVED_COLORS = Object.keys(PROJECT_ICON_COLOR_HEX) as ProjectIconColor[];
 
 export interface ProjectAccentColor {
   readonly color: ProjectIconColor;
@@ -56,11 +55,11 @@ export function resolveProjectAccentColor(input: {
   if (explicit) {
     color = explicit;
   } else {
-    let hash = 0;
+    let index = 0;
     for (const char of input.title.normalize("NFKC").trim().toLocaleLowerCase("en-US") || "project") {
-      hash = (hash * 31 + (char.codePointAt(0) ?? 0)) % 1_000_003;
+      index = (index * 31 + (char.codePointAt(0) ?? 0)) % DERIVED_COLORS.length;
     }
-    color = DERIVED_COLORS[hash % DERIVED_COLORS.length] ?? "blue";
+    color = DERIVED_COLORS[index] ?? "blue";
   }
   const background = PROJECT_ICON_COLOR_HEX[color];
   return { color, background, foreground: contrastForeground(background) };
