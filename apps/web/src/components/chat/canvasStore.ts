@@ -2,7 +2,11 @@ import type { ScopedThreadRef } from "@t3tools/contracts";
 import { createStore } from "zustand";
 import type { ThreadPanelPresentation } from "../../rightPanelLayout";
 import type { DetailsCardMeasurement } from "./ChatCanvasContext";
-import { resolveChatCanvasLayout, type ChatCanvasPreview } from "./chatCanvasLayout";
+import {
+  DETAILS_CARD_CLEARANCE,
+  resolveChatCanvasLayout,
+  type ChatCanvasPreview,
+} from "./chatCanvasLayout";
 import { resolveThreadDetailsCardLayout } from "./threadDetailsCardLayout";
 
 interface CanvasEdges {
@@ -14,6 +18,7 @@ interface CanvasEdges {
 export interface ChatCanvasMeasurements {
   readonly width: number;
   readonly narrowestWidth?: number;
+  readonly widestWidth?: number;
   readonly height: number;
   readonly padding: number;
   readonly maxChatWidth: number;
@@ -62,6 +67,7 @@ const sameEdges = (a: CanvasEdges | null, b: CanvasEdges | null) =>
 const sameMeasurements = (a: ChatCanvasMeasurements, b: ChatCanvasMeasurements) =>
   a.width === b.width &&
   a.narrowestWidth === b.narrowestWidth &&
+  a.widestWidth === b.widestWidth &&
   a.height === b.height &&
   a.padding === b.padding &&
   a.maxChatWidth === b.maxChatWidth &&
@@ -158,9 +164,23 @@ export function resolveChatCanvasModel({
             preferredDetailsCard.y + Math.min(measuredHeight ?? 0, preferredDetailsCard.height),
         }
       : null;
+  // While a panel animates, the card hides until it fits at both ends. Keep the chat out of
+  // the lane it holds at the wide end, or the column recenters and jumps back when it returns.
+  const widestWidth = Math.max(measurements.widestWidth ?? container.width, container.width);
+  const widestDetailsCard =
+    detailsCardInlineOpen && threadRef !== null && !preferredDetailsCard && !preview
+      ? resolveThreadDetailsCardLayout({
+          container: { width: widestWidth, height: container.height },
+          width: measurements.detailsCardWidth,
+          lane,
+          frame: null,
+          topInset: detailsCardTopInset,
+        })
+      : null;
   const resolveLayout = (card: typeof detailsCard) =>
     resolveChatCanvasLayout({
       container,
+      laneRightLimit: widestDetailsCard ? widestDetailsCard.x - DETAILS_CARD_CLEARANCE : undefined,
       preview,
       padding: measurements.padding,
       maxChatWidth: measurements.maxChatWidth,

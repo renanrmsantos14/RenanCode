@@ -38,6 +38,22 @@ describe("chat canvas model", () => {
     expect(resolve(1400, 900)).toBe("popover");
   });
 
+  it("keeps the chat out of the card's lane while a panel animates the canvas", () => {
+    const chatLeft = (width: number, ends: { narrowestWidth: number; widestWidth: number }) =>
+      resolveChatCanvasModel({
+        measurements: { ...measurements(width), ...ends },
+        detailsCardMeasurement: null,
+        threadRef,
+        preview: null,
+        detailsCardInlineOpen: true,
+      }).layout.chat.left;
+    const settled = chatLeft(1400, { narrowestWidth: 1400, widestWidth: 1400 });
+    const ends = { narrowestWidth: 900, widestWidth: 1400 };
+    expect(chatLeft(1400, ends)).toBe(settled);
+    expect(chatLeft(1300, ends)).toBeLessThanOrEqual(settled);
+    expect(chatLeft(900, ends)).toBe(chatLeft(900, { narrowestWidth: 900, widestWidth: 900 }));
+  });
+
   it("gives a closed card the presentation it opens in beside a dragged preview", () => {
     const resolve = (detailsCardInlineOpen: boolean, fullContentHeight = 400) =>
       resolveChatCanvasModel({

@@ -32,18 +32,25 @@ function measureTransitionWidths(element: HTMLElement, transitions: CSSTransitio
   if (transitions.length === 0) return null;
   const times = transitions.map((animation) => animation.currentTime);
   // Opposite panel transitions can reach their widest points at different times.
-  for (const animation of transitions) {
-    const end = Number(animation.effect?.getComputedTiming().endTime ?? 0);
-    animation.currentTime = 0;
-    const startWidth = element.clientWidth;
-    animation.currentTime = end;
-    if (startWidth < element.clientWidth) animation.currentTime = 0;
-  }
-  const narrowestWidth = element.clientWidth;
+  const widthAtEnds = (pick: "narrowest" | "widest") => {
+    for (const animation of transitions) {
+      const end = Number(animation.effect?.getComputedTiming().endTime ?? 0);
+      animation.currentTime = 0;
+      const startWidth = element.clientWidth;
+      animation.currentTime = end;
+      if (
+        pick === "narrowest" ? startWidth < element.clientWidth : startWidth > element.clientWidth
+      )
+        animation.currentTime = 0;
+    }
+    return element.clientWidth;
+  };
+  const narrowestWidth = widthAtEnds("narrowest");
+  const widestWidth = widthAtEnds("widest");
   transitions.forEach((animation, index) => {
     animation.currentTime = times[index] ?? null;
   });
-  return { transitions, narrowestWidth };
+  return { transitions, narrowestWidth, widestWidth };
 }
 
 export function ChatCanvas({
@@ -98,6 +105,7 @@ export function ChatCanvas({
             settling.narrowestWidth,
             transitionWidths.narrowestWidth,
           );
+          settling.widestWidth = Math.max(settling.widestWidth, transitionWidths.widestWidth);
         }
         transitionWidths = settling;
         // The last resize can arrive while the transitions still count as running.
@@ -125,6 +133,7 @@ export function ChatCanvas({
               : null,
           width,
           narrowestWidth: transitionWidths?.narrowestWidth ?? width,
+          widestWidth: transitionWidths?.widestWidth ?? width,
           height: element.clientHeight,
           padding: Number.parseFloat(styles.paddingLeft),
           maxChatWidth: Number.parseFloat(styles.width),
