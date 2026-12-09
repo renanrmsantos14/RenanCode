@@ -1243,12 +1243,15 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     }
   };
 
+  // An open subagent list marks the open subagent itself, so its ancestor stops looking active.
+  const surfaceActive =
+    props.isActive && !(subagentsExpanded && subagentShells.length > 0 && !props.isRouteThread);
   const rowSurfaceClassName = cn(
     "group/sidebar-row relative w-full cursor-pointer overflow-hidden rounded-md text-left outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
     variantAction === "unsettle" &&
-      !props.isActive &&
+      !surfaceActive &&
       "[&:not(:hover):not(:focus-within)_*:not(.live-activity-focus_*)]:text-secondary-label",
-    props.isActive
+    surfaceActive
       ? "bg-sidebar-row-active text-sidebar-foreground light:ring-1 light:ring-inset light:ring-sidebar-border/70"
       : isSelected || props.sweepAction !== null
         ? "bg-sidebar-row-selected text-sidebar-foreground light:ring-1 light:ring-inset light:ring-sidebar-border/70"
@@ -2195,6 +2198,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             onOpen={onThreadClick}
             environmentId={thread.environmentId}
             rootThreadId={thread.id}
+            rootPendingBackgroundTasks={thread.pendingBackgroundTasks}
             shells={subagentShells}
           />
         ) : null}

@@ -50,7 +50,7 @@ export function SidebarSubagentToggle(props: {
       onClick={props.onToggle}
       // The row's <li> carries the drag listeners.
       onPointerDown={(event) => event.stopPropagation()}
-      className="absolute start-3 top-2.5 z-10 inline-flex size-4 cursor-pointer items-center justify-center rounded-sm text-icon-muted opacity-60 outline-none hover:bg-sidebar-accent hover:text-foreground hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring"
+      className="absolute start-3 top-2.5 z-10 inline-flex size-4 cursor-pointer items-center justify-center rounded-sm text-icon-muted opacity-60 outline-none hover:bg-sidebar-row-hover hover:text-foreground hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
     >
       <ChevronDownIcon
         aria-hidden
@@ -64,10 +64,24 @@ export function SidebarSubagentList(props: {
   readonly rowKey: string;
   readonly environmentId: EnvironmentId;
   readonly rootThreadId: ThreadId;
+  readonly rootPendingBackgroundTasks: OrchestrationV2ThreadShell["pendingBackgroundTasks"];
   readonly shells: ReadonlyArray<OrchestrationV2ThreadShell>;
   readonly onOpen: (event: ReactMouseEvent, threadRef: ScopedThreadRef) => void;
 }) {
   const gt = useGT();
+  // A provider-native child has no run of its own; its parent lists it as pending work while it runs.
+  const pendingChildIds = new Set<ThreadId>();
+  const pendingTaskLists = [
+    props.rootPendingBackgroundTasks,
+    ...props.shells.map((shell) => shell.pendingBackgroundTasks),
+  ];
+  for (const tasks of pendingTaskLists) {
+    for (const task of tasks ?? []) {
+      if (task.kind === "subagent" && task.childThreadId !== undefined) {
+        pendingChildIds.add(task.childThreadId);
+      }
+    }
+  }
   const routeThreadKey = useParams({
     strict: false,
     select: (params) => `${params.environmentId}:${params.threadId}`,
@@ -95,17 +109,14 @@ export function SidebarSubagentList(props: {
               }}
               style={{ paddingInlineStart: `calc(var(--spacing) * ${9 + depth * 3})` }}
               className={cn(
-                "flex h-7 w-full cursor-pointer items-center gap-2 rounded-md pe-2.5 text-left text-xs outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                current ? "bg-sidebar-accent text-foreground" : "text-secondary-label",
+                "flex h-7 w-full cursor-pointer items-center gap-2 rounded-md pe-2.5 text-left text-xs outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                current
+                  ? "bg-sidebar-row-active text-sidebar-foreground light:ring-1 light:ring-inset light:ring-sidebar-border/70"
+                  : "text-secondary-label hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
               )}
             >
-              {isSubagentShellActive(shell) ? (
-                <Spinner
-                  size="xs"
-                  role={undefined}
-                  aria-hidden
-                  className="shrink-0 text-info-foreground"
-                />
+              {isSubagentShellActive(shell) || pendingChildIds.has(shell.id) ? (
+                <Spinner size="xs" role={undefined} aria-hidden className="shrink-0" />
               ) : (
                 <BotIcon aria-hidden className="size-3 shrink-0 text-icon-muted" />
               )}
