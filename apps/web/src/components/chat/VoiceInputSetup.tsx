@@ -147,8 +147,8 @@ export function VoiceInputSetup(props: {
                         className="h-1 overflow-hidden rounded-full bg-muted"
                       >
                         <div
-                          className="h-full bg-primary transition-[width] duration-200"
-                          style={{ width: `${progress ?? 0}%` }}
+                          className="h-full origin-left bg-primary transition-transform duration-200"
+                          style={{ transform: `scaleX(${(progress ?? 0) / 100})` }}
                         />
                       </div>
                       <p className="text-xs text-muted-foreground tabular-nums">

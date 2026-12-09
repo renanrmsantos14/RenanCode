@@ -156,7 +156,13 @@ export function ActionsStepLog({
             }
             className="flex min-w-0 flex-1 cursor-pointer items-center gap-1 text-left font-semibold hover:bg-accent/50 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
           >
-            <ChevronRightIcon aria-hidden className={cn("size-3 shrink-0", open && "rotate-90")} />
+            <ChevronRightIcon
+              aria-hidden
+              className={cn(
+                "size-3 shrink-0 motion-safe:transition-transform motion-safe:duration-(--duration-fast)",
+                open && "rotate-90",
+              )}
+            />
             <span className="truncate">{group.title}</span>
           </button>
         </div>,

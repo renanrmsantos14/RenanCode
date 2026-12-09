@@ -211,9 +211,39 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   /* Strong ease-out for overlays entering or leaving; the native ease-out
      starts too slowly to read as immediate. */
   --ease-out-quint: cubic-bezier(0.23, 1, 0.32, 1);
-  /* Soft overshoot for new messages; menu is the quick settle for popups. */
-  --ease-spring-soft: cubic-bezier(0.2, 0.9, 0.3, 1.15);
+  /* Quick settle for popups. */
   --ease-menu: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Spring (damping 0.6, ~9% overshoot, settled by 60%) for the transform of a
+     surface that enters. Never for size, opacity or colour, where an overshoot
+     reads as a glitch, and never for exits, hover or keyboard-driven changes. */
+  --ease-spring: linear(
+    0,
+    0.071 3.8%,
+    0.236 7.7%,
+    0.437 11.5%,
+    0.634 15.4%,
+    0.802 19.2%,
+    0.931 23.1%,
+    1.019 26.9%,
+    1.07 30.8%,
+    1.092 34.6%,
+    1.093 38.5%,
+    1.082 42.3%,
+    1.064 46.2%,
+    1.027 53.8%,
+    1.003 61.5%,
+    0.992 69.2%,
+    0.991 76.9%,
+    0.996 88.5%,
+    1
+  );
+  /* fast: press, chevrons, crossfades. base: surfaces entering. exit: any
+     surface leaving, always shorter than its entrance and without the spring. */
+  --duration-fast: 180ms;
+  --duration-base: 340ms;
+  --duration-exit: 200ms;
+  /* A transition that names no curve gets the strong ease-out, not ease-in-out. */
+  --default-transition-timing-function: var(--ease-out-quint);
   /* The composer's elevation: a soft drop pulled in under the surface, shared
      by the composer, its context strip and attached banners. */
   --shadow-composer: 0 1px 2px rgb(0 0 0 / 5%);
@@ -258,6 +288,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --animate-stash-pulse-count: stash-pulse-count 1400ms step-start;
   /* One-off arrivals in a workflow run's timeline; nothing here loops. */
   --animate-step-in: step-in 180ms ease-out;
+  --animate-fade-in: popup-fade-in var(--duration-fast) ease-out;
   --animate-step-ping: step-ping 520ms ease-out;
   --animate-check-draw: check-draw 200ms ease-out;
   /* A question waiting elsewhere pings three times on arrival, then the dot holds still. */
@@ -711,6 +742,17 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   animation: var(--animate-spin);
   animation-play-state: var(--visible-animation-state, paused);
   will-change: var(--visible-animation-will-change, auto);
+}
+
+/* Skeleton and status loops are too numerous for one observer each; a hidden tab pauses them all. */
+html[data-document-hidden]
+  :is(
+    .motion-safe\:animate-skeleton,
+    .motion-safe\:animate-status-pulse,
+    .motion-safe\:animate-status-ping,
+    .animate-status-ping
+  ) {
+  animation-play-state: paused;
 }
 
 @keyframes live-activity-focus {
@@ -2940,22 +2982,61 @@ code {
 
 @keyframes composer-menu-enter {
   from {
-    opacity: 0;
-    transform: translateY(4px) scale(0.99);
+    transform: translateY(6px) scale(0.9);
   }
 }
 
 @utility composer-menu-enter {
   transform-origin: bottom center;
   @media (prefers-reduced-motion: no-preference) {
-    animation: composer-menu-enter 140ms cubic-bezier(0.23, 1, 0.32, 1);
+    animation:
+      composer-menu-enter var(--duration-base) var(--ease-spring),
+      popup-fade-in var(--duration-fast) ease-out;
   }
 }
 
 @keyframes message-enter {
   from {
     opacity: 0;
-    transform: translateY(8px) scale(0.97);
+    transform: translateY(16px) scale(0.9);
+  }
+  35% {
+    opacity: 1;
+  }
+}
+
+/* A bg-background veil keyed by thread: remounting it on a switch fades the new
+   thread in without remounting or re-measuring the virtualized timeline. */
+.thread-switch-veil {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .thread-switch-veil {
+    display: block;
+    animation: thread-veil-out var(--duration-fast) var(--ease-out-quint) both;
+  }
+}
+
+@keyframes thread-veil-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@keyframes disclosure-enter {
+  from {
+    opacity: 0;
+  }
+}
+
+@utility disclosure-enter {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: disclosure-enter var(--duration-fast) var(--ease-out-quint);
   }
 }
 
@@ -2963,7 +3044,7 @@ code {
    (data-enter is set by timelineRowEntry.ts, never on virtualized remounts). */
 @media (prefers-reduced-motion: no-preference) {
   [data-timeline-row-id][data-enter] {
-    animation: message-enter 280ms var(--ease-spring-soft);
+    animation: message-enter var(--duration-base) var(--ease-spring);
   }
   [data-timeline-row-id][data-enter="user"] {
     transform-origin: bottom right;
@@ -2973,23 +3054,88 @@ code {
   }
 }
 
-@keyframes popup-enter {
+@keyframes popup-scale-in {
   from {
-    opacity: 0;
-    scale: 0.95;
+    scale: 0.9;
   }
 }
 
-/* Menus, selects, popovers and comboboxes. Closing stays on Base UI's own
-   ending-style; the command palette is deliberately left instant. */
+@keyframes popup-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes popup-item-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+/* Every floating popup enters the same way: spring on scale, shorter ease-out
+   on opacity. The exit is a plain transition on Base UI's ending-style. The
+   command palette is deliberately left instant. */
 @media (prefers-reduced-motion: no-preference) {
   :is(
       [data-slot="menu-popup"],
-      [data-slot="select-popup"],
       [data-slot="popover-popup"],
-      [data-slot="combobox-popup"]
-    )[data-open]:not([data-instant], [data-variant="panel"]) {
-    animation: popup-enter 150ms var(--ease-menu);
+      [data-slot="tooltip-popup"],
+      [data-slot="preview-card-popup"]
+    ):not([data-instant], [data-variant="panel"])[data-open],
+  :is([data-slot="combobox-surface"], [data-slot="autocomplete-surface"]):has(
+    > [data-open]:not([data-instant])
+  ) {
+    animation:
+      popup-scale-in var(--duration-base) var(--ease-spring),
+      popup-fade-in var(--duration-fast) ease-out;
+  }
+  :is(
+      [data-slot="menu-popup"],
+      [data-slot="popover-popup"],
+      [data-slot="tooltip-popup"],
+      [data-slot="preview-card-popup"]
+    ):not([data-instant], [data-variant="panel"])[data-ending-style],
+  :is([data-slot="combobox-surface"], [data-slot="autocomplete-surface"]):has(
+    > [data-ending-style]:not([data-instant])
+  ) {
+    scale: 0.96;
+    opacity: 0;
+    transition-property: scale, opacity;
+    transition-duration: var(--duration-exit);
+    transition-timing-function: var(--ease-out-quint);
+  }
+
+  /* First five rows only, so no row stays invisible yet clickable for long.
+     The animation runs once when the popup starts matching, so keyboard
+     navigation does not replay it. */
+  [data-slot="menu-popup"][data-open]:not([data-instant]) > div > *:nth-child(-n + 5) {
+    animation: popup-item-in var(--duration-base) var(--ease-out-quint) var(--popup-item-delay, 0s)
+      backwards;
+  }
+  [data-slot="menu-popup"] > div > * {
+    &:nth-child(2) {
+      --popup-item-delay: 45ms;
+    }
+    &:nth-child(3) {
+      --popup-item-delay: 90ms;
+    }
+    &:nth-child(4) {
+      --popup-item-delay: 135ms;
+    }
+    &:nth-child(5) {
+      --popup-item-delay: 180ms;
+    }
+  }
+
+  /* Select only fades: Base UI measures item rects on open to align the
+     selected row with the trigger, and a scale or row offset skews that. */
+  [data-slot="select-popup"]:not([data-instant])[data-open] {
+    animation: popup-fade-in var(--duration-fast) ease-out;
+  }
+  [data-slot="select-popup"]:not([data-instant])[data-ending-style] {
+    opacity: 0;
+    transition: opacity var(--duration-exit) ease-out;
   }
 }
 

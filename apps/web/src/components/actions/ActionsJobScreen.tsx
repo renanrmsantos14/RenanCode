@@ -182,7 +182,10 @@ export function ActionsJobScreen({
                   >
                     <ChevronRightIcon
                       aria-hidden
-                      className={cn("size-4 shrink-0 text-muted-foreground", open && "rotate-90")}
+                      className={cn(
+                        "size-4 shrink-0 text-muted-foreground motion-safe:transition-transform motion-safe:duration-(--duration-fast)",
+                        open && "rotate-90",
+                      )}
                     />
                     <ActionsStatusIcon status={step.status} />
                     <span className="min-w-0 flex-1 truncate">{step.name}</span>
