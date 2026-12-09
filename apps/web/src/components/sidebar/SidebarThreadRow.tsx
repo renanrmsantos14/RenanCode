@@ -143,7 +143,8 @@ import {
   ThreadSearchPullRequestNumber,
 } from "../ThreadStatusIndicators";
 import { pickSnoozePreset, resolveSnoozePresets, type SnoozePreset } from "../Sidebar.snooze";
-import { useThreadShell } from "../../state/entities";
+import { useDescendantSubagentShells, useThreadShell } from "../../state/entities";
+import { SidebarSubagentList, SidebarSubagentToggle } from "./SidebarSubagentList";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 import { ThreadSearchMatchExcerpt } from "../ThreadSearchMatch";
 import { makeWorkspaceFileDropHandlers } from "../chat/workspaceFileDrop";
@@ -855,6 +856,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     variantAction,
   } = props;
   const threadRef = scopeThreadRef(thread.environmentId, thread.id);
+  // Only folder rows offer the subagent list, so other rows skip the subscription.
+  const subagentShells = useDescendantSubagentShells(
+    variant === "folder" || variant === "folder-multiline" ? threadRef : null,
+  );
+  const [subagentsExpanded, setSubagentsExpanded] = useState(false);
   const threadKey = scopedThreadKey(threadRef);
   const canOperateThread = useEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
   const canTriageThread = !useEnvironmentScopeDenied(
@@ -1237,12 +1243,15 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     }
   };
 
+  // An open subagent list marks the open subagent itself, so its ancestor stops looking active.
+  const surfaceActive =
+    props.isActive && !(subagentsExpanded && subagentShells.length > 0 && !props.isRouteThread);
   const rowSurfaceClassName = cn(
     "group/sidebar-row relative w-full cursor-pointer overflow-hidden rounded-md text-left outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
     variantAction === "unsettle" &&
-      !props.isActive &&
+      !surfaceActive &&
       "[&:not(:hover):not(:focus-within)_*:not(.live-activity-focus_*)]:text-secondary-label",
-    props.isActive
+    surfaceActive
       ? "bg-sidebar-row-active text-sidebar-foreground light:ring-1 light:ring-inset light:ring-sidebar-border/70"
       : isSelected || props.sweepAction !== null
         ? "bg-sidebar-row-selected text-sidebar-foreground light:ring-1 light:ring-inset light:ring-sidebar-border/70"
@@ -1877,6 +1886,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     // Outline rows show no time, so the hover controls take their own room instead of covering
     // the traits at the end of the line.
     const controlsTakeRoom = outline && "group-any-hover/sidebar-row:static";
+    // Folder rows have an empty gutter left of the title, where the disclosure fits.
+    const showsSubagentToggle = subagentShells.length > 0;
     return (
       <li
         data-thread-item={threadKey}
@@ -1884,14 +1895,22 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         {...(fileDropHandlers ?? {})}
         className={cn(
           "list-none",
-          !outline && skipOffscreenClassName,
+          // An open subagent list has no size hint, so that row always renders.
+          !outline && !(showsSubagentToggle && subagentsExpanded) && skipOffscreenClassName,
           sortable?.isDragging && "relative z-20",
           props.followsGroupDrag && "z-20 bg-sidebar",
           // A dragged row sits at the depth the drop gives it.
           (props.dragInGroup ?? outline) && "ps-5",
-          outline && "relative",
+          (outline || showsSubagentToggle) && "relative",
         )}
       >
+        {showsSubagentToggle ? (
+          <SidebarSubagentToggle
+            rowKey={threadKey}
+            expanded={subagentsExpanded}
+            onToggle={() => setSubagentsExpanded((expanded) => !expanded)}
+          />
+        ) : null}
         {outline && props.dragInGroup !== false ? (
           // One opacity group: the rail and the branch share pixels where they meet, and two
           // translucent lines add up there. It ends at the row surface.
@@ -2173,6 +2192,16 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           </div>
           {multiline ? metaLine : null}
         </ThreadHoverCardTrigger>
+        {showsSubagentToggle && subagentsExpanded ? (
+          <SidebarSubagentList
+            rowKey={threadKey}
+            onOpen={onThreadClick}
+            environmentId={thread.environmentId}
+            rootThreadId={thread.id}
+            rootPendingBackgroundTasks={thread.pendingBackgroundTasks}
+            shells={subagentShells}
+          />
+        ) : null}
       </li>
     );
   }
