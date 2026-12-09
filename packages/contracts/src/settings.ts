@@ -586,6 +586,9 @@ export const ClientSettingsSchema = Schema.Struct({
   ),
   // Tints a folder row whose pull request is ready to merge or has failed.
   sidebarRowHighlight: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  threadPopoutWindowsEnabled: Schema.Boolean.pipe(
+    Schema.withDecodingDefault(Effect.succeed(false)),
+  ),
   toolCallVisibility: ToolCallVisibility.pipe(
     Schema.withDecodingDefault(Effect.succeed("showAll" as const)),
   ),
@@ -2723,6 +2726,7 @@ export const ClientSettingsPatch = Schema.Struct({
   boringSidebarMultilineRows: Schema.optionalKey(Schema.Boolean),
   sidebarRowItems: Schema.optionalKey(Schema.Record(Schema.String, Schema.Boolean)),
   sidebarRowHighlight: Schema.optionalKey(Schema.Boolean),
+  threadPopoutWindowsEnabled: Schema.optionalKey(Schema.Boolean),
   toolCallVisibility: Schema.optionalKey(ToolCallVisibility),
   screenReaderAnnouncements: Schema.optionalKey(ScreenReaderAnnouncements),
   screenReaderWindowTitle: Schema.optionalKey(Schema.Boolean),
