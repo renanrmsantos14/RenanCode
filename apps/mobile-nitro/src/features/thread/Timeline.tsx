@@ -344,7 +344,7 @@ interface TimelineThemeStyles {
   readonly userBubble: {
     readonly background: string;
     readonly cornerRadius: 18;
-    readonly maskedCorners: ReadonlyArray<"topLeft" | "topRight" | "bottomLeft">;
+    readonly maskedCorners: Array<"topLeft" | "topRight" | "bottomLeft">;
   };
   readonly divider: { readonly background: string };
   readonly skeletonIcon: { readonly background: string; readonly cornerRadius: 4 };
