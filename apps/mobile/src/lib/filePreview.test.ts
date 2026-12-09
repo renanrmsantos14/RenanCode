@@ -248,12 +248,21 @@ vi.mock("@legendapp/list/react-native", () => ({
     useEffect(() => callback({ sizeVisible: 1 }), [callback]),
 }));
 vi.mock("react-native-reanimated", () => {
-  const transition = { delay: () => transition, duration: () => transition };
+  const transition = {
+    delay: () => transition,
+    duration: () => transition,
+    reduceMotion: () => transition,
+  };
   return {
     default: { View: ({ children }: { children?: ReactNode }) => children },
+    Easing: { bezier: () => (t: number) => t, out: (f: unknown) => f, quad: (t: number) => t },
     FadeIn: transition,
     FadeInDown: transition,
     FadeInUp: transition,
+    FadeOut: transition,
+    LinearTransition: transition,
+    ReduceMotion: { System: "system" },
+    withTiming: (value: number) => value,
   };
 });
 vi.mock("react-native-safe-area-context", () => ({

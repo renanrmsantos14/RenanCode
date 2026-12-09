@@ -76,6 +76,7 @@ vi.mock("react-native-reanimated", async () => {
     default: {
       View: ({ children }: { children?: ReactNode }) => createElement("div", null, children),
     },
+    Easing: { bezier: () => (t: number) => t, out: (f: unknown) => f, quad: (t: number) => t },
     FadeIn: preset,
     FadeInDown: preset,
     FadeOut: preset,
