@@ -1432,7 +1432,7 @@ it.effect("a task named only by environment inherits the parent's model, within 
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
-it.effect("a local session opened by a cloud session cannot delegate to another machine", () =>
+it.effect("a cloud session's local session and its subagents cannot delegate elsewhere", () =>
   Effect.scoped(
     Effect.gen(function* () {
       const thread = yield* makeBoxThread;
@@ -1443,7 +1443,25 @@ it.effect("a local session opened by a cloud session cannot delegate to another 
       const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
       const a = yield* makeLaptop(database, offers);
       yield* linkTo(a.links, b, "full-access");
-      yield* seedParent(a, modelSelection, ThreadId.make("claude-cloud:session_local"));
+      const cloud = ThreadId.make("claude-cloud:session_local");
+      const localSession = ThreadId.make("local-session-abc123def456");
+      yield* a.orchestrator.dispatch({
+        type: "thread.create",
+        createdBy: "user",
+        creationSource: "server",
+        commandId: CommandId.make("command:create:local-session"),
+        threadId: localSession,
+        projectId: ProjectId.make("project:laptop"),
+        title: "Local session",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+        subagentParent: { threadId: cloud, rootThreadId: cloud },
+      });
+      // The caller is the local session's own subagent, a grandchild of the cloud session.
+      yield* seedParent(a, modelSelection, localSession);
 
       const result = yield* a.call("delegate_task", {
         task: "Run the suite on the box.",

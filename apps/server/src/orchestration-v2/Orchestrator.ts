@@ -12709,21 +12709,26 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         cause: `Turn item ${command.turnItemId} is not a local session request.`,
       });
     }
-    // A re-read request finds its card and records nothing. An answered card keeps its answer;
-    // only its local session's progress moves on, until that session finished.
+    // A re-read request finds its card and records nothing. An answered card keeps its answer
+    // and the machine it chose; only that machine's session moves on, until it finished. A card
+    // answered without a machine (declined, or nobody claimed it) runs nothing.
     if (existing !== undefined && command.localSessionStatus === "pending") return;
+    const answered = existing !== undefined && existing.localSessionStatus !== "pending";
     if (
       existing !== undefined &&
-      existing.localSessionStatus !== "pending" &&
+      answered &&
       (command.localSessionStatus !== existing.localSessionStatus ||
-        existing.localSessionProgress === "finished")
+        existing.localSessionProgress === "finished" ||
+        existing.localEnvironment === undefined)
     ) {
       return;
     }
     const now = yield* DateTime.now;
     const platform = command.platform ?? existing?.platform;
     const localThreadId = command.localThreadId ?? existing?.localThreadId;
-    const localEnvironment = command.localEnvironment ?? existing?.localEnvironment;
+    const localEnvironment = answered
+      ? existing?.localEnvironment
+      : (command.localEnvironment ?? existing?.localEnvironment);
     const progress = command.localSessionProgress ?? existing?.localSessionProgress;
     const question =
       command.localSessionProgress === undefined

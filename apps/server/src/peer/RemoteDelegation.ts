@@ -1,7 +1,6 @@
 import {
   CommandId,
   type EnvironmentId,
-  isClaudeCloudThreadId,
   NodeId,
   OrchestratorMcpCapabilitiesInput,
   OrchestratorMcpCapabilitiesResult,
@@ -34,6 +33,7 @@ import * as Stream from "effect/Stream";
 import * as Tool from "effect/ai/Tool";
 import { withExecutedModelNote } from "@t3tools/provider-core/server/subagentProjection";
 
+import { hasClaudeCloudAncestor } from "../claudeCloud/localSessionRequest.ts";
 import type * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import { ProjectToolkit } from "../mcp/toolkits/project/tools.ts";
 import {
@@ -279,8 +279,17 @@ const make = Effect.gen(function* () {
             }),
         ),
       );
-      const openedBy = parent.thread.lineage.parentThreadId;
-      if (openedBy !== null && isClaudeCloudThreadId(openedBy)) {
+      const { lineage } = parent.thread;
+      const openedByCloud = yield* hasClaudeCloudAncestor(lineage, projections.findThread).pipe(
+        Effect.mapError(
+          () =>
+            new OrchestratorMcpFailure({
+              code: "thread_not_found",
+              message: "The calling thread's parents could not be read.",
+            }),
+        ),
+      );
+      if (openedByCloud) {
         return yield* new OrchestratorMcpFailure({
           code: "invalid_request",
           message:

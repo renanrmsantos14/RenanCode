@@ -1,5 +1,6 @@
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- the request id is a synchronous hash every machine derives alike.
 import * as NodeCrypto from "node:crypto";
+import * as Effect from "effect/Effect";
 
 import {
   EnvironmentId,
@@ -9,6 +10,7 @@ import {
   type HostPressure,
   type HostResourcesSnapshot,
   type ModelSelection,
+  type OrchestrationV2AppThreadLineage,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2LocalSessionPlatform,
   type OrchestrationV2LocalSessionProgress,
@@ -130,7 +132,29 @@ export function localSessionRequestId(
 export const localSessionClaimText = (requestId: string, label: string, environmentId: string) =>
   `${LOCAL_SESSION_RESULT_PREFIX} ${requestId} accepted on ${label} [${environmentId}]`;
 
+/** How the server relays a local session's question; that message is not the user answering. */
+export const localSessionWaitingText = (requestId: string) =>
+  `${LOCAL_SESSION_RESULT_PREFIX} ${requestId} waiting`;
+
 const LOCAL_SESSION_THREAD_PREFIX = "local-session-";
+// Lineage is shallow; the cap only guards against a corrupt cycle.
+const LINEAGE_DEPTH_MAX = 32;
+
+/** Whether a Claude cloud session opened this thread or one of its ancestors. */
+export const hasClaudeCloudAncestor = <E>(
+  lineage: OrchestrationV2AppThreadLineage,
+  findThread: (
+    threadId: ThreadId,
+  ) => Effect.Effect<{ readonly lineage: OrchestrationV2AppThreadLineage } | null, E>,
+): Effect.Effect<boolean, E> =>
+  Effect.gen(function* () {
+    let parentThreadId = lineage.parentThreadId;
+    for (let depth = 0; parentThreadId !== null && depth < LINEAGE_DEPTH_MAX; depth += 1) {
+      if (isClaudeCloudThreadId(parentThreadId)) return true;
+      parentThreadId = (yield* findThread(parentThreadId))?.lineage.parentThreadId ?? null;
+    }
+    return false;
+  });
 // A relayed question is shown on every machine's card, so a long one is cut.
 const LOCAL_SESSION_QUESTION_MAX = 2_000;
 
@@ -237,7 +261,7 @@ export const localSessionRequestTurnItemId = (threadId: ThreadId, requestId: str
   TurnItemId.make(`local-session-request:${threadId}:${requestId}`);
 
 const CLAUDE_DRIVER = ProviderDriverKind.make("claudeAgent");
-export const LOCAL_SESSION_RESULT_RUN_STATUSES: ReadonlySet<string> = new Set([
+const LOCAL_SESSION_RESULT_RUN_STATUSES: ReadonlySet<string> = new Set([
   "completed",
   "failed",
   "interrupted",

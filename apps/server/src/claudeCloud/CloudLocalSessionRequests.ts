@@ -45,6 +45,7 @@ import {
   localSessionRequestId,
   localSessionRequestTurnItemId,
   localSessionThreadId,
+  localSessionWaitingText,
   parseLocalSessionRequest,
   parseLocalSessionStatus,
   type LocalSessionEnvironment,
@@ -473,13 +474,20 @@ const make = Effect.gen(function* () {
     const card = (yield* requestItems(threadId)).find(
       (candidate) => candidate.requestId === status.requestId,
     );
-    if (card === undefined || card.localSessionStatus === "declined") return;
-    // The first claim in cloud order won; a later one lost and changes nothing.
-    if (status.environment !== undefined && card.localEnvironment !== undefined) return;
+    if (card === undefined) return;
     // Another machine answered (accepted, declined or a result). This machine's own answer is
     // recorded under the same lock before its message arrives, so its card is no longer pending.
     const answered = card.localSessionStatus !== "pending";
-    if (answered && status.progress === undefined) return;
+    // Only the first answer in cloud order decides: a later claim lost, and after a decline (or a
+    // card nobody claimed) no local session runs, so nothing after it reports progress.
+    if (
+      answered &&
+      (status.environment !== undefined ||
+        status.progress === undefined ||
+        card.localEnvironment === undefined)
+    ) {
+      return;
+    }
     yield* record(threadId, card, answered ? card.localSessionStatus : "superseded", {
       ...(status.progress === undefined
         ? {}
@@ -536,7 +544,7 @@ const make = Effect.gen(function* () {
     yield* sendToCloud(
       cloudThreadId,
       waitingKey(card.requestId, item.requestId),
-      `${LOCAL_SESSION_RESULT_PREFIX} ${card.requestId} waiting\n\n${question}`,
+      `${localSessionWaitingText(card.requestId)}\n\n${question}`,
     );
   });
 
@@ -547,9 +555,20 @@ const make = Effect.gen(function* () {
   ) {
     const card = yield* approvedCard(cloudThreadId, localThreadId);
     if (card === undefined || card.localSessionProgress === "finished") return;
-    const { runs } = yield* projections.getThreadRecords(localThreadId, ["runs"]);
+    const local = yield* projections.getThreadRecords(localThreadId, ["runs", "runtimeRequests"]);
     // A run that ended reports its result instead.
-    if (!runs.some((run) => ACTIVE_RUN_STATUSES.has(run.status))) return;
+    if (!local.runs.some((run) => ACTIVE_RUN_STATUSES.has(run.status))) return;
+    // Another question still waits; its own answer resumes the session.
+    if (
+      local.runtimeRequests.some(
+        (request) =>
+          request.kind === "user_input" &&
+          request.status === "pending" &&
+          request.id !== runtimeRequestId,
+      )
+    ) {
+      return;
+    }
     // The card may not show the question yet while the cloud session is busy; its queued
     // message still proves the question was relayed.
     if (card.localSessionProgress !== "needs_input") {

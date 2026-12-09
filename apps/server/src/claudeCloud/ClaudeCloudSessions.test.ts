@@ -62,7 +62,9 @@ import {
   localSessionClaimDelayMillis,
   localSessionClaimText,
   localSessionModel,
+  localSessionQuestionText,
   localSessionRequestId,
+  localSessionWaitingText,
   parseLocalSessionRequest,
   parseLocalSessionResultRequestId,
   parseLocalSessionStatus,
@@ -1501,6 +1503,27 @@ describe("cloud requests for a local session", () => {
     expect(reply("\n\nAll green")?.progress).toBe("finished");
     expect(reply(" declined")).toEqual({ requestId: id });
     expect(parseLocalSessionStatus("Quoting t3-local-session-result abc")).toBeUndefined();
+    // Edges: a bare question, a claim from an older build, an oversized question.
+    expect(reply(" waiting")).toEqual({ requestId: id, progress: "needs_input" });
+    expect(reply(" accepted")).toEqual({ requestId: id, progress: "running" });
+    expect(reply(` waiting\n\n${"x".repeat(5_000)}`)?.question).toHaveLength(2_000);
+    expect(parseLocalSessionStatus(`  ${localSessionWaitingText(id)}\n\nPort?`)).toEqual({
+      requestId: id,
+      progress: "needs_input",
+      question: "Port?",
+    });
+    expect(
+      localSessionQuestionText([
+        { question: "Which port?", options: [] },
+        {
+          question: "Reset the database?",
+          options: [
+            { label: "Yes", description: "Drop it" },
+            { label: "No", description: "Keep it" },
+          ],
+        },
+      ]),
+    ).toBe("Which port?\nReset the database? (Yes / No)");
   });
 
   it("runs the requested Claude model when offered here, else Sonnet on the Claude login", () => {
