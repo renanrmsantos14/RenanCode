@@ -1,6 +1,21 @@
 import { OrchestratorMcpFailure } from "@t3tools/contracts";
 import { TASK_PLAN_MAX_ITEMS, UPDATE_PLAN_TOOL_NAME } from "@t3tools/shared/taskPlan";
 import { SEND_TO_USER_MAX_LENGTH, SEND_TO_USER_TOOL_NAME } from "@t3tools/shared/toolOutput";
+import {
+  UI_CARD_FIELD_TYPES,
+  UI_CARD_KINDS,
+  UI_CARD_MAX_ACTIONS,
+  UI_CARD_MAX_DESCRIPTION_LENGTH,
+  UI_CARD_MAX_FIELDS,
+  UI_CARD_MAX_ITEMS,
+  UI_CARD_MAX_LABEL_LENGTH,
+  UI_CARD_MAX_OPTION_DESCRIPTION_LENGTH,
+  UI_CARD_MAX_OPTIONS,
+  UI_CARD_MAX_TITLE_LENGTH,
+  UI_CARD_MAX_VALUE_LENGTH,
+  UI_CARD_MIN_OPTIONS,
+  UI_CARD_TOOL_NAME,
+} from "@t3tools/shared/uiCard";
 import * as Schema from "effect/Schema";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
 
@@ -84,4 +99,80 @@ const UpdatePlanTool = Tool.make(UPDATE_PLAN_TOOL_NAME, {
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClientsAndSubagents)
   .annotate(Tool.Meta, { "anthropic/alwaysLoad": true });
 
-export const MessageToolkit = Toolkit.make(SendToUserTool, UpdatePlanTool);
+const boundedText = (max: number) =>
+  Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(max));
+const CardLabel = boundedText(UI_CARD_MAX_LABEL_LENGTH);
+
+// One object with optional lists, like update_plan; the handler checks the list `kind` needs.
+const uiCardFields = {
+  kind: Schema.Literals(UI_CARD_KINDS).annotate({
+    description:
+      "actions: up to 4 buttons. choice: pick one (or several with multiSelect). checklist: tick items. form: up to 5 fields.",
+  }),
+  title: boundedText(UI_CARD_MAX_TITLE_LENGTH).annotate({
+    description: "The question or decision, short.",
+  }),
+  description: Schema.optional(boundedText(UI_CARD_MAX_DESCRIPTION_LENGTH)),
+  actions: Schema.optional(
+    Schema.Array(
+      Schema.Struct({ label: CardLabel, primary: Schema.optional(Schema.Boolean) }),
+    ).check(Schema.isMinLength(1), Schema.isMaxLength(UI_CARD_MAX_ACTIONS)),
+  ).annotate({ description: "For kind actions." }),
+  options: Schema.optional(
+    Schema.Array(
+      Schema.Struct({
+        label: CardLabel,
+        description: Schema.optional(boundedText(UI_CARD_MAX_OPTION_DESCRIPTION_LENGTH)),
+      }),
+    ).check(Schema.isMinLength(UI_CARD_MIN_OPTIONS), Schema.isMaxLength(UI_CARD_MAX_OPTIONS)),
+  ).annotate({ description: "For kind choice." }),
+  multiSelect: Schema.optional(Schema.Boolean),
+  items: Schema.optional(
+    Schema.Array(
+      Schema.Struct({ label: CardLabel, checked: Schema.optional(Schema.Boolean) }),
+    ).check(Schema.isMinLength(1), Schema.isMaxLength(UI_CARD_MAX_ITEMS)),
+  ).annotate({ description: "For kind checklist." }),
+  fields: Schema.optional(
+    Schema.Array(
+      Schema.Struct({
+        label: CardLabel,
+        type: Schema.Literals(UI_CARD_FIELD_TYPES),
+        options: Schema.optional(
+          Schema.Array(CardLabel).check(
+            Schema.isMinLength(UI_CARD_MIN_OPTIONS),
+            Schema.isMaxLength(UI_CARD_MAX_OPTIONS),
+          ),
+        ).annotate({ description: "Required for type select." }),
+        required: Schema.optional(Schema.Boolean),
+        initial: Schema.optional(boundedText(UI_CARD_MAX_VALUE_LENGTH)),
+      }),
+    ).check(Schema.isMinLength(1), Schema.isMaxLength(UI_CARD_MAX_FIELDS)),
+  ).annotate({ description: "For kind form." }),
+};
+
+// Returns at once like html_variants; the click arrives later as an ordinary user message.
+const UiCardTool = Tool.make(UI_CARD_TOOL_NAME, {
+  description:
+    "Show the user a clickable card in this thread for a quick, bounded answer: a go/no-go, picking among a few known options, ticking items, or filling a few short fields. Returns at once; their answer arrives later as a normal user message ending with [card:<id>]. After calling it, end your turn unless other work remains. Don't use it for open-ended questions, long explanations, or when you can decide yourself.",
+  parameters: Schema.Struct(uiCardFields),
+  success: Schema.Struct({
+    t3UiCard: Schema.Struct({ id: Schema.String, ...uiCardFields }),
+    message: Schema.String,
+  }),
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies: [
+    McpInvocationContext.McpInvocationContext,
+    ThreadManagementService.ThreadManagementService,
+  ],
+})
+  .annotate(Tool.Title, "Show the user a card")
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, false)
+  .annotate(Tool.OpenWorld, false)
+  // A subagent's caller can't click, so only the top thread gets it.
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClientsAndSubagents)
+  .annotate(Tool.Meta, { "anthropic/alwaysLoad": true });
+
+export const MessageToolkit = Toolkit.make(SendToUserTool, UpdatePlanTool, UiCardTool);

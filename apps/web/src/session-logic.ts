@@ -32,7 +32,9 @@ import {
   mcpAppFromToolItem,
   isUpdatePlanToolItem,
   sentMessageFromToolItem,
+  uiCardFromToolItem,
 } from "@t3tools/shared/toolOutput";
+import type { UiCard } from "@t3tools/shared/uiCard";
 import {
   contextCompactionLabel,
   workEntryIndicatesToolFailure,
@@ -137,6 +139,13 @@ export type TimelineEntry = (
       readonly createdAt: string;
       readonly runId: RunId | null;
       readonly htmlVariants: ReadonlyArray<HtmlVariantReference>;
+    }
+  | {
+      readonly id: string;
+      readonly kind: "ui-card";
+      readonly createdAt: string;
+      readonly runId: RunId | null;
+      readonly uiCard: UiCard;
     }
   | {
       readonly id: string;
@@ -772,6 +781,22 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
         createdAt,
         runId: item.runId,
         htmlVariants,
+        ...attemptMetadata,
+      });
+      continue;
+    }
+
+    const uiCard =
+      item.type === "dynamic_tool" && item.status === "completed"
+        ? uiCardFromToolItem(item)
+        : undefined;
+    if (uiCard !== undefined) {
+      entries.push({
+        id: item.id,
+        kind: "ui-card",
+        createdAt,
+        runId: item.runId,
+        uiCard,
         ...attemptMetadata,
       });
       continue;

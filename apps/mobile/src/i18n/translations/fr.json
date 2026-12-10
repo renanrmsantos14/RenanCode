@@ -14482,5 +14482,6 @@
   "1b8d26e54bea3bbc": "Plein écran",
   "7a101aceb8045610": [
     ["count", "plural", { "one": [["count"], " en cours"], "other": [["count"], " en cours"] }]
-  ]
+  ],
+  "024338e5ba5c6b79": "Répondez à cette carte depuis l’app web ou de bureau."
 }

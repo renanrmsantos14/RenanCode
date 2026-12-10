@@ -14425,5 +14425,6 @@
       "plural",
       { "one": [["count"], " em execução"], "other": [["count"], " em execução"] }
     ]
-  ]
+  ],
+  "024338e5ba5c6b79": "Responda a este cartão pelo app web ou desktop."
 }

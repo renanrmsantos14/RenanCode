@@ -14283,5 +14283,6 @@
   "1b8d26e54bea3bbc": "Helskärm",
   "7a101aceb8045610": [
     ["count", "plural", { "one": [["count"], " körs"], "other": [["count"], " körs"] }]
-  ]
+  ],
+  "024338e5ba5c6b79": "Svara på kortet i webb- eller datorappen."
 }

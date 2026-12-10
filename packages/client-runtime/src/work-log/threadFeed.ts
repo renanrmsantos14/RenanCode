@@ -88,7 +88,9 @@ import {
   htmlVariantsFromToolItem,
   sentMessageFromToolItem,
   mcpAppFromToolItem,
+  uiCardFromToolItem,
 } from "@t3tools/shared/toolOutput";
+import { uiCardLabels, type UiCard } from "@t3tools/shared/uiCard";
 import * as DateTime from "effect/DateTime";
 import { mFallback, msg, plural, part, type M, type Msg } from "gt-i18n";
 import { runStopReasonLabel } from "../contractLabels.ts";
@@ -2945,6 +2947,18 @@ export function htmlVariantChoices(
   return choices;
 }
 
+// Mobile has no interactive card yet; it shows what was asked and where to answer.
+function uiCardFallbackMarkdown(card: UiCard, hint: string): string {
+  return [
+    `**${card.title}**`,
+    ...(card.description === undefined ? [] : [card.description]),
+    uiCardLabels(card)
+      .map((label) => `- ${label}`)
+      .join("\n"),
+    `_${hint}_`,
+  ].join("\n\n");
+}
+
 export function createThreadFeedCache(): ThreadFeedCache {
   return { feedBuild: null, presentation: null };
 }
@@ -3156,18 +3170,20 @@ export function buildThreadFeed(
       entryRows.push(index);
       continue;
     }
-    const sentMessage =
-      item.type === "dynamic_tool" && item.status === "completed"
-        ? sentMessageFromToolItem(item)
-        : undefined;
-    if (sentMessage !== undefined) {
+    const completedTool =
+      item.type === "dynamic_tool" && item.status === "completed" ? item : undefined;
+    const uiCard = completedTool && uiCardFromToolItem(completedTool);
+    const shownText = uiCard
+      ? uiCardFallbackMarkdown(uiCard, resolve(msg("Answer this card in the web or desktop app.")))
+      : completedTool && sentMessageFromToolItem(completedTool);
+    if (shownText !== undefined) {
       const entry: RawThreadFeedEntry = {
         type: "sent-message",
         id: `sent-message:${row.visibility}:${row.sourceThreadId}:${row.sourceItemId}`,
         historyEndOrdinal: item.ordinal,
         createdAt,
         runId: item.runId,
-        text: sentMessage,
+        text: shownText,
       };
       projectedEntriesCache.set(row, { attemptId, locale, entries: [entry] });
       entries.push(entry);
