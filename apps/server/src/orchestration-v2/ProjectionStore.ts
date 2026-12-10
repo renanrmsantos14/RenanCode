@@ -113,6 +113,7 @@ import type * as Statement from "effect/sql/Statement";
 
 import { MCP_APP_OUTPUT_KEY } from "@t3tools/shared/mcpApp";
 import { SENT_FILES_OUTPUT_KEY } from "@t3tools/shared/toolOutput";
+import { UI_CARD_OUTPUT_KEY } from "@t3tools/shared/uiCard";
 import { isSameOrInsideProjectPath, normalizeProjectPathForComparison } from "@t3tools/shared/path";
 import { TURN_FOLD_CLASSIFICATION_TEXT_MAX_CHARS } from "@t3tools/shared/turnFoldReplies";
 import { threadHtmlRenderAttachmentIds } from "../attachmentStore.ts";
@@ -2672,7 +2673,7 @@ function shellFromState(input: {
 // in migration 095, where a tool name counts anywhere after the first toolName. Searching from
 // that first one once avoids rescanning the payload for every nested toolName.
 const INLINE_WORK_OUTPUT = new RegExp(
-  `htmlRender|${MCP_APP_OUTPUT_KEY}|"viewedImagePath"|sentMessage|${SENT_FILES_OUTPUT_KEY}`,
+  `htmlRender|${MCP_APP_OUTPUT_KEY}|"viewedImagePath"|sentMessage|${SENT_FILES_OUTPUT_KEY}|${UI_CARD_OUTPUT_KEY}`,
   "i",
 );
 const TOOL_NAME_PREFIX = /"toolName":"/i;

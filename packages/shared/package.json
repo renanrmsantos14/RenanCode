@@ -212,6 +212,10 @@
       "types": "./src/htmlRender.ts",
       "import": "./src/htmlRender.ts"
     },
+    "./uiCard": {
+      "types": "./src/uiCard.ts",
+      "import": "./src/uiCard.ts"
+    },
     "./favicon": {
       "types": "./src/favicon.ts",
       "import": "./src/favicon.ts"

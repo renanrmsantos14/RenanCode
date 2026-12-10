@@ -20,6 +20,7 @@ import {
 } from "./mcpApp.ts";
 import { resolveT3McpToolId } from "./t3McpToolPresentation.ts";
 import { taskPlanItemsFromValue, UPDATE_PLAN_TOOL_NAME, type TaskPlanItem } from "./taskPlan.ts";
+import { readUiCard, UI_CARD_OUTPUT_KEY, UI_CARD_TOOL_NAME, type UiCard } from "./uiCard.ts";
 
 export const SEND_TO_USER_TOOL_NAME = "send_to_user";
 // 4,000 UTF-16 units stay inside MAX_PARSED_BYTES even as 3-byte characters.
@@ -75,6 +76,7 @@ interface CompactToolOutput {
   status?: "rolled_back";
   htmlRender?: HtmlRenderReference;
   htmlRenders?: ReadonlyArray<HtmlVariantReference>;
+  t3UiCard?: UiCard;
   [MCP_APP_OUTPUT_KEY]?: McpAppReference;
   thread?: { threadId: string; title?: string; link?: string };
   threads?: Array<{ threadId?: string; status?: "rolled_back" }>;
@@ -264,6 +266,8 @@ export function compactDynamicToolOutput(
     if (htmlRender !== undefined) output.htmlRender = htmlRender;
     const htmlRenders = readHtmlVariantReferences(data.htmlRenders);
     if (htmlRenders !== undefined) output.htmlRenders = htmlRenders;
+    const uiCard = readUiCard(data[UI_CARD_OUTPUT_KEY]);
+    if (uiCard !== undefined) output[UI_CARD_OUTPUT_KEY] = uiCard;
     const mcpApp = readMcpAppReference(data[MCP_APP_OUTPUT_KEY]);
     if (mcpApp !== undefined) output[MCP_APP_OUTPUT_KEY] = mcpApp;
     const thread = Predicate.isObject(data.thread) ? data.thread : undefined;
@@ -353,6 +357,15 @@ export function htmlVariantsFromToolItem(item: {
   if (resolveT3McpToolId(item.toolName) !== HTML_VARIANTS_TOOL_NAME) return undefined;
   const output = compactDynamicToolOutput(item.output);
   return output?.isError ? undefined : output?.htmlRenders;
+}
+
+export function uiCardFromToolItem(item: {
+  readonly toolName: string | null | undefined;
+  readonly output?: unknown;
+}): UiCard | undefined {
+  if (resolveT3McpToolId(item.toolName) !== UI_CARD_TOOL_NAME) return undefined;
+  const output = compactDynamicToolOutput(item.output);
+  return output?.isError ? undefined : output?.[UI_CARD_OUTPUT_KEY];
 }
 
 /** The text `send_to_user` showed the user, which clients render as the agent's own words. */

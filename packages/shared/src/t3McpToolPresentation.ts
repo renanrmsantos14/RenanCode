@@ -504,6 +504,7 @@ const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
   html_render: tool(["Render", "Rendering", "Rendered", "an HTML page"], "html-render"),
   html_variants: tool(["Render", "Rendering", "Rendered", "HTML variants"], "html-render"),
   send_to_user: tool(["Send", "Sending", "Sent", "a message"], "send-to-user"),
+  ui_card: tool(["Show", "Showing", "Shown", "a card"], "send-to-user"),
   update_plan: tool(["Update", "Updating", "Updated", "the plan"], "update-plan"),
 };
 

@@ -140,6 +140,14 @@ This API replay measures routing and recovery decisions. Screenshots return prod
 pnpm mcp-tool-use --cases mcp-tool-use/cases/cloud-sessions.ndjson --samples 3 --out runs/cloud-sessions
 ```
 
+## UI card cases
+
+`cases/ui-cards.ndjson` checks `ui_card`: a bounded pick the user answers with a click goes in a card and the turn ends after it, while an open question stays in the reply. Prompts and worlds are authored Acme data. Not run yet, not even `--dry-run`.
+
+```sh
+pnpm mcp-tool-use --cases mcp-tool-use/cases/ui-cards.ndjson --samples 3 --out runs/ui-cards
+```
+
 ## Threads vs tasks cases
 
 `cases/threads-vs-tasks.ndjson` covers explicit thread requests, delegated and background work, lifecycle operations, child permissions, and ordinary code requests using words like "thread" and "task". The native-subagent case is Claude-only. All scenarios use authored Acme data.

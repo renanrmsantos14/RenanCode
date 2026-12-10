@@ -14478,5 +14478,6 @@
   "1b8d26e54bea3bbc": "Vollbild",
   "7a101aceb8045610": [
     ["count", "plural", { "one": [["count"], " läuft"], "other": [["count"], " laufen"] }]
-  ]
+  ],
+  "024338e5ba5c6b79": "Beantworte diese Karte in der Web- oder Desktop-App."
 }

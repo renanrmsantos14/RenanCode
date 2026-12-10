@@ -24116,5 +24116,19 @@
   "e239a7ca4e20fa24": "Vergleichen",
   "add4e12b7f94f921": "Alle",
   "5110f7abc4560763": [["count"], " Optionen"],
+  "024338e5ba5c6b79": "Beantworte diese Karte in der Web- oder Desktop-App.",
+  "98de30073c63f603": "Deine Antwort konnte nicht gesendet werden",
+  "8add4081e25298b3": "Beantwortet",
+  "3c1b66a2c683daa3": "Senden",
+  "fd04366f9402b3fa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Eintrag senden"],
+        "other": [["count"], " Einträge senden"]
+      }
+    ]
+  ],
   "d9d13a1521a4cbb5": "Deine Auswahl konnte nicht gesendet werden"
 }

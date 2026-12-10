@@ -14218,5 +14218,6 @@
   "1b8d26e54bea3bbc": "Full screen",
   "7a101aceb8045610": [
     ["count", "plural", { "one": [["count"], " running"], "other": [["count"], " running"] }]
-  ]
+  ],
+  "024338e5ba5c6b79": "Answer this card in the web or desktop app."
 }
