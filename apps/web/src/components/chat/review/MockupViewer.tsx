@@ -53,7 +53,7 @@ export function MockupViewer({
   readonly covered?: boolean;
   /** Draws the open option as a live page that fills its box. */
   readonly renderPage: (variant: HtmlVariantReference, index: number) => ReactNode;
-  /** Puts the choice in the composer without sending it, then the viewer closes; unset, it has no choose button. */
+  /** Sends the choice (or answers the open question), then the viewer closes; unset, it has no choose button. */
   readonly onChoose?: ((choice: HtmlVariantChoice) => boolean) | undefined;
 }) {
   const gt = useGT();

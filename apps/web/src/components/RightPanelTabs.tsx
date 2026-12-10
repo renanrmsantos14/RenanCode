@@ -1354,6 +1354,13 @@ const SIMPLE_PANEL_EXTRA_REVEAL_CLASSES = [
   "@[34rem]/views:inline-flex",
 ] as const;
 
+// Fixed views gain their labels one by one as the header widens.
+const SIMPLE_PANEL_LABEL_REVEAL_CLASSES = [
+  "@[12rem]/views:inline",
+  "@[16rem]/views:inline",
+  "@[20rem]/views:inline",
+] as const;
+
 type SimplePanelView = {
   key: string;
   label: string;
@@ -1368,7 +1375,7 @@ type SimplePanelView = {
 
 function SimplePanelViewButton(props: {
   view: SimplePanelView;
-  withLabel?: boolean;
+  labelClass?: string | undefined;
   revealClass?: string | undefined;
 }) {
   const { view } = props;
@@ -1383,12 +1390,12 @@ function SimplePanelViewButton(props: {
             disabled={!view.enabled}
             onClick={view.onOpen}
             {...(view.onPreload ? { onPointerEnter: view.onPreload } : {})}
-            size={props.withLabel ? "xs" : "icon-xs"}
+            size={props.labelClass ? "xs" : "icon-xs"}
             variant={view.active ? "secondary" : view.warning ? "ghost-warning" : "ghost-muted"}
           >
             <Icon className="size-3.5" />
-            {props.withLabel ? (
-              <span className="hidden @[20rem]/views:inline">{view.label}</span>
+            {props.labelClass ? (
+              <span className={cn("hidden", props.labelClass)}>{view.label}</span>
             ) : null}
           </Button>
         </span>
@@ -1416,8 +1423,12 @@ function SimplePanelHeader(props: {
         role="group"
         aria-label={gt`Panel views`}
       >
-        {props.primary.map((view) => (
-          <SimplePanelViewButton key={view.key} view={view} withLabel={!view.compact} />
+        {props.primary.map((view, index) => (
+          <SimplePanelViewButton
+            key={view.key}
+            view={view}
+            labelClass={view.compact ? undefined : SIMPLE_PANEL_LABEL_REVEAL_CLASSES[index]}
+          />
         ))}
         {props.extras.map((view, index) => (
           <SimplePanelViewButton
@@ -1664,8 +1675,10 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   };
   const openPullRequestView = () =>
     openOneView(() => {
-      if (pullRequestSurface) props.onActivate(pullRequestSurface);
+      const listSurface = latestSurfaceOfKind("pull-requests");
+      if (listSurface) props.onActivate(listSurface);
       else if (props.pullRequestsAvailable) props.onAddPullRequests();
+      else if (pullRequestSurface) props.onActivate(pullRequestSurface);
       else props.onAddPullRequest();
     });
   const openTerminalView = () => showView("terminal", props.onAddTerminal);
@@ -1998,6 +2011,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       </Menu>
     ) : null;
 
+  const subagentsAction = addSurfaceActions.find((action) => action.kind === "subagents");
   const simplePanelPrimaryViews: SimplePanelView[] = [
     {
       key: "pull-request",
@@ -2019,6 +2033,18 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       enabled: terminalSurface !== undefined || props.terminalAvailable,
       onOpen: openTerminalView,
     },
+    ...(subagentsAction
+      ? [
+          {
+            key: "subagents",
+            label: messages(subagentsAction.label),
+            icon: subagentsAction.icon,
+            active: focusedSurface?.kind === "subagents",
+            enabled: subagentsAction.available || latestSurfaceOfKind("subagents") !== undefined,
+            onOpen: () => showView("subagents", subagentsAction.onClick),
+          },
+        ]
+      : []),
     ...(questionsSurface
       ? [
           {

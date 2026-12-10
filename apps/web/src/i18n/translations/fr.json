@@ -6905,7 +6905,6 @@
   "dd551f89d570c20b": "Ouvrir le fil d’origine",
   "0e6e50ef4a7327bf": "Étape de l’exécution du workflow",
   "dbd3febb5f3e109a": "Ouvrir l’exécution",
-  "c49829e59923a109": "Réessayez une fois la connexion ou la saisie en attente résolue.",
   "687716a9a272fdbc": ["Impossible de télécharger ", ["name"]],
   "42c2b330d1501e1d": "La pièce jointe est indisponible.",
   "e4213495c52a2956": "Échec de l’interruption du tour en cours.",
@@ -24170,5 +24169,6 @@
         "other": ["Envoyer ", ["count"], " éléments"]
       }
     ]
-  ]
+  ],
+  "d9d13a1521a4cbb5": "Impossible d’envoyer ton choix"
 }

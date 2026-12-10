@@ -242,7 +242,7 @@ import {
 } from "./chat/ChatMarkdownMedia";
 import { MarkdownExternalLinkContent } from "./chat/MarkdownExternalLink";
 import { MarkdownFileLink } from "./chat/MarkdownFileLink";
-import { canUseMarkdownFileShellActions } from "./chat/MarkdownFileLink.logic";
+import { canUseMarkdownFileShellActions, isSystemBrowserFile } from "./chat/MarkdownFileLink.logic";
 import { handleMarkdownFragmentClick } from "./chat/markdownFragments";
 import { hastHasText, hastPlainTextDeep, plainHastText } from "./chat/markdownHast.logic";
 import {
@@ -1049,6 +1049,13 @@ function useChatMarkdownState(
       isClientHost &&
       canOperateHost &&
       availableEditors.includes("file-manager");
+    const canOpenInSystemBrowser =
+      environmentId !== null &&
+      window.desktopBridge !== undefined &&
+      isClientHost &&
+      canOperateHost &&
+      availableEditors.includes("file-manager") &&
+      isSystemBrowserFile(fileLinkMeta.filePath);
     const mediaPath = mediaSource ?? fileLinkMeta.filePath;
     const canPreviewMedia =
       mediaMimeTypeFromExtension(
@@ -1146,6 +1153,15 @@ function useChatMarkdownState(
                   cwd,
                   resolveHostPath().then(({ absolutePath }) => absolutePath),
                 )
+            : undefined
+        }
+        onOpenInSystemBrowser={
+          canOpenInSystemBrowser
+            ? async () =>
+                openInEditor({
+                  environmentId,
+                  input: { cwd: (await resolveHostPath()).absolutePath, editor: "file-manager" },
+                })
             : undefined
         }
         onOpenInBrowser={

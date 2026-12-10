@@ -6860,7 +6860,6 @@
   "dd551f89d570c20b": "Abrir thread original",
   "0e6e50ef4a7327bf": "Etapa da execução do workflow",
   "dbd3febb5f3e109a": "Abrir execução",
-  "c49829e59923a109": "Tente novamente depois que a conexão ou a entrada pendente for resolvida.",
   "687716a9a272fdbc": ["Não foi possível baixar ", ["name"]],
   "42c2b330d1501e1d": "O anexo não está disponível.",
   "e4213495c52a2956": "Falha ao interromper o turno atual.",
@@ -24058,5 +24057,6 @@
         "other": ["Enviar ", ["count"], " itens"]
       }
     ]
-  ]
+  ],
+  "d9d13a1521a4cbb5": "Não foi possível enviar sua escolha"
 }
