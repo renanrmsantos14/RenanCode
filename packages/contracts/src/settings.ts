@@ -1159,6 +1159,10 @@ export const TextGeneratorConfig = Schema.Struct({
 });
 export type TextGeneratorConfig = typeof TextGeneratorConfig.Type;
 
+/** Replaces a generator only while it exists, so an edit cannot bring back one removed meanwhile. */
+export const TextGeneratorUpdate = Schema.Struct({ update: TextGeneratorConfig });
+export type TextGeneratorUpdate = typeof TextGeneratorUpdate.Type;
+
 export const TextGeneratorModel = Schema.Struct({
   id: TrimmedNonEmptyString,
   name: TrimmedNonEmptyString,
@@ -2566,7 +2570,10 @@ export const ServerSettingsPatch = Schema.Struct({
   ),
   // Merge per entry like usageLimitSources; null removes an entry.
   textGenerators: Schema.optionalKey(
-    Schema.Record(ProviderInstanceId, Schema.NullOr(TextGeneratorConfig)),
+    Schema.Record(
+      ProviderInstanceId,
+      Schema.NullOr(Schema.Union([TextGeneratorConfig, TextGeneratorUpdate])),
+    ),
   ),
   // Merge per team like textGenerators; null removes a team.
   providerTeams: Schema.optionalKey(Schema.Record(ProviderTeamId, Schema.NullOr(ProviderTeam))),
