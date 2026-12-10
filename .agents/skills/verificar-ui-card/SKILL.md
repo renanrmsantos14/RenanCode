@@ -16,8 +16,8 @@ description: "Verifica a ferramenta MCP ui_card (cartões interativos no chat: b
 
 1. Testes: em `packages/shared`, `vp test run src/uiCard.test.ts`. No CI: `AgentContextBudget.test.ts` (lista `alwaysLoad` e `mcpToolListJsonBytes`) e os browser tests da timeline.
 2. App real (`test-t3-app` ou nuvem com `prova-video-nuvem`), provedor Claude Haiku: "Use the ui_card tool to ask me which region to deploy to (North, South, East) as a single choice, then stop and wait." Repita com `actions` (Merge/Wait), `checklist` e `form` (texto obrigatório, número, select).
-3. Cartão aberto: ícone do tipo, título, opções entram em cascata; "Send" desativado até a resposta ficar completa (obrigatório vazio ou número inválido mantém desativado).
-4. Clicar/enviar: a mensagem do usuário sai na hora, termina com `[card:<id>]`; o cartão vira "Answered" e perde a cascata. Com o agente ocupado (fila), o cartão continua respondido ao rolar para longe e voltar ou trocar de thread.
+3. Cartão aberto: na escolha única, Tab entra uma vez e as setas mudam a opção; ícone do tipo, título, opções entram em cascata; "Send" desativado até a resposta ficar completa (obrigatório vazio ou número inválido mantém desativado).
+4. Clicar/enviar: a mensagem do usuário sai na hora, sem a marca `[card:<id>]` à vista; o cartão vira "Answered" e perde a cascata. Com o agente ocupado (fila), o cartão continua respondido ao rolar para longe e voltar ou trocar de thread.
 5. Expirado: com um cartão aberto, digite outra mensagem no composer e envie → selo "Expired", controles desativados.
 6. Falha: cortar a rede e clicar → toast "Couldn't send your answer", cartão volta a aceitar clique.
 7. Convidado e painéis sem `canOperateThread`: cartão visível e congelado.
@@ -28,4 +28,4 @@ description: "Verifica a ferramenta MCP ui_card (cartões interativos no chat: b
 
 - Chat lateral (LinkedThreadPane) mostra o cartão desativado sem explicação.
 - Cancelar mostra "Answered" (não há selo próprio de cancelado).
-- A marca `[card:id]` aparece crua na bolha do usuário, como a escolha do html_variants.
+- A marca `[card:id]` fica oculta na bolha e na fila do web; no mobile e ao editar a fila ela aparece.

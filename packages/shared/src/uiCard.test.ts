@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { isUiCardAnswer, readUiCard, uiCardAnswerText, uiCardResponseComplete } from "./uiCard.ts";
+import {
+  isUiCardAnswer,
+  readUiCard,
+  uiCardAnswerText,
+  uiCardResponseComplete,
+  withoutUiCardAnswerTag,
+} from "./uiCard.ts";
 
 const card = (value: unknown) => {
   const parsed = readUiCard(value);
@@ -103,6 +109,13 @@ describe("isUiCardAnswer", () => {
     expect(isUiCardAnswer("Trip\nCity: Rio\n[card:f0rm1234]\n", "f0rm1234")).toBe(true);
     expect(isUiCardAnswer("about [card:k3f9x2ab] earlier", "k3f9x2ab")).toBe(false);
     expect(isUiCardAnswer("Merge [card:k3f9x2ab]", "other123")).toBe(false);
+  });
+
+  it("hides only the closing tag from what people read", () => {
+    expect(withoutUiCardAnswerTag("Deploy\n- Docs\n[card:k3f9x2ab]")).toBe("Deploy\n- Docs");
+    expect(withoutUiCardAnswerTag("about [card:k3f9x2ab] earlier")).toBe(
+      "about [card:k3f9x2ab] earlier",
+    );
   });
 });
 

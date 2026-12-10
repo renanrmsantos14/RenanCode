@@ -243,6 +243,10 @@ export type UiCardStatus = "open" | "answered" | "expired";
 export const isUiCardAnswer = (text: string, id: string) =>
   text.trimEnd().endsWith(uiCardAnswerTag(id));
 
+/** What people read: the tag only links the answer to its card. */
+export const withoutUiCardAnswerTag = (text: string) =>
+  text.replace(/\s*\[card:[0-9a-z]+\]\s*$/, "");
+
 export function uiCardResponseComplete(card: UiCard, response: UiCardResponse): boolean {
   if (response.kind === "choice") return response.selected.length > 0;
   if (response.kind === "form" && card.kind === "form") {

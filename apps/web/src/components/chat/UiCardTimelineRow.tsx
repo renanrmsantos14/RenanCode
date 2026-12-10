@@ -12,7 +12,7 @@ import {
   MousePointerClickIcon,
   TextCursorInputIcon,
 } from "lucide-react";
-import { use, useState } from "react";
+import { use, useState, type KeyboardEvent } from "react";
 
 import { cn } from "~/lib/utils";
 
@@ -30,6 +30,13 @@ const KIND_ICONS = {
   choice: CircleDotIcon,
   checklist: ListChecksIcon,
   form: TextCursorInputIcon,
+};
+
+const ARROW_STEPS: Record<string, number | undefined> = {
+  ArrowDown: 1,
+  ArrowRight: 1,
+  ArrowUp: -1,
+  ArrowLeft: -1,
 };
 
 type Submit = (response: UiCardResponse) => void;
@@ -139,6 +146,7 @@ function UiCardOptionRow(props: {
   selected: boolean;
   disabled: boolean;
   multi: boolean;
+  tabIndex: number;
   label: string;
   description?: string | undefined;
   onToggle: () => void;
@@ -149,6 +157,7 @@ function UiCardOptionRow(props: {
       role={props.multi ? "checkbox" : "radio"}
       aria-checked={props.selected}
       disabled={props.disabled}
+      tabIndex={props.tabIndex}
       onClick={props.onToggle}
       className={cn(
         "flex min-w-0 items-start gap-2.5 rounded-lg border px-3 py-2 text-left outline-none transition-[border-color,background-color] duration-(--duration-fast) focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset enabled:hover:bg-accent/50 disabled:cursor-default",
@@ -196,6 +205,14 @@ function UiCardPicker(props: {
           ? current.filter((entry) => entry !== index)
           : [...current, index],
     );
+  const moveSelection = (event: KeyboardEvent<HTMLElement>) => {
+    const step = ARROW_STEPS[event.key];
+    if (step === undefined) return;
+    event.preventDefault();
+    const next = ((selected[0] ?? 0) + step + entries.length) % entries.length;
+    setSelected([next]);
+    event.currentTarget.querySelectorAll<HTMLElement>("[role=radio]")[next]?.focus();
+  };
   const response: UiCardResponse =
     card.kind === "choice"
       ? { kind: "choice", selected }
@@ -203,13 +220,18 @@ function UiCardPicker(props: {
   const count = selected.length;
   return (
     <div className="flex flex-col gap-3">
-      <div role={multi ? "group" : "radiogroup"} className="flex flex-col gap-1.5">
+      <div
+        role={multi ? "group" : "radiogroup"}
+        className="flex flex-col gap-1.5"
+        onKeyDown={multi ? undefined : moveSelection}
+      >
         {entries.map((entry, index) => (
           <UiCardOptionRow
             key={entry.label}
             selected={selected.includes(index)}
             disabled={disabled}
             multi={multi}
+            tabIndex={multi || index === (selected[0] ?? 0) ? 0 : -1}
             label={entry.label}
             description={entry.description}
             onToggle={() => toggle(index)}
