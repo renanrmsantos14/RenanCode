@@ -22,7 +22,7 @@ import { workEntryDisplayIndicatesToolFailure } from "../../session-logic";
 import ChatMarkdown from "../ChatMarkdown";
 import { escapeAsterisksOutsideMath } from "~/markdown/wordsHast";
 import { assetMediaActionsSource } from "./ChatMarkdownMedia";
-import { Minimize2Icon, XIcon } from "lucide-react";
+import { ChevronRightIcon, Minimize2Icon, XIcon } from "lucide-react";
 import { Button } from "../ui/button";
 import { getVirtualizedScrollFadeClassName } from "../ui/scroll-area";
 import {
@@ -302,46 +302,48 @@ function ExpandedWorkGroupEntries({
 
   return (
     <WorkGroupViewCtx value={groupView}>
-      <WorkLogList>
-        <LegendList
-          ref={listRef}
-          data={entries}
-          extraData={workspaceRoot}
-          keyExtractor={workEntryKey}
-          renderItem={renderEntry}
-          estimatedItemSize={compactWorkEntryHeight}
-          drawDistance={240}
-          recycleItems
-          {...(initialScrollIndex ? { initialScrollIndex } : {})}
-          maintainScrollAtEnd={
-            appendState.follow ? { animated: false, on: { dataChange: true } } : false
-          }
-          maintainScrollAtEndThreshold={1 / Math.max(1, fades.viewportHeight)}
-          // Measure the restored row even when an intra-row offset puts its
-          // estimated bounds outside the list's small bootstrap render window.
-          {...(restoringPosition && initialScrollIndex
-            ? { alwaysRender: { indices: [initialScrollIndex.index] } }
-            : {})}
-          maintainVisibleContentPosition
-          onLoad={handleLoad}
-          onScroll={handleScroll}
-          onLayout={updateScrollFades}
-          onItemSizeChanged={updateExpandedContentHeight}
-          tabIndex={0}
-          role="region"
-          aria-label={gt`Tool calls`}
-          data-tool-group-scroll
-          style={{
-            maxHeight: `calc(min(18rem, 50dvh) + ${
-              expandedContentHeight + (fitsWithAllowance ? workGroupOverflowAllowance : 0)
-            }px)`,
-          }}
-          className={cn(
-            "scrollbar-gutter-stable scroll-py-6 overflow-x-hidden rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
-            getVirtualizedScrollFadeClassName(fades),
-          )}
-        />
-      </WorkLogList>
+      <div className="steps-reveal">
+        <WorkLogList>
+          <LegendList
+            ref={listRef}
+            data={entries}
+            extraData={workspaceRoot}
+            keyExtractor={workEntryKey}
+            renderItem={renderEntry}
+            estimatedItemSize={compactWorkEntryHeight}
+            drawDistance={240}
+            recycleItems
+            {...(initialScrollIndex ? { initialScrollIndex } : {})}
+            maintainScrollAtEnd={
+              appendState.follow ? { animated: false, on: { dataChange: true } } : false
+            }
+            maintainScrollAtEndThreshold={1 / Math.max(1, fades.viewportHeight)}
+            // Measure the restored row even when an intra-row offset puts its
+            // estimated bounds outside the list's small bootstrap render window.
+            {...(restoringPosition && initialScrollIndex
+              ? { alwaysRender: { indices: [initialScrollIndex.index] } }
+              : {})}
+            maintainVisibleContentPosition
+            onLoad={handleLoad}
+            onScroll={handleScroll}
+            onLayout={updateScrollFades}
+            onItemSizeChanged={updateExpandedContentHeight}
+            tabIndex={0}
+            role="region"
+            aria-label={gt`Tool calls`}
+            data-tool-group-scroll
+            style={{
+              maxHeight: `calc(min(18rem, 50dvh) + ${
+                expandedContentHeight + (fitsWithAllowance ? workGroupOverflowAllowance : 0)
+              }px)`,
+            }}
+            className={cn(
+              "scrollbar-gutter-stable scroll-py-6 overflow-x-hidden rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
+              getVirtualizedScrollFadeClassName(fades),
+            )}
+          />
+        </WorkLogList>
+      </div>
     </WorkGroupViewCtx>
   );
 }
@@ -369,10 +371,12 @@ export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
   );
   return (
     <div className="border-b border-border/60 pb-2 pt-1">
-      <div className="flex h-6 min-w-0 items-baseline gap-2 px-1 text-sm leading-relaxed text-muted-foreground tabular-nums">
+      <div
+        ref={observeVisibleAnimation}
+        className="flex h-6 min-w-0 items-baseline gap-2 px-1 text-sm leading-relaxed text-muted-foreground tabular-nums"
+      >
         <Mascot state={rowMascotState(mascotState)} size={24} className="self-center" />
         <span
-          ref={observeVisibleAnimation}
           className={cn(
             "relative shrink-0 overflow-hidden whitespace-nowrap",
             !shimmer && "working-shine",
@@ -380,6 +384,11 @@ export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
         >
           {label}
           {shimmer ? <ActivityShimmerOverlay>{label}</ActivityShimmerOverlay> : null}
+        </span>
+        <span aria-hidden className="working-dots self-center">
+          <span />
+          <span />
+          <span />
         </span>
         {backgroundWorktreeSetup ? (
           <BackgroundWorktreeSetupChip snapshot={backgroundWorktreeSetup} />
@@ -480,6 +489,7 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
         }
         active={live}
         shimmer={live}
+        swapKey={row.label ?? (providerStartingLabel === null ? "thinking" : "starting")}
       />
     </div>
   );
@@ -505,8 +515,11 @@ function LiveActivityRow({
   failed = false,
   active = false,
   shimmer = false,
+  swapKey,
 }: {
   label: ReactNode;
+  /** Changes when the label is replaced by a different one, so the new text swaps in. */
+  swapKey?: string;
   iconName?: WorkEntryIconName;
   /** Replaces the named icon. */
   iconNode?: ReactNode;
@@ -530,6 +543,7 @@ function LiveActivityRow({
         failed={failed}
         announceFailure={failed}
         active={animated && !shimmer}
+        swapKey={swapKey}
       />
       {showShimmer ? (
         <ActivityShimmerOverlay>
@@ -555,8 +569,10 @@ function LiveActivityContent({
   announceFailure = false,
   active = false,
   highlighted = false,
+  swapKey,
 }: {
   label: ReactNode;
+  swapKey?: string | undefined;
   iconName: WorkEntryIconName | undefined;
   iconNode?: ReactNode;
   toolIcon?: ToolActivityIcon | undefined;
@@ -600,8 +616,10 @@ function LiveActivityContent({
       }
       label={
         <span
+          key={swapKey}
           className={cn(
             "block truncate",
+            swapKey !== undefined && "text-swap-in",
             highlighted && "text-foreground",
             active && "live-tool-shine",
           )}
@@ -718,6 +736,7 @@ export function LiveWorkEntryTimelineRow({
         toolIcon={row.entry.toolIcon ?? row.entry.toolSource?.icon ?? serverIcon}
         failed={failed}
         active={row.active}
+        swapKey={row.entry.id}
       />
     </button>
   );
@@ -768,7 +787,23 @@ function WorkGroupHeader(props: {
           muted
         />
       }
-      label={<span className="block truncate">{props.label}</span>}
+      label={
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate">{props.label}</span>
+          {props.failed ? (
+            <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+              <XIcon aria-hidden className="size-3" />
+            </span>
+          ) : null}
+          <ChevronRightIcon
+            aria-hidden
+            className={cn(
+              "size-3.5 shrink-0 text-icon-muted transition-transform duration-150 ease-out-quint motion-reduce:transition-none",
+              props.expanded && "rotate-90",
+            )}
+          />
+        </span>
+      }
       trailing={
         <TimelineRowTimestamp createdAt={props.createdAt} timestampFormat={props.timestampFormat} />
       }

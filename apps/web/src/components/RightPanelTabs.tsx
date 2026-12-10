@@ -586,11 +586,11 @@ function RightPanelEmptyState(props: {
         "pb-(--workspace-topbar-height)",
       )}
     >
-      <div className="w-full max-w-xs py-6">
-        <h3 className="mb-3 text-center font-medium text-foreground text-sm">
+      <div key={String(props.open)} className="w-full max-w-xs py-6">
+        <h3 className="write-in mb-3 text-center font-medium text-foreground text-sm">
           <T>Open a surface</T>
         </h3>
-        <div className="flex flex-col gap-0.5">
+        <div className="stagger-rise-children flex flex-col gap-0.5">
           {actions.map((action) =>
             action.available ? (
               <div
