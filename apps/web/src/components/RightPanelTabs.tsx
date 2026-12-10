@@ -586,11 +586,18 @@ function RightPanelEmptyState(props: {
         "pb-(--workspace-topbar-height)",
       )}
     >
+      {/* The panel stays mounted while closed; the classes return on each open and replay the
+          entrance. A remount would also run on close and drop focus held by a row. */}
       <div className="w-full max-w-xs py-6">
-        <h3 className="mb-3 text-center font-medium text-foreground text-sm">
+        <h3
+          className={cn(
+            "mx-auto mb-3 w-fit text-center font-medium text-foreground text-sm",
+            props.open && "write-in",
+          )}
+        >
           <T>Open a surface</T>
         </h3>
-        <div className="flex flex-col gap-0.5">
+        <div className={cn("flex flex-col gap-0.5", props.open && "stagger-rise-children")}>
           {actions.map((action) =>
             action.available ? (
               <div

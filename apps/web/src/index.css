@@ -3068,6 +3068,116 @@ code {
   }
 }
 
+/* Text that replaced other text in place: key the element by its content. */
+@keyframes swap-text-in {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+    filter: blur(3px);
+  }
+}
+
+/* Not named text-*: tailwind-merge reads that prefix as a text color and drops it in cn(). */
+@utility swap-text-in {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: swap-text-in var(--duration-base) var(--ease-out-quint);
+  }
+}
+
+@keyframes write-in {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@utility write-in {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: write-in 700ms ease-in-out both;
+  }
+}
+
+@keyframes stagger-rise {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+/* Direct children rise one after another, once, when the container mounts. */
+@utility stagger-rise-children {
+  @media (prefers-reduced-motion: no-preference) {
+    & > * {
+      animation: stagger-rise var(--duration-base) var(--ease-out-quint) backwards;
+    }
+    & > *:nth-child(2) {
+      animation-delay: 40ms;
+    }
+    & > *:nth-child(3) {
+      animation-delay: 80ms;
+    }
+    & > *:nth-child(4) {
+      animation-delay: 120ms;
+    }
+    & > *:nth-child(5) {
+      animation-delay: 160ms;
+    }
+    & > *:nth-child(6) {
+      animation-delay: 200ms;
+    }
+    & > *:nth-child(n + 7) {
+      animation-delay: 240ms;
+    }
+  }
+}
+
+@keyframes working-dot-hop {
+  0%,
+  62%,
+  100% {
+    translate: 0 0;
+    scale: 1;
+  }
+  26% {
+    translate: 0 -3px;
+    scale: 0.94 1.06;
+  }
+  44% {
+    translate: 0 0;
+    scale: 1.08 0.92;
+  }
+}
+
+/* Three dots beside the "Working" label. Stepped so they do not repaint every
+   frame; the visibility gate of the row pauses them offscreen and in hidden tabs. */
+@utility working-dots {
+  display: inline-flex;
+  gap: 3px;
+
+  & > span {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--muted-foreground);
+    opacity: 0.7;
+  }
+
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    & > span {
+      animation: working-dot-hop 0.96s steps(3, end) infinite;
+      animation-play-state: var(--visible-animation-state, paused);
+    }
+    & > span:nth-child(2) {
+      animation-delay: 0.13s;
+    }
+    & > span:nth-child(3) {
+      animation-delay: 0.26s;
+    }
+  }
+}
+
 /* One shot on the row of a message that arrived after the timeline mounted
    (data-enter is set by timelineRowEntry.ts, never on virtualized remounts). */
 @media (prefers-reduced-motion: no-preference) {

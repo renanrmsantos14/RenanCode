@@ -199,7 +199,11 @@ export function MarkdownCodeBlock({
         />
       }
     >
-      {copied ? <CheckIcon className="size-3" /> : <CopyIcon className="size-3" />}
+      {copied ? (
+        <CheckIcon className="motion-safe:animate-icon-pop size-3" />
+      ) : (
+        <CopyIcon className="size-3" />
+      )}
     </SharedTooltipTrigger>
   );
 
