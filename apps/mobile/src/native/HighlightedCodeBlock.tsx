@@ -4,12 +4,10 @@ import { Pressable, ScrollView, Text } from "react-native";
 import type { MarkdownStyle } from "react-native-enriched-markdown";
 
 import { Menu } from "../components/ui/Menu";
-import { CopyTextButton } from "../features/threads/CopyTextButton";
 import { useMarkdownCodeHighlight } from "../features/threads/markdownCodeHighlightState";
 import { copyTextWithHaptic } from "../lib/copyTextWithHaptic";
 import { type HighlightScheme, withTokenStarts } from "../lib/highlights";
-import { themeColorWithAlpha } from "../lib/mobileTheme";
-import { CodeBlockFrame, CodeBlockHeaderButton } from "./CodeBlockFrame";
+import { CodeBlockCopyButton, CodeBlockFrame, CodeBlockHeaderButton } from "./CodeBlockFrame";
 import { fencedCodeMarkdown } from "./codeBlockMarkdown";
 import type { NativeMarkdownTextStyle } from "./SelectableMarkdownText.types";
 
@@ -20,18 +18,34 @@ const FENCE_DISPLAY_NAMES: Readonly<Record<string, string>> = {
   cxx: "C++",
   cs: "C#",
   csharp: "C#",
+  css: "CSS",
+  golang: "Go",
   graphql: "GraphQL",
+  html: "HTML",
+  javascript: "JavaScript",
+  js: "JavaScript",
+  json: "JSON",
+  jsx: "JSX",
+  md: "Markdown",
   objc: "Objective-C",
   objectivec: "Objective-C",
   php: "PHP",
+  py: "Python",
   rb: "Ruby",
+  rs: "Rust",
   scss: "SCSS",
+  sh: "Shell",
   sql: "SQL",
   toml: "TOML",
+  ts: "TypeScript",
+  tsx: "TSX",
+  typescript: "TypeScript",
   xml: "XML",
+  yaml: "YAML",
+  yml: "YAML",
 };
 
-// The native block's long-press menu, with its labels and iOS symbols.
+// The long-press menu of enriched-markdown's own block, with its labels and iOS symbols.
 const CODE_MENU_ACTIONS = [
   {
     id: "copy-code",
@@ -41,7 +55,7 @@ const CODE_MENU_ACTIONS = [
   { id: "copy-markdown", title: msg("Copy as Markdown"), image: "doc.text" },
 ];
 
-/** A fence in a language enriched-markdown cannot colour, drawn like its native block. */
+/** A code fence drawn in React, coloured by highlights when it names a language. */
 export function HighlightedCodeBlock(props: {
   readonly code: string;
   readonly fence: string;
@@ -60,11 +74,11 @@ export function HighlightedCodeBlock(props: {
     code,
     language: props.language,
     theme: props.scheme,
-    enabled: props.complete,
+    enabled: props.complete && props.language !== "text",
   });
   const fence = props.fence.toLowerCase();
   const text = (
-    // Not selectable: as in the native block, a long-press opens the copy menu instead.
+    // Not selectable: a long-press opens the copy menu instead.
     <Text
       style={{
         color: codeStyle.color,
@@ -110,20 +124,13 @@ export function HighlightedCodeBlock(props: {
       actions={
         <>
           <CodeBlockHeaderButton
-            icon="text.alignleft"
+            icon={{ ios: "arrow.turn.down.left", android: "wrap_text" }}
             label={wrapped ? gt`Disable line wrap` : gt`Wrap lines`}
             textStyle={textStyle}
             active={wrapped}
             onPress={() => setWrapped((value) => !value)}
           />
-          <CopyTextButton
-            accessibilityLabel={gt`Copy code`}
-            text={code}
-            buttonSize={18}
-            iconSize={14}
-            tintColor={themeColorWithAlpha(textStyle.codeColor, 0.6)}
-            copiedTintColor={textStyle.codeColor}
-          />
+          <CodeBlockCopyButton text={code} textStyle={textStyle} />
         </>
       }
     >

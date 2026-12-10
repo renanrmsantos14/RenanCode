@@ -19,16 +19,11 @@ const makeLayer = (
 ) =>
   Layer.mock(ProjectService.ProjectService)({ listShells: () => Effect.succeed([]) }).pipe(
     Layer.merge(
-      Layer.succeed(SourceControlBuiltInDrivers.SourceControlDrivers, [
-        {
-          instance: {
-            actions: {
-              rerun: () => Effect.void,
-              cancel,
-            },
-          },
-        },
-      ] as never),
+      Layer.succeed(SourceControlBuiltInDrivers.SourceControlDrivers, {
+        kinds: [SourceControlProviderKind.make("github")],
+        get: () => Effect.succeed({ actions: { rerun: () => Effect.void, cancel } } as never),
+        loaded: () => [],
+      }),
     ),
     Layer.merge(Layer.mock(GitHubRepositoryWebhooks.GitHubRepositoryWebhooks)({})),
     Layer.merge(
@@ -78,6 +73,14 @@ describe("ActionsService mutations", () => {
       ),
     );
   });
+
+  it.effect("refuses a workflow filter that does not name exactly one repository", () =>
+    Effect.gen(function* () {
+      const actions = yield* ActionsService.ActionsService;
+      const error = yield* actions.listRuns({ workflowId: 9 }).pipe(Effect.flip);
+      assert.strictEqual(error.operation, "actions.listRuns");
+    }).pipe(Effect.provide(makeLayer(() => Effect.void))),
+  );
 });
 
 describe("actionsRepositoryOf", () => {

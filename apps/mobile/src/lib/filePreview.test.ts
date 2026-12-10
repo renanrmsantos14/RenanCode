@@ -57,6 +57,21 @@ const audio = vi.hoisted(() => ({
   navigate: vi.fn(),
   query: vi.fn(),
 }));
+vi.mock("../features/read-aloud/ReadAloudButton", () => ({
+  ReadAloudButton: () => null,
+  useReadAloudHighlight: () => null,
+}));
+vi.mock("../features/read-aloud/useReadAloudSettings", () => ({
+  useReadAloudSettings: () => ({ provider: "off" }),
+}));
+vi.mock("../features/read-aloud/playback", () => ({
+  readAloudController: {
+    getSnapshot: () => ({ id: null }),
+    subscribe: () => () => {},
+    isReading: () => false,
+    stop: vi.fn(),
+  },
+}));
 vi.mock("expo-audio", () => ({
   AudioModule: { setAudioSessionOwner: audio.setSessionOwner },
   useAudioPlayer: () => audio.player,
@@ -179,10 +194,15 @@ vi.mock("../state/entities", () => ({
   useLiveThreadLinkLabels: (text: string) => text,
   useThreadChipIcons: () => new Map(),
   useEnvironmentPreviewTunnelOff: () => false,
+  useProject: () => null,
+  useQuietThreadShell: () => null,
 }));
 vi.mock("../state/peerLinks", () => ({ useLinkedEnvironments: () => new Map() }));
 vi.mock("../features/threads/useOpenThreadLink", () => ({ useOpenThreadLink: () => vi.fn() }));
 vi.mock("../features/threads/HandoffRequestCard", () => ({ HandoffRequestCard: () => null }));
+vi.mock("../features/threads/LocalSessionRequestCard", () => ({
+  LocalSessionRequestCard: () => null,
+}));
 vi.mock("../state/use-thread-selection", () => ({
   useThreadSelection: () => ({ selectedThread: null }),
 }));
@@ -222,17 +242,29 @@ vi.mock("@legendapp/list/keyboard", () => ({
       createElement("div", { key: item.id }, props.renderItem({ item, index })),
     ),
 }));
+vi.mock("react-native-keyboard-controller", () => ({
+  KeyboardController: { dismiss: vi.fn() },
+}));
 vi.mock("@legendapp/list/react-native", () => ({
   useViewabilityAmount: (callback: (token: { sizeVisible: number }) => void) =>
     useEffect(() => callback({ sizeVisible: 1 }), [callback]),
 }));
 vi.mock("react-native-reanimated", () => {
-  const transition = { delay: () => transition, duration: () => transition };
+  const transition = {
+    delay: () => transition,
+    duration: () => transition,
+    reduceMotion: () => transition,
+  };
   return {
     default: { View: ({ children }: { children?: ReactNode }) => children },
+    Easing: { bezier: () => (t: number) => t, out: (f: unknown) => f, quad: (t: number) => t },
     FadeIn: transition,
     FadeInDown: transition,
     FadeInUp: transition,
+    FadeOut: transition,
+    LinearTransition: transition,
+    ReduceMotion: { System: "system" },
+    withTiming: (value: number) => value,
   };
 });
 vi.mock("react-native-safe-area-context", () => ({
@@ -271,6 +303,7 @@ vi.mock("../components/ui/FilePreviewModal", () => ({
         })
       : null,
 }));
+vi.mock("../components/ui/Toast", () => ({ Toast: () => null }));
 vi.mock("../components/ui/VideoPreviewModal", () => ({ VideoPreviewModal: () => null }));
 vi.mock("../components/ComposerContextSheet", () => ({}));
 vi.mock("../native/useOpenPullRequest", () => ({ useOpenPullRequest: () => vi.fn() }));

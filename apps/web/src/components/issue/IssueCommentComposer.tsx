@@ -15,7 +15,7 @@ import { flushSync } from "react-dom";
 import { m } from "~/i18n/messages";
 import { TextFieldSpeechControls, useTextFieldSpeech } from "~/speech/useTextFieldSpeech";
 import { cn } from "~/lib/utils";
-import { issueEnvironment } from "~/state/issues";
+import { issueEnvironment, refreshIssueLists } from "~/state/issues";
 import { useAtomCommand } from "~/state/use-atom-command";
 
 import { ComposerSurface } from "../chat/ComposerSurface";
@@ -77,6 +77,7 @@ export function IssueCommentComposer({
       finishIssueCommentPost(registry, draftAtom, pending, result._tag === "Success"),
     );
     if (document.activeElement === form) textareaRef.current?.focus({ preventScroll: true });
+    if (result._tag === "Success") refreshIssueLists(environmentId);
     if (result._tag === "Failure") {
       toastManager.add({
         type: "error",
@@ -123,7 +124,12 @@ export function IssueCommentComposer({
               onChange={(event) => setBody(event.target.value)}
               onKeyDown={(event) => {
                 if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-                if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.shiftKey) {
+                if (
+                  event.key === "Enter" &&
+                  (event.metaKey || event.ctrlKey) &&
+                  !event.shiftKey &&
+                  !event.altKey
+                ) {
                   event.preventDefault();
                   if (!event.repeat) submitAfterDictation();
                 }
@@ -166,7 +172,7 @@ export function IssueCommentComposer({
               <TextFieldSpeechControls speech={speech} disabled={locked} />
               <button
                 type="submit"
-                className="flex size-8 items-center justify-center rounded-full bg-message-action text-message-action-foreground shadow-xs transition-all duration-150 enabled:cursor-pointer enabled:shadow-message-action/24 enabled:inset-shadow-control-highlight hover:scale-105 hover:bg-message-action-hover active:shadow-none active:inset-shadow-control-pressed disabled:pointer-events-none disabled:bg-foreground/12 disabled:text-muted-foreground disabled:shadow-none"
+                className="flex size-8 items-center justify-center rounded-full bg-message-action text-message-action-foreground shadow-xs transition-[transform,scale,background-color,color,box-shadow] duration-150 enabled:cursor-pointer enabled:shadow-message-action/24 enabled:inset-shadow-control-highlight hover:scale-105 hover:bg-message-action-hover active:shadow-none active:inset-shadow-control-pressed disabled:pointer-events-none disabled:bg-foreground/12 disabled:text-muted-foreground disabled:shadow-none"
                 disabled={submitDisabled}
                 aria-label={
                   submitting

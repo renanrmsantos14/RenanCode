@@ -23,6 +23,7 @@ const row = (overrides: Partial<ProjectRow> = {}): ProjectRow => ({
   autoPull: false,
   faviconPath: null,
   projectIcon: null,
+  accentColor: null,
   scripts: [],
   trackedFolders: [],
   pinnedAt: null,

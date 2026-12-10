@@ -27,7 +27,7 @@ export function QuestionsSidePanel(props: {
   readonly disabled: boolean;
   readonly isResponding: boolean;
   readonly respondingRequestIds: RuntimeRequestId[];
-  readonly onToggleOption: (questionId: string, optionValue: string) => void;
+  readonly onToggleOption: (questionId: string, optionValue: string) => boolean;
   readonly onChangeCustomAnswer: (questionId: string, value: string) => void;
   readonly onAdvance: () => void;
   readonly onPrevious: () => void;

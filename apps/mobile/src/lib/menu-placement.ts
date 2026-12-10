@@ -33,16 +33,20 @@ export function deriveMenuVerticalPlacement(input: {
   readonly gap: number;
   readonly margin: number;
   readonly minHeight: number;
+  /** System bars the overlay extends under; the keyboard already covers the bottom one. */
+  readonly topInset?: number;
+  readonly bottomInset?: number;
 }) {
-  const usableBottom = input.overlayHeight - input.keyboardInset;
+  const topEdge = (input.topInset ?? 0) + input.margin;
+  const usableBottom = input.overlayHeight - Math.max(input.keyboardInset, input.bottomInset ?? 0);
   const spaceBelow = usableBottom - (input.anchorY + input.anchorHeight) - input.gap - input.margin;
-  const spaceAbove = input.anchorY - input.gap - input.margin;
+  const spaceAbove = input.anchorY - input.gap - topEdge;
   const opensDown = spaceBelow >= 280 || spaceBelow >= spaceAbove;
   const maxHeight = Math.min(opensDown ? spaceBelow : spaceAbove, 480);
   if (maxHeight < input.minHeight) {
     // Neither side fits (e.g. a code block taller than the screen): overlap the anchor instead.
     const top = Math.max(
-      input.margin,
+      topEdge,
       Math.min(input.anchorY, usableBottom - input.margin - input.minHeight),
     );
     return { maxHeight: Math.min(usableBottom - input.margin - top, 480), top };

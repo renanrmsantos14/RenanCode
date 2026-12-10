@@ -10,6 +10,7 @@ import {
   type OrchestrationV2RuntimeRequest,
   type OrchestrationV2TurnItem,
   ProviderSessionId,
+  type ServerProvider,
   ThreadId,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
@@ -21,7 +22,7 @@ import {
   branchNeedsPush,
   chooseCloudEnvironment,
   cloudCallsAwaitingAsks,
-  cloudCreatedPullRequestUrls,
+  cloudAgentPullRequestUrls,
   cloudFramesByLaunch,
   cloudLastTurnEnd,
   cloudLaunchesAwaitingAsks,
@@ -54,6 +55,20 @@ import {
   undefangCloudPullRequestImages,
   type CloudSession,
 } from "./ClaudeCloudSessions.ts";
+import {
+  firstLocalSessionAnswer,
+  holdsLocalSessionResult,
+  LOCAL_SESSION_REQUEST_NOTE,
+  localSessionClaimDelayMillis,
+  localSessionClaimText,
+  localSessionModel,
+  localSessionQuestionText,
+  localSessionRequestId,
+  localSessionWaitingText,
+  parseLocalSessionRequest,
+  parseLocalSessionResultRequestId,
+  parseLocalSessionStatus,
+} from "./localSessionRequest.ts";
 import { cloudPermissionRequests } from "./ClaudeCloudPermissions.ts";
 import { OrchestratorProjectionError } from "../orchestration-v2/Orchestrator.ts";
 import { ProjectionStoreThreadNotFoundError } from "../orchestration-v2/ProjectionStore.ts";
@@ -317,7 +332,7 @@ describe("Claude cloud session mirroring", () => {
     });
 
     it("finds the pull requests the agent opened, by gh or a GitHub tool, not ones it read", () => {
-      const urls = cloudCreatedPullRequestUrls([
+      const urls = cloudAgentPullRequestUrls([
         event(1, toolUse("a", "Bash", { command: "gh pr create --fill" })),
         event(2, toolResult("a", "https://github.com/o/r/pull/19\n")),
         event(3, toolUse("b", "mcp__github__create_pull_request", { title: "x" })),
@@ -344,6 +359,70 @@ describe("Claude cloud session mirroring", () => {
         "https://github.com/o/r/pull/19",
         "https://github.com/o/r/pull/20",
         "https://github.com/o/r/pull/21",
+      ]);
+    });
+
+    it("finds pull requests opened through the GitHub API or watched by the cloud agent", () => {
+      const urls = cloudAgentPullRequestUrls([
+        event(
+          1,
+          toolUse("a", "Bash", {
+            command:
+              "cat > pr.md <<'EOF'\nsee https://github.com/o/r/pull/1\nEOF\ngh api repos/o/r/pulls -f base=develop -f head=x -F body=@pr.md --jq '.html_url,.number'",
+          }),
+        ),
+        event(2, toolResult("a", "https://github.com/O/R/pull/30\n30\n")),
+        event(3, toolUse("b", "Bash", { command: "gh api repos/o/r/pulls -f head=y" })),
+        event(
+          4,
+          toolResult(
+            "b",
+            '{"html_url":"https://github.com/o/r/pull/31","body":"after https://github.com/o/r/pull/2","_links":{"html":{"href":"https://github.com/o/r/pull/31"}},"merged_by":null}',
+          ),
+        ),
+        event(
+          5,
+          toolUse("c", "Bash", {
+            command: "curl -s -X POST https://api.github.com/repos/o/r/pulls -d @pr.json",
+          }),
+        ),
+        event(6, toolResult("c", '{"html_url":"https://github.com/o/r/pull/32"}')),
+        event(
+          7,
+          toolUse("d", "mcp__claude-code-remote__subscribe_pr_activity", {
+            owner: "o",
+            repo: "r",
+            pullNumber: 33,
+          }),
+        ),
+        event(8, toolResult("d", "Subscribed to activity on o/r#33.")),
+        event(9, toolUse("e", "Bash", { command: "gh api 'repos/o/r/pulls?state=open'" })),
+        event(10, toolResult("e", '[{"html_url":"https://github.com/o/r/pull/4"}]')),
+        event(11, toolUse("f", "Bash", { command: "gh api -X GET repos/o/r/pulls -f state=open" })),
+        event(12, toolResult("f", '[{"html_url":"https://github.com/o/r/pull/5"}]')),
+        event(13, toolUse("g", "Bash", { command: "gh api repos/o/r/pulls/6/comments -f body=x" })),
+        event(14, toolResult("g", '{"html_url":"https://github.com/o/r/pull/6#c"}')),
+        event(
+          15,
+          toolUse("h", "Bash", {
+            command: "gh api repos/{owner}/{repo}/pulls \\\n  -f head=z \\\n  -f base=main",
+          }),
+        ),
+        event(16, toolResult("h", '{"html_url":"https://github.com/o/r/pull/34"}')),
+        event(
+          17,
+          toolUse("i", "Bash", {
+            command: "curl -s -G https://api.github.com/repos/o/r/pulls -d state=open",
+          }),
+        ),
+        event(18, toolResult("i", '[{"html_url":"https://github.com/o/r/pull/7"}]')),
+      ]);
+      expect(urls).toEqual([
+        "https://github.com/O/R/pull/30",
+        "https://github.com/o/r/pull/31",
+        "https://github.com/o/r/pull/32",
+        "https://github.com/o/r/pull/33",
+        "https://github.com/o/r/pull/34",
       ]);
     });
 
@@ -390,6 +469,44 @@ describe("Claude cloud session mirroring", () => {
       expect(cloudSubagentTitle(cloudToolCalls([event(5, toolUse("e", "Grep", {}))])[0]!)).toBe(
         undefined,
       );
+    });
+
+    it("keeps a background subagent running past its launch ACK until its task ends", () => {
+      const launch = event(1, toolUse("a", "Agent", { description: "Backend", prompt: "x" }));
+      const started = event(2, {
+        type: "system",
+        subtype: "task_started",
+        task_id: "t1",
+        tool_use_id: "a",
+      });
+      const ack = event(3, toolResult("a", "Async agent launched successfully. agentId: t1"));
+      const listed = (sequence: number, taskIds: ReadonlyArray<string>) =>
+        event(sequence, {
+          type: "system",
+          subtype: "background_tasks_changed",
+          tasks: taskIds.map((task_id) => ({ task_id })),
+        });
+      const [acked] = cloudToolCalls([launch, started, ack, listed(4, ["t1"])]);
+      expect(acked).toMatchObject({ result: null, backgroundRunning: true });
+      const [notified] = cloudToolCalls([
+        launch,
+        started,
+        ack,
+        event(5, {
+          type: "system",
+          subtype: "task_notification",
+          task_id: "t1",
+          tool_use_id: "a",
+          status: "completed",
+          summary: "Tasks 1-4 done.",
+        }),
+      ]);
+      expect(notified).toMatchObject({
+        backgroundRunning: false,
+        result: { failed: false, output: { type: "content_block", value: "Tasks 1-4 done." } },
+      });
+      const [dropped] = cloudToolCalls([launch, started, ack, listed(4, [])]);
+      expect(dropped).toMatchObject({ result: null, backgroundRunning: false });
     });
 
     it("splits a subagent's frames into its own messages and tool calls", () => {
@@ -1276,5 +1393,165 @@ describe("cloud PR image links", () => {
       `[ok](${repo}/main/a.png)`,
     ].join("\n");
     expect(undefangCloudPullRequestImages(body, head)).toBe(body);
+  });
+});
+
+describe("cloud requests for a local session", () => {
+  const threadId = ThreadId.make("claude-cloud:session_local");
+  const block = (json: string) => `Done in the cloud.\n\n\`\`\`t3-local-session\n${json}\n\`\`\``;
+
+  it("reads the first valid block and treats malformed ones as no request", () => {
+    const valid = block('{"task":" Sign in and test ","reason":"Needs a real login","model":""}');
+    expect(parseLocalSessionRequest(`${block("{not json")}\n${valid}`)).toEqual({
+      task: "Sign in and test",
+      reason: "Needs a real login",
+    });
+    expect(parseLocalSessionRequest(block('{"task":"Test","reason":"  "}'))).toBeUndefined();
+    expect(parseLocalSessionRequest('```json\n{"task":"a","reason":"b"}\n```')).toBeUndefined();
+    // A session quoting the note's example must not ask for a local session.
+    expect(parseLocalSessionRequest(LOCAL_SESSION_REQUEST_NOTE)).toBeUndefined();
+  });
+
+  it("reads the OS a request needs by its common names and drops a request for an unknown one", () => {
+    const withPlatform = (platform: string) =>
+      parseLocalSessionRequest(block(`{"task":"T","reason":"R","platform":"${platform}"}`));
+    expect(withPlatform("Win")?.platform).toBe("windows");
+    expect(withPlatform("macOS")?.platform).toBe("darwin");
+    expect(withPlatform("osx")?.platform).toBe("darwin");
+    expect(withPlatform(" linux ")?.platform).toBe("linux");
+    expect(parseLocalSessionRequest(block('{"task":"Test","reason":"Needs it"}'))).toEqual({
+      task: "Test",
+      reason: "Needs it",
+    });
+    expect(withPlatform("beos")).toBeUndefined();
+  });
+
+  it("holds the result only while a completed run still has a subagent running", () => {
+    expect(holdsLocalSessionResult("completed", 1)).toBe(true);
+    expect(holdsLocalSessionResult("completed", 0)).toBe(false);
+    expect(holdsLocalSessionResult("completed", undefined)).toBe(false);
+    expect(holdsLocalSessionResult("failed", 2)).toBe(false);
+    expect(holdsLocalSessionResult("interrupted", 2)).toBe(false);
+  });
+
+  it("gives every machine the same id for the same request, so re-syncs add no second card", () => {
+    const request = { task: "Test on the desktop app", reason: "Electron is not in the VM" };
+    expect(localSessionRequestId(threadId, request)).toBe(localSessionRequestId(threadId, request));
+    expect(localSessionRequestId(threadId, { ...request, task: "Other" })).not.toBe(
+      localSessionRequestId(threadId, request),
+    );
+    const id = localSessionRequestId(threadId, request);
+    expect(parseLocalSessionResultRequestId(`t3-local-session-result ${id}\n\nAll green`)).toBe(id);
+    expect(parseLocalSessionResultRequestId(`t3-local-session-result ${id} declined`)).toBe(id);
+    expect(
+      parseLocalSessionResultRequestId(`Quoting t3-local-session-result ${id}`),
+    ).toBeUndefined();
+  });
+
+  it("lets the first answer in cloud order decide which machine runs a request", () => {
+    const id = "abc123def456";
+    const desktop = { text: localSessionClaimText(id, "Desktop [casa]", "env-desktop") };
+    const notebook = {
+      text: `${localSessionClaimText(id, "Notebook", "env-notebook")}\n\nReply in pt-BR`,
+    };
+    expect(firstLocalSessionAnswer([{ text: "hello" }], id)).toBeUndefined();
+    expect(firstLocalSessionAnswer([notebook, desktop], id)).toEqual({
+      environmentId: "env-notebook",
+      label: "Notebook",
+    });
+    expect(firstLocalSessionAnswer([desktop, notebook], id)).toEqual({
+      environmentId: "env-desktop",
+      label: "Desktop [casa]",
+    });
+    const declined = { text: `t3-local-session-result ${id} declined` };
+    expect(firstLocalSessionAnswer([declined, desktop], id)).toBe("other");
+    const elsewhere = { text: localSessionClaimText("other-id", "X", "env-x") };
+    expect(firstLocalSessionAnswer([elsewhere], id)).toBeUndefined();
+
+    const resources = {
+      sampledAt: 0,
+      cpuUtilization: 0.1,
+      cpuCount: 8,
+      availableMemoryBytes: 8,
+      totalMemoryBytes: 16,
+    };
+    const calm = { memory: "none", io: "none", disk: "none" } as const;
+    const busy = localSessionClaimDelayMillis(
+      { ...resources, cpuUtilization: 0.9, availableMemoryBytes: 1 },
+      calm,
+    );
+    expect(localSessionClaimDelayMillis(resources, calm)).toBeLessThan(busy);
+    expect(localSessionClaimDelayMillis(resources, { ...calm, memory: "severe" })).toBeGreaterThan(
+      busy,
+    );
+  });
+
+  it("reads how the local session runs from the replies every machine mirrors", () => {
+    const id = "abc123def456";
+    const reply = (rest: string) => parseLocalSessionStatus(`t3-local-session-result ${id}${rest}`);
+    expect(parseLocalSessionStatus(localSessionClaimText(id, "Desktop", "env-desktop"))).toEqual({
+      requestId: id,
+      progress: "running",
+      environment: { environmentId: "env-desktop", label: "Desktop" },
+    });
+    expect(reply(" waiting\n\nWhich port?")).toEqual({
+      requestId: id,
+      progress: "needs_input",
+      question: "Which port?",
+    });
+    expect(reply(" resumed")?.progress).toBe("running");
+    expect(reply("\n\nAll green")?.progress).toBe("finished");
+    expect(reply(" declined")).toEqual({ requestId: id });
+    expect(parseLocalSessionStatus("Quoting t3-local-session-result abc")).toBeUndefined();
+    // Edges: a bare question, a claim from an older build, an oversized question.
+    expect(reply(" waiting")).toEqual({ requestId: id, progress: "needs_input" });
+    expect(reply(" accepted")).toEqual({ requestId: id, progress: "running" });
+    expect(reply(` waiting\n\n${"x".repeat(5_000)}`)?.question).toHaveLength(2_000);
+    expect(parseLocalSessionStatus(`  ${localSessionWaitingText(id)}\n\nPort?`)).toEqual({
+      requestId: id,
+      progress: "needs_input",
+      question: "Port?",
+    });
+    expect(
+      localSessionQuestionText([
+        { question: "Which port?", options: [] },
+        {
+          question: "Reset the database?",
+          options: [
+            { label: "Yes", description: "Drop it" },
+            { label: "No", description: "Keep it" },
+          ],
+        },
+      ]),
+    ).toBe("Which port?\nReset the database? (Yes / No)");
+  });
+
+  it("runs the requested Claude model when offered here, else Sonnet on the Claude login", () => {
+    const claude = {
+      instanceId: ProviderInstanceId.make("claudeAgent"),
+      driver: "claudeAgent",
+      enabled: true,
+      models: [
+        { slug: "claude-opus-4-7", aliases: ["opus"], isDefault: true },
+        { slug: "claude-sonnet-4-6", aliases: ["sonnet"] },
+      ],
+    } as unknown as ServerProvider;
+    expect(localSessionModel([claude], claude.instanceId, "Opus")).toEqual({
+      instanceId: claude.instanceId,
+      model: "claude-opus-4-7",
+    });
+    const codex = {
+      instanceId: ProviderInstanceId.make("codex"),
+      driver: "codex",
+      enabled: true,
+      models: [{ slug: "gpt-9" }],
+    } as unknown as ServerProvider;
+    expect(localSessionModel([codex, claude], claude.instanceId, "gpt-9")).toEqual({
+      instanceId: claude.instanceId,
+      model: "claude-sonnet-4-6",
+    });
+    expect(localSessionModel([{ ...claude, enabled: false }], claude.instanceId, undefined)).toBe(
+      undefined,
+    );
   });
 });

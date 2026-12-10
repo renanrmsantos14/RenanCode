@@ -5,8 +5,8 @@ import * as Linking from "expo-linking";
 import * as SplashScreen from "expo-splash-screen";
 import { requireNativeModule } from "expo";
 import { useLocale } from "gt-react-native";
-import { useEffect, useRef, useState } from "react";
-import { Platform, StatusBar } from "react-native";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { AppState, Platform, StatusBar } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -52,13 +52,17 @@ import { RootStack, rootPathnameFromState, workspaceLocationFromState } from "./
 import { I18nProvider } from "./i18n/I18nProvider";
 import { DEFAULT_LOCALE } from "./i18n/locales";
 import { appAtomRegistry } from "./state/atom-registry";
-import { environmentCatalog } from "./connection/catalog";
-import { prewarmDpopProofKeyPair } from "./features/cloud/dpop";
 import { subscribeComposerDraftModelReconciliation } from "./state/use-composer-drafts";
-import { environmentThreadShells, threadEnvironment } from "./state/threads";
+import { environmentThreadShells, foregroundReturnsAtom, threadEnvironment } from "./state/threads";
 import { environmentShell, shellCachesReadAtom } from "./state/shell";
-import { OverlayPortalHost } from "./components/ui/OverlayPortal";
-import { shouldHandleAppLink, restoreDraftLinkState } from "./lib/appLinking";
+import { GlassTarget } from "./components/ui/NativeGlass";
+import {
+  OverlayGlassTargetContext,
+  OverlayPortalHost,
+  useModalOverlayOpen,
+} from "./components/ui/OverlayPortal";
+import { consumeInitialAppURL, restoreDraftLinkState, shouldHandleAppLink } from "./lib/appLinking";
+import { consumeAndroidLaunchIntent } from "./native/androidLaunchIntent";
 import { hasCloudPublicConfig } from "./features/cloud/publicConfig";
 import { takeScheduledTaskNewLink } from "./features/settings/scheduled-task-editor-state";
 import {
@@ -98,6 +102,7 @@ import {
 import {
   hydrateWorkspaceSelections,
   launchWorkspaceURL,
+  markWorkspaceThreadReopened,
   recordWorkspaceSelections,
   settingsLinkPage,
 } from "./features/layout/workspace/workspace-selection-store";
@@ -121,9 +126,7 @@ if (process.env.EXPO_PUBLIC_SHOWCASE === "1") {
   prepareNativeShowcaseCapture();
 }
 
-void SplashScreen.preventAutoHideAsync().catch(() => {});
 void hydrateWorkspaceSelections();
-prewarmDpopProofKeyPair();
 
 const linkingConfig = {
   initialRouteName: "Home",
@@ -153,15 +156,25 @@ const appLinking = {
   ],
   config: { initialRouteName: "Home" },
   filter: (url: string) => shouldHandleAppLink(url, hasCloudPublicConfig()),
-  getInitialURL: async () => (await Linking.getInitialURL()) ?? (await launchWorkspaceURL()),
+  getInitialURL: async () =>
+    (await consumeInitialAppURL({
+      getInitialURL: () => Linking.getInitialURL(),
+      clearInitialURL: () => Linking.clearInitialURL(),
+      consumeNativeLaunchIntent: () => consumeAndroidLaunchIntent("url"),
+      cloudConfigured: hasCloudPublicConfig(),
+      isAndroid: Platform.OS === "android",
+    })) ?? (await launchWorkspaceURL()),
   getActionFromState: (
     state: Parameters<typeof getActionFromState>[0],
     options: Parameters<typeof getActionFromState>[1],
   ): ReturnType<typeof getActionFromState> => {
     const current = rootNavigationRef.isReady() ? rootNavigationRef.getRootState() : undefined;
+    const selection = workspaceDetailLinkAction(state);
+    // A link to a chat is a choice of that chat, also when the app had reopened that same chat.
+    if (selection?.payload.detail.name === "Thread") markWorkspaceThreadReopened(undefined);
     return (
       // Our router handles the selection; React Navigation's type only lists its own actions.
-      (workspaceDetailLinkAction(state) as ReturnType<typeof getActionFromState>) ??
+      (selection as ReturnType<typeof getActionFromState>) ??
       pairingFormLinkAction(state, current) ??
       settingsLinkAction(state, current) ??
       getActionFromState(state, options)
@@ -204,12 +217,21 @@ function handleNavigationReady(): void {
 
 declare const module: { readonly hot?: FoundationHotModule } | undefined;
 
+/** Counts returns from the background, not Control Center or the app switcher. */
+function installForegroundReturns(): () => void {
+  let backgrounded = AppState.currentState === "background";
+  const subscription = AppState.addEventListener("change", (state) => {
+    if (state === "background") backgrounded = true;
+    if (state !== "active" || !backgrounded) return;
+    backgrounded = false;
+    appAtomRegistry.update(foregroundReturnsAtom, (count) => count + 1);
+  });
+  return () => subscription.remove();
+}
+
 const appServiceDisposers = [
-  // Building the connection runtime connects every saved environment. Starting here rather than at
-  // the first screen read lets the handshakes, several round trips on a slow network, overlap the
-  // first render instead of following it.
-  appAtomRegistry.mount(environmentCatalog.catalogValueAtom),
   installUiRuntimeMemoryWarningGc(),
+  installForegroundReturns(),
   subscribeComposerDraftModelReconciliation({
     registry: appAtomRegistry,
     threadShellAtom: environmentThreadShells.threadShellAtom,
@@ -296,8 +318,24 @@ export default function App() {
   );
 }
 
+function AndroidOverlayBackdrop(props: { readonly children: ReactNode }) {
+  const target = useId();
+  const modalOpen = useModalOverlayOpen();
+  return (
+    <OverlayGlassTargetContext value={target}>
+      <GlassTarget
+        targetId={target}
+        style={{ flex: 1 }}
+        importantForAccessibility={modalOpen ? "no-hide-descendants" : "auto"}
+      >
+        {props.children}
+      </GlassTarget>
+    </OverlayGlassTargetContext>
+  );
+}
+
 function AppContent() {
-  const { themeAppearance } = useAppearancePreferences();
+  const { displayAppearance: themeAppearance } = useAppearancePreferences();
   const navigationTheme = useMobileNavigationTheme();
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- matches the Android navigation bar to the app theme, as StatusBar does for the status bar
@@ -307,6 +345,23 @@ function AppContent() {
       "T3NativeControls",
     ).setNavigationBarStyle(themeAppearance === "light");
   }, [themeAppearance]);
+
+  const navigationElement = (
+    <Navigation
+      ref={attachRootNavigation}
+      linking={appLinking}
+      onReady={handleNavigationReady}
+      theme={navigationTheme}
+      onStateChange={handleNavigationStateChange}
+    />
+  );
+  // Android glass menus refract the navigator; iOS keeps the bare tree.
+  const navigation =
+    Platform.OS === "android" ? (
+      <AndroidOverlayBackdrop>{navigationElement}</AndroidOverlayBackdrop>
+    ) : (
+      navigationElement
+    );
 
   return (
     <>
@@ -327,13 +382,7 @@ function AppContent() {
             {/* native-stack needs the theme's dark flag to select dark native headers. */}
             <GlobalVoiceInputControl>
               <NativeLayoutMetricsProvider>
-                <Navigation
-                  ref={attachRootNavigation}
-                  linking={appLinking}
-                  onReady={handleNavigationReady}
-                  theme={navigationTheme}
-                  onStateChange={handleNavigationStateChange}
-                />
+                {navigation}
                 <Dialog.Host />
                 <ThreadArrangementHost />
                 <ProjectChipIconRasterizer />

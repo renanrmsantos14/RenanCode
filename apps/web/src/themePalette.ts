@@ -11,6 +11,7 @@ import {
   AMETHYST_THEME,
   BUILT_IN_THEMES,
   FERN_THEME,
+  GRAFITE_THEME,
   EMBER_THEME,
   GROVE_THEME,
   IRIS_THEME,
@@ -43,6 +44,7 @@ export {
   AMETHYST_THEME,
   EMBER_THEME,
   FERN_THEME,
+  GRAFITE_THEME,
   GROVE_THEME,
   IRIS_THEME,
   OCEAN_THEME,
@@ -1332,7 +1334,7 @@ export function getThemePreferenceMode(theme: ThemePreference): ThemeAppearance 
 }
 
 export function themeIdFromName(name: string): string {
-  const label = name.trim().toLowerCase();
+  const label = name.trim().normalize("NFC").toLowerCase();
   const normalized = label
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")

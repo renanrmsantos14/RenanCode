@@ -15,14 +15,9 @@ import { AndroidAnchoredMenu } from "./AndroidAnchoredMenu.android";
 import { ScreenHeaderButton } from "./ScreenHeaderButton.android";
 import { Button } from "./Button";
 import { SearchField } from "./SearchField";
-import { findAppBarMenuItem, menuActionsFromAppBarItems } from "./menuActionItems";
-import type { AppBarMenuItem, AppBarProps, AppBarSearch } from "./AppBar.types";
+import { menuActionsFromAppBarItems, selectAppBarMenuItem } from "./menuActionItems";
+import type { AppBarProps, AppBarSearch } from "./AppBar.types";
 import { useHasWorkspaceAppBar, WorkspaceAppBar } from "./WorkspaceAppBar.android";
-
-function selectMenuItem(items: ReadonlyArray<AppBarMenuItem>, id: string) {
-  const action = findAppBarMenuItem(items, id);
-  if (action && !action.disabled) action.onPress();
-}
 
 interface SearchState {
   readonly searching: boolean;
@@ -143,7 +138,7 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
                 accessibilityLabel: menu.title,
                 customized: icon?.endsWith(".fill") === true,
                 actions: menuActionsFromAppBarItems(menu.items),
-                onSelect: (id) => selectMenuItem(menu.items, id),
+                onSelect: (id) => selectAppBarMenuItem(menu.items, id),
               }
             : undefined
         }
@@ -151,18 +146,22 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
     );
   }
 
-  const menuView = props.menus?.map((menu) => (
-    <AndroidAnchoredMenu
-      key={menu.title}
-      actions={menuActionsFromAppBarItems(menu.items)}
-      title={menu.status ?? menu.title}
-      onPressAction={({ nativeEvent }) => selectMenuItem(menu.items, nativeEvent.event)}
-    >
-      {(open) => (
-        <ScreenHeaderButton accessibilityLabel={menu.title} icon={menu.icon} onPress={open} />
-      )}
-    </AndroidAnchoredMenu>
-  ));
+  // An inline search row replaces the whole bar, overflow button included: every menu is a button.
+  const overflowMenus = inline ? undefined : props.menus?.filter((menu) => menu.overflow);
+  const menuView = props.menus
+    ?.filter((menu) => inline || !menu.overflow)
+    .map((menu) => (
+      <AndroidAnchoredMenu
+        key={menu.title}
+        actions={menuActionsFromAppBarItems(menu.items)}
+        title={menu.status ?? menu.title}
+        onPressAction={({ nativeEvent }) => selectAppBarMenuItem(menu.items, nativeEvent.event)}
+      >
+        {(open) => (
+          <ScreenHeaderButton accessibilityLabel={menu.title} icon={menu.icon} onPress={open} />
+        )}
+      </AndroidAnchoredMenu>
+    ));
   const confirmButton = props.confirm ? (
     <View className="self-center">
       <Button
@@ -192,6 +191,7 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
       title={props.title}
       titleContent={props.titleContent}
       subtitle={props.subtitle}
+      subtitleAccent={props.subtitleAccent}
       onBack={props.onClose ? undefined : props.onBack}
       leading={
         (props.onClose ? (
@@ -225,10 +225,11 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
             ]
           : actions
       }
+      menus={menuView?.length ? menuView : undefined}
+      overflowMenus={overflowMenus}
       trailing={
-        menuView?.length || props.trailing || props.confirm || closeInspector ? (
+        props.trailing || props.confirm || closeInspector ? (
           <>
-            {menuView}
             {props.trailing}
             {confirmButton}
             {closeInspector ? (
@@ -288,6 +289,14 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
               />
             )}
             {searchField}
+            {inBottomSheet && props.refresh ? (
+              <ScreenHeaderButton
+                accessibilityLabel={props.refresh.accessibilityLabel}
+                disabled={props.refresh.disabled}
+                icon="arrow.clockwise"
+                onPress={props.refresh.onPress}
+              />
+            ) : null}
             {inline ? menuView : null}
             {inline ? confirmButton : null}
           </View>

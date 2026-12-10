@@ -15,11 +15,11 @@ const EMPTY_LAYOUT = {};
 const SIMPLE_ROW_LAYOUT = resolveSidebarRowLayout(
   {},
   {
-    top: ["title:truncate", "time"],
+    top: ["title:truncate", "environment:compact", "time"],
     middle: [],
     bottom: [],
     hidden: SIDEBAR_ROW_ITEMS.map((item) => item.id).filter(
-      (id) => id !== "title" && id !== "time" && id !== "spacer",
+      (id) => id !== "title" && id !== "environment" && id !== "time" && id !== "spacer",
     ),
   },
 );

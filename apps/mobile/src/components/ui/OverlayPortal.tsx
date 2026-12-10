@@ -1,10 +1,13 @@
-import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
+import { createContext, type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import { View } from "react-native";
 
 // RN Modals move native window focus and close the keyboard. Keep composer menus in-window.
 type Entries = ReadonlyMap<number, ReactNode>;
 
 let nextKey = 0;
+
+/** Android only: the glass target recording the navigator that overlays sit above. */
+export const OverlayGlassTargetContext = createContext<string | null>(null);
 
 function allocateKey() {
   return nextKey++;
@@ -29,6 +32,44 @@ function subscribe(listener: () => void) {
 
 function getSnapshot() {
   return snapshot;
+}
+
+let modalCount = 0;
+const modalListeners = new Set<() => void>();
+
+function emitModal() {
+  for (const listener of modalListeners) {
+    listener();
+  }
+}
+
+function subscribeModal(listener: () => void) {
+  modalListeners.add(listener);
+  return () => {
+    modalListeners.delete(listener);
+  };
+}
+
+function getModalOpen() {
+  return modalCount > 0;
+}
+
+/** While `active`, the app behind the overlays is hidden from screen readers. */
+export function useModalOverlay(active: boolean) {
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- counts this overlay in the out-of-tree modal store while it is open
+  useEffect(() => {
+    if (!active) return;
+    modalCount += 1;
+    emitModal();
+    return () => {
+      modalCount -= 1;
+      emitModal();
+    };
+  }, [active]);
+}
+
+export function useModalOverlayOpen() {
+  return useSyncExternalStore(subscribeModal, getModalOpen, getModalOpen);
 }
 
 export function OverlayPortal(props: { readonly children: ReactNode }) {

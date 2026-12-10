@@ -13,7 +13,8 @@ import {
   type ViewStyle,
 } from "react-native";
 
-import Animated, { FadeIn, useReducedMotion } from "react-native-reanimated";
+import Animated, { useReducedMotion } from "react-native-reanimated";
+import { MOTION_ENTER } from "../lib/motion";
 
 import { cn } from "../lib/cn";
 import { AppText as Text } from "./ui/AppText";
@@ -23,7 +24,7 @@ import { useAndroidControlSizing } from "./ui/useAndroidControlSizing";
 const COMPOSER_TOOLBAR_GAP = 8;
 const COMPOSER_TOOLBAR_FADE_WIDTH = 18;
 const COMPOSER_TOOLBAR_SCROLL_EPSILON = 4;
-const INLINE_CONTROL_LABEL_ENTERING = FadeIn.duration(160);
+const INLINE_CONTROL_LABEL_ENTERING = MOTION_ENTER;
 export function ComposerInlineControl(props: {
   readonly size?: "regular" | "large";
   readonly accessibilityHint?: string;

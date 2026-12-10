@@ -6,6 +6,7 @@ import { cn } from "~/lib/utils";
 import { Input } from "~/components/ui/input";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { OpenPopupRegistration, PopupActionsProvider, usePopupActionsRef } from "./open-popups";
+import { usePortalContainer } from "./portal-container";
 
 const ComboboxContext = React.createContext<{
   chipsRef: React.RefObject<Element | null> | null;
@@ -158,7 +159,7 @@ function ComboboxPopup({
   const anchor = anchorProp ?? (multiple ? chipsRef : undefined);
 
   return (
-    <ComboboxPrimitive.Portal>
+    <ComboboxPrimitive.Portal container={usePortalContainer()}>
       <OpenPopupRegistration />
       <ComboboxPrimitive.Positioner
         align={align}
@@ -171,14 +172,15 @@ function ComboboxPopup({
         sideOffset={sideOffset}
       >
         <span
+          data-slot="combobox-surface"
           className={cn(
-            "dropdown-glass relative flex max-h-full min-w-(--anchor-width) max-w-(--available-width) origin-(--transform-origin) rounded-lg shadow-[0_16px_40px_-18px_rgb(0_0_0/55%)] transition-[scale,opacity] dark:shadow-[0_18px_44px_-18px_rgb(0_0_0/80%)]",
+            "dropdown-glass relative flex max-h-full min-w-(--anchor-width) max-w-(--available-width) origin-(--transform-origin) rounded-lg shadow-[0_16px_40px_-18px_rgb(0_0_0/55%)] dark:shadow-[0_18px_44px_-18px_rgb(0_0_0/80%)]",
             className,
           )}
         >
           <ComboboxPrimitive.Popup
             // Electron drag hit-testing ignores z-index; items over a drag region would swallow clicks.
-            className="flex min-w-0 max-h-[min(var(--available-height),23rem)] flex-1 flex-col overflow-hidden text-foreground [-webkit-app-region:no-drag]"
+            className="flex min-w-0 max-h-[min(var(--available-height),23rem)] flex-1 flex-col overflow-hidden text-foreground transition-opacity duration-(--duration-exit) data-ending-style:opacity-0 [-webkit-app-region:no-drag]"
             data-slot="combobox-popup"
             {...props}
           >
@@ -254,10 +256,17 @@ function ComboboxList({
 }
 
 /** Omits ScrollArea when an external virtualizer owns scrolling. */
-function ComboboxListVirtualized({ className, ...props }: ComboboxPrimitive.List.Props) {
+function ComboboxListVirtualized({
+  className,
+  flush = false,
+  ...props
+}: ComboboxPrimitive.List.Props & {
+  /** Lets the inner virtualizer own list padding and scrollbar gutters directly. */
+  flush?: boolean;
+}) {
   return (
     <ComboboxPrimitive.List
-      className={cn("size-full min-w-0 not-empty:px-1 not-empty:py-1", className)}
+      className={cn("size-full min-w-0", !flush && "not-empty:px-1 not-empty:py-1", className)}
       data-slot="combobox-list"
       {...props}
     />
@@ -281,7 +290,29 @@ function ComboboxStatus({ className, ...props }: ComboboxPrimitive.Status.Props)
   );
 }
 
-const useComboboxFilter = ComboboxPrimitive.useFilter;
+type ComboboxFilter = ReturnType<typeof ComboboxPrimitive.useFilter>;
+
+// Base UI compares query-length slices of the label, so an accent stored as a separate mark (as
+// in folder names from macOS) never lined up with the composed accent a keyboard types.
+function composeAccents(match: ComboboxFilter["contains"]): ComboboxFilter["contains"] {
+  return (item, query, itemToString) =>
+    match(
+      typeof item === "string" ? (item.normalize("NFC") as typeof item) : item,
+      query.normalize("NFC"),
+      itemToString && ((value) => itemToString(value).normalize("NFC")),
+    );
+}
+
+function useComboboxFilter(
+  options?: Parameters<typeof ComboboxPrimitive.useFilter>[0],
+): ComboboxFilter {
+  const filter = ComboboxPrimitive.useFilter(options);
+  return {
+    contains: composeAccents(filter.contains),
+    startsWith: composeAccents(filter.startsWith),
+    endsWith: composeAccents(filter.endsWith),
+  };
+}
 
 export {
   Combobox,

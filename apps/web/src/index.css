@@ -130,11 +130,15 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --desktop-window-right-resize-inset: 0px;
   --workspace-topbar-height: 52px;
   --workspace-controls-top: 0px;
-  --workspace-controls-left: calc(env(safe-area-inset-left) + 0.75rem);
+  --workspace-titlebar-control-size: 2rem;
+  --workspace-titlebar-control-gap: 0.75rem;
+  /* Center the 1rem trigger glyph on the sidebar's 1.5rem icon column (Search and footer). */
+  --workspace-controls-left-inset: calc(
+    var(--sidebar-content-inset) + 0.5rem - (var(--workspace-titlebar-control-size) - 1rem) / 2
+  );
+  --workspace-controls-left: calc(env(safe-area-inset-left) + var(--workspace-controls-left-inset));
   --workspace-controls-right: calc(env(safe-area-inset-right) + 0.75rem);
   --workspace-native-controls-inset: 0px;
-  --workspace-titlebar-control-size: 1.75rem;
-  --workspace-titlebar-control-gap: 0.75rem;
   --workspace-titlebar-scroll-fade-height: 1.5rem;
   --chat-content-max-width: 46rem;
   --html-preview-max-width: var(--chat-content-max-width);
@@ -149,6 +153,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 
   @variant sm {
     --workspace-gutter: 1.25rem;
+    --workspace-titlebar-control-size: 1.75rem;
   }
 
   @variant dark {
@@ -165,7 +170,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --native-titlebar-height: env(titlebar-area-height, 0px);
   --workspace-topbar-height: max(40px, env(titlebar-area-height, 52px));
   --workspace-controls-top: env(titlebar-area-y, 0px);
-  --workspace-controls-left: calc(env(titlebar-area-x, 0px) + 0.75rem);
+  --workspace-controls-left: calc(env(titlebar-area-x, 0px) + var(--workspace-controls-left-inset));
   --workspace-controls-right: calc(
     100vw - env(titlebar-area-width, 100vw) - env(titlebar-area-x, 0px) + 0.75rem
   );
@@ -206,6 +211,39 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   /* Strong ease-out for overlays entering or leaving; the native ease-out
      starts too slowly to read as immediate. */
   --ease-out-quint: cubic-bezier(0.23, 1, 0.32, 1);
+  /* Quick settle for popups. */
+  --ease-menu: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Spring (damping 0.6, ~9% overshoot, settled by 60%) for the transform of a
+     surface that enters. Never for size, opacity or colour, where an overshoot
+     reads as a glitch, and never for exits, hover or keyboard-driven changes. */
+  --ease-spring: linear(
+    0,
+    0.071 3.8%,
+    0.236 7.7%,
+    0.437 11.5%,
+    0.634 15.4%,
+    0.802 19.2%,
+    0.931 23.1%,
+    1.019 26.9%,
+    1.07 30.8%,
+    1.092 34.6%,
+    1.093 38.5%,
+    1.082 42.3%,
+    1.064 46.2%,
+    1.027 53.8%,
+    1.003 61.5%,
+    0.992 69.2%,
+    0.991 76.9%,
+    0.996 88.5%,
+    1
+  );
+  /* fast: press, chevrons, crossfades. base: surfaces entering. exit: any
+     surface leaving, always shorter than its entrance and without the spring. */
+  --duration-fast: 180ms;
+  --duration-base: 340ms;
+  --duration-exit: 200ms;
+  /* A transition that names no curve gets the strong ease-out, not ease-in-out. */
+  --default-transition-timing-function: var(--ease-out-quint);
   /* The composer's elevation: a soft drop pulled in under the surface, shared
      by the composer, its context strip and attached banners. */
   --shadow-composer: 0 1px 2px rgb(0 0 0 / 5%);
@@ -250,6 +288,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --animate-stash-pulse-count: stash-pulse-count 1400ms step-start;
   /* One-off arrivals in a workflow run's timeline; nothing here loops. */
   --animate-step-in: step-in 180ms ease-out;
+  --animate-fade-in: popup-fade-in var(--duration-fast) ease-out;
+  --animate-icon-pop: icon-pop var(--duration-base) var(--ease-spring);
   --animate-step-ping: step-ping 520ms ease-out;
   --animate-check-draw: check-draw 200ms ease-out;
   /* A question waiting elsewhere pings three times on arrival, then the dot holds still. */
@@ -374,6 +414,15 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
       translate: 0 4px;
     }
   }
+  @keyframes icon-pop {
+    from {
+      opacity: 0;
+      scale: 0.4;
+    }
+    40% {
+      opacity: 1;
+    }
+  }
   @keyframes step-ping {
     from {
       opacity: 0.55;
@@ -448,8 +497,16 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   }
 }
 
-/* Paint find results without changing rendered markdown or copied text. */
-::highlight(t3-thread-find) {
+/* A bare ::highlight rule makes every element compute a highlight style each time it restyles,
+   such as a reply under the pointer during a scroll. Each rule here sits under a marker that its
+   feature sets only while it paints. */
+
+/* Paint find results without changing rendered markdown or copied text. File find has its own
+   names and marker, so it and thread find can be open at the same time. */
+[data-thread-find-highlights]::highlight(t3-thread-find),
+[data-thread-find-highlights] ::highlight(t3-thread-find),
+[data-file-find-highlights]::highlight(t3-file-find),
+[data-file-find-highlights] ::highlight(t3-file-find) {
   color: var(--app-theme-search-match-foreground, oklch(0.216164 0.028283 77.423));
   background-color: var(--app-theme-search-match-background, oklch(0.915 0.11 85));
 
@@ -459,12 +516,40 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   }
 }
 
-::highlight(t3-thread-find-active) {
+[data-thread-find-highlights]::highlight(t3-thread-find-active),
+[data-thread-find-highlights] ::highlight(t3-thread-find-active),
+[data-file-find-highlights]::highlight(t3-file-find-active),
+[data-file-find-highlights] ::highlight(t3-file-find-active) {
   color: var(--app-theme-search-match-active-foreground, oklch(0.216164 0.028283 77.423));
   background-color: var(
     --app-theme-search-match-active-background,
     oklch(0.774202 0.151946 74.331)
   );
+}
+
+/* Read aloud keeps the text's own colour, so it stays legible under find matches on either theme.
+   The tokens carry the theme because a highlight selector cannot take the dark variant. */
+:root[data-read-aloud-highlights] ::highlight(t3-read-aloud-block) {
+  background-color: var(--read-aloud-block);
+}
+
+:root[data-read-aloud-highlights] ::highlight(t3-read-aloud-word) {
+  background-color: var(--read-aloud-word);
+}
+
+/* Formulas take the read-aloud tint whole; a text highlight through their SVG hides glyphs. */
+[data-read-aloud="block"] {
+  background-color: var(--read-aloud-block);
+}
+[data-read-aloud="word"] {
+  background-color: var(--read-aloud-word);
+}
+
+/* The word a click reads from while a reply is read aloud. */
+:root[data-read-aloud-highlights] ::highlight(t3-read-aloud-hover) {
+  text-decoration-line: underline;
+  text-decoration-thickness: 2px;
+  text-decoration-color: var(--read-aloud-word);
 }
 
 @utility dialog-glass {
@@ -635,10 +720,49 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   }
 }
 
+@keyframes working-shine {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+/* The "Working for ..." label. Five steps keep it from repainting every frame;
+   the visibility gate pauses it offscreen and in hidden tabs. */
+@utility working-shine {
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    color: transparent;
+    background-image: linear-gradient(
+      100deg,
+      color-mix(in srgb, var(--foreground) 55%, transparent) 40%,
+      var(--foreground) 50%,
+      color-mix(in srgb, var(--foreground) 55%, transparent) 60%
+    );
+    background-size: 250% 100%;
+    background-clip: text;
+    -webkit-background-clip: text;
+    animation: working-shine 2.25s steps(5, end) infinite;
+    animation-play-state: var(--visible-animation-state, paused);
+  }
+}
+
 @utility visible-animate-spin {
   animation: var(--animate-spin);
   animation-play-state: var(--visible-animation-state, paused);
   will-change: var(--visible-animation-will-change, auto);
+}
+
+/* Skeleton and status loops are too numerous for one observer each; a hidden tab pauses them all. */
+html[data-document-hidden]
+  :is(
+    .motion-safe\:animate-skeleton,
+    .motion-safe\:animate-status-pulse,
+    .motion-safe\:animate-status-ping,
+    .animate-status-ping
+  ) {
+  animation-play-state: paused;
 }
 
 @keyframes live-activity-focus {
@@ -724,14 +848,16 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 }
 
 @layer base {
-  ::highlight(t3-assistant-citation) {
+  /* The cited reply carries the marker and the animated opacity. */
+  [data-citation-highlighted]::highlight(t3-assistant-citation),
+  [data-citation-highlighted] ::highlight(t3-assistant-citation) {
     background-color: color-mix(
       in oklab,
       var(--primary) calc(var(--assistant-citation-highlight-opacity) * 100%),
       transparent
     );
   }
-  ::highlight(t3-assistant-citation-comment) {
+  :root[data-citation-comment-highlights] ::highlight(t3-assistant-citation-comment) {
     background-color: color-mix(in oklab, var(--primary) 45%, transparent);
   }
   :root {
@@ -1230,6 +1356,9 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --destructive-foreground: var(--error-foreground);
   --info: var(--color-blue-500);
   --info-foreground: var(--color-blue-700);
+  /* Read aloud: a soft wash on the block being read and a strong one on the spoken word. */
+  --read-aloud-block: color-mix(in srgb, var(--info) 9%, transparent);
+  --read-aloud-word: color-mix(in srgb, var(--info) 32%, transparent);
   /* Messages from a guest link, and the sidebar Request status. */
   --guest: var(--color-fuchsia-500);
   --guest-foreground: var(--color-fuchsia-600);
@@ -1287,6 +1416,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     --border: --alpha(var(--color-white) / 8%);
     --input: --alpha(var(--color-white) / 11%);
     --info-foreground: var(--color-blue-400);
+    --read-aloud-block: color-mix(in srgb, var(--info) 22%, transparent);
+    --read-aloud-word: color-mix(in srgb, var(--info) 55%, transparent);
     --guest-foreground: var(--color-fuchsia-300);
     --success-foreground: var(--color-emerald-400);
     --warning-foreground: var(--color-amber-400);
@@ -2126,7 +2257,7 @@ code {
 /* Spaces a user typed at the start of a line, which Markdown would otherwise drop. pre-wrap, not
    pre, so an indent wider than the bubble wraps instead of pushing the line's text out of view.
    Not selectable, so a selection, a drag or a copy carries the text as it did before. */
-.chat-markdown.user-message-markdown [data-leading-whitespace] {
+.chat-markdown [data-leading-whitespace] {
   white-space: pre-wrap;
   user-select: none;
 }
@@ -2165,6 +2296,13 @@ code {
   overflow-x: clip;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Italic ink overhangs the content box; the clip stops at the padding edge, so padding makes
+   room and the negative margin keeps the layout. (Safari lacks overflow-clip-margin.) */
+:is(em, i) .chat-markdown-file-link {
+  padding-inline-end: 0.15em;
+  margin-inline-end: -0.15em;
 }
 
 .chat-markdown-file-link > :is(svg, img) {
@@ -2292,6 +2430,14 @@ code {
   color: var(--contrast-message-foreground);
 }
 
+/* The project-colored bubble has no theme surface behind it, so links keep the bubble ink. */
+[data-project-bubble]
+  .chat-markdown
+  a:not(.chat-markdown-file-link, :has([data-slot="context-chip-label"])) {
+  color: inherit;
+  text-decoration: underline;
+}
+
 .chat-markdown strong {
   font-weight: 700;
 }
@@ -2304,7 +2450,7 @@ code {
   background: var(--muted);
   padding: 0.8rem 0.9rem;
   scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--contrast-border) 78%, transparent) transparent;
+  scrollbar-color: var(--app-scrollbar-thumb) transparent;
 }
 
 .chat-markdown pre code {
@@ -2319,7 +2465,11 @@ code {
 
 .chat-markdown pre::-webkit-scrollbar-thumb {
   border-radius: 999px;
-  background: color-mix(in srgb, var(--contrast-border) 78%, transparent);
+  background: var(--app-scrollbar-thumb);
+}
+
+.chat-markdown pre::-webkit-scrollbar-thumb:hover {
+  background: var(--app-scrollbar-thumb-hover);
 }
 
 :is(.chat-markdown, .composer-tiptap) .chat-markdown-codeblock-header {
@@ -2386,16 +2536,19 @@ code {
    each new block in so the chunk does not pop. @starting-style only applies
    when an element is first inserted, and ChatMarkdown leaves data-streaming off
    a reply it already showed until new text arrives, so remounting it (thread
-   switch, virtualized scroll) never replays the fade. Opacity only, one shot,
-   no layout change. */
+   switch, virtualized scroll) never replays the fade. Opacity and a 6px rise,
+   one shot, no layout change. */
 @media (prefers-reduced-motion: no-preference) {
   .chat-markdown[data-streaming] > *,
   .chat-markdown[data-streaming] .chat-markdown-shiki,
   .chat-markdown[data-streaming] .chat-markdown-mermaid {
-    transition: opacity 600ms ease-out;
+    transition:
+      opacity 600ms ease-out,
+      translate var(--duration-base) var(--ease-out-quint);
 
     @starting-style {
       opacity: 0;
+      translate: 0 6px;
     }
   }
 }
@@ -2842,15 +2995,175 @@ code {
 
 @keyframes composer-menu-enter {
   from {
-    opacity: 0;
-    transform: translateY(4px) scale(0.99);
+    transform: translateY(6px) scale(0.9);
   }
 }
 
 @utility composer-menu-enter {
   transform-origin: bottom center;
   @media (prefers-reduced-motion: no-preference) {
-    animation: composer-menu-enter 140ms cubic-bezier(0.23, 1, 0.32, 1);
+    animation:
+      composer-menu-enter var(--duration-base) var(--ease-spring),
+      popup-fade-in var(--duration-fast) ease-out;
+  }
+}
+
+@keyframes message-enter {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.9);
+  }
+  35% {
+    opacity: 1;
+  }
+}
+
+/* A bg-background veil keyed by thread: remounting it on a switch fades the new
+   thread in without remounting or re-measuring the virtualized timeline. */
+.thread-switch-veil {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .thread-switch-veil {
+    display: block;
+    animation: thread-veil-out var(--duration-fast) var(--ease-out-quint) both;
+  }
+}
+
+@keyframes thread-veil-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@keyframes disclosure-enter {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A page or settings section that just mounted. No fill mode, so the transform
+   is gone once it ends and fixed descendants keep the viewport as their box. */
+@keyframes route-enter {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+@utility route-enter {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: route-enter var(--duration-base) var(--ease-out-quint);
+  }
+}
+
+@utility disclosure-enter {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: disclosure-enter var(--duration-fast) var(--ease-out-quint);
+  }
+}
+
+/* One shot on the row of a message that arrived after the timeline mounted
+   (data-enter is set by timelineRowEntry.ts, never on virtualized remounts). */
+@media (prefers-reduced-motion: no-preference) {
+  [data-timeline-row-id][data-enter] {
+    animation: message-enter var(--duration-base) var(--ease-spring);
+  }
+  [data-timeline-row-id][data-enter="user"] {
+    transform-origin: bottom right;
+  }
+  [data-timeline-row-id][data-enter="assistant"] {
+    transform-origin: bottom left;
+  }
+}
+
+@keyframes popup-scale-in {
+  from {
+    scale: 0.9;
+  }
+}
+
+@keyframes popup-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes popup-item-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+/* Every floating popup enters the same way: spring on scale, shorter ease-out
+   on opacity. The exit is a plain transition on Base UI's ending-style. The
+   command palette is deliberately left instant. */
+@media (prefers-reduced-motion: no-preference) {
+  :is(
+      [data-slot="menu-popup"],
+      [data-slot="popover-popup"],
+      [data-slot="tooltip-popup"],
+      [data-slot="preview-card-popup"]
+    ):not([data-instant], [data-variant="panel"])[data-open],
+  :is([data-slot="combobox-surface"], [data-slot="autocomplete-surface"]):has(
+    > [data-open]:not([data-instant])
+  ) {
+    animation:
+      popup-scale-in var(--duration-base) var(--ease-spring),
+      popup-fade-in var(--duration-fast) ease-out;
+  }
+  :is(
+      [data-slot="menu-popup"],
+      [data-slot="popover-popup"],
+      [data-slot="tooltip-popup"],
+      [data-slot="preview-card-popup"]
+    ):not([data-instant], [data-variant="panel"])[data-ending-style],
+  :is([data-slot="combobox-surface"], [data-slot="autocomplete-surface"]):has(
+    > [data-ending-style]:not([data-instant])
+  ) {
+    scale: 0.96;
+    opacity: 0;
+    transition-property: scale, opacity;
+    transition-duration: var(--duration-exit);
+    transition-timing-function: var(--ease-out-quint);
+  }
+
+  /* First five rows only, so no row stays invisible yet clickable for long.
+     The animation runs once when the popup starts matching, so keyboard
+     navigation does not replay it. */
+  [data-slot="menu-popup"][data-open]:not([data-instant]) > div > *:nth-child(-n + 5) {
+    animation: popup-item-in var(--duration-base) var(--ease-out-quint) var(--popup-item-delay, 0s)
+      backwards;
+  }
+  [data-slot="menu-popup"] > div > * {
+    &:nth-child(2) {
+      --popup-item-delay: 45ms;
+    }
+    &:nth-child(3) {
+      --popup-item-delay: 90ms;
+    }
+    &:nth-child(4) {
+      --popup-item-delay: 135ms;
+    }
+    &:nth-child(5) {
+      --popup-item-delay: 180ms;
+    }
+  }
+
+  /* Select only fades: Base UI measures item rects on open to align the
+     selected row with the trigger, and a scale or row offset skews that. */
+  [data-slot="select-popup"]:not([data-instant])[data-open] {
+    animation: popup-fade-in var(--duration-fast) ease-out;
+  }
+  [data-slot="select-popup"]:not([data-instant])[data-ending-style] {
+    opacity: 0;
+    transition: opacity var(--duration-exit) ease-out;
   }
 }
 

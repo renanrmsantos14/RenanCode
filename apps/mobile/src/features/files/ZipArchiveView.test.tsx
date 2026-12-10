@@ -13,6 +13,24 @@ const server = vi.hoisted(() => ({
   refresh: vi.fn(async () => "file:///first.zip"),
 }));
 
+vi.mock("react-native-reanimated", async () => {
+  const { createElement } = await import("react");
+  const preset = { duration: () => preset, reduceMotion: () => preset };
+  return {
+    default: {
+      View: ({ children }: { children?: ReactNode }) => createElement("div", null, children),
+    },
+    Easing: { bezier: () => (t: number) => t, out: (f: unknown) => f, quad: (t: number) => t },
+    FadeIn: preset,
+    FadeInDown: preset,
+    FadeOut: preset,
+    LinearTransition: preset,
+    ReduceMotion: { System: "system" },
+    useAnimatedStyle: () => ({}),
+    useDerivedValue: () => ({ value: 1 }),
+    withTiming: (value: number) => value,
+  };
+});
 vi.mock("../../state/entities", () => ({
   useEnvironmentServerConfig: () => ({ environment: { capabilities: server.capabilities } }),
 }));
@@ -211,7 +229,7 @@ function setup() {
   };
 }
 
-it("opens a ZIP chat attachment as a browsable archive on the attachment file screen", async () => {
+it("opens an oversized ZIP chat attachment after the user confirms", async () => {
   const screen = setup();
   server.capabilities = {
     repositoryIdentity: false,
@@ -221,6 +239,7 @@ it("opens a ZIP chat attachment as a browsable archive on the attachment file sc
   const { fetch } = await import("expo/fetch");
   vi.mocked(fetch, { partial: true }).mockImplementation(async () => ({
     ok: true,
+    headers: new Headers(),
     body: new Response(Uint8Array.from(files.get("file:///first.zip")!)).body,
   }));
   await act(async () =>
@@ -233,12 +252,22 @@ it("opens a ZIP chat attachment as a browsable archive on the attachment file sc
             attachmentId: "attachment-1",
             name: "archive.zip",
             mimeType: "application/zip",
-            sizeBytes: "200",
+            sizeBytes: String(51 * 1024 * 1024),
           },
         }}
       />,
     ),
   );
+  await screen.settle(() =>
+    expect(screen.container.textContent).toContain("This file is too large to preview."),
+  );
+  expect(screen.container.textContent).toContain("51.0 MB");
+  expect(vi.mocked(fetch)).not.toHaveBeenCalled();
+  const load = Array.from(screen.container.querySelectorAll("button")).find(
+    (button) => button.textContent === "Load anyway",
+  );
+  expect(load).toBeDefined();
+  await act(async () => load!.click());
   await screen.settle(() =>
     expect(screen.container.querySelector('[aria-label="first.txt"]')).not.toBeNull(),
   );

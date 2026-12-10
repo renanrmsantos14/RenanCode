@@ -23,7 +23,7 @@ import { saveAssetFile } from "../../assets/saveAssetFile";
 import { useFileDrag } from "../../assets/useFileDrag";
 import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../../contextMenuSource";
 import { readLocalApi } from "../../localApi";
-import { cn } from "../../lib/utils";
+import { cn, isMacPlatform, isWindowsPlatform } from "../../lib/utils";
 import { shouldOpenMarkdownFileLinkInEditor } from "../../markdown-links";
 import type { markdownFileCopyPaths } from "../../markdownFileHostPath";
 import { documentChipKindForFileName } from "../../pierre-icons";
@@ -39,6 +39,7 @@ import {
 } from "./MarkdownFileLink.logic";
 import { reportMarkdownActionFailure } from "./markdownActionFailure";
 import { WorkspaceEntryTooltip } from "./WorkspaceEntryIcon";
+import { focusedClipboard } from "../../threadPopoutStore";
 
 interface MarkdownFileLinkProps {
   environmentId: EnvironmentId | null;
@@ -50,6 +51,8 @@ interface MarkdownFileLinkProps {
   panelPath: string | null;
   line?: number | undefined;
   label: string;
+  /** Whether read aloud says this chip's file, rather than passing over it. */
+  spoken: boolean;
   copyMarkdown: string;
   theme: "light" | "dark";
   threadRef?: ScopedThreadRef | undefined;
@@ -79,6 +82,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
   panelPath,
   line,
   label,
+  spoken,
   copyMarkdown,
   theme,
   threadRef,
@@ -110,6 +114,11 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
   const dragProps = useFileDrag(environmentId, downloadResource, downloadName);
   const canDownload = downloadResource !== null && environmentId !== null;
   const handleDownload = () => void downloadCitedFile(prepareDownload, downloadName);
+  const desktopBridge = typeof window === "undefined" ? undefined : window.desktopBridge;
+  const canCopyFile =
+    canDownload &&
+    desktopBridge?.copyStagedFile !== undefined &&
+    (isMacPlatform(navigator.platform) || isWindowsPlatform(navigator.platform));
   const nativeDrag = useNativeFileDrag(environmentId, resolveDragPath);
   const isDirectory = useFileMetadata(environmentId, iconPath)?.kind === "directory";
   const handleOpenInEditor = () => {
@@ -240,8 +249,12 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
 
   const handleCopy = (resolveValue: () => Promise<string>, title: string) => {
     const failureTitle =
-      title === "Relative path" ? gt`Failed to copy relative path` : gt`Failed to copy full path`;
-    if (typeof window === "undefined" || !navigator.clipboard?.writeText) {
+      title === "Relative path"
+        ? gt`Failed to copy relative path`
+        : title === "Full path"
+          ? gt`Failed to copy full path`
+          : gt`Failed to copy`;
+    if (typeof window === "undefined" || !focusedClipboard()?.writeText) {
       toastManager.add(
         stackedThreadToast({
           type: "error",
@@ -257,13 +270,13 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
     );
     // Start the write before workspace lookup finishes so Safari retains the user gesture.
     const write =
-      typeof navigator.clipboard.write === "function" && typeof ClipboardItem !== "undefined"
-        ? navigator.clipboard.write([
+      typeof focusedClipboard().write === "function" && typeof ClipboardItem !== "undefined"
+        ? focusedClipboard().write([
             new ClipboardItem({
               "text/plain": value.then((text) => new Blob([text], { type: "text/plain" })),
             }),
           ])
-        : value.then((text) => navigator.clipboard.writeText(text));
+        : value.then((text) => focusedClipboard().writeText(text));
     void Promise.all([write, value]).catch((error) => {
       reportMarkdownActionFailure(
         { operation: "copy-file-path", target: targetPath, copyTarget: title },
@@ -301,6 +314,9 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
                 { id: "download", label: gt({ context: "verb, saves a file" })`Download` },
               ] as const)
             : []),
+          ...(canCopyFile && !isDirectory
+            ? ([{ id: "copy-file", label: gt`Copy file` }] as const)
+            : []),
           ...copyItems.map(({ id, label }) => ({ id, label })),
           ...(readContents
             ? ([{ id: "copy-contents", label: gt`Copy file contents` }] as const)
@@ -329,6 +345,10 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
       if (clicked === "download") {
         if (onDownload) onDownload();
         else handleDownload();
+        return;
+      }
+      if (clicked === "copy-file") {
+        void copyCitedFile(prepareDownload, downloadName);
         return;
       }
       if (clicked === "copy-contents" && readContents) {
@@ -397,6 +417,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
       render={<a href={href} />}
       className={MARKDOWN_FILE_LINK_CLASS_NAME}
       data-markdown-copy={copyMarkdown}
+      data-spoken-file={spoken ? "" : undefined}
       onClick={(event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -438,6 +459,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
       aria-haspopup="menu"
       className={cn(MARKDOWN_FILE_LINK_CLASS_NAME, "select-text")}
       data-markdown-copy={copyMarkdown}
+      data-spoken-file={spoken ? "" : undefined}
       onClick={handleContextMenu}
       onContextMenu={handleContextMenu}
       onKeyDown={openContextMenuFromKeyboard}
@@ -502,6 +524,7 @@ function areMarkdownFileLinkPropsEqual(
     previous.panelPath === next.panelPath &&
     previous.line === next.line &&
     previous.label === next.label &&
+    previous.spoken === next.spoken &&
     previous.copyMarkdown === next.copyMarkdown &&
     previous.theme === next.theme &&
     previous.threadRef === next.threadRef &&
@@ -529,6 +552,26 @@ async function downloadCitedFile(prepare: () => Promise<string | null>, name: st
     toastManager.add({
       type: "error",
       title: m(msg("Could not download file")),
+      description: cause instanceof Error ? cause.message : m(msg("Please try again.")),
+    });
+  }
+}
+
+async function copyCitedFile(prepare: () => Promise<string | null>, name: string) {
+  try {
+    const bridge = window.desktopBridge;
+    if (!bridge?.copyStagedFile) throw new Error(m(msg("An error occurred.")));
+    const url = await prepare();
+    if (url === null) throw new Error(m(msg("Reconnect to the environment and try again.")));
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(m(msg("The file could not be loaded.")));
+    const { token } = await bridge.prepareFileDrag({ name, bytes: await response.arrayBuffer() });
+    if (!(await bridge.copyStagedFile(token))) throw new Error(m(msg("Please try again.")));
+    toastManager.add({ type: "success", title: m(msg("File copied")) });
+  } catch (cause) {
+    toastManager.add({
+      type: "error",
+      title: m(msg("Failed to copy")),
       description: cause instanceof Error ? cause.message : m(msg("Please try again.")),
     });
   }

@@ -1,7 +1,10 @@
 import { page, userEvent } from "vite-plus/test/browser";
 import { describe, expect, it, vi } from "vite-plus/test";
 
+import "~/index.css";
+
 import { render } from "../../test/render";
+import { SidebarFooter, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "./ui/sidebar";
 import { __setClientSettingsForTests } from "../hooks/useSettings";
 
 vi.mock(import("../state/server"), async (original) => {
@@ -39,5 +42,64 @@ describe("sidebar toggle shortcut", () => {
     await userEvent.click(screen.getByRole("button", { name: "Outside" }));
     await userEvent.keyboard("{Control>}b{/Control}");
     await vi.waitFor(() => expect(wrapper.getAttribute("data-sidebar-state")).toBe("collapsed"));
+  });
+
+  it("centers the rail Threads icon on wide screens and aligns the floating toggle on mobile", async () => {
+    await page.viewport(1280, 800);
+    using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
+    document.documentElement.classList.add("wco");
+    const previousFontSize = document.documentElement.style.fontSize;
+    try {
+      await using screen = await render(
+        <AppSidebarLayout>
+          <div className="fixed bottom-0 left-0 w-64">
+            <SidebarFooter>
+              <SidebarMenu className="flex-row items-center">
+                <SidebarMenuItem>
+                  <SidebarMenuButton aria-label="Settings" size="icon">
+                    <svg className="size-4" data-testid="footer-icon" />
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </SidebarFooter>
+          </div>
+        </AppSidebarLayout>,
+      );
+
+      const footerIcon = screen.container.querySelector<SVGElement>('[data-testid="footer-icon"]')!;
+
+      for (const fontSize of [16, 18]) {
+        document.documentElement.style.fontSize = `${fontSize}px`;
+        await vi.waitFor(() => {
+          const rail = screen.container.querySelector<HTMLElement>("[data-app-rail]")!;
+          const railRect = rail.getBoundingClientRect();
+          const triggerRect = rail
+            .querySelector<SVGElement>("[data-rail-threads] svg")!
+            .getBoundingClientRect();
+          expect(triggerRect.left + triggerRect.width / 2).toBeCloseTo(
+            railRect.left +
+              (railRect.width - Number.parseFloat(getComputedStyle(rail).borderRightWidth)) / 2,
+            1,
+          );
+        });
+      }
+
+      document.documentElement.style.fontSize = "16px";
+      await page.viewport(375, 800);
+      await vi.waitFor(() => {
+        expect(screen.container.querySelector("[data-app-rail]")).toBeNull();
+        const mobileTriggerRect = screen.container
+          .querySelector<SVGElement>('[data-sidebar="trigger"] svg')!
+          .getBoundingClientRect();
+        const mobileFooterRect = footerIcon.getBoundingClientRect();
+        expect(mobileTriggerRect.left + mobileTriggerRect.width / 2).toBeCloseTo(
+          mobileFooterRect.left + mobileFooterRect.width / 2,
+          1,
+        );
+      });
+    } finally {
+      document.documentElement.classList.remove("wco");
+      document.documentElement.style.fontSize = previousFontSize;
+    }
   });
 });

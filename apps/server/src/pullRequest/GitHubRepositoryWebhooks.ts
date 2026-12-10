@@ -1,3 +1,4 @@
+import { SourceControlProviderKind } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -9,6 +10,8 @@ import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as RelayHookOrigin from "../relay/RelayHookOrigin.ts";
 import * as SourceControlBuiltInDrivers from "../sourceControl/builtInDrivers.ts";
 import { HOOK_ID, hookSigningSecret, hookToken } from "./gitHubWebhookSecrets.ts";
+
+const GITHUB_KIND = SourceControlProviderKind.make("github");
 
 /** Who keeps a repository's hook: watched pull requests, or the Execuções page's projects. */
 export type WebhookHolder = "pull-request-watch" | "actions";
@@ -43,7 +46,6 @@ const make = Effect.gen(function* () {
   const secrets = yield* ServerSecretStore.ServerSecretStore;
   const readOrigin = yield* RelayHookOrigin.RelayHookOrigin;
   const managedPolicy = yield* ManagedPolicy.ManagedPolicy;
-  const hooks = drivers.find(({ driver }) => driver.kind === "github")?.instance.repositoryWebhooks;
   const holders = new Map<string, Set<WebhookHolder>>();
   // One call at a time, so a release never deletes a hook another holder is claiming meanwhile.
   const lock = yield* Semaphore.make(1);
@@ -51,7 +53,9 @@ const make = Effect.gen(function* () {
     `${host.trim().toLowerCase()}\0${repository.toLowerCase()}`;
 
   const targetOf = Effect.fnUntraced(function* (host: string, repository: string) {
-    if (hooks === undefined || host.trim().toLowerCase() !== "github.com") return undefined;
+    if (host.trim().toLowerCase() !== "github.com") return undefined;
+    const hooks = (yield* drivers.get(GITHUB_KIND))?.repositoryWebhooks;
+    if (hooks === undefined) return undefined;
     const credentials = yield* Effect.all([hookToken(secrets), hookSigningSecret(secrets)], {
       concurrency: 2,
     }).pipe(Effect.option);

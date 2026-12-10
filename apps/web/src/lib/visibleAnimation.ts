@@ -61,3 +61,13 @@ export function observeVisibleAnimation(element: HTMLElement | SVGElement | null
     }
   };
 }
+
+/** Flags <html> while the tab is hidden so CSS can pause loops that do not use observeVisibleAnimation. */
+export function syncDocumentHiddenAttribute() {
+  const root = document.documentElement;
+  const sync = () =>
+    root.toggleAttribute("data-document-hidden", document.visibilityState !== "visible");
+  sync();
+  document.addEventListener("visibilitychange", sync);
+  return () => document.removeEventListener("visibilitychange", sync);
+}

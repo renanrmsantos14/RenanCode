@@ -1495,7 +1495,7 @@ export function PullRequestsPage() {
         className={cn(
           "shrink-0",
           rightPanelState.isOpen ? "-ml-3 w-0" : "w-7 sm:w-5",
-          panelAnimationsActive && "transition-[width,margin] ease-out",
+          panelAnimationsActive && "transition-[width,margin] ease-out-quint",
         )}
         style={
           panelAnimationsActive
@@ -1647,7 +1647,7 @@ export function PullRequestsPage() {
 
   return (
     <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
-      <div className="relative flex min-h-0 flex-1">
+      <div className="route-enter relative flex min-h-0 flex-1">
         {pullRequestsSupported && rightPanelPresent ? openPanelControls : null}
         <PullRequestsColumn {...columnProps} />
 

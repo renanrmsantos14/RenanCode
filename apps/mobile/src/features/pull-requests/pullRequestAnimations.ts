@@ -1,13 +1,13 @@
 import {
   FadeIn,
   FadeOut,
-  LinearTransition,
   ReduceMotion,
   withTiming,
   type LayoutAnimationFunction,
 } from "react-native-reanimated";
+import { MOTION_LAYOUT } from "../../lib/motion";
 
-export const PR_ROW_LAYOUT = LinearTransition.duration(180).reduceMotion(ReduceMotion.System);
+export const PR_ROW_LAYOUT = MOTION_LAYOUT;
 export const PR_ROW_ENTER = FadeIn.duration(140).reduceMotion(ReduceMotion.System);
 export const PR_ROW_EXIT = FadeOut.duration(100).reduceMotion(ReduceMotion.System);
 

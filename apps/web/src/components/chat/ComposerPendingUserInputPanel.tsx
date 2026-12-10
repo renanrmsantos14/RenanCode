@@ -7,7 +7,7 @@ import {
 import { PanelBottomIcon, PanelRightIcon } from "lucide-react";
 import { markdownProseDirection, textDirection } from "~/textDirection";
 import { useGT } from "gt-react";
-import { memo, use, useEffect, useEffectEvent, useState } from "react";
+import { memo, use, useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
 import { BackgroundThreadContext } from "./backgroundThread";
 import { type PendingUserInput } from "../../session-logic";
 import {
@@ -17,7 +17,7 @@ import {
 import { CheckboxMark } from "../ui/checkbox";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { Kbd } from "../ui/kbd";
-import { cn } from "~/lib/utils";
+import { cn, isMacPlatform } from "~/lib/utils";
 import { isEditableFocused } from "~/lib/editableFocus";
 import { isInSideChatPane } from "~/lib/sideChatPane";
 import { ComposerBanner } from "./ComposerBanner";
@@ -32,7 +32,8 @@ interface PendingUserInputPanelProps {
   respondingRequestIds: RuntimeRequestId[];
   answers: Record<string, PendingUserInputDraftAnswer>;
   questionIndex: number;
-  onToggleOption: (questionId: string, optionValue: string) => void;
+  /** False when the option could not be taken; the panel then neither selects nor advances. */
+  onToggleOption: (questionId: string, optionValue: string) => boolean;
   onAdvance: () => void;
   onDismiss: (requestId: RuntimeRequestId) => void;
   /** Where the header's move button sends the question; omitted, there is no button. */
@@ -97,7 +98,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   isResponding: boolean;
   answers: Record<string, PendingUserInputDraftAnswer>;
   questionIndex: number;
-  onToggleOption: (questionId: string, optionValue: string) => void;
+  onToggleOption: (questionId: string, optionValue: string) => boolean;
   onAdvance: () => void;
   onDismiss: (requestId: RuntimeRequestId) => void;
   moveTo?: QuestionPlacement;
@@ -136,8 +137,12 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
 
   const handleOptionSelection = (questionId: string, optionValue: string) => {
     if (disabled || isResponding) return;
-    if (!activeQuestion?.multiSelect) setOptimisticSingleSelect({ questionId, optionValue });
-    onToggleOption(questionId, optionValue);
+    if (activeQuestion?.multiSelect) {
+      onToggleOption(questionId, optionValue);
+      return;
+    }
+    if (!onToggleOption(questionId, optionValue)) return;
+    setOptimisticSingleSelect({ questionId, optionValue });
   };
 
   const selectOptionFromShortcut = useEffectEvent(handleOptionSelection);
@@ -145,34 +150,53 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
     if (progress.canAdvance) onAdvance();
   });
   const backgroundThread = use(BackgroundThreadContext);
+  const shortcutOptionCount =
+    activeQuestion && !responseDisabled && !isCollapsed && !backgroundThread
+      ? Math.min(activeQuestion.options.length, 9)
+      : 0;
+  const answerBoxFocused = useSyncExternalStore(subscribeToDocumentFocus, isAnswerBoxFocused);
+  const shortcutBadgePrefix =
+    shortcutOptionCount > 0 && answerBoxFocused
+      ? isMacPlatform(navigator.platform)
+        ? "⌥"
+        : "Alt+"
+      : "";
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes a document keydown listener for digit and Enter shortcuts while a question is answerable
   useEffect(() => {
-    if (!activeQuestion || responseDisabled || isCollapsed || backgroundThread) return;
+    if (!activeQuestion || shortcutOptionCount === 0) return;
     const handler = (event: globalThis.KeyboardEvent) => {
-      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.defaultPrevented) return;
       const target = event.target;
-      if (isInSideChatPane(target) || isEditableFocused(target)) return;
-      if (
-        target instanceof HTMLElement &&
-        target.closest(
-          '[role="dialog"], [aria-modal="true"], [role="menu"], [role="combobox"], [data-slot$="popup"]',
-        )
-      ) {
-        return;
-      }
-      if (event.key === "Enter") {
-        // Confirm only from the selected option or an unfocused page; links and other controls keep native Enter.
-        const onSelectedOption =
+      if (isInSideChatPane(target)) return;
+      // Focus starts in the answer box, where a bare digit types, so a modifier selects there.
+      let digit: number;
+      if (isComposerEditorElement(target)) {
+        digit = answerBoxShortcutDigit(event);
+      } else {
+        if (event.metaKey || event.ctrlKey || event.altKey) return;
+        if (isEditableFocused(target)) return;
+        if (
           target instanceof HTMLElement &&
-          target.closest("[data-pending-user-input-option]")?.getAttribute("aria-pressed") ===
-            "true";
-        if (!onSelectedOption && target !== document.body) return;
-        event.preventDefault();
-        advanceFromShortcut();
-        return;
+          target.closest(
+            '[role="dialog"], [aria-modal="true"], [role="menu"], [role="combobox"], [data-slot$="popup"]',
+          )
+        ) {
+          return;
+        }
+        if (event.key === "Enter") {
+          // Confirm only from the selected option or an unfocused page; links and other controls keep native Enter.
+          const onSelectedOption =
+            target instanceof HTMLElement &&
+            target.closest("[data-pending-user-input-option]")?.getAttribute("aria-pressed") ===
+              "true";
+          if (!onSelectedOption && target !== document.body) return;
+          event.preventDefault();
+          advanceFromShortcut();
+          return;
+        }
+        digit = Number.parseInt(event.key, 10);
       }
-      const digit = Number.parseInt(event.key, 10);
       if (Number.isNaN(digit) || digit < 1 || digit > 9) return;
       const optionIndex = digit - 1;
       if (optionIndex >= activeQuestion.options.length) return;
@@ -184,7 +208,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
     };
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
-  }, [activeQuestion, backgroundThread, isCollapsed, responseDisabled]);
+  }, [activeQuestion, shortcutOptionCount]);
 
   if (!activeQuestion) {
     return null;
@@ -205,6 +229,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
     <Collapsible
       dir={promptDirection}
       open={!isCollapsed}
+      data-pending-user-input-options={shortcutOptionCount > 0 ? shortcutOptionCount : undefined}
       onOpenChange={(open) => {
         setCollapsedQuestionId(open ? null : activeQuestion.id);
       }}
@@ -350,8 +375,8 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                       ) : null}
                     </div>
                     {index < 9 ? (
-                      <span className="flex h-5 w-7 shrink-0 items-center justify-center sm:w-6">
-                        <Kbd>{index + 1}</Kbd>
+                      <span className="flex h-5 min-w-7 shrink-0 items-center justify-end sm:min-w-6">
+                        <Kbd>{`${shortcutBadgePrefix}${index + 1}`}</Kbd>
                       </span>
                     ) : null}
                   </>
@@ -407,4 +432,39 @@ function OptionRadio({ checked }: { checked: boolean }) {
       ) : null}
     </span>
   );
+}
+
+function isComposerEditorElement(target: EventTarget | null): boolean {
+  return (
+    target instanceof Element &&
+    !isInSideChatPane(target) &&
+    target.closest('[data-testid="composer-editor"]') !== null
+  );
+}
+
+function subscribeToDocumentFocus(onChange: () => void) {
+  document.addEventListener("focusin", onChange);
+  document.addEventListener("focusout", onChange);
+  return () => {
+    document.removeEventListener("focusin", onChange);
+    document.removeEventListener("focusout", onChange);
+  };
+}
+
+function isAnswerBoxFocused(): boolean {
+  return isComposerEditorElement(document.activeElement);
+}
+
+// Option+digit, plus Control+digit on macOS; the digit comes from event.code. Numpad is excluded
+// (Alt+numpad enters character codes on Windows). On macOS, Option+digit that types printable
+// ASCII (UK `#`, German `[`) keeps typing; AZERTY Alt+Digit1 reports `&` off macOS and still picks.
+function answerBoxShortcutDigit(event: globalThis.KeyboardEvent): number {
+  if (event.metaKey || event.shiftKey) return Number.NaN;
+  const isMac = isMacPlatform(navigator.platform);
+  const optionDigit = event.altKey && !event.ctrlKey;
+  const controlDigit = event.ctrlKey && !event.altKey && isMac;
+  if (!optionDigit && !controlDigit) return Number.NaN;
+  if (optionDigit && isMac && /^[!-/:-~]$/.test(event.key)) return Number.NaN;
+  const match = /^Digit([1-9])$/.exec(event.code);
+  return match ? Number(match[1]) : Number.NaN;
 }

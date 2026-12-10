@@ -34,7 +34,8 @@ import {
   composerAttachmentsStillUploading,
   composerAttachmentUploadsAtom,
 } from "../../state/composer-attachment-uploads";
-import Animated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated";
+import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
+import { MOTION_EXIT, MOTION_POP_IN } from "../../lib/motion";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { themeColorWithAlpha } from "../../lib/mobileTheme";
 import { armAgentAwarenessLiveActivityForLocalWork } from "../agent-awareness/remoteRegistration";
@@ -86,6 +87,7 @@ import { ComposerModelControl } from "../../components/ComposerModelControl";
 import {
   composerStripAttachments,
   type DraftComposerFileAttachment,
+  type ComposerMediaSource,
 } from "../../lib/composerImages";
 import { composerAttachmentUploadKey } from "../../lib/composerAttachmentUploadQueue";
 import {
@@ -124,6 +126,7 @@ import {
 } from "../voice-input/ComposerDictationControl";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
 import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPresentation";
+import { ComposerEnvironmentChip } from "./ComposerEnvironmentChip";
 import { ClaudeUsageIndicator } from "../usage/ClaudeUsageIndicator";
 import type { ExistingThreadSettingsRouteParams } from "./ThreadSettingsSheet";
 import { perfProbe } from "../development/perf-probe-hooks";
@@ -179,7 +182,7 @@ export interface ThreadComposerProps {
   readonly hidden: boolean;
   readonly editorRef?: RefObject<ComposerEditorHandle | null>;
   readonly onChangeDraftMessage: (value: string) => void;
-  readonly onPickDraftMedia: () => Promise<void>;
+  readonly onPickDraftMedia: (source: ComposerMediaSource) => Promise<void>;
   readonly onPickDraftFiles: () => Promise<void>;
   readonly onNativePasteImages: (uris: ReadonlyArray<string>) => Promise<boolean>;
   readonly onNativePasteText: (paste: ComposerTextPaste) => Promise<void>;
@@ -200,8 +203,10 @@ export interface ThreadComposerProps {
 
 const COMPOSER_ATTACHMENT_ENTERING =
   Platform.OS === "android"
-    ? FadeIn.duration(160)
+    ? MOTION_POP_IN
     : FadeIn.delay(COMPOSER_TRANSITION_DURATION_MS).duration(160).reduceMotion(ReduceMotion.System);
+
+const COMPOSER_ATTACHMENT_EXITING = MOTION_EXIT;
 
 const FOLLOW_UP_ACTION_LABEL = {
   queue: msg({ context: "verb, send after the current turn" })`Queue`,
@@ -701,7 +706,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         <Animated.View
           className="px-[14px] pb-2.5 pt-2"
           entering={COMPOSER_ATTACHMENT_ENTERING}
-          exiting={FadeOut.duration(120)}
+          exiting={COMPOSER_ATTACHMENT_EXITING}
         >
           <ComposerQueuedEditAttachments
             environmentId={props.environmentId}
@@ -715,7 +720,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         <Animated.View
           className="px-[14px] pb-2.5 pt-2"
           entering={COMPOSER_ATTACHMENT_ENTERING}
-          exiting={FadeOut.duration(120)}
+          exiting={COMPOSER_ATTACHMENT_EXITING}
         >
           <ComposerAttachmentStrip
             environmentId={props.environmentId}
@@ -852,7 +857,17 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
           />
         ) : null}
 
-        <ClaudeUsageIndicator environmentId={props.environmentId} onPress={onOpenUsageLimits} />
+        <View className="min-w-0 flex-row items-center">
+          {props.isDraft ? null : (
+            <ComposerEnvironmentChip
+              environmentId={props.environmentId}
+              threadId={props.selectedThread.id}
+            />
+          )}
+          <View className="min-w-0 shrink">
+            <ClaudeUsageIndicator environmentId={props.environmentId} onPress={onOpenUsageLimits} />
+          </View>
+        </View>
 
         <ComposerSurface
           animateLayout={false}

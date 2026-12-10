@@ -171,17 +171,13 @@ it("closes an open menu when the branch picker shortcut opens and keeps an open 
   const searchInput = page.getByPlaceholder("Search refs...");
   await expect.element(item).toBeVisible();
 
+  // Refs load only once the picker opens, so the shortcut opens it right away.
   await userEvent.keyboard("{Control>}{Shift>}G{/Shift}{/Control}");
-  await expect.element(item).toBeVisible();
-  await expect.element(searchInput).not.toBeInTheDocument();
+  await expect.element(item).not.toBeInTheDocument();
 
   await act(() => {
     appAtomRegistry.set(refsAtom, loadedRefs);
   });
-  await expect.element(page.getByRole("combobox", { name: /Branch:/ })).toBeEnabled();
-
-  await userEvent.keyboard("{Control>}{Shift>}G{/Shift}{/Control}");
-  await expect.element(item).not.toBeInTheDocument();
   await expect.element(searchInput).toHaveFocus();
 
   await userEvent.type(searchInput, "feat");

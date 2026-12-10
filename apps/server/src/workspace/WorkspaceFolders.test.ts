@@ -39,6 +39,7 @@ const layerFor = (project?: {
                 autoPull: false,
                 faviconPath: null,
                 projectIcon: null,
+                accentColor: null,
                 scripts: [],
                 pinnedAt: null,
                 archivedAt: null,
@@ -95,14 +96,16 @@ it.layer(NodeServices.layer)("WorkspaceFolders", (it) => {
       const tmp = yield* makeTempDir;
       const root = path.join(tmp, "wrapper");
       const outside = path.join(tmp, "outside");
-      // Labels are cut at 128 UTF-16 units; an emoji across the cut is left out whole.
+      // Labels are cut at 128 UTF-16 units; an emoji or flag across the cut is left out whole.
       const cut = `${"a".repeat(127)}🚀`;
       const fits = `${"b".repeat(126)}🚀`;
+      const flag = `${"c".repeat(126)}🇩🇪`;
       const padded = `${" ".repeat(127)}🚀`;
       for (const folder of [
         ".git",
         `${cut}/.git`,
         `${fits}/.git`,
+        `${flag}/.git`,
         `${padded}/.git`,
         "api/.git",
         "web/.git",
@@ -226,6 +229,12 @@ it.layer(NodeServices.layer)("WorkspaceFolders", (it) => {
             source: "child",
           },
           { path: path.join(root, fits), name: fits, isGitRepository: true, source: "child" },
+          {
+            path: path.join(root, flag),
+            name: "c".repeat(126),
+            isGitRepository: true,
+            source: "child",
+          },
           // One level below a plain folder is looked into.
           {
             path: path.join(root, "extra", "joined"),

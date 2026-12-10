@@ -9,9 +9,19 @@ import { tryCopyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 
 const COPY_FEEDBACK_DURATION_MS = 1200;
 
+/** Whether a copy was just confirmed, and the call that confirms one. */
+export function useCopiedFeedback(): readonly [copied: boolean, markCopied: () => void] {
+  const [copiedAtMs, setCopiedAtMs] = useState<number | null>(null);
+  const feedbackEnded = useDeadlinePassed(
+    copiedAtMs === null ? null : copiedAtMs + COPY_FEEDBACK_DURATION_MS,
+  );
+  return [copiedAtMs !== null && !feedbackEnded, () => setCopiedAtMs(Date.now())];
+}
+
 export const CopyTextButton = memo(function CopyTextButton(props: {
   readonly accessibilityLabel: string;
   readonly text: string;
+  readonly onBeforeCopy?: () => void;
   readonly onCopy?: () => Promise<void>;
   /** Lets a long-press menu wrap the button (`Menu` injects it on Android). */
   readonly onLongPress?: () => void;
@@ -23,11 +33,7 @@ export const CopyTextButton = memo(function CopyTextButton(props: {
   readonly buttonSize?: number;
 }) {
   const gt = useGT();
-  const [copiedAtMs, setCopiedAtMs] = useState<number | null>(null);
-  const feedbackEnded = useDeadlinePassed(
-    copiedAtMs === null ? null : copiedAtMs + COPY_FEEDBACK_DURATION_MS,
-  );
-  const copied = copiedAtMs !== null && !feedbackEnded;
+  const [copied, markCopied] = useCopiedFeedback();
 
   return (
     <Pressable
@@ -37,6 +43,7 @@ export const CopyTextButton = memo(function CopyTextButton(props: {
       hitSlop={8}
       onLongPress={props.onLongPress}
       onPress={async () => {
+        props.onBeforeCopy?.();
         try {
           if (props.onCopy) await props.onCopy();
           else if (!(await tryCopyTextWithHaptic(props.text))) {
@@ -47,7 +54,7 @@ export const CopyTextButton = memo(function CopyTextButton(props: {
           Dialog.alert(gt`Could not copy`, gt`Try again.`);
           return;
         }
-        setCopiedAtMs(Date.now());
+        markCopied();
       }}
       style={({ pressed }) => ({
         width: props.buttonSize ?? 30,

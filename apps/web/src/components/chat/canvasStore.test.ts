@@ -38,6 +38,46 @@ describe("chat canvas model", () => {
     expect(resolve(1400, 900)).toBe("popover");
   });
 
+  it("keeps the chat out of the card's lane while a panel animates the canvas", () => {
+    const chatLeft = (width: number, ends: { narrowestWidth: number; widestWidth: number }) =>
+      resolveChatCanvasModel({
+        measurements: { ...measurements(width), ...ends },
+        detailsCardMeasurement: null,
+        threadRef,
+        preview: null,
+        detailsCardInlineOpen: true,
+      }).layout.chat.left;
+    const settled = chatLeft(1400, { narrowestWidth: 1400, widestWidth: 1400 });
+    const ends = { narrowestWidth: 900, widestWidth: 1400 };
+    expect(chatLeft(1400, ends)).toBe(settled);
+    expect(chatLeft(1300, ends)).toBeLessThanOrEqual(settled);
+    expect(chatLeft(900, ends)).toBe(chatLeft(900, { narrowestWidth: 900, widestWidth: 900 }));
+  });
+
+  it("gives a closed card the presentation it opens in beside a dragged preview", () => {
+    const resolve = (detailsCardInlineOpen: boolean, fullContentHeight: number | null = 400) =>
+      resolveChatCanvasModel({
+        measurements: measurements(1100, 300),
+        detailsCardMeasurement:
+          fullContentHeight === null ? null : { threadRef, width: 280, fullContentHeight },
+        threadRef,
+        preview: {
+          key: "browser:one",
+          width: 320,
+          position: { x: 760, y: 150 },
+          source: { width: 1600, height: 1000 },
+        },
+        detailsCardInlineOpen,
+      });
+    const closed = resolve(false);
+    expect(resolve(true).detailsCardMode).toBe("popover");
+    expect(closed.detailsCardMode).toBe("popover");
+    // A card that has never measured is assumed to fill its column until it does.
+    expect(resolve(false, null).detailsCardMode).toBe("popover");
+    // A closed card still leaves the chat lane and the preview where they were.
+    expect(closed.layout).toEqual(resolve(false, 0).layout);
+  });
+
   it("keeps state identity when a measurement repeats", () => {
     const store = createChatCanvasStore();
     store.getState().setMeasurements(measurements(1400), false);

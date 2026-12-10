@@ -84,6 +84,7 @@ import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import { resolveTarget } from "../pullRequest/pullRequestTarget.ts";
 import { resolveClaudeHomePath } from "../provider/Drivers/ClaudeHome.ts";
 import { forkParked } from "../serverActivation.ts";
+import { LOCAL_SESSION_REQUEST_NOTE } from "./localSessionRequest.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as SourceControlProviderRegistry from "../sourceControl/SourceControlProviderRegistry.ts";
 import {
@@ -623,6 +624,54 @@ interface CloudToolCall {
     readonly toolCount: number;
     readonly lastTool: string | null;
   };
+  /** A background launch: its result only ACKs the launch, so it runs until its task ends. */
+  readonly backgroundRunning?: boolean;
+}
+
+function isCloudAsyncLaunchAck(output: ClaudeNativeToolOutput): boolean {
+  if (output.type === "structured_tool_use_result" && recordOf(output.value)?.isAsync === true) {
+    return true;
+  }
+  return cloudToolResultText(output).startsWith("Async agent launched successfully.");
+}
+
+/** A background launch's end: its task_notification, or leaving the background task list. */
+function settleCloudBackgroundLaunches(
+  calls: Map<string, CloudToolCall>,
+  taskToolUseIds: ReadonlyMap<string, string>,
+  event: CloudEvent,
+  payload: Record<string, unknown>,
+): void {
+  if (payload.subtype === "task_notification") {
+    const call =
+      calls.get(String(payload.tool_use_id)) ??
+      calls.get(taskToolUseIds.get(String(payload.task_id)) ?? "");
+    if (call?.backgroundRunning === undefined) return;
+    const summary = typeof payload.summary === "string" ? payload.summary : "";
+    calls.set(call.toolUseId, {
+      ...call,
+      backgroundRunning: false,
+      result: {
+        sequence: String(event.sequence_num),
+        output: { type: "content_block", value: summary },
+        failed: payload.status !== "completed",
+        completedAt: event.created_at,
+      },
+    });
+    return;
+  }
+  if (payload.subtype !== "background_tasks_changed" || !Array.isArray(payload.tasks)) return;
+  const active = new Set(
+    payload.tasks.flatMap((task) => {
+      const toolUseId = taskToolUseIds.get(String(recordOf(task)?.task_id));
+      return toolUseId === undefined ? [] : [toolUseId];
+    }),
+  );
+  for (const call of calls.values()) {
+    if (call.backgroundRunning === true && !active.has(call.toolUseId)) {
+      calls.set(call.toolUseId, { ...call, backgroundRunning: false });
+    }
+  }
 }
 
 /**
@@ -634,10 +683,20 @@ export function cloudToolCalls(
   scope: string | null = null,
 ): ReadonlyArray<CloudToolCall> {
   const calls = new Map<string, CloudToolCall>();
+  const taskToolUseIds = new Map<string, string>();
   for (const event of events) {
     const payload = event.payload as
       | { type?: unknown; isSidechain?: unknown; parent_tool_use_id?: unknown }
       | undefined;
+    if (scope === null && payload?.type === "system") {
+      const system = payload as Record<string, unknown>;
+      // A resume's task_started names its SendMessage call; the task stays with its launch.
+      if (system.subtype === "task_started" && calls.has(String(system.tool_use_id))) {
+        taskToolUseIds.set(String(system.task_id), String(system.tool_use_id));
+      }
+      settleCloudBackgroundLaunches(calls, taskToolUseIds, event, system);
+      continue;
+    }
     if (payload?.type !== "user" && payload?.type !== "assistant") continue;
     const parentToolUseId =
       typeof payload.parent_tool_use_id === "string" ? payload.parent_tool_use_id : null;
@@ -692,6 +751,10 @@ export function cloudToolCalls(
     for (const { toolResult, output } of claudeToolResultEntriesFromMessage(message)) {
       const call = calls.get(toolResult.tool_use_id);
       if (call === undefined) continue;
+      if (scope === null && call.subagent !== undefined && isCloudAsyncLaunchAck(output)) {
+        calls.set(call.toolUseId, { ...call, backgroundRunning: true });
+        continue;
+      }
       calls.set(call.toolUseId, {
         ...call,
         result: {
@@ -938,12 +1001,76 @@ function cloudToolResultText(output: ClaudeNativeToolOutput): string {
 }
 
 const GITHUB_PULL_REQUEST_URL = /https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+/g;
+const GITHUB_PULL_REQUEST_HTML_URL =
+  /"html_url"\s*:\s*"(https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+)"/;
+// `gh api` also takes `{owner}/{repo}` or `:owner/:repo` placeholders for the current repository.
+const REST_PULLS_COLLECTION = /\brepos\/[\w.{}:-]+\/[\w.{}:-]+\/pulls(?![\w/])/;
 
-/** Pull requests the cloud agent opened in these events, by `gh pr create` or a GitHub tool. */
-export function cloudCreatedPullRequestUrls(events: ReadonlyArray<CloudEvent>): string[] {
+// `gh api` and curl POST once a field or body is given; without one, or with GET, they only read.
+const GITHUB_API_CLIENTS = [
+  {
+    args: /\bgh\s+api\b(.*)/,
+    method: /(?:\s-X|--method)[\s=]*['"]?([A-Za-z]+)/,
+    body: /\s(?:-[fF]|--field|--raw-field|--input)[\s=]/,
+  },
+  {
+    args: /\bcurl\b(.*api\.github\.com\/.*)/,
+    method: /(?:\s-X|--request)[\s=]*['"]?([A-Za-z]+)/,
+    body: /\s(?:-d|--data(?:-raw|-binary)?|--json)[\s=]/,
+    // `-G` sends the data as a query string on a GET.
+    read: /\s(?:-G|--get)(?=\s|$)/,
+  },
+];
+
+function shellLineOpensPullRequest(line: string): boolean {
+  return GITHUB_API_CLIENTS.some(({ args, method, body, read }) => {
+    const rest = line.match(args)?.[1];
+    if (rest === undefined || !REST_PULLS_COLLECTION.test(rest)) return false;
+    if (read?.test(rest)) return false;
+    const verb = rest.match(method)?.[1]?.toUpperCase();
+    return verb === undefined ? body.test(rest) : verb === "POST";
+  });
+}
+
+function shellCommandOpensPullRequest(command: string): boolean {
+  if (/\bgh\s+pr\s+create\b/.test(command)) return true;
+  if (
+    /\b(?:gh\s+api\s+graphql|api\.github\.com\/graphql)\b/.test(command) &&
+    /\bcreatePullRequest\b/.test(command)
+  ) {
+    return true;
+  }
+  // A `\` line continuation keeps one call's flags together.
+  return command
+    .replace(/\\\r?\n/g, " ")
+    .split("\n")
+    .some(shellLineOpensPullRequest);
+}
+
+// Claude cloud's own PR watch: the agent subscribes to each PR it opens or takes over.
+function cloudSubscribedPullRequestUrl(call: CloudToolCall): string | undefined {
+  if (!/(?:^|__)subscribe_pr_activity$/i.test(call.toolName)) return undefined;
+  if (call.input.type !== "record") return undefined;
+  const { owner, repo, pullNumber } = call.input.value;
+  if (typeof owner !== "string" || typeof repo !== "string") return undefined;
+  const number = Number(pullNumber);
+  if (!Number.isInteger(number) || number <= 0) return undefined;
+  return `https://github.com/${owner}/${repo}/pull/${number}`;
+}
+
+/**
+ * Pull requests the cloud agent opened or watches in these events: `gh pr create`, a POST to the
+ * REST or GraphQL API (`gh api`, curl), a GitHub tool, or Claude cloud's PR subscription.
+ */
+export function cloudAgentPullRequestUrls(events: ReadonlyArray<CloudEvent>): string[] {
   const urls = new Set<string>();
   for (const call of cloudToolCalls(events)) {
     if (call.result === null || call.result.failed) continue;
+    const subscribed = cloudSubscribedPullRequestUrl(call);
+    if (subscribed !== undefined) {
+      urls.add(subscribed);
+      continue;
+    }
     const command =
       call.input.type === "record" && typeof call.input.value.command === "string"
         ? call.input.value.command
@@ -951,11 +1078,13 @@ export function cloudCreatedPullRequestUrls(events: ReadonlyArray<CloudEvent>): 
     const opensPullRequest =
       /(?:^|__)create_pull_request$/i.test(call.toolName) ||
       (classifyClaudeNativeTool(call.toolName).normalizedName === "bash" &&
-        /\bgh\s+pr\s+create\b/.test(command));
+        shellCommandOpensPullRequest(command));
     if (!opensPullRequest) continue;
     const text = cloudToolResultText(call.result.output);
+    // An API response names the new PR in its first `html_url`; its body can link other PRs.
     // `gh pr create` prints the new PR's URL last; earlier matches can be other PRs it mentions.
-    const url = text.match(GITHUB_PULL_REQUEST_URL)?.at(-1);
+    const url =
+      text.match(GITHUB_PULL_REQUEST_HTML_URL)?.[1] ?? text.match(GITHUB_PULL_REQUEST_URL)?.at(-1);
     if (url !== undefined) urls.add(url);
   }
   return [...urls];
@@ -1723,10 +1852,18 @@ const make = Effect.gen(function* () {
       const { thread } = yield* orchestrator.getThreadRecords(threadId, []);
       const key = threadPullRequestKeyOf(target);
       if (threadPullRequestsOf(thread).some((link) => threadPullRequestKeyOf(link) === key)) return;
+      const found = yield* findGitHubProject(projectId);
+      const projectRepository =
+        found === null ? null : `${found.repository.owner}/${found.repository.name}`.toLowerCase();
+      // The project's PRs keep the number-only id earlier links used, so their unlinks still hold.
+      const prId =
+        target.repository.toLowerCase() === projectRepository
+          ? `${target.number}`
+          : `${target.repository.toLowerCase()}#${target.number}`;
       yield* orchestrator.dispatch({
         type: "thread.pull-request.link",
         // One id per PR: the receipt keeps a later unlink from being undone by the next poll.
-        commandId: CommandId.make(`server:claude-cloud-pr:${session.id}:${target.number}`),
+        commandId: CommandId.make(`server:claude-cloud-pr:${session.id}:${prId}`),
         threadId,
         host: target.host,
         repository: target.repository,
@@ -1754,10 +1891,8 @@ const make = Effect.gen(function* () {
       const eventAt = session.last_event_at ?? session.created_at;
       if (pullRequestCheckedAt.get(session.id) === eventAt) return;
       pullRequestCheckedAt.set(session.id, eventAt);
-      const threadId = cloudThreadId(session.id);
-      const { thread } = yield* orchestrator.getThreadRecords(threadId, []);
-      // Any link, even a dismissed one, means the user or agent already chose what to show.
-      if (threadPullRequestsOf(thread).length > 0) return;
+      // A session reuses its branch for PR after PR, so an earlier link must not stop this one;
+      // `linkPullRequest` skips PRs already linked and its command id keeps an unlink in place.
       const found = yield* findGitHubProject(projectId);
       if (found === null) return;
       const cwd = found.project.workspaceRoot;
@@ -1893,7 +2028,10 @@ const make = Effect.gen(function* () {
     const framesByLaunch = cloudFramesByLaunch(events);
     const launchesAwaiting = cloudLaunchesAwaitingAsks(framesByLaunch, awaitingAsks);
     const callRunning = (call: CloudToolCall) =>
-      sessionRunning || awaitingAsks.has(call.toolUseId) || launchesAwaiting.has(call.toolUseId);
+      sessionRunning ||
+      call.backgroundRunning === true ||
+      awaitingAsks.has(call.toolUseId) ||
+      launchesAwaiting.has(call.toolUseId);
     const callsToWrite = (from: ReadonlyArray<CloudEvent>) =>
       cloudToolCalls(from).filter((call) => {
         const known = knownItems.get(cloudToolItemId(threadId, call));
@@ -2136,7 +2274,7 @@ const make = Effect.gen(function* () {
     syncedEventAt.set(session.id, session.last_event_at ?? session.created_at);
     // Read from the session's own log, so every machine mirroring it links the same PRs.
     yield* Effect.forEach(
-      cloudCreatedPullRequestUrls(events),
+      cloudAgentPullRequestUrls(events),
       (url) => linkPullRequest(session, projectId, url),
       { discard: true },
     );
@@ -2584,7 +2722,7 @@ const make = Effect.gen(function* () {
         commandId: CommandId.make(`server:claude-cloud-start:${input.messageId}`),
         threadId,
         messageId: input.messageId,
-        text: input.text,
+        text: `${input.text}${LOCAL_SESSION_REQUEST_NOTE}`,
         attachments: [],
         dispatchMode: { type: "start_immediately" },
         createdBy: "user",
@@ -2607,7 +2745,17 @@ const make = Effect.gen(function* () {
     return { threadId };
   });
 
-  return { archive, respond, start, suggestPlacement };
+  /** The session's user messages after `afterSequence`, in cloud order, including this machine's. */
+  const userMessagesAfter = Effect.fn("ClaudeCloudSessions.userMessagesAfter")(function* (
+    threadId: ThreadId,
+    afterSequence: number,
+  ) {
+    const { sessionId, account } = yield* resolveThreadSession(threadId);
+    const events = yield* listEventsAfter(account, sessionId, afterSequence);
+    return cloudMessages(events).filter((message) => message.role === "user");
+  });
+
+  return { archive, respond, start, suggestPlacement, userMessagesAfter };
 });
 
 /**

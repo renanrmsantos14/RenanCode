@@ -127,6 +127,114 @@ describe("composerCommandKeyHandler prompt suggestion", () => {
   });
 });
 
+describe.each([false, true])("prompt suggestion keys (rich text: %s)", (richText) => {
+  it.each(["Tab", "ArrowRight"])("accepts the suggestion with plain %s", (name) => {
+    const harness = setup({
+      prompt: "",
+      suggestion: "Run the checks",
+      composerRichTextEnabled: richText,
+    });
+
+    expect(harness.handler(name, key(name))).toBe(true);
+    expect(harness.applyPromptReplacement).toHaveBeenCalledWith(0, 0, "Run the checks");
+    expect(harness.submitComposer).not.toHaveBeenCalled();
+  });
+
+  it("leaves right arrow navigation and composition to the editor", () => {
+    const { input, applyPromptReplacement } = setup({
+      prompt: "",
+      suggestion: "Run the checks",
+      composerRichTextEnabled: richText,
+    });
+    const onKey = composerCommandKeyHandler(input);
+    for (const modifier of ["shiftKey", "ctrlKey", "altKey", "metaKey", "isComposing"]) {
+      expect(onKey("ArrowRight", { ...key("ArrowRight"), [modifier]: true })).toBe(false);
+    }
+    expect(onKey("ArrowRight", { ...key("ArrowRight"), keyCode: 229 })).toBe(false);
+    expect(input.onSelectComposerItem).not.toHaveBeenCalled();
+    expect(applyPromptReplacement).not.toHaveBeenCalled();
+
+    for (const overrides of [
+      { promptSuggestion: null },
+      { promptRef: { current: "my draft" } },
+      {
+        resolveActiveComposerTrigger: () => ({
+          trigger: { kind: "slash-command" as const, query: "", rangeStart: 0, rangeEnd: 1 },
+        }),
+      },
+    ]) {
+      const guarded = composerCommandKeyHandler({ ...input, ...overrides });
+      expect(guarded("ArrowRight", key("ArrowRight"))).toBe(false);
+    }
+    expect(applyPromptReplacement).not.toHaveBeenCalled();
+  });
+});
+
+describe("composer menu arrows", () => {
+  function setupOpenMenu(overrides: Partial<HandlerInput> = {}) {
+    const { input, submitComposer } = setup({ prompt: "/\nSecond paragraph" });
+    const nudgeComposerMenuHighlight = vi.fn();
+    const onKey = composerCommandKeyHandler({
+      ...input,
+      ...overrides,
+      composerMenuItemsRef: {
+        current: [
+          {
+            id: "model",
+            type: "slash-command",
+            command: "model",
+            label: "/model",
+            description: "",
+          },
+        ],
+      },
+      resolveActiveComposerTrigger: () => ({
+        trigger: { kind: "slash-command", query: "", rangeStart: 0, rangeEnd: 1 },
+      }),
+      nudgeComposerMenuHighlight,
+    });
+    return {
+      onKey,
+      nudgeComposerMenuHighlight,
+      onSelectComposerItem: input.onSelectComposerItem,
+      submitComposer,
+    };
+  }
+
+  it("moves the highlight on a plain arrow", () => {
+    const { onKey, nudgeComposerMenuHighlight } = setupOpenMenu();
+    expect(onKey("ArrowDown", key("ArrowDown"))).toBe(true);
+    expect(nudgeComposerMenuHighlight).toHaveBeenCalledWith("ArrowDown");
+  });
+
+  it.each(["ctrlKey", "altKey", "metaKey"] as const)(
+    "leaves a %s arrow to the editor",
+    (modifier) => {
+      const { onKey, nudgeComposerMenuHighlight } = setupOpenMenu();
+      for (const name of ["ArrowDown", "ArrowUp"]) {
+        expect(onKey(name, { ...key(name), [modifier]: true })).toBe(false);
+      }
+      expect(nudgeComposerMenuHighlight).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["ctrlKey", "metaKey"] as const)(
+    "sends on a %s Enter instead of picking the item when sending needs the modifier",
+    (modifier) => {
+      const { onKey, onSelectComposerItem, submitComposer } = setupOpenMenu({
+        sendShortcut: "mod-enter",
+        routeKind: "server",
+      });
+      expect(onKey("Enter", key("Enter", { [modifier]: true }))).toBe(true);
+      expect(onSelectComposerItem).not.toHaveBeenCalled();
+      expect(submitComposer).toHaveBeenCalledWith(undefined, "auto", "foreground");
+
+      expect(onKey("Enter", key("Enter"))).toBe(true);
+      expect(onSelectComposerItem).toHaveBeenCalledTimes(1);
+    },
+  );
+});
+
 describe.each([false, true])("composer list keys (rich text: %s)", (richText) => {
   it.each([
     { prompt: "1. item", key: "Enter", shift: true },

@@ -16,6 +16,7 @@ export function GuestMessageName(props: { readonly name: string }) {
       fontWeight="medium"
       color={theme.request}
       numberOfLines={1}
+      iosRenderer="label"
       layout={{ marginRight: 4 }}
     >
       {props.name}
@@ -29,7 +30,11 @@ export function GuestBubbleTint() {
     <View
       isUserInteractionEnabled={false}
       layout={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
-      style={{ background: GUEST_TINT_COLOR, cornerRadius: 20 }}
+      style={{
+        background: GUEST_TINT_COLOR,
+        cornerRadius: 18,
+        maskedCorners: ["topLeft", "topRight", "bottomLeft"],
+      }}
     />
   );
 }

@@ -1,6 +1,8 @@
 import { View } from "react-native";
+import Animated from "react-native-reanimated";
 import type { ReactNode } from "react";
 
+import { MOTION_ENTER_UP } from "../../lib/motion";
 import { AppText as Text } from "./AppText";
 import { Button } from "./Button";
 
@@ -14,7 +16,7 @@ export function EmptyState(props: {
 }) {
   if (props.variant === "plain") {
     return (
-      <View className="items-center px-8 py-8">
+      <Animated.View entering={MOTION_ENTER_UP} className="items-center px-8 py-8">
         <Text textRole="title" className="text-center font-t3-bold text-foreground">
           {props.title}
         </Text>
@@ -31,12 +33,15 @@ export function EmptyState(props: {
             <Button tone="primary" label={props.actionLabel} onPress={props.onAction} />
           </View>
         ) : null}
-      </View>
+      </Animated.View>
     );
   }
 
   return (
-    <View className="rounded-[22px] border border-border bg-card p-5">
+    <Animated.View
+      entering={MOTION_ENTER_UP}
+      className="rounded-[22px] border border-border bg-card p-5"
+    >
       <Text textRole="headline" className="font-t3-bold text-foreground">
         {props.title}
       </Text>
@@ -50,6 +55,6 @@ export function EmptyState(props: {
           <Button tone="primary" label={props.actionLabel} onPress={props.onAction} />
         </View>
       ) : null}
-    </View>
+    </Animated.View>
   );
 }

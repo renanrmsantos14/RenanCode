@@ -37,7 +37,7 @@ import {
   ThreadHandoffError,
   PeerLinkSummary,
   PeerLinkThreadHistoryInput,
-  PeerLinkThreadInput,
+  PeerLinkSubscribeThreadInput,
   PeerLinkThreadItemInput,
   PeerLinkThreadReadError,
 } from "./peerLink.ts";
@@ -189,7 +189,7 @@ import {
   VcsStatusInput,
   VcsBranchStatus,
   VcsStatusSubscriptionInput,
-  VcsRefreshStatusResult,
+  VcsRefreshStatusResponse,
   VcsStatusStreamEvent,
 } from "./git.ts";
 import {
@@ -256,10 +256,14 @@ import {
   ActionsJobLog,
   ActionsJobLogInput,
   ActionsListRunsInput,
+  ActionsListWorkflowsInput,
+  ActionsListWorkflowsResult,
   ActionsListRunsResult,
   ActionsOperationError,
   ActionsRefreshEvent,
   ActionsRerunInput,
+  ActionsStepLog,
+  ActionsStepLogInput,
   ActionsRunDetail,
   ActionsRunDetailInput,
 } from "./actions.ts";
@@ -274,6 +278,9 @@ import {
   ThreadSummaryHandoffResult,
 } from "./promptCache.ts";
 import {
+  ClaudeCloudAnswerLocalSessionRequestInput,
+  ClaudeCloudAnswerLocalSessionRequestResult,
+  ClaudeCloudLocalSessionRequestError,
   ClaudeCloudPlacementInput,
   ClaudeCloudPlacementResult,
   ClaudeCloudStartSessionError,
@@ -298,7 +305,9 @@ import {
   PullRequestDiffFileContentsResult,
   PullRequestFilesViewedResult,
   PullRequestInvalidateInput,
+  PullRequestRefreshSignal,
   PullRequestReportStateInput,
+  PullRequestSubscribeRefreshesInput,
   PullRequestListInput,
   PullRequestListResult,
   PullRequestListStatsInput,
@@ -478,6 +487,7 @@ import {
   DatabaseStorageStatus,
   ServerSettings,
   ServerSettingsError,
+  ServerSettingsUpdateResult,
   ClientServerSettingsPatch,
   ListTextGeneratorModelsInput,
   ListTextGeneratorModelsResult,
@@ -574,6 +584,7 @@ export const WS_METHODS = {
   threadsContinue: "threads.continue",
   claudeCloudStartSession: "claudeCloud.startSession",
   claudeCloudSuggestPlacement: "claudeCloud.suggestPlacement",
+  claudeCloudAnswerLocalSessionRequest: "claudeCloud.answerLocalSessionRequest",
   threadsMoveWorkspace: "threads.moveWorkspace",
 
   shellOpenInEditor: "shell.openInEditor",
@@ -799,6 +810,8 @@ export const WS_METHODS = {
   actionsListRuns: "actions.listRuns",
   actionsRunDetail: "actions.runDetail",
   actionsJobLog: "actions.jobLog",
+  actionsListWorkflows: "actions.listWorkflows",
+  actionsStepLog: "actions.stepLog",
   actionsRerun: "actions.rerun",
   actionsCancel: "actions.cancel",
   actionsSubscribeRefreshes: "actions.subscribeRefreshes",
@@ -890,7 +903,8 @@ export const WsServerRefreshProvidersRpc = Rpc.make(WS_METHODS.serverRefreshProv
     /**
      * Usage limits view refreshed: refresh usage limit sources and provider usage limits in
      * parallel without full provider health checks, PATH/maintenance lookups, or model discovery.
-     * The config stream carries the result.
+     * The config stream carries the result. Set `fresh` only for a user's refresh, so providers
+     * that read limits at most once per interval, such as Antigravity, read again now.
      */
     limitsOnly: Schema.optional(Schema.Boolean),
     /** Read secret references again; unlocking a vault can prompt on the host, so only explicit user refreshes ask. */
@@ -1121,8 +1135,16 @@ const WsThreadHandoffStartRpc = Rpc.make(WS_METHODS.threadHandoffStart, {
 });
 
 const WsThreadHandoffCancelRpc = Rpc.make(WS_METHODS.threadHandoffCancel, {
-  /** With `turnItemId` it declines that request; without, it cancels a move waiting on its turn. */
-  payload: Schema.Struct({ threadId: ThreadId, turnItemId: Schema.optional(TurnItemId) }),
+  /**
+   * With `turnItemId` it declines that request; without, it cancels a move waiting on its turn
+   * or clears a failed one. `handoffId` limits it to that move, so a stale dismiss can't end a
+   * newer one.
+   */
+  payload: Schema.Struct({
+    threadId: ThreadId,
+    turnItemId: Schema.optional(TurnItemId),
+    handoffId: Schema.optional(TrimmedNonEmptyString),
+  }),
   success: Schema.Struct({}),
   error: Schema.Union([ThreadHandoffError, EnvironmentAuthorizationError]),
 });
@@ -1166,7 +1188,7 @@ const WsPeerLinksUnlinkRpc = Rpc.make(WS_METHODS.peerLinksUnlink, {
 
 /** A linked environment's thread, as its own thread subscription streams it. */
 const WsPeerLinksSubscribeThreadRpc = Rpc.make(WS_METHODS.peerLinksSubscribeThread, {
-  payload: PeerLinkThreadInput,
+  payload: PeerLinkSubscribeThreadInput,
   success: OrchestrationV2RpcSchemas.subscribeThread.output,
   error: Schema.Union([PeerLinkThreadReadError, EnvironmentAuthorizationError]),
   stream: true,
@@ -1212,8 +1234,12 @@ const WsServerUpdateSettingsRpc = Rpc.make(WS_METHODS.serverUpdateSettings, {
   payload: Schema.Struct({
     patch: ClientServerSettingsPatch,
     providerInstanceMutation: Schema.optionalKey(ProviderInstanceMutation),
+    /** Opt-in: encode the reply as default-stripped sparse settings when `settingsDefaultsDigest` matches. */
+    sparseResult: Schema.optionalKey(Schema.Boolean),
+    /** Compiled digest of client default `ServerSettings`; mismatches fall back to full settings. */
+    settingsDefaultsDigest: Schema.optionalKey(TrimmedNonEmptyString),
   }),
-  success: ServerSettings,
+  success: ServerSettingsUpdateResult,
   error: Schema.Union([ServerSettingsError, EnvironmentAuthorizationError]),
 });
 
@@ -1577,8 +1603,8 @@ const WsPullRequestsReportStateRpc = Rpc.make(WS_METHODS.pullRequestsReportState
 });
 
 const WsPullRequestsSubscribeRefreshesRpc = Rpc.make(WS_METHODS.pullRequestsSubscribeRefreshes, {
-  payload: Schema.Struct({}),
-  success: NonNegativeInt,
+  payload: PullRequestSubscribeRefreshesInput,
+  success: PullRequestRefreshSignal,
   error: EnvironmentAuthorizationError,
   stream: true,
 });
@@ -1630,6 +1656,18 @@ const WsActionsRunDetailRpc = Rpc.make(WS_METHODS.actionsRunDetail, {
 const WsActionsJobLogRpc = Rpc.make(WS_METHODS.actionsJobLog, {
   payload: ActionsJobLogInput,
   success: ActionsJobLog,
+  error: ActionsRpcError,
+});
+
+const WsActionsListWorkflowsRpc = Rpc.make(WS_METHODS.actionsListWorkflows, {
+  payload: ActionsListWorkflowsInput,
+  success: ActionsListWorkflowsResult,
+  error: ActionsRpcError,
+});
+
+const WsActionsStepLogRpc = Rpc.make(WS_METHODS.actionsStepLog, {
+  payload: ActionsStepLogInput,
+  success: ActionsStepLog,
   error: ActionsRpcError,
 });
 
@@ -1939,6 +1977,15 @@ const WsClaudeCloudSuggestPlacementRpc = Rpc.make(WS_METHODS.claudeCloudSuggestP
   error: EnvironmentAuthorizationError,
 });
 
+const WsClaudeCloudAnswerLocalSessionRequestRpc = Rpc.make(
+  WS_METHODS.claudeCloudAnswerLocalSessionRequest,
+  {
+    payload: ClaudeCloudAnswerLocalSessionRequestInput,
+    success: ClaudeCloudAnswerLocalSessionRequestResult,
+    error: Schema.Union([ClaudeCloudLocalSessionRequestError, EnvironmentAuthorizationError]),
+  },
+);
+
 const WsServerEstimateInputCostRpc = Rpc.make(WS_METHODS.serverEstimateInputCost, {
   payload: EstimateInputCostInput,
   success: EstimateInputCostResult,
@@ -2165,8 +2212,10 @@ const WsVcsRefreshStatusRpc = Rpc.make(WS_METHODS.vcsRefreshStatus, {
   payload: Schema.Struct({
     ...VcsStatusInput.fields,
     localOnly: Schema.optional(Schema.Boolean),
+    /** Omit the full status body when updates already arrive over `subscribeVcsStatus`. */
+    omitResult: Schema.optional(Schema.Boolean),
   }),
-  success: VcsRefreshStatusResult,
+  success: VcsRefreshStatusResponse,
   error: Schema.Union([GitManagerServiceError, EnvironmentAuthorizationError]),
 });
 
@@ -2622,6 +2671,14 @@ export const WsSubscribeServerConfigRpc = Rpc.make(WS_METHODS.subscribeServerCon
   payload: Schema.Struct({
     /** Skip keybinding rules and updates for clients without a keybinding UI. */
     omitKeybindings: Schema.optional(Schema.Boolean),
+    /** Send only keybinding rules that differ from defaults when `keybindingsDefaultsDigest` matches. */
+    keybindingsOverridesOnly: Schema.optional(Schema.Boolean),
+    /** Compiled digest of client default keybindings; mismatches fall back to full keybindings. */
+    keybindingsDefaultsDigest: Schema.optional(TrimmedNonEmptyString),
+    /** Strip default `ServerSettings` fields (`compactSnapshot` / `settingsPatched`) when `settingsDefaultsDigest` matches. */
+    sparseSettings: Schema.optional(Schema.Boolean),
+    /** Compiled digest of client default `ServerSettings`; mismatches fall back to full settings. */
+    settingsDefaultsDigest: Schema.optional(TrimmedNonEmptyString),
     /** Opt-in protects older clients that reject unknown theme event types. */
     environmentThemes: Schema.optional(Schema.Boolean),
     usageLimitSources: Schema.optional(Schema.Boolean),
@@ -2644,6 +2701,10 @@ export const WsSubscribeServerConfigRpc = Rpc.make(WS_METHODS.subscribeServerCon
      * pointing at them by `optionProfileId`. A snapshot that uses it arrives as `compactSnapshot`.
      */
     modelCapabilityProfiles: Schema.optional(Schema.Boolean),
+    /** Send late open/endpoint discovery as `discoveryUpdated`; older clients reject the event type. */
+    discoveryDeltas: Schema.optional(Schema.Boolean),
+    /** Send checkedAt-only provider and usage-limit polls as `checkStampsUpdated`; older clients reject the event type. */
+    checkStampDeltas: Schema.optional(Schema.Boolean),
   }),
   success: ServerConfigStreamEvent,
   error: Schema.Union([KeybindingsConfigError, ServerSettingsError, EnvironmentAuthorizationError]),
@@ -2992,6 +3053,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsActionsListRunsRpc,
   WsActionsRunDetailRpc,
   WsActionsJobLogRpc,
+  WsActionsListWorkflowsRpc,
+  WsActionsStepLogRpc,
   WsActionsRerunRpc,
   WsActionsCancelRpc,
   WsActionsSubscribeRefreshesRpc,
@@ -3022,6 +3085,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsThreadsContinueRpc,
   WsClaudeCloudStartSessionRpc,
   WsClaudeCloudSuggestPlacementRpc,
+  WsClaudeCloudAnswerLocalSessionRequestRpc,
   WsServerEstimateInputCostRpc,
   WsThreadsMoveWorkspaceRpc,
   WsProjectsWriteFileRpc,

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   actionsDurationMs,
   actionsJobsDurationMs,
+  actionsRunSubtitle,
   actionsStatusLabel,
   aggregateActionsStatus,
   parseActionsCheckUrl,
@@ -61,5 +62,22 @@ describe("actions run logic", () => {
     expect(parseRepositoryKey(repositoryKey(ref))).toEqual(ref);
     expect(parseRepositoryKey("nonsense")).toBeNull();
     expect(actionsStatusLabel("failure", m)).toBe("Failed");
+  });
+});
+
+describe("actionsRunSubtitle", () => {
+  const base = {
+    workflowName: "CI",
+    runNumber: 42,
+    headSha: "0123456789abcdef",
+    actor: "renan",
+  } as const;
+  it("describes a push and a pull request like GitHub", () => {
+    expect(actionsRunSubtitle({ ...base, event: "push" } as never, m)).toBe(
+      "CI #42: Commit 0123456 pushed by renan",
+    );
+    expect(actionsRunSubtitle({ ...base, event: "pull_request", actor: null } as never, m)).toBe(
+      "CI #42: Pull request updated by GitHub (0123456)",
+    );
   });
 });

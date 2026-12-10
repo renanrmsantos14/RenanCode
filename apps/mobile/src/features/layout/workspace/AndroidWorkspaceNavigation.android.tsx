@@ -4,10 +4,12 @@ import {
   visibleNavigationTabs,
 } from "./navigation-tab-order";
 import { requireNativeView } from "expo";
+import type { ReactNode } from "react";
 import { msg, useGT, useMessages } from "gt-react-native";
 import { CommonActions, useNavigation } from "@react-navigation/native";
 import {
   Keyboard,
+  Platform,
   processColor,
   useWindowDimensions,
   View,
@@ -16,11 +18,15 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { GlassTarget, NativeGlass, type GlassTargetId } from "../../../components/ui/NativeGlass";
 import { useAndroidControlSizing } from "../../../components/ui/useAndroidControlSizing";
 import { useToolbarLayout } from "../../../components/ui/useToolbarLayout";
 import { rootNavigationRef } from "../../../lib/rootNavigation";
 import { useWorkspaceConnectionState } from "../../../state/workspace";
-import { androidWorkspaceNavigationColors } from "./android-workspace-navigation-colors";
+import {
+  androidFloatingGlassColors,
+  androidWorkspaceNavigationColors,
+} from "./android-workspace-navigation-colors";
 import {
   androidWorkspaceTabNavigationState,
   type AndroidWorkspaceNavigationTab,
@@ -31,7 +37,11 @@ import { useAdaptiveWorkspaceLayout } from "../adaptive-workspace-context";
 import { useAndroidWorkspaceRoot } from "./AndroidWorkspaceTabsProvider";
 import { useNavigationTabOrder, useHiddenNavigationTabs } from "./navigation-tabs";
 import { useWorkspaceTabs } from "./WorkspaceTabsContext";
-import { FLOATING_TABS, floatingTabsMetrics } from "./floating-workspace-tabs";
+import {
+  FLOATING_TABS,
+  floatingTabsBarWidth,
+  floatingTabsMetrics,
+} from "./floating-workspace-tabs";
 
 // Matches RAIL_WIDTH in the native rail.
 export const ANDROID_WORKSPACE_RAIL_WIDTH = 72;
@@ -77,6 +87,8 @@ function nativeColor(value: string) {
 }
 
 export function AndroidWorkspaceNavigation(props: {
+  /** The `GlassTarget` the floating pill refracts; without one it falls back to a solid fill. */
+  readonly blurTarget?: GlassTargetId;
   readonly onNewThread: () => void;
   readonly rail?: boolean;
   readonly floating?: boolean;
@@ -104,8 +116,9 @@ export function AndroidWorkspaceNavigation(props: {
   const rail = Boolean(props.rail);
   const floating = !rail && Boolean(props.floating);
   const tabs = [...visibleNavigationTabs(order, hidden, rail ? 5 : 4), "settings" as const];
+  const glass = floating ? androidFloatingGlassColors(colors) : null;
   const { containerColor, indicatorColor, selectedColor, unselectedColor } =
-    androidWorkspaceNavigationColors(colors, rail, floating);
+    glass ?? androidWorkspaceNavigationColors(colors, rail);
   const selectedTab = selectedNavigationTab(
     order,
     workspace.state.selectedTab,
@@ -114,10 +127,17 @@ export function AndroidWorkspaceNavigation(props: {
     rail ? 5 : 4,
   );
   // FloatingWorkspaceTabs starts the bar at the left inset, so a cutout narrows the room.
-  const barWidth =
-    (props.paneWidth ?? window.width) -
-    (Math.max(insets.left, FLOATING_TABS.edge) - FLOATING_TABS.edge);
-  const metrics = floatingTabsMetrics(tabs.length, scale, fabSize, barWidth, props.fillWidth);
+  const barWidth = floatingTabsBarWidth(props.paneWidth ?? window.width, insets.left);
+  // Mirrors AndroidHomeFab: New thread floats beside the pill only while an environment is connected.
+  const besideFab = connectionState.hasConnections;
+  const metrics = floatingTabsMetrics(
+    tabs.length,
+    scale,
+    fabSize,
+    barWidth,
+    props.fillWidth,
+    besideFab,
+  );
   if (!rail && keyboardVisible) return null;
 
   return (
@@ -132,6 +152,19 @@ export function AndroidWorkspaceNavigation(props: {
             : { backgroundColor: containerColor, paddingBottom: insets.bottom }
       }
     >
+      {glass ? (
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            inset: FLOATING_TABS.shadow,
+            borderRadius: metrics.height / 2,
+            boxShadow: [{ offsetX: 0, offsetY: 4, blurRadius: 22, color: "rgba(0, 0, 0, 0.26)" }],
+          }}
+        >
+          <NativeGlass radius={metrics.height / 2} target={props.blurTarget ?? null} />
+        </View>
+      ) : null}
       <NativeNavigation
         rail={rail}
         floating={floating}
@@ -197,6 +230,7 @@ export function AndroidWorkspaceNavigation(props: {
 }
 
 export function FloatingWorkspaceTabs(props: {
+  readonly blurTarget?: GlassTargetId;
   readonly fillWidth?: boolean;
   readonly onNewThread: () => void;
   readonly paneWidth?: number;
@@ -216,5 +250,22 @@ export function FloatingWorkspaceTabs(props: {
     >
       <AndroidWorkspaceNavigation {...props} floating />
     </View>
+  );
+}
+
+// Wraps what the glass pill refracts. A target must not come and go with the split view or the
+// settings page, or crossing either would remount everything inside it.
+export function GlassBlurTarget({
+  target,
+  children,
+}: {
+  readonly target: GlassTargetId | null;
+  readonly children: ReactNode;
+}) {
+  if (target === null || Number(Platform.Version) < 31) return children;
+  return (
+    <GlassTarget targetId={target} style={{ flex: 1 }}>
+      {children}
+    </GlassTarget>
   );
 }

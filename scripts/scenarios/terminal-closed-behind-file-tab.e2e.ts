@@ -11,6 +11,12 @@ test(
   "A right-panel terminal closed while viewing a file stays closed",
   WEB,
   async ({ t3, app, browser, screen }) => {
+    await browser.addInitScript(() => {
+      localStorage.setItem(
+        "t3code:client-settings:v1",
+        JSON.stringify({ simpleRightPanel: false }),
+      );
+    });
     const project = await t3.project("demo", { "notes.txt": "Workspace notes" });
     const thread = await t3.thread({ project, title: "Shared terminals", messages: ["Start"] });
     const threadId = ThreadId.make(thread.threadId);

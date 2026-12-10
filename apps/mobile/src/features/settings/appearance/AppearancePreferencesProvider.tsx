@@ -42,6 +42,7 @@ import {
   createMobileThemePairPatch,
   createMobileThemeSelectionPatch,
   normalizeMobileThemeMode,
+  resolveMobileThemeAppearance,
   resolveMobileThemeIds,
   type MobileThemeAppearance,
   type MobileThemeId,
@@ -62,6 +63,8 @@ interface AppearancePreferencesContextValue {
   readonly androidNavigationStyle: AndroidNavigationStyle;
   readonly setAndroidNavigationStyle: (value: AndroidNavigationStyle) => void;
   readonly themeAppearance: MobileThemeAppearance;
+  /** What the screen looks like: a one-palette theme keeps its own appearance in either slot. */
+  readonly displayAppearance: MobileThemeAppearance;
   readonly systemColorsAvailable: boolean;
   readonly systemColorsActive: boolean;
   readonly themeVariables: MobileThemeVariables;
@@ -229,6 +232,7 @@ export function AppearancePreferencesProvider(props: { readonly children: ReactN
     [resolvedThemeIds.dark, resolvedThemeIds.light],
   );
   const themeId = themeIds[themeAppearance];
+  const displayAppearance = resolveMobileThemeAppearance(themeId, themeAppearance);
   const systemColorsActive = themeId === "material-you" && isSystemColorsAvailable;
   const systemColorPalettes = useAtomValue(systemColorPalettesAtom);
   const themeVariablesByAppearance = resolveThemeVariablesByAppearance(
@@ -336,6 +340,7 @@ export function AppearancePreferencesProvider(props: { readonly children: ReactN
       androidNavigationStyle,
       setAndroidNavigationStyle,
       themeAppearance,
+      displayAppearance,
       systemColorsAvailable: isSystemColorsAvailable,
       systemColorsActive,
       themeVariables,
@@ -366,6 +371,7 @@ export function AppearancePreferencesProvider(props: { readonly children: ReactN
       androidNavigationStyle,
       setAndroidNavigationStyle,
       themeAppearance,
+      displayAppearance,
       systemColorsActive,
       themeVariables,
       themeVariablesByAppearance,

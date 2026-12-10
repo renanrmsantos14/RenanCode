@@ -12,6 +12,8 @@ import { useGT } from "gt-react-native";
 import { use, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAtomValue } from "@effect/atom-react";
 import { Keyboard, Platform, Pressable, View } from "react-native";
+import Animated from "react-native-reanimated";
+import { MOTION_ENTER } from "../../lib/motion";
 import { RefreshControl } from "../../components/ui/RefreshControl";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -39,6 +41,7 @@ import { usePullRequestListActions } from "./usePullRequestListActions";
 import {
   distinctIgnoringCase,
   filterPullRequestList,
+  pullRequestListCoveredRepositories,
   pullRequestListFacets,
   pullRequestListInput,
   pullRequestListRowsAreEqual,
@@ -187,6 +190,19 @@ export function PullRequestsScreen(
   const sidebar = props.sidebar === true || (primaryColumn !== null && paneRole === "sidebar");
   const selectedKey = props.selectedPullRequestKey ?? primaryColumn?.selectedPullRequestKey;
   const connectedKey = connectedTargets.map((target) => target.environmentId).join("\n");
+  const connectedEnvironmentIds = useMemo(
+    () => new Set(connectedKey ? connectedKey.split("\n") : []),
+    [connectedKey],
+  );
+  const coveredRepositories = useMemo(
+    () =>
+      pullRequestListCoveredRepositories(
+        result.answeredHeads,
+        allProjects,
+        connectedEnvironmentIds,
+      ),
+    [result.answeredHeads, allProjects, connectedEnvironmentIds],
+  );
   const entries = useMemo(
     () =>
       filterPullRequestList(
@@ -195,9 +211,10 @@ export function PullRequestsScreen(
         result.data?.viewers ?? {},
         query,
         result.data.localSearchHosts,
-        new Set(connectedKey.split("\n")),
+        connectedEnvironmentIds,
+        coveredRepositories,
       ),
-    [result.entries, controls, query, result.data, connectedKey],
+    [result.entries, controls, query, result.data, connectedEnvironmentIds, coveredRepositories],
   );
   const facets = pullRequestListFacets(result.entries);
   const [knownFacets, setKnownFacets] = useState({ environmentId, source: facets, ...facets });
@@ -325,6 +342,18 @@ export function PullRequestsScreen(
         ListHeaderComponentStyle={{ zIndex: 1 }}
         ListHeaderComponent={
           <>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={gt`GitHub Actions runs`}
+              className="min-h-11 flex-row items-center gap-3 px-4 py-2 active:opacity-70"
+              onPress={() => navigation.navigate("ActionsRuns")}
+            >
+              <SymbolView name="play" size={16} tintColorClassName="accent-icon-muted" />
+              <Text className="min-w-0 flex-1 font-t3-medium text-sm text-foreground">
+                {gt({ context: "title of the GitHub Actions runs page" })`Runs`}
+              </Text>
+              <SymbolView name="chevron.right" size={11} tintColorClassName="accent-icon-muted" />
+            </Pressable>
             <PullRequestListFilters
               sidebar={sidebar}
               savedViewsMenu={
@@ -376,12 +405,12 @@ export function PullRequestsScreen(
         }
         ListFooterComponent={
           result.loadingMore ? (
-            <View className="items-center py-5">
+            <Animated.View entering={MOTION_ENTER} className="items-center py-5">
               <AppActivityIndicator
                 colorClassName="accent-icon"
                 accessibilityLabel={gt`Loading more pull requests`}
               />
-            </View>
+            </Animated.View>
           ) : result.loadMoreError ? (
             <View className="items-center gap-2 px-8 py-4">
               <Text className="text-xs text-foreground-muted">{result.loadMoreError}</Text>
@@ -404,9 +433,9 @@ export function PullRequestsScreen(
         }
         ListEmptyComponent={
           result.isPending && connectedTargets.length > 0 ? (
-            <View className="items-center py-12">
+            <Animated.View entering={MOTION_ENTER} className="items-center py-12">
               <AppActivityIndicator colorClassName="accent-icon" />
-            </View>
+            </Animated.View>
           ) : (
             <View className="px-8 py-12">
               <EmptyState

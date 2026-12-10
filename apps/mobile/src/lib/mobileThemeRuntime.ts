@@ -9,6 +9,7 @@ import {
   DEFAULT_MOBILE_THEME_ID,
   type MobileThemeAppearance,
   type MobileThemeId,
+  resolveMobileThemeAppearance,
   type MobileThemeMode,
 } from "./mobileTheme";
 
@@ -51,7 +52,7 @@ export function getMobileUniwindThemeName(
 ): MobileUniwindThemeName {
   return themeId === DEFAULT_MOBILE_THEME_ID || themeId === "material-you"
     ? appearance
-    : `${themeId}-${appearance}`;
+    : `${themeId}-${resolveMobileThemeAppearance(themeId, appearance)}`;
 }
 
 export function createMobileThemeRuntimeOperations(

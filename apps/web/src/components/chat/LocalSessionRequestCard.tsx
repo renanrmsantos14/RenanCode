@@ -1,0 +1,244 @@
+import { useAtomValue } from "@effect/atom-react";
+import {
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@t3tools/client-runtime/state/runtime";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import {
+  ThreadId,
+  type EnvironmentId,
+  type OrchestrationV2LocalSessionPlatform,
+  type OrchestrationV2ProjectedTurnItem,
+  type OrchestrationV2TurnItem,
+} from "@t3tools/contracts";
+import { T, msg, useGT, useMessages } from "gt-react";
+import { CheckIcon, LockIcon, MinusIcon, MonitorIcon } from "lucide-react";
+import { useRef, useState } from "react";
+
+import { claudeCloudEnvironment } from "~/state/claudeCloud";
+import { useLinkedThreadOpener } from "~/state/linkedThreadView";
+import { useAtomCommand } from "~/state/use-atom-command";
+import { Button } from "../ui/button";
+import { WorkLogRow } from "./WorkLog";
+
+type LocalSessionRequestItem = Extract<
+  OrchestrationV2TurnItem,
+  { readonly type: "local_session_request" }
+>;
+
+const TITLE = msg("Run a local session?");
+
+const WAITING_FOR_PLATFORM: Record<OrchestrationV2LocalSessionPlatform, string> = {
+  windows: msg("Waiting for a Windows machine"),
+  darwin: msg("Waiting for a Mac"),
+  linux: msg("Waiting for a Linux machine"),
+};
+
+/** A cloud session's ask to run work on this machine: the user approves it, which opens a local thread, or declines. */
+export function LocalSessionRequestCard(props: {
+  readonly environmentId: EnvironmentId;
+  readonly item: LocalSessionRequestItem;
+  readonly visibility: OrchestrationV2ProjectedTurnItem["visibility"];
+}) {
+  const m = useMessages();
+  const { item } = props;
+  if (item.localSessionStatus === "pending") {
+    return props.visibility === "local" ? (
+      <PendingLocalSessionRequest environmentId={props.environmentId} item={item} />
+    ) : (
+      <WorkLogRow
+        data-v2-item-type={item.type}
+        icon={<LockIcon className="size-3.5 text-icon-muted" aria-hidden />}
+        label={
+          <>
+            {m(TITLE)} · {m(msg("Waiting in the original thread"))}
+          </>
+        }
+      />
+    );
+  }
+  return <AnsweredLocalSessionRequest environmentId={props.environmentId} item={item} />;
+}
+
+function AnsweredLocalSessionRequest(props: {
+  readonly environmentId: EnvironmentId;
+  readonly item: LocalSessionRequestItem;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const { item } = props;
+  const approved = item.localSessionStatus === "approved";
+  const Icon =
+    item.localSessionStatus === "superseded" ? LockIcon : approved ? CheckIcon : MinusIcon;
+  const machine = item.localEnvironment;
+  const progress = item.localSessionStatus === "declined" ? undefined : item.localSessionProgress;
+  const label = machine?.label ?? "";
+  const outcome =
+    machine !== undefined && progress === "running"
+      ? gt`Running on ${{ label }}`
+      : machine !== undefined && progress === "needs_input"
+        ? gt`Waiting for you on ${{ label }}`
+        : machine !== undefined && progress === "finished"
+          ? gt`Finished on ${{ label }}`
+          : approved
+            ? m(msg("Approved"))
+            : item.localSessionStatus === "declined"
+              ? m(msg("Declined"))
+              : m(msg("Answered on another machine"));
+  const question = progress === "needs_input" ? item.localSessionQuestion?.trim() : undefined;
+  const target =
+    item.localSessionStatus === "declined"
+      ? undefined
+      : machine !== undefined
+        ? {
+            environmentId: machine.environmentId,
+            threadId: item.localThreadId ?? ThreadId.make(`local-session-${item.requestId}`),
+            label: machine.label,
+          }
+        : approved && item.localThreadId !== undefined
+          ? { environmentId: props.environmentId, threadId: item.localThreadId, label: "" }
+          : undefined;
+  const opener = useLinkedThreadOpener(
+    scopeThreadRef(props.environmentId, item.threadId),
+    target,
+    null,
+  );
+  return (
+    <WorkLogRow
+      data-v2-item-type={item.type}
+      icon={<Icon className="size-3.5 text-icon-muted" aria-hidden />}
+      label={
+        <>
+          {m(TITLE)} · {outcome}
+        </>
+      }
+      trailing={
+        opener !== null ? (
+          <Button
+            type="button"
+            size="compact"
+            variant="ghost-muted"
+            onClick={() => opener.open("primary")}
+          >
+            <T>Open local session</T>
+          </Button>
+        ) : undefined
+      }
+    >
+      {question ? (
+        <p className="ml-7 line-clamp-3 min-w-0 whitespace-pre-wrap break-words text-xs text-muted-foreground">
+          {question}
+        </p>
+      ) : null}
+    </WorkLogRow>
+  );
+}
+
+function PendingLocalSessionRequest(props: {
+  readonly environmentId: EnvironmentId;
+  readonly item: LocalSessionRequestItem;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const { item } = props;
+  const answer = useAtomCommand(claudeCloudEnvironment.answerLocalSessionRequest, {
+    reportFailure: false,
+  });
+  const canAnswer = useAtomValue(
+    claudeCloudEnvironment.answerLocalSessionRequest.permissionAtom(props.environmentId),
+  );
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // Two clicks can land before a render.
+  const inFlight = useRef(false);
+
+  const send = async (approve: boolean) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setSubmitting(true);
+    setError(null);
+    const result = await answer({
+      environmentId: props.environmentId,
+      input: { threadId: item.threadId, turnItemId: item.id, approve },
+    }).finally(() => {
+      inFlight.current = false;
+      setSubmitting(false);
+    });
+    if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
+    const failure = squashAtomCommandFailure(result);
+    setError(failure instanceof Error ? failure.message : gt`The request could not be answered.`);
+  };
+  const waitingForPlatform =
+    item.status === "pending" && item.platform !== undefined ? item.platform : undefined;
+  const disabled = submitting || !canAnswer;
+
+  return (
+    <section
+      data-v2-item-type={item.type}
+      aria-label={m(TITLE)}
+      className="flex min-w-0 flex-col gap-3 rounded-xl border border-border/60 bg-card p-4"
+    >
+      <div className="flex min-w-0 flex-col gap-1">
+        <h3 className="flex items-center gap-1.5 text-sm font-medium text-foreground">
+          <MonitorIcon className="size-3.5 shrink-0 text-icon-muted" aria-hidden />
+          <T>Run a local session?</T>
+        </h3>
+        <p className="text-xs text-muted-foreground">
+          <T>The cloud session asked for work only this machine can do.</T>
+        </p>
+      </div>
+      <dl className="flex min-w-0 flex-col gap-2 text-xs">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <dt className="text-muted-foreground">
+            <T>Task</T>
+          </dt>
+          <dd className="min-w-0 whitespace-pre-wrap break-words text-foreground">{item.task}</dd>
+        </div>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <dt className="text-muted-foreground">
+            <T>Why</T>
+          </dt>
+          <dd className="min-w-0 whitespace-pre-wrap break-words text-foreground">{item.reason}</dd>
+        </div>
+        {item.model === undefined ? null : (
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <dt className="text-muted-foreground">
+              <T>Requested model</T>
+            </dt>
+            <dd className="min-w-0 break-words font-mono text-foreground">{item.model}</dd>
+          </div>
+        )}
+      </dl>
+      {waitingForPlatform !== undefined ? (
+        <p className="text-xs text-muted-foreground">
+          {m(WAITING_FOR_PLATFORM[waitingForPlatform])}
+        </p>
+      ) : null}
+      {error !== null ? (
+        <p role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      ) : !canAnswer ? (
+        <p className="text-xs text-muted-foreground">
+          <T>Only someone who can run agents on this machine can answer this.</T>
+        </p>
+      ) : null}
+      <div className="flex items-center justify-end gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost-muted"
+          disabled={disabled}
+          onClick={() => void send(false)}
+        >
+          <T>Decline</T>
+        </Button>
+        {waitingForPlatform === undefined ? (
+          <Button type="button" size="sm" disabled={disabled} onClick={() => void send(true)}>
+            <T>Approve</T>
+          </Button>
+        ) : null}
+      </div>
+    </section>
+  );
+}

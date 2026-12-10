@@ -25,6 +25,8 @@ import type { PullRequestReviewerCandidate } from "@t3tools/contracts";
 import { msg, T, useGT, useMessages, select } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
+import Animated from "react-native-reanimated";
+import { MOTION_ENTER } from "../../lib/motion";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useContentTopInset, useSearchToolbarInset } from "../../components/ui/useBarInset";
 import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/AppText";
@@ -311,7 +313,9 @@ export function PullRequestReviewersScreen({ route }: StaticScreenProps<PullRequ
           }}
           ListEmptyComponent={
             (result.isPending && !result.data) || view.searchPending ? (
-              <AppActivityIndicator className="my-8" />
+              <Animated.View entering={MOTION_ENTER}>
+                <AppActivityIndicator className="my-8" />
+              </Animated.View>
             ) : (
               <View className="px-4 py-6">
                 <EmptyState
@@ -351,7 +355,9 @@ export function PullRequestReviewersScreen({ route }: StaticScreenProps<PullRequ
         >
           {!pr ? (
             detail.isPending ? (
-              <AppActivityIndicator />
+              <Animated.View entering={MOTION_ENTER}>
+                <AppActivityIndicator />
+              </Animated.View>
             ) : (
               <Text className="text-danger-foreground">
                 {detail.error ??

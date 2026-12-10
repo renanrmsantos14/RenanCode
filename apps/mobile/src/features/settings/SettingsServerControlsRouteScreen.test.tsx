@@ -17,6 +17,24 @@ const { Children, mocks } = vi.hoisted(() => ({
   },
 }));
 
+vi.mock("react-native-reanimated", async () => {
+  const { createElement } = await import("react");
+  const preset = { duration: () => preset, reduceMotion: () => preset };
+  return {
+    default: {
+      View: ({ children }: { children?: ReactNode }) => createElement("div", null, children),
+    },
+    Easing: { bezier: () => (t: number) => t, out: (f: unknown) => f, quad: (t: number) => t },
+    FadeIn: preset,
+    FadeInDown: preset,
+    FadeOut: preset,
+    LinearTransition: preset,
+    ReduceMotion: { System: "system" },
+    useAnimatedStyle: () => ({}),
+    useDerivedValue: () => ({ value: 1 }),
+    withTiming: (value: number) => value,
+  };
+});
 vi.mock("react-native", () => ({
   View: Children,
   Alert: { alert: mocks.alert },

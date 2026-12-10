@@ -5,13 +5,17 @@ import {
   type ActionsListRunsInput,
   type ActionsListRunsRepositoryResult,
   type ActionsListRunsResult,
+  type ActionsListWorkflowsResult,
   type ActionsRefreshEvent,
   type ActionsRepositoryRef,
   type ActionsRerunInput,
   type ActionsRun,
   type ActionsRunDetail,
   type ActionsRunRef,
+  type ActionsStepLog,
+  type ActionsStepLogInput,
   type RepositoryIdentity,
+  SourceControlProviderKind,
 } from "@t3tools/contracts";
 import type {
   SourceControlActionsApi,
@@ -48,6 +52,12 @@ export class ActionsService extends Context.Service<
     readonly jobLog: (
       input: ActionsJobLogInput,
     ) => Effect.Effect<ActionsJobLog, ActionsOperationError>;
+    readonly stepLog: (
+      input: ActionsStepLogInput,
+    ) => Effect.Effect<ActionsStepLog, ActionsOperationError>;
+    readonly listWorkflows: (
+      input: ActionsRepositoryRef,
+    ) => Effect.Effect<ActionsListWorkflowsResult, ActionsOperationError>;
     readonly rerun: (input: ActionsRerunInput) => Effect.Effect<void, ActionsOperationError>;
     readonly cancel: (input: ActionsRunRef) => Effect.Effect<void, ActionsOperationError>;
     /** A run changed on GitHub or through this service; clients reread what shows it. */
@@ -64,6 +74,9 @@ export function actionsRepositoryOf(
   return binding === undefined ? null : { host: binding.host, repository: binding.scope };
 }
 
+// Only the GitHub driver exposes CI runs, and repositoryRef only accepts GitHub identities.
+const GITHUB_KIND = SourceControlProviderKind.make("github");
+
 const repositoryKey = (ref: ActionsRepositoryRef) =>
   `${ref.host.toLowerCase()}\0${ref.repository.toLowerCase()}`;
 
@@ -74,18 +87,21 @@ const make = Effect.gen(function* () {
   const webhooks = yield* GitHubRepositoryWebhooks.GitHubRepositoryWebhooks;
   const scope = yield* Effect.scope;
   const hookCheckedAt = new Map<string, number>();
-  const api: SourceControlActionsApi | undefined = drivers.find(
-    ({ instance }) => instance.actions !== undefined,
-  )?.instance.actions;
-
   const requireApi = (
     operation: string,
   ): Effect.Effect<SourceControlActionsApi, ActionsOperationError> =>
-    api === undefined
-      ? Effect.fail(
-          new ActionsOperationError({ operation, detail: "No host with CI runs is available." }),
-        )
-      : Effect.succeed(api);
+    drivers.get(GITHUB_KIND).pipe(
+      Effect.flatMap((driver) =>
+        driver?.actions === undefined
+          ? Effect.fail(
+              new ActionsOperationError({
+                operation,
+                detail: "No host with CI runs is available.",
+              }),
+            )
+          : Effect.succeed(driver.actions),
+      ),
+    );
 
   const projectRepositories = Effect.fn("ActionsService.projectRepositories")(function* (
     projectIds: ActionsListRunsInput["projectIds"],
@@ -165,6 +181,12 @@ const make = Effect.gen(function* () {
         (input.cursors ?? []).map((cursor) => [repositoryKey(cursor), cursor.page]),
       );
       const perPage = input.perPage ?? DEFAULT_PER_PAGE;
+      if (input.workflowId !== undefined && repositories.size !== 1) {
+        return yield* new ActionsOperationError({
+          operation: "actions.listRuns",
+          detail: "Filtering by workflow needs exactly one repository.",
+        });
+      }
       const results = yield* Effect.forEach(
         repositories,
         ([key, ref]) =>
@@ -173,6 +195,7 @@ const make = Effect.gen(function* () {
               ...ref,
               status: input.status,
               branch: input.branch,
+              workflowId: input.workflowId,
               page: pages.get(key) ?? 1,
               perPage,
             })
@@ -223,6 +246,20 @@ const make = Effect.gen(function* () {
     },
   );
 
+  const stepLog: ActionsService["Service"]["stepLog"] = Effect.fn("ActionsService.stepLog")(
+    function* (input) {
+      const actions = yield* requireApi("actions.stepLog");
+      return yield* actions.stepLog(input).pipe(toOperationError("actions.stepLog"));
+    },
+  );
+
+  const listWorkflows: ActionsService["Service"]["listWorkflows"] = Effect.fn(
+    "ActionsService.listWorkflows",
+  )(function* (input) {
+    const actions = yield* requireApi("actions.listWorkflows");
+    return yield* actions.listWorkflows(input).pipe(toOperationError("actions.listWorkflows"));
+  });
+
   // A person's click goes ahead of background reads when the rate limit is nearly spent.
   const mutate = (
     operation: string,
@@ -257,6 +294,8 @@ const make = Effect.gen(function* () {
     listRuns,
     runDetail,
     jobLog,
+    stepLog,
+    listWorkflows,
     rerun,
     cancel,
     subscribeRefreshes: refreshes.stream,

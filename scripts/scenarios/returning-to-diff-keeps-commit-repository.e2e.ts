@@ -12,7 +12,7 @@ import { makeState, runPromise, test, WEB } from "./t3.ts";
 test(
   "Returning to Diff keeps the selected commit in its repository",
   WEB,
-  async ({ t3, app, screen }) => {
+  async ({ t3, app, browser, screen }) => {
     const project = await t3.project("demo");
     const repository = `${project}/../api`;
     const git = (...args: string[]) => run("git", args, { cwd: repository });
@@ -69,6 +69,12 @@ test(
         });
       }).pipe(Effect.provide(FetchHttpClient.layer)),
     );
+    await browser.addInitScript(() => {
+      localStorage.setItem(
+        "t3code:client-settings:v1",
+        JSON.stringify({ simpleRightPanel: false }),
+      );
+    });
     const thread = await t3.thread({ project, title: "Inspect API history", messages: ["first"] });
 
     await t3.open(thread);

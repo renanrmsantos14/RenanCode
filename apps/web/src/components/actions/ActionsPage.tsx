@@ -1,6 +1,6 @@
 import { EnvironmentId } from "@t3tools/contracts";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { T, useGT, useMessages } from "gt-react";
+import { T, useGT } from "gt-react";
 
 import { isElectron } from "~/env";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
@@ -10,17 +10,13 @@ import {
   usePrimaryEnvironmentId,
 } from "../../state/environments";
 import { useProjects } from "../../state/entities";
-import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { SidebarInset } from "../ui/sidebar";
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../WorkspaceBreadcrumb";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
-import { ActionsRunList } from "./ActionsRunList";
+import { ActionsListScreen } from "./ActionsListScreen";
 import { ActionsRunView } from "./ActionsRunView";
 import {
-  ACTIONS_FILTER_STATUSES,
-  actionsListInput,
-  actionsStatusLabel,
   parsePositiveId,
   parseRepositoryKey,
   repositoryKey,
@@ -32,19 +28,18 @@ export interface ActionsSearch {
   readonly project?: string | undefined;
   readonly status?: ActionsFilterStatus | undefined;
   readonly branch?: string | undefined;
+  /** The id of the workflow the list is narrowed to. */
+  readonly workflow?: string | undefined;
   /** `host/owner/name` of the open run. */
   readonly repo?: string | undefined;
   readonly run?: string | undefined;
   readonly job?: string | undefined;
 }
 
-const ALL = "all";
-
 export function ActionsPage() {
   const search = useSearch({ from: "/_chat/actions" });
   const navigate = useNavigate();
   const gt = useGT();
-  const resolve = useMessages();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const connectedIds = useConnectedEnvironmentIds();
   const { environments } = useEnvironments();
@@ -67,6 +62,7 @@ export function ActionsPage() {
     ...(search.project === undefined ? {} : { project: search.project }),
     ...(search.status === undefined ? {} : { status: search.status }),
     ...(search.branch === undefined ? {} : { branch: search.branch }),
+    ...(search.workflow === undefined ? {} : { workflow: search.workflow }),
   };
   const setFilters = (next: ActionsSearch) =>
     void navigate({ to: "/actions", search: next, replace: true });
@@ -75,18 +71,12 @@ export function ActionsPage() {
   const jobId = parsePositiveId(search.job);
   const detailOpen = repo !== null && runId !== null;
 
-  const commitBranch = (value: string) => {
-    const branch = value.trim();
-    if ((branch || undefined) === search.branch) return;
-    setFilters({ ...filters, branch: branch || undefined });
-  };
-
   return (
     <SidebarInset
       {...workspaceAreaProps("actions", 1)}
       className="h-dvh min-h-0 overflow-hidden overscroll-y-none"
     >
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
+      <div className="route-enter flex min-h-0 min-w-0 flex-1 flex-col bg-background">
         <WorkspacePageHeader electron={isElectron} className="border-b">
           <WorkspaceBreadcrumb ariaLabel={gt`Runs breadcrumb`} className="flex-1">
             <WorkspaceBreadcrumbItem current>
@@ -149,87 +139,18 @@ export function ActionsPage() {
             onBack={() => setFilters(filters)}
           />
         ) : (
-          <>
-            <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2">
-              <Select
-                value={search.project ?? ALL}
-                onValueChange={(value) => {
-                  if (value !== null)
-                    setFilters({ ...filters, project: value === ALL ? undefined : value });
-                }}
-              >
-                <SelectTrigger size="sm" className="w-auto max-w-56" aria-label={gt`Project`}>
-                  <SelectValue>
-                    {environmentProjects.find((project) => project.id === search.project)?.title ??
-                      gt`All projects`}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectPopup>
-                  <SelectItem value={ALL}>
-                    <T>All projects</T>
-                  </SelectItem>
-                  {environmentProjects.map((project) => (
-                    <SelectItem key={project.id} value={project.id}>
-                      {project.title}
-                    </SelectItem>
-                  ))}
-                </SelectPopup>
-              </Select>
-              <Select
-                value={search.status ?? ALL}
-                onValueChange={(value) => {
-                  if (value === ALL) setFilters({ ...filters, status: undefined });
-                  else if (ACTIONS_FILTER_STATUSES.some((status) => status === value))
-                    setFilters({ ...filters, status: value as ActionsFilterStatus });
-                }}
-              >
-                <SelectTrigger size="sm" className="w-auto max-w-56" aria-label={gt`Status`}>
-                  <SelectValue>
-                    {search.status === undefined
-                      ? gt`All statuses`
-                      : actionsStatusLabel(search.status, resolve)}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectPopup>
-                  <SelectItem value={ALL}>
-                    <T>All statuses</T>
-                  </SelectItem>
-                  {ACTIONS_FILTER_STATUSES.map((status) => (
-                    <SelectItem key={status} value={status}>
-                      {actionsStatusLabel(status, resolve)}
-                    </SelectItem>
-                  ))}
-                </SelectPopup>
-              </Select>
-              <Input
-                key={search.branch ?? ""}
-                size="sm"
-                className="w-44"
-                aria-label={gt`Branch`}
-                placeholder={gt`Branch`}
-                defaultValue={search.branch ?? ""}
-                onBlur={(event) => commitBranch(event.currentTarget.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") commitBranch(event.currentTarget.value);
-                }}
-              />
-            </div>
-            <ActionsRunList
-              key={`${environmentId}:${search.project}:${search.status}:${search.branch}`}
-              environmentId={environmentId}
-              input={actionsListInput({
-                projectId: search.project,
-                status: search.status,
-                branch: search.branch,
-              })}
-              onOpenRun={(run) =>
-                void navigate({
-                  to: "/actions",
-                  search: { ...filters, repo: repositoryKey(run), run: String(run.id) },
-                })
-              }
-            />
-          </>
+          <ActionsListScreen
+            environmentId={environmentId}
+            projects={environmentProjects}
+            filters={filters}
+            setFilters={(next) => setFilters(next)}
+            onOpenRun={(run) =>
+              void navigate({
+                to: "/actions",
+                search: { ...filters, repo: repositoryKey(run), run: String(run.id) },
+              })
+            }
+          />
         )}
       </div>
     </SidebarInset>
