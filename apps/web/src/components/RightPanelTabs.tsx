@@ -1675,8 +1675,10 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   };
   const openPullRequestView = () =>
     openOneView(() => {
-      if (pullRequestSurface) props.onActivate(pullRequestSurface);
+      const listSurface = latestSurfaceOfKind("pull-requests");
+      if (listSurface) props.onActivate(listSurface);
       else if (props.pullRequestsAvailable) props.onAddPullRequests();
+      else if (pullRequestSurface) props.onActivate(pullRequestSurface);
       else props.onAddPullRequest();
     });
   const openTerminalView = () => showView("terminal", props.onAddTerminal);
