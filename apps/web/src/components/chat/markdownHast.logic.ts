@@ -1,3 +1,7 @@
+import { chatMarkdownImageSource } from "@t3tools/shared/markdownHast";
+import { pageScreenshotUrl } from "@t3tools/shared/preview";
+import type { Element } from "hast";
+
 export function plainHastText(node: unknown): string | null {
   if (!node || typeof node !== "object" || !("children" in node) || !Array.isArray(node.children)) {
     return null;
@@ -39,4 +43,14 @@ export function hastHasText(node: unknown): boolean {
     return true;
   }
   return "children" in node && Array.isArray(node.children) && node.children.some(hastHasText);
+}
+
+/** Whether a link is the saved screenshot of the local page it opens. */
+export function isPageScreenshotLink(node: Element | undefined, href: string): boolean {
+  const only = node?.children.length === 1 ? node.children[0] : undefined;
+  return (
+    only?.type === "element" &&
+    only.tagName === "img" &&
+    pageScreenshotUrl(chatMarkdownImageSource(only.properties)?.classifiedSrc ?? "") === href
+  );
 }

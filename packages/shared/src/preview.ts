@@ -57,6 +57,36 @@ export function isLoopbackHost(host: string): boolean {
   return false;
 }
 
+const PAGE_SCREENSHOT_URL_MAX_LENGTH = 120;
+
+/**
+ * The part of a saved screenshot's file name that carries the local page it shows. Agents embed the
+ * file their own way, so its name is the one thing every reply keeps. The query stays out: file
+ * names get shared, and it can hold secrets.
+ */
+export function pageScreenshotNameSuffix(rawUrl: string): string {
+  if (!URL.canParse(rawUrl)) return "";
+  const { origin, pathname, hostname } = new URL(rawUrl);
+  const page = `${origin}${pathname}`;
+  if (!/^https?:/.test(origin) || !isLocalLoopbackHost(hostname)) return "";
+  if (page.length > PAGE_SCREENSHOT_URL_MAX_LENGTH) return "";
+  return `.page-${btoa(page).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "")}`;
+}
+
+/** The local page a saved screenshot shows. */
+export function pageScreenshotUrl(path: string): string | null {
+  // A remote image can borrow the file name; only a file on this machine proves where it came from.
+  if (/^(?:https?:)?\/\//i.test(path)) return null;
+  const encoded = /[\\/]browser-screenshot-[^\\/]+\.page-([\w-]+)\.png$/.exec(path)?.[1];
+  if (encoded === undefined) return null;
+  try {
+    const url = new URL(atob(encoded.replaceAll("-", "+").replaceAll("_", "/")));
+    return /^https?:$/.test(url.protocol) && isLocalLoopbackHost(url.hostname) ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
 export class PreviewUrlNormalizationError extends Schema.TaggedError<PreviewUrlNormalizationError>()(
   "PreviewUrlNormalizationError",
   {
