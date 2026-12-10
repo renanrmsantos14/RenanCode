@@ -17,6 +17,7 @@ import {
   UI_CARD_TOOL_NAME,
 } from "@t3tools/shared/uiCard";
 import * as Schema from "effect/Schema";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
 
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
@@ -164,6 +165,7 @@ const UiCardTool = Tool.make(UI_CARD_TOOL_NAME, {
   dependencies: [
     McpInvocationContext.McpInvocationContext,
     ThreadManagementService.ThreadManagementService,
+    SecureRandom.SecureRandom,
   ],
 })
   .annotate(Tool.Title, "Show the user a card")

@@ -21,8 +21,6 @@ export const UI_CARD_MAX_ITEMS = 12;
 export const UI_CARD_MAX_FIELDS = 5;
 const UI_CARD_ID = /^[a-z0-9]{6,16}$/;
 
-export const newUiCardId = () => globalThis.crypto.randomUUID().replaceAll("-", "").slice(0, 8);
-
 export interface UiCardAction {
   readonly label: string;
   readonly primary?: boolean;
@@ -197,7 +195,7 @@ export function uiCardLabels(card: UiCard): string[] {
   }
 }
 
-const EMPTY_VALUE = "—";
+const EMPTY_VALUE = "none";
 
 function answerBody(card: UiCard, response: UiCardResponse): string {
   const labels = uiCardLabels(card);

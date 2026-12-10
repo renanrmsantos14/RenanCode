@@ -85,7 +85,7 @@ export function UiCardTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "
             <Icon className="size-3.5" />
           </span>
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <h3 className="font-semibold text-foreground text-sm leading-[22px]">{card.title}</h3>
+            <h3 className="font-semibold text-foreground text-sm leading-5.5">{card.title}</h3>
             {card.description === undefined ? null : (
               <p className="text-muted-foreground text-sm">{card.description}</p>
             )}
@@ -116,7 +116,7 @@ function UiCardBody(props: { card: UiCard; disabled: boolean; submit: Submit }) 
         <div className="flex flex-wrap gap-2">
           {card.actions.map((action, index) => (
             <Button
-              key={`${index}:${action.label}`}
+              key={action.label}
               disabled={disabled}
               size="sm"
               variant={action.primary ? "default" : "outline"}
@@ -151,7 +151,7 @@ function UiCardOptionRow(props: {
       disabled={props.disabled}
       onClick={props.onToggle}
       className={cn(
-        "flex min-w-0 items-start gap-2.5 rounded-lg border px-3 py-2 text-left outline-none transition-[border-color,background-color] duration-(--duration-fast) focus-visible:ring-2 focus-visible:ring-ring enabled:hover:bg-accent/50 disabled:cursor-default",
+        "flex min-w-0 items-start gap-2.5 rounded-lg border px-3 py-2 text-left outline-none transition-[border-color,background-color] duration-(--duration-fast) focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset enabled:hover:bg-accent/50 disabled:cursor-default",
         props.selected && "border-primary bg-primary/8 enabled:hover:bg-primary/12",
       )}
     >
@@ -206,7 +206,7 @@ function UiCardPicker(props: {
       <div role={multi ? "group" : "radiogroup"} className="flex flex-col gap-1.5">
         {entries.map((entry, index) => (
           <UiCardOptionRow
-            key={`${index}:${entry.label}`}
+            key={entry.label}
             selected={selected.includes(index)}
             disabled={disabled}
             multi={multi}
@@ -259,7 +259,7 @@ function UiCardForm(props: {
     >
       <div className="grid grid-cols-1 gap-3 @sm:grid-cols-2">
         {card.fields.map((field, index) => (
-          <label key={`${index}:${field.label}`} className="flex min-w-0 flex-col gap-1.5">
+          <label key={field.label} className="flex min-w-0 flex-col gap-1.5">
             <span className="font-medium text-foreground text-xs">
               {field.label}
               {field.required ? (

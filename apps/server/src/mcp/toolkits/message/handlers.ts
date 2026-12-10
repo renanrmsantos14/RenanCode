@@ -1,6 +1,7 @@
 import { OrchestratorMcpFailure, type ThreadId } from "@t3tools/contracts";
 import { applyTaskPlanUpdate, formatTaskPlan, type TaskPlanItem } from "@t3tools/shared/taskPlan";
-import { newUiCardId, readUiCard, uiCardAnswerTag } from "@t3tools/shared/uiCard";
+import { readUiCard, uiCardAnswerTag } from "@t3tools/shared/uiCard";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
@@ -22,7 +23,8 @@ const handlers = {
   ),
   ui_card: McpToolAccess.actsAsCaller((input) =>
     Effect.gen(function* () {
-      const id = newUiCardId();
+      const random = yield* SecureRandom.SecureRandom;
+      const id = (yield* random.uuidV4()).slice(0, 8);
       const card = readUiCard({ ...input, id });
       if (card === undefined) {
         return yield* new OrchestratorMcpFailure({

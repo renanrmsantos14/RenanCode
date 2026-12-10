@@ -92,7 +92,7 @@ describe("uiCardAnswerText", () => {
 
   it("writes Field: value lines and puts the tag on its own line", () => {
     expect(uiCardAnswerText(form, { kind: "form", values: ["Rio  de\nJaneiro", "", "Van"] })).toBe(
-      "Trip\nCity: Rio de Janeiro\nSeats: —\nCar: Van\n[card:f0rm1234]",
+      "Trip\nCity: Rio de Janeiro\nSeats: none\nCar: Van\n[card:f0rm1234]",
     );
   });
 });
