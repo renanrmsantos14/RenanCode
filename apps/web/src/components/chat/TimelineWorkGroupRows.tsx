@@ -742,7 +742,13 @@ export function LiveWorkEntryTimelineRow({
         toolIcon={row.entry.toolIcon ?? row.entry.toolSource?.icon ?? serverIcon}
         failed={failed}
         active={row.active}
-        swapKey={row.entry.id}
+        // Keyed by the visible text: consecutive tools with the same label must not replay it.
+        // Reasoning text streams, so it keeps the entry id.
+        swapKey={
+          thoughtIsStatus || row.entry.itemType === "reasoning"
+            ? row.entry.id
+            : (threadLabel?.text ?? label)
+        }
       />
     </button>
   );
