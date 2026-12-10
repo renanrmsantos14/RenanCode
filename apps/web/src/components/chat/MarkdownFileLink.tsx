@@ -35,6 +35,7 @@ import { FileTagChipContent } from "./FileTagChip";
 import {
   hasMarkdownFilePrimaryAction,
   markdownFileCopyMenuItems,
+  resolveMarkdownFileClickAction,
   shouldUseMarkdownFileBrowserPrimaryAction,
 } from "./MarkdownFileLink.logic";
 import { reportMarkdownActionFailure } from "./markdownActionFailure";
@@ -64,6 +65,7 @@ interface MarkdownFileLinkProps {
   readContents?: (() => Promise<string>) | undefined;
   openInEditorMenuLabel: string;
   onOpenInBrowser?: (() => Promise<AtomCommandResult<unknown, unknown>>) | undefined;
+  onOpenInSystemBrowser?: (() => Promise<AtomCommandResult<unknown, unknown>>) | undefined;
   onOpenMedia?: (() => void) | undefined;
   onReveal?: (() => Promise<AtomCommandResult<unknown, unknown>>) | undefined;
   revealLabel?: string | undefined;
@@ -91,6 +93,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
   onOpenInPanel,
   openInEditorMenuLabel,
   onOpenInBrowser,
+  onOpenInSystemBrowser,
   onOpenMedia,
   onReveal,
   revealLabel,
@@ -172,13 +175,10 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
     handleOpenInEditor();
   };
 
-  const handleOpenInBrowser = () => {
-    if (!onOpenInBrowser) {
-      return;
-    }
+  const runOpenInBrowser = (open: () => Promise<AtomCommandResult<unknown, unknown>>) => {
     void (async () => {
       try {
-        const result = await onOpenInBrowser();
+        const result = await open();
         if (result._tag === "Success" || isAtomCommandInterrupted(result)) {
           return;
         }
@@ -208,6 +208,13 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
         );
       }
     })();
+  };
+
+  const handleOpenInBrowser = () => {
+    if (onOpenInBrowser) runOpenInBrowser(onOpenInBrowser);
+  };
+  const handleOpenInSystemBrowser = () => {
+    if (onOpenInSystemBrowser) runOpenInBrowser(onOpenInSystemBrowser);
   };
 
   const handleRevealInFileManager = () => {
@@ -384,7 +391,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
     canOpenInEditor,
     canOpenInBrowser,
     canOpenInPanel,
-    canOpenMedia: onOpenMedia !== undefined,
+    canOpenMedia: onOpenMedia !== undefined || onOpenInSystemBrowser !== undefined,
   });
   const useBrowserPrimaryAction = shouldUseMarkdownFileBrowserPrimaryAction({
     canOpenInEditor,
@@ -413,15 +420,16 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
       onClick={(event) => {
         event.preventDefault();
         event.stopPropagation();
-        if (onOpen && shouldOpenMarkdownFileLinkInEditor(event)) {
-          handleOpenInEditor();
-          return;
-        }
-        if (useBrowserPrimaryAction) {
-          handleOpenInBrowser();
-          return;
-        }
-        handleOpenInFilePreview();
+        const action = resolveMarkdownFileClickAction({
+          modifierPressed: shouldOpenMarkdownFileLinkInEditor(event),
+          canOpenInSystemBrowser: onOpenInSystemBrowser !== undefined,
+          canOpenInEditor,
+          useBrowserPrimaryAction,
+        });
+        if (action === "system-browser") handleOpenInSystemBrowser();
+        else if (action === "editor") handleOpenInEditor();
+        else if (action === "browser") handleOpenInBrowser();
+        else handleOpenInFilePreview();
       }}
       onAuxClick={(event) => {
         // Middle-clicking an <a> skips onClick and would open href as a broken app route.
@@ -525,6 +533,7 @@ function areMarkdownFileLinkPropsEqual(
     previous.onOpenInPanel === next.onOpenInPanel &&
     previous.openInEditorMenuLabel === next.openInEditorMenuLabel &&
     previous.onOpenInBrowser === next.onOpenInBrowser &&
+    previous.onOpenInSystemBrowser === next.onOpenInSystemBrowser &&
     previous.onOpenMedia === next.onOpenMedia &&
     previous.onReveal === next.onReveal &&
     previous.resolveCopyPaths === next.resolveCopyPaths &&

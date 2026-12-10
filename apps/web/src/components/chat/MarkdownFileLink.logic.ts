@@ -60,3 +60,26 @@ export function shouldUseMarkdownFileBrowserPrimaryAction(input: {
 }): boolean {
   return input.canOpenInBrowser && !input.canOpenInEditor && !input.canOpenInPanel;
 }
+
+const SYSTEM_BROWSER_FILE_PATTERN = /\.(?:html?|pdf|png|jpe?g|gif|webp|avif|bmp|svg)$/i;
+
+/** Files a web browser renders on its own; on desktop these open in the system default app first. */
+export function isSystemBrowserFile(path: string): boolean {
+  return SYSTEM_BROWSER_FILE_PATTERN.test(path);
+}
+
+export type MarkdownFileClickAction = "system-browser" | "editor" | "browser" | "preview";
+
+export function resolveMarkdownFileClickAction(input: {
+  modifierPressed: boolean;
+  canOpenInSystemBrowser: boolean;
+  canOpenInEditor: boolean;
+  useBrowserPrimaryAction: boolean;
+}): MarkdownFileClickAction {
+  const integrated = input.useBrowserPrimaryAction ? "browser" : "preview";
+  if (input.canOpenInSystemBrowser) {
+    return input.modifierPressed ? integrated : "system-browser";
+  }
+  if (input.modifierPressed && input.canOpenInEditor) return "editor";
+  return integrated;
+}
