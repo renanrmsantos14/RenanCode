@@ -4047,7 +4047,6 @@
   "8596c2ed86e11334": "Ogiltigt svar från talströmmen.",
   "f821e2d5a7b9f13b": "Röstanslutningen stängdes. Spela in igen.",
   "08a665e9d68c0120": "Kunde inte ansluta till livetranskribering.",
-  "83d4b58f3b272668": "Röstinspelningar är begränsade till fem minuter.",
   "e5dd1bc7e06d05c5": "Kunde inte skicka ljud från mikrofonen.",
   "2aa7bc5b038bc9b2": "Kunde inte slutföra livetranskriberingen.",
   "35bce3e0c031e2f9": "Kontextkomprimeringen misslyckades",
@@ -18275,16 +18274,6 @@
     },
     ". Om du stänger av det stoppas alla gästlänkar."
   ],
-  "bff0033ea41eb38e": [
-    "Låt agenter här arbeta på dina andra datorer, och deras här. Aktivera det på varje dator och länka dem sedan under",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "Anslutningar"
-    },
-    ". När det är av startar inget nytt via en länk; pågående uppgifter slutförs."
-  ],
   "cf19a4ad35afda9d": [
     "Låt enhetspanelen hyra simulatorer och emulatorer från din egen",
     " ",
@@ -22087,7 +22076,6 @@
   "c5fe746ec731243f": "tillgänglighet a11y skärmläsare nvda jaws voiceover orca skärmläsaren tal meddela läs upp meddelanden aktivitet steg",
   "6a6e92b79568d715": "tillgänglighet a11y skärmläsare nvda jaws voiceover orca skärmläsaren fönstertitel fliktitel alt tab aktivitetsfält trådstatus ordning arbetar godkännande",
   "88a0f175a2ee5030": "beta dela gäst bjud in länk kollega titta t3 connect tunnel",
-  "5100b41c18d510a4": "beta länka en annan dator vps peer agenter arbetar där delegera",
   "b35bfdcfb3b50650": "beta claude code webb moln fjärr sessioner claude.ai sidofält",
   "f4646bada12af42c": "beta claude cloud auto dirigera uppgift lokal dator resurser push",
   "1f078c7e7d6b2643": "beta claude moln repon skills instruktioner klona",
@@ -23881,5 +23869,9 @@
   "9ff820b75c1a4a96": "En",
   "e239a7ca4e20fa24": "Jämför",
   "add4e12b7f94f921": "Alla",
-  "5110f7abc4560763": [["count"], " alternativ"]
+  "5110f7abc4560763": [["count"], " alternativ"],
+  "80b5e637e4e2b99b": "Kommentarer måste förankras på en rad i diffen.",
+  "cfbdf75fdb0c8102": "Anpassat gränssnitt",
+  "3fe91fa543770231": "Konfigurera…",
+  "a348c948219c6dbf": "Återställ det medföljande gränssnittet"
 }
