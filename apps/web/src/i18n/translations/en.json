@@ -6723,7 +6723,6 @@
   "dd551f89d570c20b": "Open original thread",
   "0e6e50ef4a7327bf": "Step of the workflow run",
   "dbd3febb5f3e109a": "Open run",
-  "c49829e59923a109": "Try again after the connection or pending input is resolved.",
   "687716a9a272fdbc": ["Could not download ", ["name"]],
   "42c2b330d1501e1d": "The attachment is unavailable.",
   "e4213495c52a2956": "Failed to interrupt the current turn.",
@@ -23728,5 +23727,6 @@
   "80b5e637e4e2b99b": "Comments must be anchored to a line within the diff.",
   "cfbdf75fdb0c8102": "Custom frontend",
   "3fe91fa543770231": "Configure…",
-  "a348c948219c6dbf": "Restore bundled frontend"
+  "a348c948219c6dbf": "Restore bundled frontend",
+  "d9d13a1521a4cbb5": "Couldn't send your choice"
 }

@@ -6796,7 +6796,6 @@
   "dd551f89d570c20b": "Öppna ursprunglig tråd",
   "0e6e50ef4a7327bf": "Steg i arbetsflödeskörningen",
   "dbd3febb5f3e109a": "Öppna körning",
-  "c49829e59923a109": "Försök igen när anslutningen eller den väntande inmatningen är löst.",
   "687716a9a272fdbc": ["Kunde inte ladda ned ", ["name"]],
   "42c2b330d1501e1d": "Bilagan är inte tillgänglig.",
   "e4213495c52a2956": "Det gick inte att avbryta den aktuella omgången.",
@@ -23873,5 +23872,6 @@
   "80b5e637e4e2b99b": "Kommentarer måste förankras på en rad i diffen.",
   "cfbdf75fdb0c8102": "Anpassat gränssnitt",
   "3fe91fa543770231": "Konfigurera…",
-  "a348c948219c6dbf": "Återställ det medföljande gränssnittet"
+  "a348c948219c6dbf": "Återställ det medföljande gränssnittet",
+  "d9d13a1521a4cbb5": "Det gick inte att skicka ditt val"
 }

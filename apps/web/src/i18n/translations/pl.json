@@ -7595,7 +7595,6 @@
   "dd551f89d570c20b": "Otwórz pierwotny wątek",
   "0e6e50ef4a7327bf": "Krok uruchomienia przepływu pracy",
   "dbd3febb5f3e109a": "Otwórz uruchomienie",
-  "c49829e59923a109": "Spróbuj ponownie po rozwiązaniu problemu z połączeniem lub oczekującymi danymi wejściowymi.",
   "687716a9a272fdbc": ["Nie udało się pobrać ", ["name"]],
   "42c2b330d1501e1d": "Załącznik jest niedostępny.",
   "e4213495c52a2956": "Nie udało się przerwać bieżącej tury.",
@@ -25701,5 +25700,6 @@
   "80b5e637e4e2b99b": "Komentarze muszą być przypisane do wiersza w diffie.",
   "cfbdf75fdb0c8102": "Własny frontend",
   "3fe91fa543770231": "Konfiguruj…",
-  "a348c948219c6dbf": "Przywróć wbudowany frontend"
+  "a348c948219c6dbf": "Przywróć wbudowany frontend",
+  "d9d13a1521a4cbb5": "Nie udało się wysłać wyboru"
 }

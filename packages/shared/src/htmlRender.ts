@@ -180,6 +180,10 @@ export const htmlVariantFollowUpText = (index: number, label: string) =>
 export const htmlVariantChoiceTag = (index: number, label: string) =>
   `${htmlVariantLetter(index)} (${label}): `;
 
+/** A choice sent as is. The colon invites a note, so an agent would read it as unfinished. */
+export const htmlVariantSentText = (choice: HtmlVariantChoice) =>
+  choice.text.trimEnd().replace(/:$/, ".");
+
 const OPTION_PREFIX =
   /^\s*(?:op[çc][ãa]o|opci[óo]n|option|variante?|vers[ãa]o|versi[óo]n|version)\s+(?=[A-Z])/iu;
 const OPTION_LETTER = /^\s*([A-Z])(?=$|[\s).:·—–-])/u;
@@ -233,13 +237,17 @@ export function findHtmlVariantChoice(
   laterUserTexts: ReadonlyArray<string>,
 ): { readonly index: number; readonly note: string } | null {
   for (const text of laterUserTexts) {
-    const head = text.trimStart();
-    for (const [index, variant] of variants.entries()) {
-      const tag = htmlVariantChoiceTag(index, variant.label).trimEnd();
-      const at = head.indexOf(tag);
-      const prefix = head.slice(0, at);
-      if (at < 0 || at > CHOICE_PREFIX_MAX_LENGTH || !CHOICE_PREFIX.test(prefix)) continue;
-      return { index, note: head.slice(at + tag.length).trim() };
+    const head = text.trim();
+    // The colon form wins: a note may itself end by naming another variant.
+    for (const end of [":", "."]) {
+      for (const [index, variant] of variants.entries()) {
+        const tag = htmlVariantChoiceTag(index, variant.label).trimEnd().replace(/:$/, end);
+        const at = head.indexOf(tag);
+        if (at < 0 || at > CHOICE_PREFIX_MAX_LENGTH) continue;
+        const note = head.slice(at + tag.length).trim();
+        if (!CHOICE_PREFIX.test(head.slice(0, at)) || (end === "." && note !== "")) continue;
+        return { index, note };
+      }
     }
   }
   return null;

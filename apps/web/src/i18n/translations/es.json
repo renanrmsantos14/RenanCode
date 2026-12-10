@@ -6856,7 +6856,6 @@
   "dd551f89d570c20b": "Abrir el hilo original",
   "0e6e50ef4a7327bf": "Paso de la ejecución del flujo de trabajo",
   "dbd3febb5f3e109a": "Abrir ejecución",
-  "c49829e59923a109": "Vuelve a intentarlo cuando se resuelva la conexión o la entrada pendiente.",
   "687716a9a272fdbc": ["No se pudo descargar ", ["name"]],
   "42c2b330d1501e1d": "El adjunto no está disponible.",
   "e4213495c52a2956": "No se pudo interrumpir el turno actual.",
@@ -24036,5 +24035,6 @@
   "80b5e637e4e2b99b": "Los comentarios deben estar vinculados a una línea dentro del diff.",
   "cfbdf75fdb0c8102": "Frontend personalizado",
   "3fe91fa543770231": "Configurar…",
-  "a348c948219c6dbf": "Restaurar el frontend incluido"
+  "a348c948219c6dbf": "Restaurar el frontend incluido",
+  "d9d13a1521a4cbb5": "No se pudo enviar tu elección"
 }
