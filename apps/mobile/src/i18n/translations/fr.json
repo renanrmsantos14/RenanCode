@@ -13102,7 +13102,6 @@
   "91f3a9f94ef9aaf7": ["Afficher la variante ", ["letter"]],
   "af547bf534ba18a6": "Choisir",
   "2a1478318da3e35d": ["Choisir ", ["letter"]],
-  "12f0890f800baa7a": "Page indisponible",
   "a3d2f88fc265c465": [
     "Vous avez choisi ",
     {
@@ -14465,6 +14464,22 @@
     },
     " % utilisé à ce stade"
   ],
+  "09b199345ed2da1b": ["Impossible de charger ", ["title"]],
+  "deb7c49d5a2da408": "Le lien a peut-être expiré ou l’environnement est hors ligne.",
+  "6c2d7560f06ab8b3": "Plein écran",
+  "66b259b17cecf438": ["Chargement de ", ["title"]],
+  "41757d0b18021733": ["Ouvrir ", ["title"], " dans le navigateur"],
+  "4488906ebf9bef95": [
+    "Impossible de charger ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "01da49a378eb89cf": "Le lien a peut-être expiré ou l’environnement est hors ligne.",
+  "be1da3273ffdb5bd": "Réessayer",
+  "b9a3f2efa8473c45": "Nouvel onglet",
+  "1b8d26e54bea3bbc": "Plein écran",
   "7a101aceb8045610": [
     ["count", "plural", { "one": [["count"], " en cours"], "other": [["count"], " en cours"] }]
   ]

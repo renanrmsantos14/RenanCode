@@ -159,6 +159,7 @@ export function HtmlVariantsTimelineRow({
         key={variant.attachmentId}
         environmentId={ctx.activeThreadEnvironmentId}
         htmlRender={variant}
+        caption={false}
         minHeight={minHeight}
         threadRef={ctx.threadRef ?? undefined}
         onFullscreenChange={(fullscreen) => onAppFullscreenChange(row.id, fullscreen)}

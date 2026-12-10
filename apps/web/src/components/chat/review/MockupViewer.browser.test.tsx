@@ -138,6 +138,31 @@ describe("MockupViewer", () => {
     expect(document.querySelectorAll("iframe")).toHaveLength(1);
   });
 
+  it("compares two live pages, arrows move the right side, and All opens one inert grid", async () => {
+    await page.viewport(1280, 800);
+    const onChoose = vi.fn();
+    await using screen = await render(<Harness onChoose={onChoose} />);
+    await userEvent.click(screen.getByRole("button", { name: "open" }));
+    await userEvent.click(screen.getByRole("button", { name: "Compare" }));
+    expect(document.querySelectorAll("iframe")).toHaveLength(2);
+    await expect.poll(() => document.querySelector(`iframe[title="Airy"]`)).not.toBeNull();
+
+    // The mode toggle keeps focus and owns the arrows, like any toggle group.
+    (document.activeElement as HTMLElement).blur();
+    await userEvent.keyboard("{ArrowRight}");
+    await expect.poll(() => document.querySelector(`iframe[title="Bold"]`)).not.toBeNull();
+    await expect.poll(() => document.querySelector(`iframe[title="Dense"]`)).not.toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Choose C" }));
+    expect(onChoose).toHaveBeenCalledWith({ index: 2, label: "Bold", text: "I chose C (Bold): " });
+
+    await userEvent.click(screen.getByRole("button", { name: "open" }));
+    await userEvent.click(screen.getByRole("button", { name: "All" }));
+    expect(document.querySelectorAll("iframe")).toHaveLength(variants.length);
+    await userEvent.click(screen.getByRole("button", { name: "Show Calm" }));
+    await expect.element(screen.getByText("D · Calm")).toBeInTheDocument();
+    expect(document.querySelectorAll("iframe")).toHaveLength(1);
+  });
+
   it("ignores arrows typed in the composer, fills it on choose without sending, then closes", async () => {
     const onChoose = vi.fn();
     await using screen = await render(<Harness onChoose={onChoose} />);
