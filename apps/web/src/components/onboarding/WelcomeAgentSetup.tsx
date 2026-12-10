@@ -914,7 +914,7 @@ function StepBody({
   const copyLink =
     unopenedUrl !== null ? (
       <Button size="xs" variant="outline" onClick={() => copyToClipboard(unopenedUrl, undefined)}>
-        {isCopied ? <CheckIcon /> : <CopyIcon />}
+        {isCopied ? <CheckIcon className="motion-safe:animate-icon-pop" /> : <CopyIcon />}
         <T>Copy link</T>
       </Button>
     ) : null;
@@ -1305,7 +1305,7 @@ function CopyCodeStep({
             onCopied();
           }}
         >
-          {isCopied ? <CheckIcon /> : <CopyIcon />}
+          {isCopied ? <CheckIcon className="motion-safe:animate-icon-pop" /> : <CopyIcon />}
           <T>Copy code</T>
         </Button>
         {otherWays}

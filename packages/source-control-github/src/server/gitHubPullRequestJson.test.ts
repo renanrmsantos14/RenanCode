@@ -21,7 +21,7 @@ import {
   toViewerPermissions,
 } from "./gitHubPullRequestJson.ts";
 import {
-  PullRequestSummaryRepositoryPullRequestPullRequest,
+  PullRequestSummaryFields,
   PullRequestWatchFingerprint,
 } from "./pullRequestBatches.graphql.ts";
 import {
@@ -308,9 +308,7 @@ describe("pull request list decoding", () => {
   });
 });
 
-const decodeSummarizedPullRequest = Schema.decodeSync(
-  PullRequestSummaryRepositoryPullRequestPullRequest,
-);
+const decodeSummarizedPullRequest = Schema.decodeSync(PullRequestSummaryFields);
 
 describe("pull request summary decoding", () => {
   const rollup = (state: string | null) => (state === null ? null : { state });

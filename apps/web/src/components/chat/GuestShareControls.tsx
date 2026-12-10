@@ -140,7 +140,7 @@ function GuestShareDialog({
                 onFocus={(event) => event.currentTarget.select()}
               />
               <Button size="sm" variant="outline" onClick={() => copyToClipboard(state.url)}>
-                {isCopied ? <CheckIcon /> : <CopyIcon />}
+                {isCopied ? <CheckIcon className="motion-safe:animate-icon-pop" /> : <CopyIcon />}
                 {isCopied ? gt`Copied` : gt({ context: "verb, copy the link" })`Copy`}
               </Button>
             </div>

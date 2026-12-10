@@ -42,7 +42,11 @@ export function CommandBlock({
         aria-label={gt`Copy command`}
         onClick={() => copyToClipboard(command, undefined)}
       >
-        {isCopied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
+        {isCopied ? (
+          <CheckIcon className="motion-safe:animate-icon-pop size-3.5" />
+        ) : (
+          <CopyIcon className="size-3.5" />
+        )}
       </Button>
     </div>
   );

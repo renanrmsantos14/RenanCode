@@ -128,8 +128,6 @@ import {
 } from "react-native-keyboard-controller";
 import Animated, {
   Easing,
-  FadeInDown,
-  FadeOut,
   ReduceMotion,
   useAnimatedReaction,
   useAnimatedStyle,
@@ -373,8 +371,8 @@ export interface ThreadDetailScreenProps {
   readonly showContent?: boolean;
 }
 
-const CARD_ENTERING = FadeInDown.duration(220).reduceMotion(ReduceMotion.System);
-const CARD_EXITING = FadeOut.duration(140).reduceMotion(ReduceMotion.System);
+const CARD_ENTERING = MOTION_ENTER_UP;
+const CARD_EXITING = MOTION_EXIT;
 
 // iOS questions overlay the controls; Android questions stack with child approvals.
 const ComposerPanels = Platform.OS === "android" ? Animated.ScrollView : Animated.View;

@@ -10,6 +10,7 @@ import Animated, {
   useReducedMotion,
   withTiming,
 } from "react-native-reanimated";
+import { MOTION_EASE_OUT } from "../../lib/motion";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useGT } from "gt-react-native";
 import { withUniwind } from "uniwind";
@@ -128,7 +129,7 @@ function BrowserBar(
   const compactHeight = pillTop + PILL_ROW_HEIGHT;
   // One bar whose height follows the scroll, so nothing under it jumps between two layouts.
   const progress = useDerivedValue(() =>
-    withTiming(compact ? 1 : 0, { duration: reduceMotion ? 0 : 280 }),
+    withTiming(compact ? 1 : 0, { duration: reduceMotion ? 0 : 280, easing: MOTION_EASE_OUT }),
   );
   const barStyle = useAnimatedStyle(() => ({
     height: interpolate(progress.value, [0, 1], [expandedHeight, compactHeight]),
