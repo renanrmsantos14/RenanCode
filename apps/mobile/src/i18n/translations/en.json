@@ -14215,5 +14215,8 @@
   "01da49a378eb89cf": "The link may have expired or the environment is offline.",
   "be1da3273ffdb5bd": "Try again",
   "b9a3f2efa8473c45": "New tab",
-  "1b8d26e54bea3bbc": "Full screen"
+  "1b8d26e54bea3bbc": "Full screen",
+  "7a101aceb8045610": [
+    ["count", "plural", { "one": [["count"], " running"], "other": [["count"], " running"] }]
+  ]
 }

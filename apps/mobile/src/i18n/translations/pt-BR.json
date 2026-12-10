@@ -14418,5 +14418,12 @@
   "01da49a378eb89cf": "O link pode ter expirado ou o ambiente está offline.",
   "be1da3273ffdb5bd": "Tentar novamente",
   "b9a3f2efa8473c45": "Nova aba",
-  "1b8d26e54bea3bbc": "Tela cheia"
+  "1b8d26e54bea3bbc": "Tela cheia",
+  "7a101aceb8045610": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " em execução"], "other": [["count"], " em execução"] }
+    ]
+  ]
 }

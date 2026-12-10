@@ -14479,5 +14479,8 @@
   "01da49a378eb89cf": "Le lien a peut-être expiré ou l’environnement est hors ligne.",
   "be1da3273ffdb5bd": "Réessayer",
   "b9a3f2efa8473c45": "Nouvel onglet",
-  "1b8d26e54bea3bbc": "Plein écran"
+  "1b8d26e54bea3bbc": "Plein écran",
+  "7a101aceb8045610": [
+    ["count", "plural", { "one": [["count"], " en cours"], "other": [["count"], " en cours"] }]
+  ]
 }

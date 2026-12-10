@@ -15529,5 +15529,17 @@
   "01da49a378eb89cf": "Link mógł wygasnąć lub środowisko jest offline.",
   "be1da3273ffdb5bd": "Spróbuj ponownie",
   "b9a3f2efa8473c45": "Nowa karta",
-  "1b8d26e54bea3bbc": "Pełny ekran"
+  "1b8d26e54bea3bbc": "Pełny ekran",
+  "7a101aceb8045610": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " działają"],
+        "many": [["count"], " działa"],
+        "one": [["count"], " działa"],
+        "other": [["count"], " działa"]
+      }
+    ]
+  ]
 }
