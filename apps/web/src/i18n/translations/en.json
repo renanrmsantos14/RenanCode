@@ -23728,5 +23728,19 @@
   "cfbdf75fdb0c8102": "Custom frontend",
   "3fe91fa543770231": "Configure…",
   "a348c948219c6dbf": "Restore bundled frontend",
-  "d9d13a1521a4cbb5": "Couldn't send your choice"
+  "d9d13a1521a4cbb5": "Couldn't send your choice",
+  "024338e5ba5c6b79": "Answer this card in the web or desktop app.",
+  "98de30073c63f603": "Couldn't send your answer",
+  "8add4081e25298b3": "Answered",
+  "3c1b66a2c683daa3": "Send",
+  "fd04366f9402b3fa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Send ", ["count"], " item"],
+        "other": ["Send ", ["count"], " items"]
+      }
+    ]
+  ]
 }

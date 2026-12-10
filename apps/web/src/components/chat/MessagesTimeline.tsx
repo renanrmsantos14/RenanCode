@@ -154,6 +154,7 @@ import {
   McpAppTimelineRow,
 } from "./TimelineAssistantRows";
 import { HtmlVariantsTimelineRow } from "./HtmlVariantsTimelineRow";
+import { UiCardTimelineRow } from "./UiCardTimelineRow";
 import { V2EventTimelineRow } from "./TimelineV2EventRow";
 import { startTimelinePositionRestore } from "./useTimelinePositionRestore";
 import {
@@ -2084,6 +2085,7 @@ const TimelineRowContent = memo(function TimelineRowContent({
                   row.kind === "attempt-fold" ||
                   row.kind === "html-render" ||
                   row.kind === "html-variants" ||
+                  row.kind === "ui-card" ||
                   row.kind === "sent-message" ||
                   row.kind === "mcp-app" ||
                   row.kind === "viewed-images"
@@ -2144,6 +2146,7 @@ const TimelineRowContent = memo(function TimelineRowContent({
       {row.kind === "proposed-plan" ? <ProposedPlanTimelineRow row={row} /> : null}
       {row.kind === "html-render" ? <HtmlRenderTimelineRow row={row} /> : null}
       {row.kind === "html-variants" ? <HtmlVariantsTimelineRow row={row} /> : null}
+      {row.kind === "ui-card" ? <UiCardTimelineRow row={row} /> : null}
       {row.kind === "sent-message" ? <SentMessageTimelineRow row={row} /> : null}
       {row.kind === "viewed-images" ? <ViewedImagesTimelineRow row={row} /> : null}
       {row.kind === "mcp-app" ? <McpAppTimelineRow row={row} /> : null}

@@ -24036,5 +24036,19 @@
   "cfbdf75fdb0c8102": "Frontend personalizado",
   "3fe91fa543770231": "Configurar…",
   "a348c948219c6dbf": "Restaurar el frontend incluido",
-  "d9d13a1521a4cbb5": "No se pudo enviar tu elección"
+  "d9d13a1521a4cbb5": "No se pudo enviar tu elección",
+  "024338e5ba5c6b79": "Responde a esta tarjeta desde la app web o de escritorio.",
+  "98de30073c63f603": "No se pudo enviar tu respuesta",
+  "8add4081e25298b3": "Respondida",
+  "3c1b66a2c683daa3": "Enviar",
+  "fd04366f9402b3fa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Enviar ", ["count"], " elemento"],
+        "other": ["Enviar ", ["count"], " elementos"]
+      }
+    ]
+  ]
 }

@@ -24108,5 +24108,19 @@
   "cfbdf75fdb0c8102": "Eigenes Frontend",
   "3fe91fa543770231": "Konfigurieren…",
   "a348c948219c6dbf": "Mitgeliefertes Frontend wiederherstellen",
-  "d9d13a1521a4cbb5": "Deine Auswahl konnte nicht gesendet werden"
+  "d9d13a1521a4cbb5": "Deine Auswahl konnte nicht gesendet werden",
+  "024338e5ba5c6b79": "Beantworte diese Karte in der Web- oder Desktop-App.",
+  "98de30073c63f603": "Deine Antwort konnte nicht gesendet werden",
+  "8add4081e25298b3": "Beantwortet",
+  "3c1b66a2c683daa3": "Senden",
+  "fd04366f9402b3fa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Eintrag senden"],
+        "other": [["count"], " Einträge senden"]
+      }
+    ]
+  ]
 }

@@ -1910,6 +1910,12 @@ export const t3Default = (
         ),
         message: "Shown to the reader side by side above your reply, lettered A, B, C.",
       };
+    case "ui_card":
+      return {
+        t3UiCard: { ...input, id: "card1234" },
+        message:
+          "Shown to the user as a card. Their answer will arrive as a user message ending with [card:card1234]. Don't repeat the card; end your turn unless other work remains.",
+      };
     case "preview_status":
       return {
         available: false,

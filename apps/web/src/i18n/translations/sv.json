@@ -23873,5 +23873,19 @@
   "cfbdf75fdb0c8102": "Anpassat gränssnitt",
   "3fe91fa543770231": "Konfigurera…",
   "a348c948219c6dbf": "Återställ det medföljande gränssnittet",
-  "d9d13a1521a4cbb5": "Det gick inte att skicka ditt val"
+  "d9d13a1521a4cbb5": "Det gick inte att skicka ditt val",
+  "024338e5ba5c6b79": "Svara på kortet i webb- eller datorappen.",
+  "98de30073c63f603": "Det gick inte att skicka ditt svar",
+  "8add4081e25298b3": "Besvarat",
+  "3c1b66a2c683daa3": "Skicka",
+  "fd04366f9402b3fa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Skicka ", ["count"], " punkt"],
+        "other": ["Skicka ", ["count"], " punkter"]
+      }
+    ]
+  ]
 }

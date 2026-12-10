@@ -25701,5 +25701,21 @@
   "cfbdf75fdb0c8102": "Własny frontend",
   "3fe91fa543770231": "Konfiguruj…",
   "a348c948219c6dbf": "Przywróć wbudowany frontend",
-  "d9d13a1521a4cbb5": "Nie udało się wysłać wyboru"
+  "d9d13a1521a4cbb5": "Nie udało się wysłać wyboru",
+  "024338e5ba5c6b79": "Odpowiedz na tę kartę w aplikacji webowej lub desktopowej.",
+  "98de30073c63f603": "Nie udało się wysłać odpowiedzi",
+  "8add4081e25298b3": "Odpowiedziano",
+  "3c1b66a2c683daa3": "Wyślij",
+  "fd04366f9402b3fa": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Wyślij ", ["count"], " elementy"],
+        "many": ["Wyślij ", ["count"], " elementów"],
+        "one": ["Wyślij ", ["count"], " element"],
+        "other": ["Wyślij ", ["count"], " elementu"]
+      }
+    ]
+  ]
 }

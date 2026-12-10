@@ -24148,5 +24148,19 @@
   "cfbdf75fdb0c8102": "Frontend personnalisé",
   "3fe91fa543770231": "Configurer…",
   "a348c948219c6dbf": "Restaurer le frontend intégré",
-  "d9d13a1521a4cbb5": "Impossible d’envoyer ton choix"
+  "d9d13a1521a4cbb5": "Impossible d’envoyer ton choix",
+  "024338e5ba5c6b79": "Répondez à cette carte depuis l’app web ou de bureau.",
+  "98de30073c63f603": "Impossible d’envoyer votre réponse",
+  "8add4081e25298b3": "Répondu",
+  "3c1b66a2c683daa3": "Envoyer",
+  "fd04366f9402b3fa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Envoyer ", ["count"], " élément"],
+        "other": ["Envoyer ", ["count"], " éléments"]
+      }
+    ]
+  ]
 }

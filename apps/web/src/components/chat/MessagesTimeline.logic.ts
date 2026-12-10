@@ -91,6 +91,7 @@ import {
   type HtmlVariantReference,
 } from "@t3tools/shared/htmlRender";
 import { mcpAppReferencesEqual, type McpAppReference } from "@t3tools/shared/mcpApp";
+import { isUiCardAnswer, type UiCard, type UiCardStatus } from "@t3tools/shared/uiCard";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { formatWorkspaceRelativePath } from "../../filePathDisplay";
 import { m, type MessageResolver } from "../../i18n/messages";
@@ -137,6 +138,7 @@ export function timelineEntryRunId(entry: TimelineEntry): RunId | null {
   if (
     entry.kind === "html-render" ||
     entry.kind === "html-variants" ||
+    entry.kind === "ui-card" ||
     entry.kind === "mcp-app" ||
     entry.kind === "sent-message"
   ) {
@@ -789,6 +791,14 @@ type MessagesTimelineRowContent =
       choice: { readonly index: number; readonly note: string } | null;
     }
   | {
+      kind: "ui-card";
+      id: string;
+      createdAt: string;
+      uiCard: UiCard;
+      /** Answered or expired by a later user message; either way it no longer takes input. */
+      status: UiCardStatus;
+    }
+  | {
       kind: "sent-message";
       id: string;
       createdAt: string;
@@ -982,6 +992,7 @@ function deriveSupersededAttemptFolds(
       (entry.kind === "event" && entry.projectedItem.item.type === "handoff") ||
       entry.kind === "html-render" ||
       entry.kind === "html-variants" ||
+      entry.kind === "ui-card" ||
       entry.kind === "mcp-app" ||
       entry.kind === "sent-message" ||
       timelineEntryIsPersistentResourceCard(entry) ||
@@ -2540,6 +2551,26 @@ export function deriveMessagesTimelineRows(
       continue;
     }
 
+    if (timelineEntry.kind === "ui-card") {
+      let status: UiCardStatus = "open";
+      for (let next = index + 1; next < timelineEntries.length; next++) {
+        const entry = timelineEntries[next];
+        if (entry?.kind !== "message" || entry.message.role !== "user") continue;
+        status = isUiCardAnswer(entry.message.text, timelineEntry.uiCard.id)
+          ? "answered"
+          : "expired";
+        if (status === "answered") break;
+      }
+      nextRows.push({
+        kind: "ui-card",
+        id: timelineEntry.id,
+        createdAt: timelineEntry.createdAt,
+        uiCard: timelineEntry.uiCard,
+        status,
+      });
+      continue;
+    }
+
     if (timelineEntry.kind === "sent-message") {
       nextRows.push({
         kind: "sent-message",
@@ -3208,6 +3239,11 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
           );
         })
       );
+    }
+
+    case "ui-card": {
+      const bc = b as typeof a;
+      return a.createdAt === bc.createdAt && a.uiCard.id === bc.uiCard.id && a.status === bc.status;
     }
 
     case "sent-message": {
