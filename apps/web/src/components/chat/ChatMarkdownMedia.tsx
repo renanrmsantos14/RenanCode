@@ -1,7 +1,7 @@
 import { mediaFileReference, mediaUrlReference } from "@t3tools/client-runtime/media-reference";
 import type { AssetResource, EnvironmentId, SOURCE_CONTROL_MEDIA_ASSET } from "@t3tools/contracts";
 import { msg, useGT, useMessages } from "gt-react";
-import { TriangleAlertIcon } from "lucide-react";
+import { GlobeIcon, TriangleAlertIcon } from "lucide-react";
 import {
   createContext,
   memo,
@@ -555,3 +555,23 @@ export const ChatMarkdownAssetImage = memo(function ChatMarkdownAssetImage(props
     />
   );
 });
+
+export const PAGE_SCREENSHOT_LINK_CLASS_NAME = cn(
+  CHAT_MARKDOWN_MEDIA_MAX_WIDTH_CLASS_NAME,
+  "inline-flex flex-col overflow-hidden rounded-lg border border-border bg-card no-underline! transition-colors hover:border-ring/60 focus-visible:border-ring [&_[data-review-image]]:block! [&_[data-review-image]]:rounded-none! [&_[data-review-image]]:border-0!",
+);
+
+export function PageScreenshotCaption(props: { readonly url: string }) {
+  const gt = useGT();
+  return (
+    <span
+      data-markdown-copy=""
+      data-thread-find-ignore
+      className="flex select-none items-center gap-2 border-t border-border px-3 py-2 text-xs text-muted-foreground"
+    >
+      <GlobeIcon aria-hidden className="size-3.5 shrink-0" />
+      <span className="min-w-0 flex-1 truncate">{new URL(props.url).host}</span>
+      <span className="shrink-0 font-medium text-foreground">{gt`Open in integrated browser`}</span>
+    </span>
+  );
+}

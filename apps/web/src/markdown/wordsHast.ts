@@ -20,6 +20,7 @@ import {
   rehypePreserveImageSourceMeta,
   sanitizeChatHast,
 } from "@t3tools/shared/markdownHast";
+import { pageScreenshotUrl } from "@t3tools/shared/preview";
 
 import { rehypeChipPunctuation } from "../components/chat/markdownChipPunctuation";
 import { rehypeHeadingIds } from "../components/chat/markdownFragments";
@@ -1287,6 +1288,20 @@ function flattenPreview(tree: Root, preview: NonNullable<MarkdownExtensions["pre
   };
 }
 
+/** A saved screenshot of a local page links to that page. */
+function linkPageScreenshots(node: Root | Element) {
+  const children = node.children as ElementContent[];
+  children.forEach((child, index) => {
+    if (child.type !== "element" || child.tagName === "a") return;
+    const { src } = child.properties;
+    const href = child.tagName === "img" && typeof src === "string" ? pageScreenshotUrl(src) : null;
+    if (href === null) linkPageScreenshots(child);
+    else {
+      children[index] = { type: "element", tagName: "a", properties: { href }, children: [child] };
+    }
+  });
+}
+
 /** Links become their text, images their alt text, inline code plain text, Mermaid plain code. */
 function makeInert(node: Root | Element) {
   const children = node.children as ElementContent[];
@@ -1421,6 +1436,7 @@ export function wordsHast(text: string, options: WordsHastOptions): Root {
     breakHeadings: options.breaks && !hasRawHeading(source, renderOptions),
   };
   transform(tree, walk, false, false);
+  if (!extensions.preview) linkPageScreenshots(tree);
   preserveImageSourceMeta(tree as never);
   normalizeLocalFileLinks(tree as never);
   const hast = sanitizeChatHast(tree);

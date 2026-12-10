@@ -2,6 +2,8 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   normalizePreviewUrl,
+  pageScreenshotNameSuffix,
+  pageScreenshotUrl,
   PreviewUrlNormalizationError,
   resolveAddressBarInput,
   previewPdfAssetUrl,
@@ -187,4 +189,18 @@ describe("normalizePreviewUrl", () => {
     expect(normalizePreviewUrl("localhost:3000")).toBe("http://localhost:3000/");
     expect(normalizePreviewUrl("devbox:8080")).toBe("https://devbox:8080/");
   });
+});
+
+it("names a screenshot after its local page without the query, and no other page", () => {
+  const suffix = pageScreenshotNameSuffix("http://127.0.0.1:5199/orders/1?token=secret#top");
+  expect(pageScreenshotUrl(`/data/browser-screenshot-127-0-0-1-a-b${suffix}.png`)).toBe(
+    "http://127.0.0.1:5199/orders/1",
+  );
+  expect(pageScreenshotNameSuffix("https://example.com/")).toBe("");
+  expect(pageScreenshotUrl(`https://evil.example/browser-screenshot-a-b-c${suffix}.png`)).toBe(
+    null,
+  );
+  expect(pageScreenshotUrl("/data/browser-screenshot-site-a-b.page-amF2YXNjcmlwdDphKCk.png")).toBe(
+    null,
+  );
 });

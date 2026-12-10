@@ -238,13 +238,20 @@ import {
   ChatMarkdownImageFallback,
   ChatMarkdownVideo,
   MarkdownLinkContext,
+  PAGE_SCREENSHOT_LINK_CLASS_NAME,
+  PageScreenshotCaption,
   markdownImageCopy,
 } from "./chat/ChatMarkdownMedia";
 import { MarkdownExternalLinkContent } from "./chat/MarkdownExternalLink";
 import { MarkdownFileLink } from "./chat/MarkdownFileLink";
 import { canUseMarkdownFileShellActions, isSystemBrowserFile } from "./chat/MarkdownFileLink.logic";
 import { handleMarkdownFragmentClick } from "./chat/markdownFragments";
-import { hastHasText, hastPlainTextDeep, plainHastText } from "./chat/markdownHast.logic";
+import {
+  hastHasText,
+  hastPlainTextDeep,
+  isPageScreenshotLink,
+  plainHastText,
+} from "./chat/markdownHast.logic";
 import {
   extractCodeBlock,
   extractFenceLanguage,
@@ -1535,11 +1542,18 @@ const CHAT_MARKDOWN_COMPONENTS = {
               : undefined;
       const canOpenInPreview =
         canOperatePreview && Boolean(threadRef && isPreviewAvailableFor(threadRef.environmentId));
+      const pageScreenshot = href !== undefined && isPageScreenshotLink(node, href);
+      // Without the integrated browser the page is out of reach, so the image keeps its own click.
+      if (pageScreenshot && !canOpenInPreview) return children;
       const linkChildren = <MarkdownLinkContext value>{children}</MarkdownLinkContext>;
       const link = (
         <a
           {...props}
-          className={cn(props.className, pullRequestAutolink === "commit" && "font-mono")}
+          className={cn(
+            props.className,
+            pullRequestAutolink === "commit" && "font-mono",
+            pageScreenshot && PAGE_SCREENSHOT_LINK_CLASS_NAME,
+          )}
           data-markdown-copy={pullRequestCopy}
           data-markdown-image-link={!hasText || undefined}
           href={href}
@@ -1601,7 +1615,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
               resolveLinkTarget({
                 url: href,
                 event,
-                preference: linkTargetPreference,
+                preference: pageScreenshot ? "app" : linkTargetPreference,
                 canOpenInApp: canOpenInPreview,
               }) !== "app"
             ) {
@@ -1709,6 +1723,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
           ) : (
             linkChildren
           )}
+          {pageScreenshot ? <PageScreenshotCaption url={href} /> : null}
         </a>
       );
       if (!faviconHost || !href) {
