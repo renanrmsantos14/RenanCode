@@ -1354,7 +1354,7 @@ const SIMPLE_PANEL_EXTRA_REVEAL_CLASSES = [
   "@[34rem]/views:inline-flex",
 ] as const;
 
-// Labels of the fixed views appear one by one as the header widens; icons stay otherwise.
+// Fixed views gain their labels one by one as the header widens.
 const SIMPLE_PANEL_LABEL_REVEAL_CLASSES = [
   "@[12rem]/views:inline",
   "@[16rem]/views:inline",
@@ -1427,13 +1427,7 @@ function SimplePanelHeader(props: {
           <SimplePanelViewButton
             key={view.key}
             view={view}
-            labelClass={
-              view.compact
-                ? undefined
-                : SIMPLE_PANEL_LABEL_REVEAL_CLASSES[
-                    Math.min(index, SIMPLE_PANEL_LABEL_REVEAL_CLASSES.length - 1)
-                  ]
-            }
+            labelClass={view.compact ? undefined : SIMPLE_PANEL_LABEL_REVEAL_CLASSES[index]}
           />
         ))}
         {props.extras.map((view, index) => (
