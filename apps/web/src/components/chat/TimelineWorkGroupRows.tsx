@@ -302,48 +302,46 @@ function ExpandedWorkGroupEntries({
 
   return (
     <WorkGroupViewCtx value={groupView}>
-      <div className="steps-reveal">
-        <WorkLogList>
-          <LegendList
-            ref={listRef}
-            data={entries}
-            extraData={workspaceRoot}
-            keyExtractor={workEntryKey}
-            renderItem={renderEntry}
-            estimatedItemSize={compactWorkEntryHeight}
-            drawDistance={240}
-            recycleItems
-            {...(initialScrollIndex ? { initialScrollIndex } : {})}
-            maintainScrollAtEnd={
-              appendState.follow ? { animated: false, on: { dataChange: true } } : false
-            }
-            maintainScrollAtEndThreshold={1 / Math.max(1, fades.viewportHeight)}
-            // Measure the restored row even when an intra-row offset puts its
-            // estimated bounds outside the list's small bootstrap render window.
-            {...(restoringPosition && initialScrollIndex
-              ? { alwaysRender: { indices: [initialScrollIndex.index] } }
-              : {})}
-            maintainVisibleContentPosition
-            onLoad={handleLoad}
-            onScroll={handleScroll}
-            onLayout={updateScrollFades}
-            onItemSizeChanged={updateExpandedContentHeight}
-            tabIndex={0}
-            role="region"
-            aria-label={gt`Tool calls`}
-            data-tool-group-scroll
-            style={{
-              maxHeight: `calc(min(18rem, 50dvh) + ${
-                expandedContentHeight + (fitsWithAllowance ? workGroupOverflowAllowance : 0)
-              }px)`,
-            }}
-            className={cn(
-              "scrollbar-gutter-stable scroll-py-6 overflow-x-hidden rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
-              getVirtualizedScrollFadeClassName(fades),
-            )}
-          />
-        </WorkLogList>
-      </div>
+      <WorkLogList>
+        <LegendList
+          ref={listRef}
+          data={entries}
+          extraData={workspaceRoot}
+          keyExtractor={workEntryKey}
+          renderItem={renderEntry}
+          estimatedItemSize={compactWorkEntryHeight}
+          drawDistance={240}
+          recycleItems
+          {...(initialScrollIndex ? { initialScrollIndex } : {})}
+          maintainScrollAtEnd={
+            appendState.follow ? { animated: false, on: { dataChange: true } } : false
+          }
+          maintainScrollAtEndThreshold={1 / Math.max(1, fades.viewportHeight)}
+          // Measure the restored row even when an intra-row offset puts its
+          // estimated bounds outside the list's small bootstrap render window.
+          {...(restoringPosition && initialScrollIndex
+            ? { alwaysRender: { indices: [initialScrollIndex.index] } }
+            : {})}
+          maintainVisibleContentPosition
+          onLoad={handleLoad}
+          onScroll={handleScroll}
+          onLayout={updateScrollFades}
+          onItemSizeChanged={updateExpandedContentHeight}
+          tabIndex={0}
+          role="region"
+          aria-label={gt`Tool calls`}
+          data-tool-group-scroll
+          style={{
+            maxHeight: `calc(min(18rem, 50dvh) + ${
+              expandedContentHeight + (fitsWithAllowance ? workGroupOverflowAllowance : 0)
+            }px)`,
+          }}
+          className={cn(
+            "disclosure-enter scrollbar-gutter-stable scroll-py-6 overflow-x-hidden rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
+            getVirtualizedScrollFadeClassName(fades),
+          )}
+        />
+      </WorkLogList>
     </WorkGroupViewCtx>
   );
 }
@@ -385,11 +383,14 @@ export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
           {label}
           {shimmer ? <ActivityShimmerOverlay>{label}</ActivityShimmerOverlay> : null}
         </span>
-        <span aria-hidden className="working-dots self-center">
-          <span />
-          <span />
-          <span />
-        </span>
+        {/* The labels without a timer already end in an ellipsis. */}
+        {!isPreparingWorktree && row.createdAt ? (
+          <span aria-hidden className="working-dots self-center">
+            <span />
+            <span />
+            <span />
+          </span>
+        ) : null}
         {backgroundWorktreeSetup ? (
           <BackgroundWorktreeSetupChip snapshot={backgroundWorktreeSetup} />
         ) : null}
@@ -489,7 +490,7 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
         }
         active={live}
         shimmer={live}
-        swapKey={row.label ?? (providerStartingLabel === null ? "thinking" : "starting")}
+        swapKey={providerStartingLabel ?? row.label ?? "thinking"}
       />
     </div>
   );
@@ -519,7 +520,7 @@ function LiveActivityRow({
 }: {
   label: ReactNode;
   /** Changes when the label is replaced by a different one, so the new text swaps in. */
-  swapKey?: string;
+  swapKey?: string | undefined;
   iconName?: WorkEntryIconName;
   /** Replaces the named icon. */
   iconNode?: ReactNode;
@@ -553,6 +554,7 @@ function LiveActivityRow({
             iconNode={iconNode}
             toolIcon={toolIcon}
             highlighted
+            swapKey={swapKey}
           />
         </ActivityShimmerOverlay>
       ) : null}
@@ -615,16 +617,20 @@ function LiveActivityContent({
         ) : null
       }
       label={
+        // The swap animation sits on its own element: live-tool-shine also sets `animation`.
         <span
           key={swapKey}
-          className={cn(
-            "block truncate",
-            swapKey !== undefined && "text-swap-in",
-            highlighted && "text-foreground",
-            active && "live-tool-shine",
-          )}
+          className={cn("block min-w-0", swapKey !== undefined && "swap-text-in")}
         >
-          {label}
+          <span
+            className={cn(
+              "block truncate",
+              highlighted && "text-foreground",
+              active && "live-tool-shine",
+            )}
+          >
+            {label}
+          </span>
         </span>
       }
       trailing={
@@ -798,7 +804,7 @@ function WorkGroupHeader(props: {
           <ChevronRightIcon
             aria-hidden
             className={cn(
-              "size-3.5 shrink-0 text-icon-muted transition-transform duration-150 ease-out-quint motion-reduce:transition-none",
+              "size-3 shrink-0 text-icon-muted opacity-70 motion-safe:transition-transform motion-safe:duration-(--duration-fast)",
               props.expanded && "rotate-90",
             )}
           />
