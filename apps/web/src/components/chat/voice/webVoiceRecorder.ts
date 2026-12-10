@@ -16,7 +16,6 @@ export function createWebVoiceRecorder(
   let recorder: MediaRecorder | null = null;
   let audioContext: AudioContext | null = null;
   let analyser: AnalyserNode | null = null;
-  let limitTimer: ReturnType<typeof setTimeout> | null = null;
   let uri: string | null = null;
   const chunks: Blob[] = [];
 
@@ -76,16 +75,10 @@ export function createWebVoiceRecorder(
       // Created after awaiting getUserMedia, so Chrome may start it suspended and the analyser reads silence.
       await audioContext.resume();
     },
-    record({ forDuration }) {
+    record() {
       recorder?.start(1000);
-      limitTimer = setTimeout(() => {
-        void finish().then(() =>
-          onStatus({ isFinished: true, hasError: false, error: null, url: uri }),
-        );
-      }, forDuration * 1000);
     },
     async stop() {
-      if (limitTimer) clearTimeout(limitTimer);
       await finish();
     },
     level() {
@@ -98,7 +91,6 @@ export function createWebVoiceRecorder(
       return Math.min(1, (Math.sqrt(sum / data.length) / 0.05) ** 0.5);
     },
     release() {
-      if (limitTimer) clearTimeout(limitTimer);
       if (recorder && recorder.state !== "inactive") recorder.stop();
       stopTracks();
     },

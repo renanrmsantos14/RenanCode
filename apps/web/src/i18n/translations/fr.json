@@ -4109,7 +4109,6 @@
   "8596c2ed86e11334": "Réponse du flux vocal non valide.",
   "f821e2d5a7b9f13b": "La connexion vocale s’est fermée. Veuillez enregistrer à nouveau.",
   "08a665e9d68c0120": "Impossible de se connecter à la transcription en direct.",
-  "83d4b58f3b272668": "Les enregistrements vocaux sont limités à cinq minutes.",
   "e5dd1bc7e06d05c5": "Impossible d’envoyer l’audio du microphone.",
   "2aa7bc5b038bc9b2": "Impossible de terminer la transcription en direct.",
   "35bce3e0c031e2f9": "Échec du compactage du contexte",
@@ -18464,16 +18463,6 @@
     },
     ". La désactivation arrête tous les liens invités."
   ],
-  "bff0033ea41eb38e": [
-    "Permet aux agents d’ici de travailler sur vos autres machines, et aux leurs de travailler ici. Activez l’option sur chaque machine, puis associez-les dans",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "Connexions"
-    },
-    ". Tant qu’elle est désactivée, rien de nouveau ne démarre via une association ; les tâches en cours se terminent."
-  ],
   "cf19a4ad35afda9d": [
     "Permet au panneau Appareils de louer des simulateurs et des émulateurs depuis votre propre pool",
     " ",
@@ -22325,7 +22314,6 @@
   "c5fe746ec731243f": "accessibilité a11y lecteur d’écran nvda jaws voiceover orca narrateur synthèse vocale annoncer lire à voix haute messages activité étapes",
   "6a6e92b79568d715": "accessibilité a11y lecteur d’écran nvda jaws voiceover orca narrateur titre de fenêtre titre d’onglet alt tab barre des tâches statut du fil ordre en cours approbation",
   "88a0f175a2ee5030": "bêta partager invité invitation lien coéquipier regarder t3 connect tunnel",
-  "5100b41c18d510a4": "bêta associer une autre machine vps pair agents y travaillent déléguer",
   "b35bfdcfb3b50650": "bêta claude code web cloud sessions distantes claude.ai barre latérale",
   "f4646bada12af42c": "bêta claude cloud auto routage tâche machine locale ressources push",
   "1f078c7e7d6b2643": "bêta claude cloud dépôts skills instructions cloner",
@@ -24156,6 +24144,11 @@
   "e239a7ca4e20fa24": "Comparer",
   "add4e12b7f94f921": "Toutes",
   "5110f7abc4560763": [["count"], " options"],
+  "80b5e637e4e2b99b": "Les commentaires doivent être rattachés à une ligne du diff.",
+  "cfbdf75fdb0c8102": "Frontend personnalisé",
+  "3fe91fa543770231": "Configurer…",
+  "a348c948219c6dbf": "Restaurer le frontend intégré",
+  "d9d13a1521a4cbb5": "Impossible d’envoyer ton choix",
   "024338e5ba5c6b79": "Répondez à cette carte depuis l’app web ou de bureau.",
   "98de30073c63f603": "Impossible d’envoyer votre réponse",
   "8add4081e25298b3": "Répondu",
@@ -24169,6 +24162,5 @@
         "other": ["Envoyer ", ["count"], " éléments"]
       }
     ]
-  ],
-  "d9d13a1521a4cbb5": "Impossible d’envoyer ton choix"
+  ]
 }
