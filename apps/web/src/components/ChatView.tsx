@@ -1816,35 +1816,6 @@ export default function ChatView(props: ChatViewProps) {
     // their questions stay in the composer.
     questionPlacement: embedded || review.active ? "composer" : settings.questionPlacement,
   });
-  const htmlVariantSendInFlightRef = useRef(false);
-  const followHtmlVariant = (choice: HtmlVariantChoice) => {
-    if (onChooseHtmlVariant(choice.index, choice.label)) return true;
-    // A queued turn would sit behind the open question, so the choice becomes its typed answer.
-    if (activePendingUserInput) {
-      const composer = composerRef.current;
-      const inserted =
-        composer?.insertTextAtEnd(choice.text, { ensureLeadingBoundary: true }) ?? false;
-      if (inserted) composer?.focusAtEnd();
-      else toastManager.add({ type: "warning", title: gt`The composer is not ready` });
-      return inserted;
-    }
-    // The viewer and the timeline both have a Choose button; a double click must not send twice.
-    if (htmlVariantSendInFlightRef.current) return true;
-    htmlVariantSendInFlightRef.current = true;
-    sendAppMessage(choice.text.trimEnd())
-      .catch((error: unknown) => {
-        toastManager.add({
-          type: "error",
-          title: gt`Couldn't send your choice`,
-          ...(error instanceof Error ? { description: error.message } : {}),
-        });
-      })
-      .finally(() => {
-        htmlVariantSendInFlightRef.current = false;
-      });
-    return true;
-  };
-  const followHtmlVariantStable = useStableCallback(followHtmlVariant);
   const openQuestionsPanel = useStableCallback(() => {
     if (activeThreadRef) useRightPanelStore.getState().open(activeThreadRef, "questions");
   });
@@ -2524,6 +2495,35 @@ export default function ChatView(props: ChatViewProps) {
     }
   };
   const sendAppMessageStable = useStableCallback(sendAppMessage);
+  const htmlVariantSendInFlightRef = useRef(false);
+  const followHtmlVariant = (choice: HtmlVariantChoice) => {
+    if (onChooseHtmlVariant(choice.index, choice.label)) return true;
+    // A queued turn would sit behind the open question, so the choice becomes its typed answer.
+    if (activePendingUserInput) {
+      const composer = composerRef.current;
+      const inserted =
+        composer?.insertTextAtEnd(choice.text, { ensureLeadingBoundary: true }) ?? false;
+      if (inserted) composer?.focusAtEnd();
+      else toastManager.add({ type: "warning", title: gt`The composer is not ready` });
+      return inserted;
+    }
+    // The viewer and the timeline both have a Choose button; a double click must not send twice.
+    if (htmlVariantSendInFlightRef.current) return true;
+    htmlVariantSendInFlightRef.current = true;
+    sendAppMessage(choice.text.trimEnd())
+      .catch((error: unknown) => {
+        toastManager.add({
+          type: "error",
+          title: gt`Couldn't send your choice`,
+          ...(error instanceof Error ? { description: error.message } : {}),
+        });
+      })
+      .finally(() => {
+        htmlVariantSendInFlightRef.current = false;
+      });
+    return true;
+  };
+  const followHtmlVariantStable = useStableCallback(followHtmlVariant);
   const queuedRunsControlRef = useRef<QueuedRunsControlHandle>(null);
   const steerNextQueuedMessage = (repeat = false) =>
     routeKind !== "draft" && queuedRunsControlRef.current?.steerNext(repeat) === true;
