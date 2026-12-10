@@ -242,11 +242,13 @@ export function resolveDraftEnvModeAfterBranchChange(input: {
 
 /** A remote base, or the default base each machine fills in for itself, resolves on any machine,
  * so it keeps Auto balance. Any other branch exists only on this machine and pins it. */
-export function resolveEnvironmentSelectionAfterBranchChange(input: {
+export function resolveEnvironmentSelectionAfterBranchChange<
+  Selection extends "auto" | "manual" | "claude-cloud",
+>(input: {
   automatic: boolean;
   remoteBase: boolean;
-  current: "auto" | "manual" | undefined;
-}): "auto" | "manual" {
+  current: Selection | undefined;
+}): Selection | "auto" | "manual" {
   const { automatic, remoteBase, current } = input;
   return automatic || remoteBase ? (current ?? "auto") : "manual";
 }
