@@ -1816,23 +1816,33 @@ export default function ChatView(props: ChatViewProps) {
     // their questions stay in the composer.
     questionPlacement: embedded || review.active ? "composer" : settings.questionPlacement,
   });
+  const htmlVariantSendInFlightRef = useRef(false);
   const followHtmlVariant = (choice: HtmlVariantChoice) => {
     if (onChooseHtmlVariant(choice.index, choice.label)) return true;
-    const composer = composerRef.current;
-    // The viewer and the timeline both have a Choose button; picking twice keeps one sentence.
-    const already = promptRef.current.trimEnd().endsWith(choice.text.trimEnd());
-    const inserted =
-      already || (composer?.insertTextAtEnd(choice.text, { ensureLeadingBoundary: true }) ?? false);
-    if (inserted) {
-      composer?.focusAtEnd();
-    } else {
-      toastManager.add({
-        type: "warning",
-        title: gt`The composer is not ready`,
-        description: gt`Try again after the connection or pending input is resolved.`,
-      });
+    // A queued turn would sit behind the open question, so the choice becomes its typed answer.
+    if (activePendingUserInput) {
+      const composer = composerRef.current;
+      const inserted =
+        composer?.insertTextAtEnd(choice.text, { ensureLeadingBoundary: true }) ?? false;
+      if (inserted) composer?.focusAtEnd();
+      else toastManager.add({ type: "warning", title: gt`The composer is not ready` });
+      return inserted;
     }
-    return inserted;
+    // The viewer and the timeline both have a Choose button; a double click must not send twice.
+    if (htmlVariantSendInFlightRef.current) return true;
+    htmlVariantSendInFlightRef.current = true;
+    sendAppMessage(choice.text.trimEnd())
+      .catch((error: unknown) => {
+        toastManager.add({
+          type: "error",
+          title: gt`Couldn't send your choice`,
+          ...(error instanceof Error ? { description: error.message } : {}),
+        });
+      })
+      .finally(() => {
+        htmlVariantSendInFlightRef.current = false;
+      });
+    return true;
   };
   const followHtmlVariantStable = useStableCallback(followHtmlVariant);
   const openQuestionsPanel = useStableCallback(() => {
@@ -4361,7 +4371,7 @@ export default function ChatView(props: ChatViewProps) {
           <MockupViewer
             viewer={mockupViewer}
             covered={review.active}
-            onChoose={followHtmlVariantStable}
+            onChoose={canOperateThread ? followHtmlVariantStable : undefined}
             renderPage={(variant) => (
               <HtmlVariantStage
                 environmentId={environmentId}
@@ -4507,7 +4517,7 @@ export default function ChatView(props: ChatViewProps) {
                   citationRequest={citationRequest}
                   citationHistory={citationHistory}
                   onCiteAssistantText={citeAssistantTextStable}
-                  onFollowHtmlVariant={followHtmlVariantStable}
+                  onFollowHtmlVariant={canOperateThread ? followHtmlVariantStable : undefined}
                   {...(embedded || viewerActive
                     ? {}
                     : { onOpenHtmlRender: openHtmlRenderFullscreenStable })}

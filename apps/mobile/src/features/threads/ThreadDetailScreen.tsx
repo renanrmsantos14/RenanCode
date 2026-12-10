@@ -1520,8 +1520,18 @@ function ThreadDetailBody(
     });
   };
 
+  const htmlVariantSendInFlight = useRef(false);
   const handleFollowHtmlVariant = ({ index, label, text }: HtmlVariantChoice) => {
     if (props.onChooseHtmlVariant?.(index, label)) return;
+    if (props.activePendingUserInput === null) {
+      if (htmlVariantSendInFlight.current) return;
+      htmlVariantSendInFlight.current = true;
+      void props.onSendCommand(text.trimEnd()).finally(() => {
+        htmlVariantSendInFlight.current = false;
+      });
+      return;
+    }
+    // An open question the variant doesn't match takes the choice as its typed answer.
     const draftMessage =
       props.composerDraftKey === null ? "" : getComposerDraftSnapshot(props.composerDraftKey).text;
     const nextDraft = draftMessage ? `${draftMessage.trimEnd()} ${text}` : text;
