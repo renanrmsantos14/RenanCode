@@ -1,5 +1,6 @@
 import {
   ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
+  type OrchestrationV2PlanStep,
   type OrchestrationV2Run,
   type OrchestrationV2TurnItem,
 } from "@t3tools/contracts";
@@ -66,4 +67,17 @@ export function workspacePreparationRetryRunIds(
     }
   }
   return retryable;
+}
+
+/** The plan pinned to the composer: the latest one, until a later run starts without one. */
+export function deriveComposerTaskPlan(
+  rows: ReadonlyArray<{ readonly item: ThreadStructureTurnItem }>,
+): ReadonlyArray<OrchestrationV2PlanStep> | null {
+  const index = rows.findLastIndex(({ item }) => item.type === "todo_list");
+  const plan = rows[index]?.item;
+  if (plan?.type !== "todo_list") return null;
+  const laterRun = rows.findLastIndex(
+    ({ item }) => item.runId !== null && item.runId !== plan.runId,
+  );
+  return laterRun > index ? null : plan.steps;
 }

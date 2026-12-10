@@ -14223,5 +14223,21 @@
       }
     ]
   ],
-  "024338e5ba5c6b79": "Answer this card in the web or desktop app."
+  "024338e5ba5c6b79": "Answer this card in the web or desktop app.",
+  "29dc73851d77b1a3": "Plan complete",
+  "6f61b499d44413cb": "in progress",
+  "ff69810de5340bfb": "done",
+  "e9295133fa37e235": "pending",
+  "2871ab312116172e": "Task plan",
+  "7d69161da95a93eb": ["Step ", ["step"], " of ", ["total"], ": ", ["text"], ", ", ["state"]],
+  "98de30073c63f603": "Couldn't send your answer",
+  "8add4081e25298b3": "Answered",
+  "3b920b9d4a91546f": "Expired",
+  "fd04366f9402b3fa": [
+    [
+      "count",
+      "plural",
+      { "one": ["Send ", ["count"], " item"], "other": ["Send ", ["count"], " items"] }
+    ]
+  ]
 }

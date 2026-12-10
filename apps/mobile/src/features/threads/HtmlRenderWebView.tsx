@@ -1,3 +1,4 @@
+import * as Haptics from "expo-haptics";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { useNavigation } from "@react-navigation/native";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
@@ -32,6 +33,7 @@ import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import { type AppSymbolName, SymbolView } from "../../components/ui/AppSymbol";
 import { FilePreviewModal, type FilePreviewSource } from "../../components/ui/FilePreviewModal";
 import { AppText as Text } from "../../components/ui/AppText";
+import { PressScale } from "../../components/ui/PressScale";
 import { htmlVariantChoiceText } from "../../lib/htmlVariantChoice";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { mobileHtmlRenderTheme } from "../../lib/htmlRenderTheme";
@@ -425,6 +427,7 @@ export function ThreadHtmlVariants(props: {
   const chosenVariant = chosen === null ? undefined : props.variants[chosen];
   const summarized = props.choice === null ? undefined : props.variants[props.choice.index];
   const select = (index: number) => {
+    void Haptics.selectionAsync().catch(() => undefined);
     setActive(index);
     setChosen(index);
     scroll.current?.scrollTo({ x: index * props.frameWidth, animated: true });
@@ -456,7 +459,7 @@ export function ThreadHtmlVariants(props: {
             </Text>
           )}
         </View>
-        <Pressable
+        <PressScale
           accessibilityRole="button"
           hitSlop={8}
           className="rounded-full border border-border/60 px-3 py-1"
@@ -465,7 +468,7 @@ export function ThreadHtmlVariants(props: {
           <Text className="text-xs font-medium text-foreground">
             <T>Show all</T>
           </Text>
-        </Pressable>
+        </PressScale>
       </View>
     );
   }
@@ -483,7 +486,7 @@ export function ThreadHtmlVariants(props: {
           contentContainerClassName="gap-1.5"
         >
           {props.variants.map((variant, index) => (
-            <Pressable
+            <PressScale
               key={variant.attachmentId}
               accessibilityRole={props.onFollow ? "radio" : "button"}
               accessibilityState={{ selected: index === active, checked: index === chosen }}
@@ -507,11 +510,11 @@ export function ThreadHtmlVariants(props: {
               >
                 {`${htmlVariantLetter(index)} · ${variant.label}`}
               </Text>
-            </Pressable>
+            </PressScale>
           ))}
         </ScrollView>
         {props.onFollow ? (
-          <Pressable
+          <PressScale
             accessibilityRole="button"
             accessibilityState={{ disabled: chosenVariant === undefined }}
             disabled={chosenVariant === undefined}
@@ -519,6 +522,7 @@ export function ThreadHtmlVariants(props: {
             className={`rounded-full bg-foreground px-3 py-1 ${chosenVariant === undefined ? "opacity-40" : ""}`}
             onPress={() => {
               if (chosen === null || chosenVariant === undefined) return;
+              void Haptics.selectionAsync().catch(() => undefined);
               props.onFollow?.({
                 index: chosen,
                 label: chosenVariant.label,
@@ -531,7 +535,7 @@ export function ThreadHtmlVariants(props: {
                 ? gt({ context: "button, picks the selected variant" })`Choose`
                 : gt`Choose ${{ letter: htmlVariantLetter(chosen) }}`}
             </Text>
-          </Pressable>
+          </PressScale>
         ) : null}
       </View>
       <ScrollView
@@ -556,16 +560,18 @@ export function ThreadHtmlVariants(props: {
         ))}
       </ScrollView>
       {props.choice === null ? null : (
-        <Pressable
-          accessibilityRole="button"
-          hitSlop={8}
-          className="mb-2 self-end rounded-full border border-border/60 px-3 py-1"
-          onPress={props.onToggleExpanded}
-        >
-          <Text className="text-xs font-medium text-foreground">
-            <T>Collapse</T>
-          </Text>
-        </Pressable>
+        <View className="mb-2 self-end">
+          <PressScale
+            accessibilityRole="button"
+            hitSlop={8}
+            className="rounded-full border border-border/60 px-3 py-1"
+            onPress={props.onToggleExpanded}
+          >
+            <Text className="text-xs font-medium text-foreground">
+              <T>Collapse</T>
+            </Text>
+          </PressScale>
+        </View>
       )}
     </View>
   );

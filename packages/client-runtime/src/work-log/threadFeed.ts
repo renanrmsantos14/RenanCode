@@ -90,7 +90,12 @@ import {
   mcpAppFromToolItem,
   uiCardFromToolItem,
 } from "@t3tools/shared/toolOutput";
-import { uiCardLabels, type UiCard } from "@t3tools/shared/uiCard";
+import {
+  isUiCardAnswer,
+  uiCardLabels,
+  type UiCard,
+  type UiCardStatus,
+} from "@t3tools/shared/uiCard";
 import * as DateTime from "effect/DateTime";
 import { mFallback, msg, plural, part, type M, type Msg } from "gt-i18n";
 import { runStopReasonLabel } from "../contractLabels.ts";
@@ -209,6 +214,7 @@ type RawThreadFeedEntry = (
       readonly createdAt: string;
       readonly runId: RunId | null;
       readonly text: string;
+      readonly uiCard?: UiCard;
     }
   | {
       readonly type: "mcp-app";
@@ -2947,7 +2953,29 @@ export function htmlVariantChoices(
   return choices;
 }
 
-// Mobile has no interactive card yet; it shows what was asked and where to answer.
+/** Where each card stands, per card id: any later user message expires it unless one answers it. */
+export function uiCardStatuses(
+  feed: ReadonlyArray<{
+    readonly type: string;
+    readonly uiCard?: Pick<UiCard, "id"> | undefined;
+    readonly message?: { readonly role?: string; readonly text?: string };
+  }>,
+): ReadonlyMap<string, UiCardStatus> {
+  const statuses = new Map<string, UiCardStatus>();
+  for (const entry of feed) {
+    if (entry.uiCard) {
+      statuses.set(entry.uiCard.id, "open");
+    } else if (entry.type === "message" && entry.message?.role === "user") {
+      for (const [id, status] of statuses) {
+        if (status === "answered") continue;
+        statuses.set(id, isUiCardAnswer(entry.message.text ?? "", id) ? "answered" : "expired");
+      }
+    }
+  }
+  return statuses;
+}
+
+// A feed reader without the interactive card shows what was asked and where to answer.
 function uiCardFallbackMarkdown(card: UiCard, hint: string): string {
   return [
     `**${card.title}**`,
@@ -3184,6 +3212,7 @@ export function buildThreadFeed(
         createdAt,
         runId: item.runId,
         text: shownText,
+        ...(uiCard ? { uiCard } : {}),
       };
       projectedEntriesCache.set(row, { attemptId, locale, entries: [entry] });
       entries.push(entry);

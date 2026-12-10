@@ -15539,5 +15539,26 @@
       }
     ]
   ],
-  "024338e5ba5c6b79": "Odpowiedz na tę kartę w aplikacji webowej lub desktopowej."
+  "024338e5ba5c6b79": "Odpowiedz na tę kartę w aplikacji webowej lub desktopowej.",
+  "29dc73851d77b1a3": "Plan ukończony",
+  "6f61b499d44413cb": "w toku",
+  "ff69810de5340bfb": "gotowe",
+  "e9295133fa37e235": "w kolejce",
+  "2871ab312116172e": "Plan zadania",
+  "7d69161da95a93eb": ["Krok ", ["step"], " z ", ["total"], ": ", ["text"], ", ", ["state"]],
+  "98de30073c63f603": "Nie udało się wysłać odpowiedzi",
+  "8add4081e25298b3": "Odpowiedziano",
+  "3b920b9d4a91546f": "Wygasło",
+  "fd04366f9402b3fa": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Wyślij ", ["count"], " elementy"],
+        "many": ["Wyślij ", ["count"], " elementów"],
+        "one": ["Wyślij ", ["count"], " element"],
+        "other": ["Wyślij ", ["count"], " elementu"]
+      }
+    ]
+  ]
 }

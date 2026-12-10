@@ -29,6 +29,7 @@ import type { useMissingWorkspace } from "./useThreadWorkspace";
 import { UsageLimitRecoveryCard } from "./UsageLimitRecoveryCard";
 import { threadHandoffClosesComposer } from "@t3tools/client-runtime/state/peerLinks";
 import { ThreadHandoffCard } from "./ThreadHandoffCard";
+import { ThreadTaskPlan } from "./ThreadTaskPlan";
 import { useFocusEffect, useIsFocused, useNavigation } from "@react-navigation/native";
 import { useAppActive } from "../../lib/appState";
 import {
@@ -1520,6 +1521,11 @@ function ThreadDetailBody(
     });
   };
 
+  const handleAnswerUiCard =
+    props.canOperateThread && props.activePendingUserInput === null && !isProviderSubagent
+      ? async (text: string) => (await props.onSendCommand(text)) !== null
+      : undefined;
+
   const htmlVariantSendInFlight = useRef(false);
   const handleFollowHtmlVariant = (choice: HtmlVariantChoice) => {
     const { index, label, text } = choice;
@@ -1744,6 +1750,8 @@ function ThreadDetailBody(
                         }
                         onUseArtifactTemplate={handleUseArtifactTemplate}
                         onFollowHtmlVariant={handleFollowHtmlVariant}
+                        onAnswerUiCard={handleAnswerUiCard}
+                        onUiCardInputFocusChange={handleOwnedInputFocusChange}
                       />
                     </McpServerIconsProvider>
                   </ColumnWidth>
@@ -1923,6 +1931,12 @@ function ThreadDetailBody(
                         <ThreadSideChatsRow
                           environmentId={props.environmentId}
                           threadId={props.selectedThread.id}
+                        />
+                      )}
+                      {props.draftMode || composerSlotHidden ? null : (
+                        <ThreadTaskPlan
+                          key={selectedThreadKey}
+                          threadRef={props.selectedThreadDetailRef}
                         />
                       )}
                       {props.feedbackSubmissions.map((submission) => (
