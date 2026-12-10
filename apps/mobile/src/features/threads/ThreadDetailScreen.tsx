@@ -38,7 +38,7 @@ import {
   isThreadWokeUnseen,
   snoozeWakeLabel,
 } from "@t3tools/client-runtime/state/thread-settled";
-import type { HtmlVariantChoice } from "@t3tools/shared/htmlRender";
+import { type HtmlVariantChoice, htmlVariantSentText } from "@t3tools/shared/htmlRender";
 import type { WorktreeSetupCardProps } from "./worktree-setup-card";
 import type { ComposerTextPaste } from "../../native/T3ComposerEditor.types";
 import { type EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
@@ -1521,12 +1521,13 @@ function ThreadDetailBody(
   };
 
   const htmlVariantSendInFlight = useRef(false);
-  const handleFollowHtmlVariant = ({ index, label, text }: HtmlVariantChoice) => {
+  const handleFollowHtmlVariant = (choice: HtmlVariantChoice) => {
+    const { index, label, text } = choice;
     if (props.onChooseHtmlVariant?.(index, label)) return;
     if (props.activePendingUserInput === null) {
       if (htmlVariantSendInFlight.current) return;
       htmlVariantSendInFlight.current = true;
-      void props.onSendCommand(text.trimEnd()).finally(() => {
+      void props.onSendCommand(htmlVariantSentText(choice)).finally(() => {
         htmlVariantSendInFlight.current = false;
       });
       return;

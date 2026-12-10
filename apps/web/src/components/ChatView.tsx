@@ -525,6 +525,7 @@ const EMPTY_USAGE_LIMIT_SOURCES: UsageLimitSourceSnapshots = [];
 import type { CodexArtifactTemplate } from "@t3tools/shared/codexArtifactTemplates";
 import {
   htmlRenderFileName,
+  htmlVariantSentText,
   type HtmlRenderReference,
   type HtmlVariantChoice,
 } from "@t3tools/shared/htmlRender";
@@ -2510,7 +2511,7 @@ export default function ChatView(props: ChatViewProps) {
     // The viewer and the timeline both have a Choose button; a double click must not send twice.
     if (htmlVariantSendInFlightRef.current) return true;
     htmlVariantSendInFlightRef.current = true;
-    sendAppMessage(choice.text.trimEnd())
+    sendAppMessage(htmlVariantSentText(choice))
       .catch((error: unknown) => {
         toastManager.add({
           type: "error",
