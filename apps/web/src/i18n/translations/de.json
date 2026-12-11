@@ -11203,8 +11203,6 @@
   "80de5b45f1bfe113": "Ziel konnte nicht fortgesetzt werden.",
   "7fd704ecd22e0262": "Ziel konnte nicht gelöscht werden.",
   "ec4a8e73f4673cde": "Hinweis zur Branch-Änderung schließen",
-  "c186a804cc67f057": "Genehmigung öffnen",
-  "f7a70ef48552c98f": "Frage öffnen",
   "9ac6bebc42b426de": "Fortsetzen",
   "426354e32729bb5a": "Löschen",
   "0e3886b02fb92ae3": "Agent reagiert nicht auf Stopp",
@@ -24218,5 +24216,10 @@
   "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden",
   "e8df527f9bcfdf0c": "Antwort gesendet",
   "baf3a82a18b6dca4": "Anfrage anzeigen",
-  "8977c6446e12eca6": "Ergebnis der lokalen Sitzung"
+  "8977c6446e12eca6": "Ergebnis der lokalen Sitzung",
+  "77be0c20941c47c8": "Optionen für Hintergrundarbeit",
+  "d885ab0c9e2ab6fa": [{ "i": 1, "v": "v" }, " braucht deine Freigabe"],
+  "a33da849f835c4d6": [{ "i": 1, "v": "v" }, " braucht deine Antwort"],
+  "db40c638ce152dee": "Prüfen",
+  "1b858b5c9dbab300": "Antworten"
 }
