@@ -43,8 +43,7 @@ type Strained = {
 const DISMISSALS_KEY = "t3code:host-pressure-dismissals";
 
 /** Only severe pressure earns a warning: a machine that is merely busy is working as intended. */
-export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarning() {
-  const gt = useGT();
+export function useStrainedMachines() {
   const configs = useServerConfigs();
   const pressures = useAtomValue(environmentHostPressureAtom);
   const presentations = useAtomValue(environmentPresentations.presentationsAtom);
@@ -61,11 +60,17 @@ export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarni
       ? [{ environmentId, label: config.environment.label, pressure, kinds }]
       : [];
   });
+  return { strained, setDismissals };
+}
+
+export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarning() {
+  const gt = useGT();
+  const { strained, setDismissals } = useStrainedMachines();
   const only = strained.length === 1 ? strained[0]! : null;
   if (strained.length === 0) return null;
   // One notice however many machines are strained, so the sidebar never fills with warnings.
   const pillTitle =
-    only === null ? machinesTitle(gt, strained) : kindTitle(gt, only.kinds[0]!, only.label);
+    only === null ? machinesTitle(gt, strained) : hostPressureTitle(gt, only.kinds[0]!, only.label);
   // The click time, not the minute tick, so an hour is a full hour.
   const hide = (choice: HostPressureHide) =>
     setDismissals((current) => hideHostPressure(current, strained, choice, Date.now()));
@@ -157,7 +162,7 @@ function machinesTitle(gt: GT, strained: ReadonlyArray<Strained>): string {
   }
 }
 
-function kindTitle(gt: GT, kind: HostPressureKind, name: string | null): string {
+export function hostPressureTitle(gt: GT, kind: HostPressureKind, name: string | null): string {
   switch (kind) {
     case "memory":
       return name === null ? gt`Low on memory` : gt`${{ name }} is low on memory`;
@@ -196,7 +201,7 @@ function KindExplanations(props: {
   return props.kinds.map((kind, index) => (
     <div key={kind} className={index === 0 ? undefined : "mt-3"}>
       {startsTitleGroup(props.kinds, index) ? (
-        <PopoverTitle>{kindTitle(gt, kind, props.machineName)}</PopoverTitle>
+        <PopoverTitle>{hostPressureTitle(gt, kind, props.machineName)}</PopoverTitle>
       ) : null}
       <p className="mt-1 max-w-64 text-2xs text-muted-foreground">
         {kindExplanation(gt, kind, props.pressure)}
@@ -219,7 +224,9 @@ function MachinesDetails(props: { readonly strained: ReadonlyArray<Strained> }) 
           <p className="truncate text-xs font-medium">{entry.label}</p>
           {kinds.length > 1 ? (
             <p className="mt-0.5 text-2xs text-muted-foreground">
-              {[...new Set(entry.kinds.map((kind) => kindTitle(gt, kind, null)))].join(" · ")}
+              {[...new Set(entry.kinds.map((kind) => hostPressureTitle(gt, kind, null)))].join(
+                " · ",
+              )}
             </p>
           ) : null}
           <AgentList environmentId={entry.environmentId} pressure={entry.pressure} />
