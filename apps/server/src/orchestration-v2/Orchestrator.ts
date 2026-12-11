@@ -1034,7 +1034,7 @@ function syncedPullRequestWatch(
 ): ThreadPullRequestWatch | undefined {
   if (command.watch === null) return undefined;
   // Only the agent sets `until`, so a read in flight keeps what the watch has now.
-  const watch = withUntil(command.watch, existing?.until ?? "checks");
+  const watch = withUntil(command.watch, existing === undefined ? "checks" : watchUntil(existing));
   // A push cleared the answer while this read was in flight, so its answer is the old head's.
   if (command.checksPendingBefore === undefined || existing?.checksPending !== undefined) {
     return watch;
@@ -1042,14 +1042,17 @@ function syncedPullRequestWatch(
   return withoutChecksAnswer(watch);
 }
 
+const watchUntil = (watch: ThreadPullRequestWatch): PullRequestWatchUntil =>
+  watch.published === true ? "published" : (watch.until ?? "checks");
+
 function withUntil(
   watch: ThreadPullRequestWatch,
   until: PullRequestWatchUntil | undefined,
 ): ThreadPullRequestWatch {
-  if (until === undefined || until === (watch.until ?? "checks")) return watch;
-  if (until === "merged") return { ...watch, until };
-  const { until: _checks, ...rest } = watch;
-  return rest;
+  if (until === undefined || until === watchUntil(watch)) return watch;
+  const { until: _until, published: _published, ...rest } = watch;
+  if (until === "checks") return rest;
+  return { ...rest, until: "merged", ...(until === "published" && { published: true }) };
 }
 
 const withoutChecksAnswer = ({

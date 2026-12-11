@@ -164,8 +164,14 @@ const make = Effect.gen(function* () {
       wasWatching,
       state,
     });
+    // A merged PR can still be followed until its merge commit's checks finish.
+    const published =
+      input.until === "published" ||
+      (input.until === undefined && before?.watch?.published === true);
     // A closed snapshot still gets a read below, since the PR may have reopened.
-    if (watching && before?.snapshot?.state === "merged") return alreadyEnded("merged");
+    if (watching && !published && before?.snapshot?.state === "merged") {
+      return alreadyEnded("merged");
+    }
     // A pending rollup has no failure yet, so any failure the first read finds is news.
     let checksPendingAtStart: boolean | undefined;
     let checksStateAtStart: PullRequestChecksState | undefined;
@@ -188,9 +194,12 @@ const make = Effect.gen(function* () {
             PullRequestOperationError: () => Effect.undefined,
           }),
         );
-      if (read?.state === "merged" || read?.state === "closed") return alreadyEnded(read.state);
+      if (read?.state === "closed" || (read?.state === "merged" && !published)) {
+        return alreadyEnded(read.state);
+      }
       checksPendingAtStart = read === undefined ? undefined : read.checksState === "pending";
-      checksStateAtStart = read?.checksState ?? undefined;
+      // A merged PR's wake is for its merge commit's checks, not its head's.
+      checksStateAtStart = read?.state === "open" ? (read.checksState ?? undefined) : undefined;
     }
     if (watching && (stoppedBy.get(callKey) ?? 0) > call) {
       const current = yield* requireThread(thread.id);
