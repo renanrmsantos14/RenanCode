@@ -17,7 +17,11 @@ export const environmentPresentations = createEnvironmentPresentationAtoms({
   serverConfigValueAtom: serverEnvironment.configValueAtom,
 });
 
-export const { connectedEnvironmentIdsAtom, environmentIdsAtom } = createEnvironmentSummaryAtoms({
+export const {
+  connectedEnvironmentIdsAtom,
+  environmentIdsAtom,
+  identitiesAtom: environmentIdentitiesAtom,
+} = createEnvironmentSummaryAtoms({
   catalogValueAtom: environmentCatalog.catalogValueAtom,
   presentationAtom: environmentPresentations.presentationAtom,
 });
