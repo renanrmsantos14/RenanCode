@@ -3792,7 +3792,6 @@
   "ce852cc30a03a172": ["Local session · Waiting for you on ", ["label"]],
   "f650934fa56464f8": ["Local session · Finished on ", ["label"]],
   "68e2963969e32f30": "Local session · Approved",
-  "aaa3783765ed6807": "Local session · Approved · Open local thread",
   "9de68d7a013a19b2": "Local session · Answered on another machine",
   "50aa266839c89146": "Local session · Declined",
   "3b3bb975cf5238bf": "The local session could not be answered.",
@@ -13337,7 +13336,6 @@
   "0eacc25529bfcee6": "Loading skipped activity…",
   "b305d7ec9afe74c5": "Load skipped activity",
   "ded43a280aed9f20": "Open thread",
-  "5097fdc4275cdf52": "Automation",
   "7635dd64bbbe10ec": "Open automation",
   "2a2fa55f8a6965af": "Goal objective",
   "a49ef781dc54ea85": "Copy goal",
@@ -14277,5 +14275,8 @@
   "e8df527f9bcfdf0c": "Answer sent",
   "97040363f1f62ee7": "Show details",
   "88520f583bd9918c": "Hide details",
-  "ba30007427030d21": "None"
+  "ba30007427030d21": "None",
+  "933d33f64c6aaa41": "View request",
+  "baf3a82a18b6dca4": "View request",
+  "8977c6446e12eca6": "Local session result"
 }

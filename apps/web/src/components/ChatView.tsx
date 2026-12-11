@@ -4671,7 +4671,12 @@ export default function ChatView(props: ChatViewProps) {
               <div ref={draftHeroTransitionGroupRef} className="chat-composer-lane w-full">
                 <div
                   data-chat-composer-stack="true"
-                  className="group/composer-stack pointer-events-auto relative z-10 mx-auto w-full max-w-(--chat-content-max-width)"
+                  className={cn(
+                    "group/composer-stack pointer-events-auto relative z-10 mx-auto w-full max-w-(--chat-content-max-width)",
+                    // Hides the timeline below the composer and around its bottom corners.
+                    !isDraftHeroState &&
+                      "before:pointer-events-none before:absolute before:inset-x-0 before:bottom-0 before:-z-1 before:h-[calc(env(safe-area-inset-bottom)+2.75rem)] before:bg-background",
+                  )}
                 >
                   {isDraftHeroState ? (
                     <div className="absolute inset-x-0 bottom-full">

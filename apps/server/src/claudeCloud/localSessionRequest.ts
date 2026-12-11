@@ -18,9 +18,17 @@ import {
   type ServerProvider,
   isClaudeCloudThreadId,
 } from "@t3tools/contracts";
+import {
+  LOCAL_SESSION_FENCE,
+  LOCAL_SESSION_RESULT_PATTERN,
+  LOCAL_SESSION_RESULT_PREFIX,
+  type LocalSessionRequestBlock,
+} from "@t3tools/shared/localSession";
 
-const LOCAL_SESSION_FENCE = "t3-local-session";
-export const LOCAL_SESSION_RESULT_PREFIX = "t3-local-session-result";
+export {
+  LOCAL_SESSION_RESULT_PREFIX,
+  parseLocalSessionRequest,
+} from "@t3tools/shared/localSession";
 
 /** Appended to a cloud session's first prompt so its agent knows how to ask for a local session. */
 export const LOCAL_SESSION_REQUEST_NOTE = `
@@ -36,40 +44,6 @@ Set "platform" only when the task needs that OS; then only a machine on it runs 
 
 A human approves or declines it. Replies arrive as messages that start with \`${LOCAL_SESSION_RESULT_PREFIX} <id>\`: \`... <id> accepted\` means a local session started, \`... <id> declined\` means the human said no, \`... <id> waiting\` carries a question the local session is stuck on (relay it to the user, who answers it in that local session), \`... <id> resumed\` means it got its answer (keep waiting), and otherwise the rest of the message is the local session's answer. Continue from that message. Do not ask again with the same task and reason after a decline.`;
 
-export interface LocalSessionRequestBlock {
-  readonly task: string;
-  readonly reason: string;
-  readonly model?: string;
-  readonly platform?: OrchestrationV2LocalSessionPlatform;
-}
-
-const FENCE_PATTERN = new RegExp(
-  `(?:^|\\n)[ \\t]*\`\`\`${LOCAL_SESSION_FENCE}[ \\t]*\\r?\\n([\\s\\S]*?)\\r?\\n[ \\t]*\`\`\``,
-  "gu",
-);
-const RESULT_PATTERN = new RegExp(`^${LOCAL_SESSION_RESULT_PREFIX}[ \\t]+(\\S+)`, "u");
-
-const nonEmptyString = (value: unknown) =>
-  typeof value === "string" && value.trim().length > 0 ? value.trim() : undefined;
-
-const PLATFORM_ALIASES: Readonly<Record<string, OrchestrationV2LocalSessionPlatform>> = {
-  windows: "windows",
-  win: "windows",
-  darwin: "darwin",
-  mac: "darwin",
-  macos: "darwin",
-  osx: "darwin",
-  linux: "linux",
-};
-
-/** The OS a block names, `null` when it names none, `undefined` when it names an unknown one. */
-const requestedPlatform = (value: unknown) => {
-  if (value === undefined || value === null || value === "") return null;
-  if (typeof value !== "string") return undefined;
-  const name = value.trim().toLowerCase();
-  return Object.hasOwn(PLATFORM_ALIASES, name) ? PLATFORM_ALIASES[name] : undefined;
-};
-
 const PLATFORM_LABELS: Record<OrchestrationV2LocalSessionPlatform, string> = {
   windows: "Windows",
   darwin: "macOS",
@@ -79,36 +53,9 @@ const PLATFORM_LABELS: Record<OrchestrationV2LocalSessionPlatform, string> = {
 export const localSessionPlatformLabel = (platform: OrchestrationV2LocalSessionPlatform) =>
   PLATFORM_LABELS[platform];
 
-/** The first valid ```t3-local-session block in an assistant message; anything malformed is no request. */
-export function parseLocalSessionRequest(text: string): LocalSessionRequestBlock | undefined {
-  for (const match of text.matchAll(FENCE_PATTERN)) {
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(match[1] ?? "");
-    } catch {
-      continue;
-    }
-    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) continue;
-    const record = parsed as Record<string, unknown>;
-    const task = nonEmptyString(record.task);
-    const reason = nonEmptyString(record.reason);
-    if (task === undefined || reason === undefined) continue;
-    const platform = requestedPlatform(record.platform);
-    if (platform === undefined) continue;
-    const model = nonEmptyString(record.model);
-    return {
-      task,
-      reason,
-      ...(model === undefined ? {} : { model }),
-      ...(platform === null ? {} : { platform }),
-    };
-  }
-  return undefined;
-}
-
 /** The request a `t3-local-session-result <id>` message answers. */
 export function parseLocalSessionResultRequestId(text: string): string | undefined {
-  return RESULT_PATTERN.exec(text.trimStart())?.[1];
+  return LOCAL_SESSION_RESULT_PATTERN.exec(text.trimStart())?.[1];
 }
 
 /**
@@ -186,7 +133,7 @@ export interface LocalSessionStatus {
 /** What a `t3-local-session-result <id> ...` message says about the request's local session. */
 export function parseLocalSessionStatus(text: string): LocalSessionStatus | undefined {
   const trimmed = text.trimStart();
-  const result = RESULT_PATTERN.exec(trimmed);
+  const result = LOCAL_SESSION_RESULT_PATTERN.exec(trimmed);
   if (result === null) return undefined;
   const requestId = result[1]!;
   const newline = trimmed.indexOf("\n");

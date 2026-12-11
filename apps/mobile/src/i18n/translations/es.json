@@ -3854,7 +3854,6 @@
   "ce852cc30a03a172": ["Sesión local · Esperando tu respuesta en ", ["label"]],
   "f650934fa56464f8": ["Sesión local · Finalizada en ", ["label"]],
   "68e2963969e32f30": "Sesión local · Aprobada",
-  "aaa3783765ed6807": "Sesión local · Aprobada · Abrir hilo local",
   "9de68d7a013a19b2": "Sesión local · Atendida en otra máquina",
   "50aa266839c89146": "Sesión local · Rechazada",
   "3b3bb975cf5238bf": "No se pudo responder a la sesión local.",
@@ -13551,7 +13550,6 @@
   "0eacc25529bfcee6": "Cargando actividad omitida…",
   "b305d7ec9afe74c5": "Cargar actividad omitida",
   "ded43a280aed9f20": "Abrir hilo",
-  "5097fdc4275cdf52": "Automatización",
   "7635dd64bbbe10ec": "Abrir automatización",
   "2a2fa55f8a6965af": "Objetivo",
   "a49ef781dc54ea85": "Copiar objetivo",
@@ -14504,5 +14502,8 @@
   "e8df527f9bcfdf0c": "Respuesta enviada",
   "97040363f1f62ee7": "Mostrar detalles",
   "88520f583bd9918c": "Ocultar detalles",
-  "ba30007427030d21": "Ninguno"
+  "ba30007427030d21": "Ninguno",
+  "933d33f64c6aaa41": "Ver solicitud",
+  "baf3a82a18b6dca4": "Ver solicitud",
+  "8977c6446e12eca6": "Resultado de la sesión local"
 }

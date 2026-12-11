@@ -8,17 +8,20 @@ import {
   ThreadId,
   type EnvironmentId,
   type OrchestrationV2LocalSessionPlatform,
+  type OrchestrationV2LocalSessionProgress,
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2TurnItem,
 } from "@t3tools/contracts";
 import { T, msg, useGT, useMessages } from "gt-react";
-import { CheckIcon, LockIcon, MinusIcon, MonitorIcon } from "lucide-react";
+import { ChevronRightIcon, LockIcon, MonitorIcon } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { claudeCloudEnvironment } from "~/state/claudeCloud";
 import { useLinkedThreadOpener } from "~/state/linkedThreadView";
 import { useAtomCommand } from "~/state/use-atom-command";
+import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { WorkLogRow } from "./WorkLog";
 
 type LocalSessionRequestItem = Extract<
@@ -32,6 +35,12 @@ const WAITING_FOR_PLATFORM: Record<OrchestrationV2LocalSessionPlatform, string> 
   windows: msg("Waiting for a Windows machine"),
   darwin: msg("Waiting for a Mac"),
   linux: msg("Waiting for a Linux machine"),
+};
+
+const PROGRESS_COLORS: Record<OrchestrationV2LocalSessionProgress, string> = {
+  running: "text-info-foreground",
+  needs_input: "text-warning-foreground",
+  finished: "text-success-foreground",
 };
 
 /** A cloud session's ask to run work on this machine: the user approves it, which opens a local thread, or declines. */
@@ -68,8 +77,6 @@ function AnsweredLocalSessionRequest(props: {
   const m = useMessages();
   const { item } = props;
   const approved = item.localSessionStatus === "approved";
-  const Icon =
-    item.localSessionStatus === "superseded" ? LockIcon : approved ? CheckIcon : MinusIcon;
   const machine = item.localEnvironment;
   const progress = item.localSessionStatus === "declined" ? undefined : item.localSessionProgress;
   const label = machine?.label ?? "";
@@ -104,33 +111,86 @@ function AnsweredLocalSessionRequest(props: {
     null,
   );
   return (
-    <WorkLogRow
+    <section
       data-v2-item-type={item.type}
-      icon={<Icon className="size-3.5 text-icon-muted" aria-hidden />}
-      label={
-        <>
-          {m(TITLE)} · {outcome}
-        </>
-      }
-      trailing={
-        opener !== null ? (
+      aria-label={item.task}
+      className="flex min-w-0 flex-col gap-2 rounded-xl border border-border/60 bg-card px-3.5 py-3"
+    >
+      <div className="flex min-w-0 items-center gap-3">
+        <MonitorIcon className="size-4 shrink-0 text-icon-muted" aria-hidden />
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <p className="truncate text-sm font-medium text-foreground">{item.task}</p>
+          <p
+            className={cn(
+              "flex min-w-0 items-center gap-1.5 text-xs",
+              machine === undefined || progress === undefined
+                ? "text-muted-foreground"
+                : PROGRESS_COLORS[progress],
+            )}
+          >
+            <span className="size-1.5 shrink-0 rounded-full bg-current" aria-hidden />
+            <span className="truncate">{outcome}</span>
+          </p>
+        </div>
+        {opener !== null ? (
           <Button
             type="button"
-            size="compact"
-            variant="ghost-muted"
+            size="sm"
+            variant="outline"
+            className="shrink-0"
             onClick={() => opener.open("primary")}
           >
             <T>Open local session</T>
           </Button>
-        ) : undefined
-      }
-    >
+        ) : null}
+      </div>
       {question ? (
-        <p className="ml-7 line-clamp-3 min-w-0 whitespace-pre-wrap break-words text-xs text-muted-foreground">
+        <p className="line-clamp-3 min-w-0 whitespace-pre-wrap break-words ps-7 text-xs text-foreground">
           {question}
         </p>
       ) : null}
-    </WorkLogRow>
+      <Collapsible className="ms-7 min-w-0">
+        <CollapsibleTrigger className="flex items-center gap-1 rounded-sm text-xs text-muted-foreground hover:text-foreground">
+          <T>View request</T>
+          <ChevronRightIcon
+            aria-hidden
+            className="size-3 transition-transform motion-reduce:transition-none [[data-panel-open]_&]:rotate-90"
+          />
+        </CollapsibleTrigger>
+        <CollapsiblePanel>
+          <div className="pt-2">
+            <RequestDetails item={item} />
+          </div>
+        </CollapsiblePanel>
+      </Collapsible>
+    </section>
+  );
+}
+
+function RequestDetails({ item }: { readonly item: LocalSessionRequestItem }) {
+  return (
+    <dl className="flex min-w-0 flex-col gap-2 text-xs">
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <dt className="text-muted-foreground">
+          <T>Task</T>
+        </dt>
+        <dd className="min-w-0 whitespace-pre-wrap break-words text-foreground">{item.task}</dd>
+      </div>
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <dt className="text-muted-foreground">
+          <T>Why</T>
+        </dt>
+        <dd className="min-w-0 whitespace-pre-wrap break-words text-foreground">{item.reason}</dd>
+      </div>
+      {item.model === undefined ? null : (
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <dt className="text-muted-foreground">
+            <T>Requested model</T>
+          </dt>
+          <dd className="min-w-0 break-words font-mono text-foreground">{item.model}</dd>
+        </div>
+      )}
+    </dl>
   );
 }
 
@@ -187,28 +247,7 @@ function PendingLocalSessionRequest(props: {
           <T>The cloud session asked for work only this machine can do.</T>
         </p>
       </div>
-      <dl className="flex min-w-0 flex-col gap-2 text-xs">
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <dt className="text-muted-foreground">
-            <T>Task</T>
-          </dt>
-          <dd className="min-w-0 whitespace-pre-wrap break-words text-foreground">{item.task}</dd>
-        </div>
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <dt className="text-muted-foreground">
-            <T>Why</T>
-          </dt>
-          <dd className="min-w-0 whitespace-pre-wrap break-words text-foreground">{item.reason}</dd>
-        </div>
-        {item.model === undefined ? null : (
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <dt className="text-muted-foreground">
-              <T>Requested model</T>
-            </dt>
-            <dd className="min-w-0 break-words font-mono text-foreground">{item.model}</dd>
-          </div>
-        )}
-      </dl>
+      <RequestDetails item={item} />
       {waitingForPlatform !== undefined ? (
         <p className="text-xs text-muted-foreground">
           {m(WAITING_FOR_PLATFORM[waitingForPlatform])}

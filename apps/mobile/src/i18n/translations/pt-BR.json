@@ -3844,7 +3844,6 @@
   "ce852cc30a03a172": ["Sessão local · Aguardando você em ", ["label"]],
   "f650934fa56464f8": ["Sessão local · Concluída em ", ["label"]],
   "68e2963969e32f30": "Sessão local · Aprovada",
-  "aaa3783765ed6807": "Sessão local · Aprovada · Abrir thread local",
   "9de68d7a013a19b2": "Sessão local · Atendida em outra máquina",
   "50aa266839c89146": "Sessão local · Recusada",
   "3b3bb975cf5238bf": "Não foi possível responder à sessão local.",
@@ -13534,7 +13533,6 @@
   "0eacc25529bfcee6": "Carregando atividade ignorada…",
   "b305d7ec9afe74c5": "Carregar atividade ignorada",
   "ded43a280aed9f20": "Abrir thread",
-  "5097fdc4275cdf52": "Automação",
   "7635dd64bbbe10ec": "Abrir automação",
   "2a2fa55f8a6965af": "Objetivo",
   "a49ef781dc54ea85": "Copiar objetivo",
@@ -14484,5 +14482,8 @@
   "e8df527f9bcfdf0c": "Resposta enviada",
   "97040363f1f62ee7": "Mostrar detalhes",
   "88520f583bd9918c": "Ocultar detalhes",
-  "ba30007427030d21": "Nenhum"
+  "ba30007427030d21": "Nenhum",
+  "933d33f64c6aaa41": "Ver pedido",
+  "baf3a82a18b6dca4": "Ver pedido",
+  "8977c6446e12eca6": "Resultado da sessão local"
 }

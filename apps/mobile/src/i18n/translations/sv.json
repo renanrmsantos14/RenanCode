@@ -3813,7 +3813,6 @@
   "ce852cc30a03a172": ["Lokal session · Väntar på dig på ", ["label"]],
   "f650934fa56464f8": ["Lokal session · Klar på ", ["label"]],
   "68e2963969e32f30": "Lokal session · Godkänd",
-  "aaa3783765ed6807": "Lokal session · Godkänd · Öppna lokal tråd",
   "9de68d7a013a19b2": "Lokal session · Besvarad på en annan dator",
   "50aa266839c89146": "Lokal session · Avböjd",
   "3b3bb975cf5238bf": "Det gick inte att besvara den lokala sessionen.",
@@ -13432,7 +13431,6 @@
   "0eacc25529bfcee6": "Läser in överhoppad aktivitet…",
   "b305d7ec9afe74c5": "Läs in överhoppad aktivitet",
   "ded43a280aed9f20": "Öppna tråd",
-  "5097fdc4275cdf52": "Automatisering",
   "7635dd64bbbe10ec": "Öppna automatisering",
   "2a2fa55f8a6965af": "Målbeskrivning",
   "a49ef781dc54ea85": "Kopiera mål",
@@ -14346,5 +14344,8 @@
   "e8df527f9bcfdf0c": "Svaret har skickats",
   "97040363f1f62ee7": "Visa detaljer",
   "88520f583bd9918c": "Dölj detaljer",
-  "ba30007427030d21": "Ingen"
+  "ba30007427030d21": "Ingen",
+  "933d33f64c6aaa41": "Visa begäran",
+  "baf3a82a18b6dca4": "Visa begäran",
+  "8977c6446e12eca6": "Resultat från lokal session"
 }
