@@ -467,7 +467,7 @@ function FoldedMessageRow({ row }: { row: Extract<TimelineRow, { kind: "message"
           icon={localSession ? MonitorIcon : CalendarClockIcon}
           label={label}
           fitLabel
-          summary={summary}
+          summary={localSession && expanded ? "" : summary}
           expanded={expanded}
           onToggle={() => setExpanded((value) => !value)}
         />

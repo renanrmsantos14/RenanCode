@@ -116,9 +116,9 @@ function AnsweredLocalSessionRequest(props: {
       aria-label={item.task}
       className="flex min-w-0 flex-col gap-2 rounded-xl border border-border/60 bg-card px-3.5 py-3"
     >
-      <div className="flex min-w-0 items-center gap-3">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
         <MonitorIcon className="size-4 shrink-0 text-icon-muted" aria-hidden />
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <div className="flex min-w-0 flex-1 basis-48 flex-col gap-0.5">
           <p className="truncate text-sm font-medium text-foreground">{item.task}</p>
           <p
             className={cn(
@@ -137,7 +137,7 @@ function AnsweredLocalSessionRequest(props: {
             type="button"
             size="sm"
             variant="outline"
-            className="shrink-0"
+            className="ms-auto shrink-0"
             onClick={() => opener.open("primary")}
           >
             <T>Open local session</T>

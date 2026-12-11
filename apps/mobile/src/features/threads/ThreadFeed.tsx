@@ -1964,7 +1964,7 @@ function ThreadFoldedMessageRow(props: {
           />
           <Text className="font-t3-medium text-sm text-user-bubble-foreground-muted">{label}</Text>
           <Text numberOfLines={1} className="min-w-0 shrink text-sm text-user-bubble-foreground">
-            {summary}
+            {props.localSession && props.expanded ? "" : summary}
           </Text>
           <ThreadDisclosureChevron
             expanded={props.expanded}
