@@ -76,7 +76,7 @@ export function childInputNowItem(
   const first = childThreadInputs[0];
   if (!first || input.parentAwaitingUser) return null;
   const only = childThreadInputs.length === 1;
-  const name = <span className="font-medium text-foreground">{first.title}</span>;
+  const name = <span className="min-w-0 truncate font-medium text-foreground">{first.title}</span>;
   return {
     id: `child-input:${first.id}`,
     // The only line at the end of the timeline that needs you gets the info color.
@@ -85,16 +85,21 @@ export function childInputNowItem(
     ) : (
       <MessageCircleIcon className="text-info-foreground" />
     ),
-    title: !only ? (
-      childThreadInputsTitle(childThreadInputs, resolve)
-    ) : first.hasPendingApprovals ? (
-      <T>
-        <Var>{name}</Var> needs your approval
-      </T>
+    title: only ? (
+      // A long name gives way before what it needs does.
+      <span className="flex gap-1">
+        {first.hasPendingApprovals ? (
+          <T>
+            <Var>{name}</Var> needs your approval
+          </T>
+        ) : (
+          <T>
+            <Var>{name}</Var> needs your answer
+          </T>
+        )}
+      </span>
     ) : (
-      <T>
-        <Var>{name}</Var> needs your answer
-      </T>
+      childThreadInputsTitle(childThreadInputs, resolve)
     ),
     waitingLabel: childThreadInputs.every((child) => child.lineage.sideChat === true)
       ? resolve(msg("Side chat waiting"))
