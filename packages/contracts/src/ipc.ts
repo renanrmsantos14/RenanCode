@@ -1142,6 +1142,8 @@ export interface DesktopBridge {
   /** Puts a staged file on the OS clipboard so it pastes as a file. Older desktops lack it. */
   copyStagedFile?: (token: string) => Promise<boolean>;
   getClientPlatform: () => string;
+  /** The computer's name. Older desktop builds omit it. */
+  getClientName?: () => string | undefined;
   restartAudioService?: () => Promise<boolean>;
   setNotificationBadge: (badge: { count: number; image: string | null }) => Promise<void>;
   onNotificationBadgeClear: (listener: () => void) => () => void;
