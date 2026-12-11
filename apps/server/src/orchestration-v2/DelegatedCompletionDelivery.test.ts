@@ -2173,7 +2173,9 @@ it.layer(Layer.merge(layerTest, ProviderContinuationRequests.layer))(
         assert.deepEqual(completed.completedAt, now);
         assert.equal(completed.checkpointId, checkpointId);
         assert.deepEqual(completed.delegatedCompletion?.delivery?.taskIds, [child.taskId]);
-        const wake = yield* requests.take;
+        // Recovery also re-offers wakes other tests in this layer left undelivered.
+        let wake = yield* requests.take;
+        while (wake.threadId !== threadId) wake = yield* requests.take;
         assert.equal(wake.delegatedCompletion?.parentRunId, runId);
         const delivery = completed.delegatedCompletion!.delivery!;
         yield* orchestrator.dispatch({
