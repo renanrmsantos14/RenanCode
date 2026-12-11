@@ -14483,5 +14483,21 @@
       }
     ]
   ],
-  "024338e5ba5c6b79": "Beantworte diese Karte in der Web- oder Desktop-App."
+  "024338e5ba5c6b79": "Beantworte diese Karte in der Web- oder Desktop-App.",
+  "29dc73851d77b1a3": "Plan abgeschlossen",
+  "6f61b499d44413cb": "in Arbeit",
+  "ff69810de5340bfb": "fertig",
+  "e9295133fa37e235": "ausstehend",
+  "2871ab312116172e": "Aufgabenplan",
+  "7d69161da95a93eb": ["Schritt ", ["step"], " von ", ["total"], ": ", ["text"], ", ", ["state"]],
+  "98de30073c63f603": "Deine Antwort konnte nicht gesendet werden",
+  "8add4081e25298b3": "Beantwortet",
+  "3b920b9d4a91546f": "Abgelaufen",
+  "fd04366f9402b3fa": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " Eintrag senden"], "other": [["count"], " Einträge senden"] }
+    ]
+  ]
 }

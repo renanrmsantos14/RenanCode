@@ -1,15 +1,11 @@
 import type { ThreadStructure, ThreadStructureRuntime } from "@t3tools/client-runtime/state/shell";
 import { msg, plural, part } from "gt-react";
-import {
-  resolveThreadWorkingStartedAt,
-  type ThreadStructureTurnItem,
-} from "@t3tools/client-runtime/state/models";
+import { resolveThreadWorkingStartedAt } from "@t3tools/client-runtime/state/models";
 import {
   type AssetResource,
   type OrchestrationV2Checkpoint,
   type OrchestrationV2ExecutionNode,
   type OrchestrationV2PlanArtifact,
-  type OrchestrationV2PlanStep,
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2RunAttempt,
   type OrchestrationV2TurnItem,
@@ -612,19 +608,6 @@ export interface TimelineEntriesInput {
 export interface TimelineEntriesProjection {
   readonly input: TimelineEntriesInput;
   readonly entries: TimelineEntry[];
-}
-
-/** The plan pinned to the composer: the latest one, until a later run starts without one. */
-export function deriveComposerTaskPlan(
-  rows: ReadonlyArray<{ readonly item: ThreadStructureTurnItem }>,
-): ReadonlyArray<OrchestrationV2PlanStep> | null {
-  const index = rows.findLastIndex(({ item }) => item.type === "todo_list");
-  const plan = rows[index]?.item;
-  if (plan?.type !== "todo_list") return null;
-  const laterRun = rows.findLastIndex(
-    ({ item }) => item.runId !== null && item.runId !== plan.runId,
-  );
-  return laterRun > index ? null : plan.steps;
 }
 
 export function deriveTimelineEntriesFromVisibleTurnItems(

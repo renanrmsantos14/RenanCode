@@ -1,6 +1,6 @@
 ---
 name: verificar-ui-card
-description: "Verifica a ferramenta MCP ui_card (cartões interativos no chat: botões, escolha única/múltipla, checklist, formulário curto), o clique que envia a resposta na hora com a marca [card:id], os estados aberto/respondido/expirado e o fallback em texto no mobile. Use após mudar packages/shared/src/uiCard.ts, apps/server/src/mcp/toolkits/message/**, apps/web/src/components/chat/UiCardTimelineRow.tsx, a linha ui-card de MessagesTimeline.logic.ts, uiCardFromToolItem em toolOutput.ts ou o fallback de cartão em packages/client-runtime/src/work-log/threadFeed.ts."
+description: "Verifica a ferramenta MCP ui_card (cartões interativos no chat: botões, escolha única/múltipla, checklist, formulário curto), o clique que envia a resposta na hora com a marca [card:id], os estados aberto/respondido/expirado e o cartão nativo do mobile. Use após mudar packages/shared/src/uiCard.ts, apps/server/src/mcp/toolkits/message/**, apps/web/src/components/chat/UiCardTimelineRow.tsx, a linha ui-card de MessagesTimeline.logic.ts, uiCardFromToolItem em toolOutput.ts apps/mobile/src/features/threads/ThreadUiCard.tsx ou uiCardStatuses em packages/client-runtime/src/work-log/threadFeed.ts."
 ---
 
 # Verificar ui_card
@@ -10,7 +10,7 @@ description: "Verifica a ferramenta MCP ui_card (cartões interativos no chat: b
 - Shared: `readUiCard` (estrito: lista fora dos limites, rótulo repetido ou `kind` desconhecido rejeitam o cartão inteiro), `uiCardAnswerText`, `isUiCardAnswer`, `uiCardResponseComplete`.
 - Servidor: tool `ui_card` no MessageToolkit (Readonly, `alwaysLoad`, fora de clientes externos e subagentes), erro `invalid_request` com mensagem genérica; allowlist read-only no `ClaudeAdapterV2`; chave `t3UiCard` em `INLINE_WORK_OUTPUT` (ProjectionStore).
 - Web: `UiCardTimelineRow.tsx` (B Expressivo), status derivado em `MessagesTimeline.logic.ts`, envio por `ctx.onSendAppMessage` (`dispatchMode: "queue"`), `sentCardIds` para não responder duas vezes após remontar.
-- Mobile: só fallback em markdown via `sent-message` com o aviso "Answer this card in the web or desktop app." (cartão nativo fica para a Fase E).
+- Mobile: `ThreadUiCard.tsx`, desenhado na linha `sent-message` com `uiCard`. Status vem por `UiCardContext` (a LegendList não re-renderiza linha montada por prop nova) e das mensagens na fila; envio por `onSendCommand` (outbox, funciona sem conexão). O mobile-nitro segue com o fallback em markdown.
 
 ## Roteiro
 
@@ -21,11 +21,11 @@ description: "Verifica a ferramenta MCP ui_card (cartões interativos no chat: b
 5. Expirado: com um cartão aberto, digite outra mensagem no composer e envie → selo "Expired", controles desativados.
 6. Falha: cortar a rede e clicar → toast "Couldn't send your answer", cartão volta a aceitar clique.
 7. Convidado e painéis sem `canOperateThread`: cartão visível e congelado.
-8. Mobile (test-t3-mobile): o cartão aparece como mensagem do agente com título, opções em lista e o aviso para responder no web/desktop.
+8. Mobile (aparelho): os quatro tipos; duplo toque envia uma vez; modo avião, responder e religar (a resposta sai uma vez); resposta removida da fila reabre o cartão com o que foi preenchido; pergunta do agente aberta desativa o cartão; o teclado não cobre o último campo do formulário; reabrir a thread não repete a entrada.
 9. `evals/mcp-tool-use` caso `ui-cards.ndjson` quando mexer na descrição da tool.
 
 ## Limites
 
 - Chat lateral (LinkedThreadPane) mostra o cartão desativado sem explicação.
 - Cancelar mostra "Answered" (não há selo próprio de cancelado).
-- A marca `[card:id]` fica oculta na bolha e na fila do web; no mobile e ao editar a fila ela aparece.
+- A marca `[card:id]` fica oculta na bolha e na fila do web; ao editar a fila ela aparece.

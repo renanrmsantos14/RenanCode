@@ -14487,5 +14487,21 @@
       }
     ]
   ],
-  "024338e5ba5c6b79": "Répondez à cette carte depuis l’app web ou de bureau."
+  "024338e5ba5c6b79": "Répondez à cette carte depuis l’app web ou de bureau.",
+  "29dc73851d77b1a3": "Plan terminé",
+  "6f61b499d44413cb": "en cours",
+  "ff69810de5340bfb": "terminé",
+  "e9295133fa37e235": "en attente",
+  "2871ab312116172e": "Plan de la tâche",
+  "7d69161da95a93eb": ["Étape ", ["step"], " sur ", ["total"], " : ", ["text"], ", ", ["state"]],
+  "98de30073c63f603": "Impossible d’envoyer votre réponse",
+  "8add4081e25298b3": "Répondu",
+  "3b920b9d4a91546f": "Expiré",
+  "fd04366f9402b3fa": [
+    [
+      "count",
+      "plural",
+      { "one": ["Envoyer ", ["count"], " élément"], "other": ["Envoyer ", ["count"], " éléments"] }
+    ]
+  ]
 }

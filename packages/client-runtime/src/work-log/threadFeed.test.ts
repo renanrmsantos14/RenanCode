@@ -16,6 +16,7 @@ import {
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2TurnItem,
 } from "@t3tools/contracts";
+import { uiCardAnswerTag } from "@t3tools/shared/uiCard";
 import { summarizeToolGroup } from "./presentation.ts";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -35,6 +36,7 @@ import {
   type ThreadFeedCache,
   type ThreadFeedEntry,
   type ThreadFeedLatestRun,
+  uiCardStatuses,
 } from "./threadFeed.ts";
 
 const threadId = ThreadId.make("thread-1");
@@ -2770,6 +2772,27 @@ it("caps live thought previews while preserving reasoning detail", () => {
   expect(activity.detail).toBe(text);
   expect(JSON.parse(activity.getFullDetail()!).item).toMatchObject({ text });
   expect(activity.getCopyText()).toContain(text);
+});
+
+describe("uiCardStatuses", () => {
+  const card = (id: string) => ({ type: "sent-message", uiCard: { id } });
+  const user = (text: string) => ({ type: "message", message: { role: "user", text } });
+
+  it("keeps an answered card answered, expires a skipped one, and leaves the latest open", () => {
+    const statuses = uiCardStatuses([
+      card("aaaaaa"),
+      user(`Yes ${uiCardAnswerTag("aaaaaa")}`),
+      card("bbbbbb"),
+      user("something else"),
+      card("cccccc"),
+      { type: "message", message: { role: "assistant", text: "waiting" } },
+    ]);
+    expect(Object.fromEntries(statuses)).toEqual({
+      aaaaaa: "answered",
+      bbbbbb: "expired",
+      cccccc: "open",
+    });
+  });
 });
 
 describe("htmlVariantChoices", () => {

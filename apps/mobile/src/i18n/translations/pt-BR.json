@@ -14426,5 +14426,21 @@
       }
     ]
   ],
-  "024338e5ba5c6b79": "Responda a este cartão pelo app web ou desktop."
+  "024338e5ba5c6b79": "Responda a este cartão pelo app web ou desktop.",
+  "29dc73851d77b1a3": "Plano concluído",
+  "6f61b499d44413cb": "em andamento",
+  "ff69810de5340bfb": "concluído",
+  "e9295133fa37e235": "pendente",
+  "2871ab312116172e": "Plano da tarefa",
+  "7d69161da95a93eb": ["Etapa ", ["step"], " de ", ["total"], ": ", ["text"], ", ", ["state"]],
+  "98de30073c63f603": "Não foi possível enviar sua resposta",
+  "8add4081e25298b3": "Respondido",
+  "3b920b9d4a91546f": "Expirado",
+  "fd04366f9402b3fa": [
+    [
+      "count",
+      "plural",
+      { "one": ["Enviar ", ["count"], " item"], "other": ["Enviar ", ["count"], " itens"] }
+    ]
+  ]
 }

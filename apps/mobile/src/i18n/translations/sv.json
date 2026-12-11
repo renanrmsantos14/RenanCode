@@ -14288,5 +14288,21 @@
       }
     ]
   ],
-  "024338e5ba5c6b79": "Svara på kortet i webb- eller datorappen."
+  "024338e5ba5c6b79": "Svara på kortet i webb- eller datorappen.",
+  "29dc73851d77b1a3": "Planen klar",
+  "6f61b499d44413cb": "pågår",
+  "ff69810de5340bfb": "klar",
+  "e9295133fa37e235": "väntar",
+  "2871ab312116172e": "Uppgiftsplan",
+  "7d69161da95a93eb": ["Steg ", ["step"], " av ", ["total"], ": ", ["text"], ", ", ["state"]],
+  "98de30073c63f603": "Det gick inte att skicka ditt svar",
+  "8add4081e25298b3": "Besvarat",
+  "3b920b9d4a91546f": "Utgången",
+  "fd04366f9402b3fa": [
+    [
+      "count",
+      "plural",
+      { "one": ["Skicka ", ["count"], " punkt"], "other": ["Skicka ", ["count"], " punkter"] }
+    ]
+  ]
 }

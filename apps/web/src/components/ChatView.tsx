@@ -206,6 +206,7 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
+import { deriveComposerTaskPlan } from "@t3tools/client-runtime/state/turn-item-presentation";
 import { AsyncResult } from "effect/reactivity";
 import { isElectron } from "../env";
 import { useActiveThreadRef } from "../hooks/useActiveThreadRef";
@@ -214,7 +215,6 @@ import {
   deriveTimelineEntriesFromVisibleTurnItems,
   derivePhase,
   deriveActiveWorkStartedAt,
-  deriveComposerTaskPlan,
   deriveCanInterruptRunningThread,
   findLatestTaskList,
   isLatestRunSettled,
