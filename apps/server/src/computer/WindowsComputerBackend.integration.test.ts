@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off processEnvInEffect:off - probes for Windows PowerShell and reads the real screen.
+// oxlint-disable effecttsgo/node-builtin-import -- probes for Windows PowerShell and reads the real screen.
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";

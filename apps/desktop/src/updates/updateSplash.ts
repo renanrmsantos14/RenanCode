@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Must finish synchronously before quitAndInstall, which ends the process.
+// oxlint-disable effecttsgo/node-builtin-import -- Must finish synchronously before quitAndInstall, which ends the process.
 // Fork-only (RenanCode): the window shown while a Windows update is applied.
 //
 // The NSIS installer closes every process that runs from the install folder, so the splash

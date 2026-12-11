@@ -663,6 +663,7 @@ const make = Effect.gen(function* () {
         Effect.logWarning("cloud local session request event stream failed", { cause }),
       ),
       Effect.sandbox,
+      // oxlint-disable-next-line t3code/no-unbounded-retry -- the request watcher lives as long as the server; the delay caps at five minutes
       Effect.retry(STREAM_RETRY),
       Effect.ignore,
     ),
