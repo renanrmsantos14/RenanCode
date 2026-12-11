@@ -39,6 +39,7 @@ import {
   type PullRequestDetail,
   type PullRequestComment,
   PullRequestOperationError,
+  type PullRequestChecksState,
   type PullRequestWatchUntil,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -4679,8 +4680,25 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       assert.isTrue((yield* maintenance.rebuild).valid);
       assert.equal((yield* watchOf)?.until, "merged");
 
+      yield* watch("pr-watch-until-published", "published");
+      const following = yield* watchOf;
+      if (following === undefined) return;
+      const { published: _published, ...readBeforePublished } = following;
+      yield* orchestrator.dispatch({
+        type: "thread.pull-request-watch.sync",
+        commandId: CommandId.make("pr-watch-until-record-published"),
+        threadId,
+        ...key,
+        startedAt: following.startedAt,
+        watch: readBeforePublished,
+      });
+      yield* watch("pr-watch-until-published-again");
+      assert.equal((yield* watchOf)?.until, "merged");
+      assert.isTrue((yield* watchOf)?.published);
+
       yield* watch("pr-watch-until-off", "checks");
       assert.isUndefined((yield* watchOf)?.until);
+      assert.isUndefined((yield* watchOf)?.published);
       assert.equal((yield* watchOf)?.headSha, "abc123");
     }),
   );
@@ -5210,6 +5228,121 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         ["#15: merged, stopped watching"],
       );
       assert.include(wakes[0]!.text, "merged into main by juliusmarminge as 3b2f958");
+    }),
+  );
+
+  it.effect("reports a published watch only once the merge commit's checks finish", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const threadId = ThreadId.make("runtime-pull-request-watch-published");
+      const projectId = ProjectId.make("pr-watch-published-project");
+      yield* seedProject({
+        projectId,
+        title: "Watch published",
+        workspaceRoot: "/workspace/watch-published",
+        defaultModelSelection: null,
+        createdAt: "2026-10-01T00:00:00.000Z",
+      });
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make("pr-watch-published-create"),
+        threadId,
+        projectId,
+        title: "Watch published",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+      });
+      yield* orchestrator.dispatch({
+        type: "thread.pull-request.watch",
+        commandId: CommandId.make("pr-watch-published-start"),
+        threadId,
+        host: "github.com",
+        repository: "pingdotgg/t3code",
+        number: 16,
+        watching: true,
+        until: "published",
+        link: { url: "https://github.com/pingdotgg/t3code/pull/16", source: "agent" },
+      });
+      const reactor = yield* PullRequestWatchReactor.make.pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            NodeServices.layer,
+            NodeCrypto.layer,
+            Layer.mock(PullRequestService.PullRequestService)({
+              detail: () =>
+                Effect.succeed({
+                  ...watchedPullRequestDetail({
+                    projectId,
+                    number: 16,
+                    at: "2026-10-02T12:00:00.000Z",
+                  }),
+                  state: "merged" as const,
+                  mergedAt: "2026-10-02T12:00:00.000Z",
+                  mergeCommitSha: "3b2f958603a51d8c42c4ede02eee7b8cb310b2d9",
+                  mergedBy: { login: "juliusmarminge", name: null, avatarUrl: null },
+                }),
+              activity: () =>
+                Effect.succeed({
+                  comments: [],
+                  commentCount: 0,
+                  commentsTruncated: false,
+                  reviewThreads: [],
+                  commits: [],
+                }),
+            }),
+          ),
+        ),
+      );
+      const mergeChecks = (mergeCommitChecksState: PullRequestChecksState) =>
+        orchestrator.dispatch({
+          type: "thread.pull-request-link.sync",
+          commandId: CommandId.make(`pr-watch-published-${mergeCommitChecksState}`),
+          threadId,
+          host: "github.com",
+          repository: "pingdotgg/t3code",
+          number: 16,
+          snapshot: {
+            state: "merged",
+            title: "Ship it",
+            headBranch: "feature",
+            baseBranch: "main",
+            isDraft: false,
+            updatedAt: "2026-10-02T12:00:00.000Z",
+            closedAt: "2026-10-02T12:00:00.000Z",
+            mergedAt: "2026-10-02T12:00:00.000Z",
+            syncedAt: "2026-10-02T12:00:00.000Z",
+            mergeCommitChecksState,
+          },
+          stack: null,
+        });
+      const watchOf = Effect.map(
+        orchestrator.getThreadShell(threadId),
+        (thread) => thread?.pullRequests?.[0]?.watch,
+      );
+      const wakesOf = Effect.map(orchestrator.getThreadRecords(threadId, ["messages"]), (records) =>
+        records.messages.flatMap((message) => message.notification ?? []),
+      );
+
+      // The merge is read before its snapshot lands.
+      yield* reactor.sweep;
+      assert.isTrue((yield* watchOf)?.published);
+      yield* mergeChecks("pending");
+      yield* reactor.sweep;
+      assert.isTrue((yield* watchOf)?.published);
+      assert.deepEqual(yield* wakesOf, []);
+
+      yield* mergeChecks("failing");
+      yield* reactor.sweep;
+      assert.isUndefined(yield* watchOf);
+      assert.deepEqual(
+        (yield* wakesOf).map(({ outcome, summary }) => ({ outcome, summary })),
+        [{ outcome: "failed", summary: "#16: merged, post-merge checks failed" }],
+      );
     }),
   );
 

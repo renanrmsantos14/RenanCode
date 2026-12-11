@@ -423,7 +423,7 @@ const WatchPullRequestInput = Schema.Struct({
   until: Schema.optional(
     PullRequestWatchUntil.annotate({
       description:
-        'How long this thread stays working. Omit to keep the current value; a new watch starts at "checks". "checks": until checks finish, for a PR you hand to the user. "merged": until it merges, closes or is unwatched, when you act on it yourself, such as merging after approval.',
+        'How long this thread stays working; omit to keep. "checks" (default): until checks finish, for a PR you hand to the user. "merged": until it merges or closes, when you merge it yourself. "published": then until deploy or release ends, also after a merge.',
     }),
   ),
 });

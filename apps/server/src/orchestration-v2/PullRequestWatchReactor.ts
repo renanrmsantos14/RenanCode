@@ -46,6 +46,7 @@ import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
+import { awaitsRunningChecks, MERGE_CHECKS_WINDOW_MS } from "./PullRequestSyncReactor.ts";
 import { isTerminalRunStatus } from "./ThreadManagementService.ts";
 import {
   combinePullRequestWatchWakes,
@@ -172,6 +173,12 @@ const snapshotFingerprint = ({ link }: WatchTarget) => {
       ].join(" ");
 };
 
+/** A published watch on a merged PR waits on checks the sync reactor reads, so it needs no read. */
+const awaitsMergeChecks = ({ link, watch }: WatchTarget, now: number) =>
+  watch.published === true &&
+  link.snapshot?.state === "merged" &&
+  awaitsRunningChecks(link.snapshot, now);
+
 function planRead(
   group: WatchGroup,
   last: LastRead | undefined,
@@ -234,7 +241,8 @@ function watchesEqual(left: ThreadPullRequestWatch, right: ThreadPullRequestWatc
     left.awaitingBaseline === right.awaitingBaseline &&
     left.checksAwaitedSince === right.checksAwaitedSince &&
     left.checksPending === right.checksPending &&
-    left.until === right.until
+    left.until === right.until &&
+    left.published === right.published
   );
 }
 
@@ -574,13 +582,25 @@ export const make = Effect.gen(function* () {
     );
   });
 
-  const finished = (
+  const finished = Effect.fnUntraced(function* (
     groupKey: string,
     target: WatchTarget,
-    detail: Pick<PullRequestDetail, "state" | "baseBranch" | "mergeCommitSha" | "mergedBy">,
-  ) => {
+    detail: Pick<PullRequestDetail, "state" | "baseBranch" | "mergeCommitSha" | "mergedBy"> & {
+      readonly mergedAt?: string | null | undefined;
+    },
+  ) {
     const reason = detail.state === "merged" ? "merged" : "closed";
-    return endedByAgent(target)
+    const published = reason === "merged" && target.watch.published === true;
+    const checked = published && target.link.snapshot?.state === "merged";
+    if (published && !checked) {
+      // The sync reactor reads the merge commit's checks, but a failing sync must not hold forever.
+      const since = Math.max(
+        Date.parse(target.watch.startedAt),
+        Date.parse(detail.mergedAt ?? target.watch.startedAt),
+      );
+      if ((yield* Clock.currentTimeMillis) - since < MERGE_CHECKS_WINDOW_MS) return;
+    }
+    return yield* !published && endedByAgent(target)
       ? record(target, null).pipe(Effect.tap(() => ended(target, reason)))
       : hold({
           groupKey,
@@ -590,10 +610,11 @@ export const make = Effect.gen(function* () {
             number: target.link.number,
             url: target.link.url,
             detail,
+            ...(checked && { mergeChecks: target.link.snapshot?.mergeCommitChecksState }),
           }),
           reason,
         });
-  };
+  });
 
   // A merged snapshot still gets one read, so the wake can name the merge commit.
   const endsWithoutRead = ({ thread }: WatchTarget): WatchEndReason | undefined =>
@@ -819,6 +840,7 @@ export const make = Effect.gen(function* () {
       );
     }
     for (const target of targets) lifeOf(target);
+    const now = yield* Clock.currentTimeMillis;
     const byPullRequest = new Map<string, Array<WatchTarget>>();
     const ending: Array<readonly [WatchTarget, WatchEndReason]> = [];
     for (const target of targets) {
@@ -829,6 +851,7 @@ export const make = Effect.gen(function* () {
       }
       // The watch must survive a failed handoff, but it cannot wake the source during the move.
       if (target.thread.handoff?.state === "departing") continue;
+      if (awaitsMergeChecks(target, now)) continue;
       // Group by project because checkout access differs; one failure must not end another project's watches.
       const key = `${target.thread.projectId} ${threadPullRequestKeyOf(target.link)}`;
       byPullRequest.set(key, [...(byPullRequest.get(key) ?? []), target]);
