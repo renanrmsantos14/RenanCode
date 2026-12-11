@@ -36,7 +36,7 @@ import {
   type ThreadFeedCache,
   type ThreadFeedEntry,
   type ThreadFeedLatestRun,
-  uiCardStatuses,
+  uiCardStates,
 } from "./threadFeed.ts";
 
 const threadId = ThreadId.make("thread-1");
@@ -2774,24 +2774,35 @@ it("caps live thought previews while preserving reasoning detail", () => {
   expect(activity.getCopyText()).toContain(text);
 });
 
-describe("uiCardStatuses", () => {
-  const card = (id: string) => ({ type: "sent-message", uiCard: { id } });
-  const user = (text: string) => ({ type: "message", message: { role: "user", text } });
+describe("uiCardStates", () => {
+  const card = (id: string) => ({
+    id,
+    type: "sent-message",
+    uiCard: { id, kind: "actions", title: "Go?", actions: [{ label: "Yes" }] } as const,
+  });
+  const user = (id: string, text: string) => ({
+    id,
+    type: "message",
+    message: { role: "user", text },
+  });
 
   it("keeps an answered card answered, expires a skipped one, and leaves the latest open", () => {
-    const statuses = uiCardStatuses([
+    const { states, answerEntryIds } = uiCardStates([
       card("aaaaaa"),
-      user(`Yes ${uiCardAnswerTag("aaaaaa")}`),
+      user("picked", `Yes · Go? ${uiCardAnswerTag("aaaaaa")}`),
       card("bbbbbb"),
-      user("something else"),
+      user("typed", "something else"),
       card("cccccc"),
-      { type: "message", message: { role: "assistant", text: "waiting" } },
+      user("edited", `Yes, carefully ${uiCardAnswerTag("cccccc")}`),
+      card("dddddd"),
     ]);
-    expect(Object.fromEntries(statuses)).toEqual({
-      aaaaaa: "answered",
-      bbbbbb: "expired",
-      cccccc: "open",
-    });
+    expect([...states.values()].map(({ status }) => status)).toEqual([
+      "answered",
+      "expired",
+      "answered",
+      "open",
+    ]);
+    expect([...answerEntryIds]).toEqual(["picked"]);
   });
 });
 

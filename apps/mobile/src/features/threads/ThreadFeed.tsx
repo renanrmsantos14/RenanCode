@@ -281,7 +281,7 @@ import {
   failedFeedRunIds,
   deriveThreadFeedPresentation,
   htmlVariantChoices,
-  uiCardStatuses,
+  uiCardStates,
   threadFeedRunIsUnsettled,
   isContextCompactionActivityGroup,
   isContextHandoffActivityGroup,
@@ -4317,7 +4317,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     setInteractionState((current) => ({ ...current, revealedMessageId: jumpToMessageId }));
   }
   const [appendPendingTurn] = useState(createPendingTurnAppender);
-  const presentedFeed = appendGuestPendingMessages(
+  const fullFeed = appendGuestPendingMessages(
     appendPendingTurn(
       useThreadFeedPresentation(props, expandedTurnIds, expandedWorkGroups, revealedMessageId),
       { zen: props.toolCallVisibility === "zen" },
@@ -4326,6 +4326,20 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     guestShare,
     m,
   );
+  const { states: cardStates, answerEntryIds } = uiCardStates(fullFeed);
+  // An answered card shows its answer, so the message carrying it stays out of the feed.
+  const presentedFeed =
+    answerEntryIds.size === 0
+      ? fullFeed
+      : fullFeed.filter(
+          (entry) =>
+            !answerEntryIds.has(entry.id) ||
+            // Waiting in the outbox, its bubble is the only place to see and edit it.
+            (entry.type === "message" &&
+              entry.pendingMessage !== undefined &&
+              !entry.acknowledged &&
+              entry.pendingMessage.messageId !== props.dispatchingMessageId),
+        );
   const pendingFoldMessageId =
     presentedFeed.findLast((entry) => entry.type === "pending-fold")?.messageId ?? null;
   const jumpRunId =
@@ -4935,7 +4949,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   // estimatedItemSize tall, and scrolling up through unmeasured content
   // corrects each row's height as it mounts — the feed visibly jumps.
   const htmlChoices = htmlVariantChoices(presentedFeed);
-  const cardStatuses = uiCardStatuses(presentedFeed);
   const getFixedItemSize = (entry: ThreadFeedRow) => {
     if (gapSeamsByRow.has(entry.id)) return undefined;
     if (entry.type === "guest-pending") return undefined;
@@ -5191,9 +5204,15 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   return (
     <UiCardContext
       value={{
-        statuses: cardStatuses,
+        states: cardStates,
         onAnswer: props.onAnswerUiCard,
         onInputFocusChange: handleUiCardInputFocus,
+        onToggleDetails: (cardId) => {
+          const row = presentedFeed.find(
+            (entry) => entry.type === "sent-message" && entry.uiCard?.id === cardId,
+          );
+          if (row) preserveDisclosurePosition(row.id, true);
+        },
       }}
     >
       <PresentationSource identifier={fileShareSourceIdentifier} style={{ flex: 1 }}>

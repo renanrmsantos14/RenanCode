@@ -1,9 +1,16 @@
+import { useAtomValue } from "@effect/atom-react";
 import {
+  isUiCardAnswer,
+  readUiCardAnswer,
   uiCardAnswerText,
+  uiCardLabels,
+  uiCardPicks,
   uiCardResponseComplete,
+  uiCardResponseParts,
   type UiCard,
   type UiCardResponse,
 } from "@t3tools/shared/uiCard";
+import { Atom } from "effect/reactivity";
 import { plural, part, useGT } from "gt-react";
 import {
   CheckIcon,
@@ -12,9 +19,10 @@ import {
   MousePointerClickIcon,
   TextCursorInputIcon,
 } from "lucide-react";
-import { use, useState, type KeyboardEvent } from "react";
+import { Fragment, use, useState, type KeyboardEvent } from "react";
 
 import { cn } from "~/lib/utils";
+import { environmentThreadDetails } from "~/state/threads";
 
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -22,7 +30,6 @@ import { CheckboxMark } from "../ui/checkbox";
 import { Input } from "../ui/input";
 import { RadioMark } from "../ui/radio-group";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
-import { toastManager } from "../ui/toast";
 import { TimelineRowCtx, type TimelineRow } from "./timelineRowContext";
 
 const KIND_ICONS = {
@@ -41,38 +48,61 @@ const ARROW_STEPS: Record<string, number | undefined> = {
 
 type Submit = (response: UiCardResponse) => void;
 
-// A queued answer stays out of the timeline until its turn starts; this outlives a row remount.
-const sentCardIds = new Set<string>();
+const EMPTY_QUEUE_ATOM = Atom.make(null);
+const CONFIRMATION_MS = 1000;
 
 export function UiCardTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "ui-card" }> }) {
   const ctx = use(TimelineRowCtx);
   const gt = useGT();
   const card = row.uiCard;
-  const [phase, setPhase] = useState<"idle" | "sending" | "sent">(() =>
-    sentCardIds.has(card.id) ? "sent" : "idle",
+  const [phase, setPhase] = useState<"idle" | "sending" | "confirming" | "confirmed">("idle");
+  const [sending, setSending] = useState<UiCardResponse>();
+  const [failure, setFailure] = useState<string>();
+  const queue = useAtomValue(
+    ctx.threadRef === null
+      ? EMPTY_QUEUE_ATOM
+      : environmentThreadDetails.queueWorkflowAtom(ctx.threadRef),
   );
-  const status = row.status === "open" && phase === "sent" ? "answered" : row.status;
+  // A queued answer stays out of the timeline until its turn starts.
+  const queued =
+    row.status === "answered"
+      ? undefined
+      : queue?.queuedRuns.find(({ text }) => isUiCardAnswer(text, card.id));
+  const status = queued ? "answered" : row.status;
+  const response = queued ? readUiCardAnswer(card, queued.text) : row.response;
   const send = ctx.canOperateThread ? ctx.onSendAppMessage : undefined;
-  const disabled = status !== "open" || phase === "sending" || send === undefined;
+  const busy = phase === "sending" || phase === "confirming";
+  const disabled = status !== "open" || busy || send === undefined;
 
   const submit: Submit = (response) => {
     if (disabled || send === undefined || !uiCardResponseComplete(card, response)) return;
     setPhase("sending");
+    setSending(response);
+    setFailure(undefined);
     send(uiCardAnswerText(card, response)).then(
       () => {
-        sentCardIds.add(card.id);
-        setPhase("sent");
+        setPhase("confirming");
+        setTimeout(() => setPhase("confirmed"), CONFIRMATION_MS);
       },
       (error: unknown) => {
         setPhase("idle");
-        toastManager.add({
-          type: "error",
-          title: gt`Couldn't send your answer`,
-          ...(error instanceof Error ? { description: error.message } : {}),
-        });
+        const reason = error instanceof Error ? error.message : "";
+        setFailure([gt`Couldn't send your answer`, reason].filter(Boolean).join(" · "));
       },
     );
   };
+
+  if (phase === "confirming") return <UiCardConfirmation />;
+  if (response && !busy) {
+    return (
+      <UiCardSummary
+        card={card}
+        response={response}
+        rowId={row.id}
+        justConfirmed={phase === "confirmed"}
+      />
+    );
+  }
 
   const Icon = KIND_ICONS[card.kind];
   return (
@@ -109,14 +139,160 @@ export function UiCardTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "
             </Badge>
           )}
         </header>
-        <UiCardBody card={card} disabled={disabled} submit={submit} />
+        <UiCardBody
+          card={card}
+          disabled={disabled}
+          sending={phase === "sending" ? sending : undefined}
+          submit={submit}
+        />
+        {failure !== undefined && (
+          <p role="alert" className="text-destructive text-sm">
+            {failure}
+          </p>
+        )}
       </section>
     </div>
   );
 }
 
-function UiCardBody(props: { card: UiCard; disabled: boolean; submit: Submit }) {
-  const { card, disabled, submit } = props;
+function UiCardConfirmation() {
+  const gt = useGT();
+  return (
+    <div className="min-w-0 px-1">
+      <div
+        role="status"
+        className="disclosure-enter flex items-center gap-2.5 rounded-2xl border bg-card px-4 py-3"
+      >
+        <SentMark />
+        <span className="font-medium text-sm text-success-foreground">{gt`Answer sent`}</span>
+      </div>
+    </div>
+  );
+}
+
+function SentMark() {
+  return (
+    <span
+      aria-hidden
+      className="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-success/16 text-success-foreground motion-safe:animate-icon-pop"
+    >
+      <CheckIcon className="size-3.5" />
+    </span>
+  );
+}
+
+function UiCardSummary(props: {
+  card: UiCard;
+  response: UiCardResponse;
+  rowId: string;
+  justConfirmed: boolean;
+}) {
+  const { card, response, rowId, justConfirmed } = props;
+  const ctx = use(TimelineRowCtx);
+  const gt = useGT();
+  const [expanded, setExpanded] = useState(false);
+  const cancelled = response.kind === "cancel";
+  const answer = cancelled
+    ? gt`Cancelled`
+    : uiCardResponseParts(card, response).join(card.kind === "form" ? " · " : ", ") || gt`None`;
+  return (
+    <div className="min-w-0 px-1">
+      <section
+        className={cn(
+          "flex min-w-0 flex-col rounded-2xl border bg-card px-4 py-3",
+          justConfirmed && "disclosure-enter",
+        )}
+      >
+        <header className="flex min-w-0 items-center gap-2.5">
+          <span aria-hidden className="flex shrink-0 text-success-foreground">
+            <CheckIcon className="size-4" />
+          </span>
+          <div className="flex min-w-0 flex-1 flex-col">
+            <h3 className="truncate text-muted-foreground text-xs">{card.title}</h3>
+            <p className="truncate font-medium text-foreground text-sm">{answer}</p>
+          </div>
+          {!cancelled && (
+            <Button
+              aria-expanded={expanded}
+              size="xs"
+              variant="ghost"
+              onClick={() => {
+                ctx.onToggleWorkEntry(rowId);
+                setExpanded(!expanded);
+              }}
+            >
+              {expanded ? gt`Hide details` : gt`Show details`}
+            </Button>
+          )}
+        </header>
+        {expanded && <UiCardDetails card={card} response={response} />}
+      </section>
+    </div>
+  );
+}
+
+function UiCardDetails({ card, response }: { card: UiCard; response: UiCardResponse }) {
+  const gt = useGT();
+  const labels = uiCardLabels(card);
+  const picks = uiCardPicks(response);
+  return (
+    <div className="disclosure-enter mt-3 flex min-w-0 flex-col gap-2 border-t pt-3 text-sm">
+      <p className="font-medium text-foreground">{card.title}</p>
+      {card.description !== undefined && (
+        <p className="text-muted-foreground">{card.description}</p>
+      )}
+      {response.kind === "form" ? (
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
+          {labels.map((label, index) => (
+            <Fragment key={label}>
+              <dt className="text-muted-foreground">{label}</dt>
+              <dd className="wrap-anywhere text-foreground">
+                {response.values[index] || gt`None`}
+              </dd>
+            </Fragment>
+          ))}
+        </dl>
+      ) : (
+        <ul className="flex flex-col gap-1">
+          {labels.map((label, index) => {
+            const picked = picks.includes(index);
+            return (
+              <li
+                key={label}
+                aria-current={picked || undefined}
+                className={cn(
+                  "flex items-start gap-2",
+                  picked ? "font-medium text-foreground" : "text-muted-foreground",
+                )}
+              >
+                <CheckIcon
+                  aria-hidden
+                  className={cn(
+                    "mt-0.5 size-4 shrink-0",
+                    picked ? "text-success-foreground" : "invisible",
+                  )}
+                />
+                {label}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+interface UiCardBodyProps<Card extends UiCard = UiCard> {
+  card: Card;
+  disabled: boolean;
+  /** The response on its way, so its own button says so. */
+  sending: UiCardResponse | undefined;
+  submit: Submit;
+}
+
+function UiCardBody(props: UiCardBodyProps) {
+  const { card, disabled, sending, submit } = props;
+  const gt = useGT();
   switch (card.kind) {
     case "actions":
       return (
@@ -129,16 +305,18 @@ function UiCardBody(props: { card: UiCard; disabled: boolean; submit: Submit }) 
               variant={action.primary ? "default" : "outline"}
               onClick={() => submit({ kind: "actions", action: index })}
             >
-              {action.label}
+              {sending?.kind === "actions" && sending.action === index
+                ? gt`Sending…`
+                : action.label}
             </Button>
           ))}
         </div>
       );
     case "choice":
     case "checklist":
-      return <UiCardPicker card={card} disabled={disabled} submit={submit} />;
+      return <UiCardPicker {...props} card={card} />;
     case "form":
-      return <UiCardForm card={card} disabled={disabled} submit={submit} />;
+      return <UiCardForm {...props} card={card} />;
   }
 }
 
@@ -181,12 +359,8 @@ function UiCardOptionRow(props: {
   );
 }
 
-function UiCardPicker(props: {
-  card: Extract<UiCard, { kind: "choice" | "checklist" }>;
-  disabled: boolean;
-  submit: Submit;
-}) {
-  const { card, disabled, submit } = props;
+function UiCardPicker(props: UiCardBodyProps<Extract<UiCard, { kind: "choice" | "checklist" }>>) {
+  const { card, disabled, sending, submit } = props;
   const gt = useGT();
   const entries: ReadonlyArray<{
     label: string;
@@ -244,26 +418,24 @@ function UiCardPicker(props: {
         size="sm"
         onClick={() => submit(response)}
       >
-        {card.kind === "checklist"
-          ? gt`${plural(
-              { count },
-              {
-                one: part`Send ${{ count }} item`,
-                other: part`Send ${{ count }} items`,
-              },
-            )}`
-          : gt`Send`}
+        {sending
+          ? gt`Sending…`
+          : card.kind === "checklist"
+            ? gt`${plural(
+                { count },
+                {
+                  one: part`Send ${{ count }} item`,
+                  other: part`Send ${{ count }} items`,
+                },
+              )}`
+            : gt`Send`}
       </Button>
     </div>
   );
 }
 
-function UiCardForm(props: {
-  card: Extract<UiCard, { kind: "form" }>;
-  disabled: boolean;
-  submit: Submit;
-}) {
-  const { card, disabled, submit } = props;
+function UiCardForm(props: UiCardBodyProps<Extract<UiCard, { kind: "form" }>>) {
+  const { card, disabled, sending, submit } = props;
   const gt = useGT();
   const [values, setValues] = useState<ReadonlyArray<string>>(() =>
     card.fields.map((field) => field.initial ?? ""),
@@ -327,7 +499,7 @@ function UiCardForm(props: {
           size="sm"
           type="submit"
         >
-          {gt`Send`}
+          {sending?.kind === "form" ? gt`Sending…` : gt`Send`}
         </Button>
         <Button
           disabled={disabled}
@@ -336,7 +508,7 @@ function UiCardForm(props: {
           variant="ghost"
           onClick={() => submit({ kind: "cancel" })}
         >
-          {gt`Cancel`}
+          {sending?.kind === "cancel" ? gt`Sending…` : gt`Cancel`}
         </Button>
       </div>
     </form>

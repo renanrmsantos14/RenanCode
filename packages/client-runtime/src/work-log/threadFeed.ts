@@ -92,8 +92,10 @@ import {
 } from "@t3tools/shared/toolOutput";
 import {
   isUiCardAnswer,
+  readUiCardAnswer,
   uiCardLabels,
   type UiCard,
+  type UiCardResponse,
   type UiCardStatus,
 } from "@t3tools/shared/uiCard";
 import * as DateTime from "effect/DateTime";
@@ -2970,26 +2972,53 @@ export function htmlVariantChoices(
   return choices;
 }
 
-/** Where each card stands, per card id: any later user message expires it unless one answers it. */
-export function uiCardStatuses(
+export interface UiCardState {
+  readonly status: UiCardStatus;
+  /** Absent on an answered card when the message says something its controls cannot show. */
+  readonly response?: UiCardResponse | undefined;
+}
+
+/**
+ * Where each card stands, per card id: any later user message expires it unless one answers it.
+ * `answerEntryIds` are the messages whose card already shows everything they say.
+ */
+export function uiCardStates(
   feed: ReadonlyArray<{
+    readonly id: string;
     readonly type: string;
-    readonly uiCard?: Pick<UiCard, "id"> | undefined;
-    readonly message?: { readonly role?: string; readonly text?: string };
+    readonly uiCard?: UiCard | undefined;
+    readonly message?: {
+      readonly role?: string;
+      readonly text?: string;
+      readonly attachments?: ReadonlyArray<unknown> | undefined;
+    };
   }>,
-): ReadonlyMap<string, UiCardStatus> {
-  const statuses = new Map<string, UiCardStatus>();
+): {
+  readonly states: ReadonlyMap<string, UiCardState>;
+  readonly answerEntryIds: ReadonlySet<string>;
+} {
+  const cards = new Map<string, UiCard>();
+  const states = new Map<string, UiCardState>();
+  const answerEntryIds = new Set<string>();
   for (const entry of feed) {
     if (entry.uiCard) {
-      statuses.set(entry.uiCard.id, "open");
+      cards.set(entry.uiCard.id, entry.uiCard);
+      states.set(entry.uiCard.id, { status: "open" });
     } else if (entry.type === "message" && entry.message?.role === "user") {
-      for (const [id, status] of statuses) {
-        if (status === "answered") continue;
-        statuses.set(id, isUiCardAnswer(entry.message.text ?? "", id) ? "answered" : "expired");
+      const text = entry.message.text ?? "";
+      for (const [id, card] of cards) {
+        if (states.get(id)?.status === "answered") continue;
+        if (!isUiCardAnswer(text, id)) {
+          states.set(id, { status: "expired" });
+          continue;
+        }
+        const response = readUiCardAnswer(card, text);
+        states.set(id, { status: "answered", response });
+        if (response && !entry.message.attachments?.length) answerEntryIds.add(entry.id);
       }
     }
   }
-  return statuses;
+  return { states, answerEntryIds };
 }
 
 // A feed reader without the interactive card shows what was asked and where to answer.
