@@ -15,7 +15,7 @@ import * as McpInvocationContext from "../../McpInvocationContext.ts";
 
 const CloudSessionStartTool = Tool.make("t3_cloud_session_start", {
   description:
-    "Send work to a Claude cloud session (a fresh GitHub clone of the project in a VM) and get its mirrored thread. For UI proof with screenshots or video, heavy tests, work needing no login or local data. No secrets, and it spends the user's claude.ai limit. Follow it with `t3_thread_wait` or `t3_thread_read`. Mention it with its `link`.",
+    "Send work to a Claude cloud session (a fresh GitHub clone of the project in a VM) and get its mirrored thread. For UI proof with screenshots or video, heavy tests, work needing no login or local data. No secrets, and it spends the user's claude.ai limit. Its end wakes you; read it with `t3_thread_read`. Mention it with its `link`.",
   parameters: Schema.Struct({
     projectId: Schema.optional(ProjectId),
     message: TrimmedNonEmptyString.annotate({ description: "The session's whole task." }),

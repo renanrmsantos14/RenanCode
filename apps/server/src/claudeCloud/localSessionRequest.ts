@@ -136,6 +136,14 @@ export const localSessionClaimText = (requestId: string, label: string, environm
 export const localSessionWaitingText = (requestId: string) =>
   `${LOCAL_SESSION_RESULT_PREFIX} ${requestId} waiting`;
 
+const NOTICE_PATTERN = new RegExp(
+  `^${LOCAL_SESSION_RESULT_PREFIX}[ \\t]+\\S+[ \\t]+(?:accepted on .*|resumed)\\s*$`,
+  "u",
+);
+
+/** A status update on the local session, asking the cloud session to do nothing but keep waiting. */
+export const isLocalSessionNotice = (text: string) => NOTICE_PATTERN.test(text);
+
 const LOCAL_SESSION_THREAD_PREFIX = "local-session-";
 // Lineage is shallow; the cap only guards against a corrupt cycle.
 const LINEAGE_DEPTH_MAX = 32;

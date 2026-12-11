@@ -1781,6 +1781,106 @@ it.layer(layerContinuationWorkerTest)("interrupted completion wakes", (it) => {
 it.layer(Layer.merge(layerTest, ProviderContinuationRequests.layer))(
   "subagent follow-ups",
   (it) => {
+    it.effect("a cloud session's first message becomes the task its parent is woken by", () =>
+      Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const sink = yield* EventSink.EventSinkV2;
+        const requests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
+        const now = yield* DateTime.now;
+        const parentThreadId = ThreadId.make("thread:cloud-task-parent");
+        const projectId = ProjectId.make("project:cloud-task");
+        const runId = RunId.make("run:cloud-task-parent");
+        const rootNodeId = NodeId.make("node:cloud-task-parent");
+        yield* seedParentWithTerminalTask({
+          threadId: parentThreadId,
+          projectId,
+          runId,
+          rootNodeId,
+          taskId: NodeId.make("node:cloud-task-seed"),
+          deliveryState: "acknowledged",
+          now,
+        });
+        const commandId = CommandId.make("server:claude-cloud-start:cloud-task");
+        const taskId = IdAllocator.derive.delegatedTaskNode({ commandId });
+        const threadId = ThreadId.make("thread:cloud-task-child");
+        yield* sink.write({
+          events: [
+            {
+              id: EventId.make("event:cloud-task-thread"),
+              type: "thread.created",
+              threadId,
+              occurredAt: now,
+              payload: {
+                createdBy: "system",
+                creationSource: "server",
+                id: threadId,
+                projectId,
+                title: "Prove the empty state",
+                providerInstanceId: modelSelection.instanceId,
+                modelSelection,
+                runtimeMode: "full-access",
+                interactionMode: "default",
+                branch: null,
+                worktreePath: null,
+                activeProviderThreadId: null,
+                lineage: {
+                  parentThreadId,
+                  relationshipToParent: "subagent",
+                  rootThreadId: parentThreadId,
+                },
+                forkedFrom: { type: "node", nodeId: taskId },
+                createdAt: now,
+                updatedAt: now,
+                archivedAt: null,
+                settledOverride: null,
+                settledAt: null,
+                lastVisitedAt: null,
+                deletedAt: null,
+              },
+            },
+          ],
+        });
+        yield* orchestrator.dispatch({
+          type: "message.dispatch",
+          commandId,
+          threadId,
+          messageId: MessageId.make("message:cloud-task"),
+          text: "Prove the empty state with screenshots.",
+          attachments: [],
+          dispatchMode: { type: "start_immediately" },
+          createdBy: "user",
+          creationSource: "server",
+        });
+        const task = Effect.map(orchestrator.getThreadProjection(parentThreadId), (parent) =>
+          parent.subagents.find((row) => row.id === taskId),
+        );
+        assert.deepInclude(yield* task, {
+          origin: "app_owned",
+          childThreadId: threadId,
+          runId,
+          status: "running",
+          result: null,
+        });
+
+        const run = (yield* orchestrator.getThreadProjection(threadId)).runs[0]!;
+        yield* sink.write({
+          events: [
+            {
+              id: EventId.make("event:cloud-task-completed"),
+              type: "run.updated",
+              threadId,
+              runId: run.id,
+              occurredAt: now,
+              payload: { ...run, status: "completed", startedAt: now, completedAt: now },
+            },
+          ],
+        });
+        let wake = yield* requests.take;
+        while (wake.threadId !== parentThreadId) wake = yield* requests.take;
+        assert.equal((yield* task)?.status, "completed");
+      }),
+    );
+
     it.effect("keeps an idle parent waiting until each finished task's wake is dispatched", () =>
       Effect.gen(function* () {
         const orchestrator = yield* Orchestrator.OrchestratorV2;
@@ -2073,7 +2173,9 @@ it.layer(Layer.merge(layerTest, ProviderContinuationRequests.layer))(
         assert.deepEqual(completed.completedAt, now);
         assert.equal(completed.checkpointId, checkpointId);
         assert.deepEqual(completed.delegatedCompletion?.delivery?.taskIds, [child.taskId]);
-        const wake = yield* requests.take;
+        // Recovery also re-offers wakes other tests in this layer left undelivered.
+        let wake = yield* requests.take;
+        while (wake.threadId !== threadId) wake = yield* requests.take;
         assert.equal(wake.delegatedCompletion?.parentRunId, runId);
         const delivery = completed.delegatedCompletion!.delivery!;
         yield* orchestrator.dispatch({
