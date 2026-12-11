@@ -11133,8 +11133,6 @@
   "80de5b45f1bfe113": "Falha ao retomar o objetivo.",
   "7fd704ecd22e0262": "Falha ao limpar o objetivo.",
   "ec4a8e73f4673cde": "Dispensar aviso de mudança de branch",
-  "c186a804cc67f057": "Abrir aprovação",
-  "f7a70ef48552c98f": "Abrir pergunta",
   "9ac6bebc42b426de": "Retomar",
   "426354e32729bb5a": "Limpar",
   "0e3886b02fb92ae3": "O agente não está respondendo ao Parar",
@@ -24147,5 +24145,10 @@
   "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão",
   "e8df527f9bcfdf0c": "Resposta enviada",
   "baf3a82a18b6dca4": "Ver pedido",
-  "8977c6446e12eca6": "Resultado da sessão local"
+  "8977c6446e12eca6": "Resultado da sessão local",
+  "77be0c20941c47c8": "Opções do trabalho em segundo plano",
+  "d885ab0c9e2ab6fa": [{ "i": 1, "v": "v" }, " precisa da sua aprovação"],
+  "a33da849f835c4d6": [{ "i": 1, "v": "v" }, " precisa da sua resposta"],
+  "db40c638ce152dee": "Revisar",
+  "1b858b5c9dbab300": "Responder"
 }

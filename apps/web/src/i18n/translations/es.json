@@ -11102,8 +11102,6 @@
   "80de5b45f1bfe113": "No se pudo reanudar el objetivo.",
   "7fd704ecd22e0262": "No se pudo borrar el objetivo.",
   "ec4a8e73f4673cde": "Descartar el aviso de cambio de rama",
-  "c186a804cc67f057": "Abrir aprobación",
-  "f7a70ef48552c98f": "Abrir pregunta",
   "9ac6bebc42b426de": "Reanudar",
   "426354e32729bb5a": "Borrar",
   "0e3886b02fb92ae3": "El agente no responde a Detener",
@@ -24147,5 +24145,10 @@
   "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión",
   "e8df527f9bcfdf0c": "Respuesta enviada",
   "baf3a82a18b6dca4": "Ver solicitud",
-  "8977c6446e12eca6": "Resultado de la sesión local"
+  "8977c6446e12eca6": "Resultado de la sesión local",
+  "77be0c20941c47c8": "Opciones del trabajo en segundo plano",
+  "d885ab0c9e2ab6fa": [{ "i": 1, "v": "v" }, " necesita tu aprobación"],
+  "a33da849f835c4d6": [{ "i": 1, "v": "v" }, " necesita tu respuesta"],
+  "db40c638ce152dee": "Revisar",
+  "1b858b5c9dbab300": "Responder"
 }

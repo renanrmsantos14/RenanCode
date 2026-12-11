@@ -12094,8 +12094,6 @@
   "80de5b45f1bfe113": "Nie udało się wznowić celu.",
   "7fd704ecd22e0262": "Nie udało się wyczyścić celu.",
   "ec4a8e73f4673cde": "Zamknij powiadomienie o zmianie gałęzi",
-  "c186a804cc67f057": "Otwórz zatwierdzenie",
-  "f7a70ef48552c98f": "Otwórz pytanie",
   "9ac6bebc42b426de": "Wznów",
   "426354e32729bb5a": "Wyczyść",
   "0e3886b02fb92ae3": "Agent nie odpowiada na Zatrzymaj",
@@ -25813,5 +25811,10 @@
   "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu",
   "e8df527f9bcfdf0c": "Odpowiedź wysłana",
   "baf3a82a18b6dca4": "Pokaż prośbę",
-  "8977c6446e12eca6": "Wynik sesji lokalnej"
+  "8977c6446e12eca6": "Wynik sesji lokalnej",
+  "77be0c20941c47c8": "Opcje pracy w tle",
+  "d885ab0c9e2ab6fa": [{ "i": 1, "v": "v" }, " czeka na twoją zgodę"],
+  "a33da849f835c4d6": [{ "i": 1, "v": "v" }, " czeka na twoją odpowiedź"],
+  "db40c638ce152dee": "Sprawdź",
+  "1b858b5c9dbab300": "Odpowiedz"
 }

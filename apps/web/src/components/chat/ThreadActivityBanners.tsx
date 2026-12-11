@@ -33,11 +33,11 @@ import {
   TerminalIcon,
   TriangleAlertIcon,
 } from "lucide-react";
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 import { m, type MessageResolver } from "~/i18n/messages";
 import { tickTextContent } from "~/lib/tickTextContent";
 import { isMacPlatform } from "~/lib/utils";
-import { BackgroundWorkDetails } from "./BackgroundWorkDetails";
+import { BackgroundWorkDetails, backgroundTaskItem } from "./BackgroundWorkDetails";
 import { Button, InlineButton } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
@@ -67,12 +67,16 @@ export function childInputNowItem(
       environmentId: EnvironmentId,
       intent?: SideThreadOpenIntent,
     ) => void;
+    /** The work line's actions, when that line would only repeat this one. */
+    readonly workActions?: ReactNode;
   },
   resolve: MessageResolver = m,
 ): (ThreadNowItem & { readonly waitingLabel: string }) | null {
   const { childThreadInputs, onOpenThread } = input;
   const first = childThreadInputs[0];
   if (!first || input.parentAwaitingUser) return null;
+  const only = childThreadInputs.length === 1;
+  const name = <span className="font-medium text-foreground">{first.title}</span>;
   return {
     id: `child-input:${first.id}`,
     // The only line at the end of the timeline that needs you gets the info color.
@@ -81,42 +85,62 @@ export function childInputNowItem(
     ) : (
       <MessageCircleIcon className="text-info-foreground" />
     ),
-    title: childThreadInputsTitle(childThreadInputs, resolve),
+    title: !only ? (
+      childThreadInputsTitle(childThreadInputs, resolve)
+    ) : first.hasPendingApprovals ? (
+      <T>
+        <Var>{name}</Var> needs your approval
+      </T>
+    ) : (
+      <T>
+        <Var>{name}</Var> needs your answer
+      </T>
+    ),
     waitingLabel: childThreadInputs.every((child) => child.lineage.sideChat === true)
       ? resolve(msg("Side chat waiting"))
       : resolve(msg("Subagent waiting")),
-    description: childThreadInputs.map((child, index) => (
-      <Fragment key={child.id}>
-        {index > 0 ? " " : null}
-        <span className="whitespace-nowrap">
-          <InlineButton
-            tone="muted"
-            onClick={(event) =>
-              onOpenThread(
-                child.id,
-                child.environmentId,
-                sideThreadOpenIntentOf(event, isMacPlatform(navigator.platform)),
-              )
-            }
-          >
-            {child.title}
-          </InlineButton>
-          {index < childThreadInputs.length - 1 ? "," : null}
-        </span>
-      </Fragment>
-    )),
+    description: only
+      ? undefined
+      : childThreadInputs.map((child, index) => (
+          <Fragment key={child.id}>
+            {index > 0 ? " " : null}
+            <span className="whitespace-nowrap">
+              <InlineButton
+                tone="muted"
+                onClick={(event) =>
+                  onOpenThread(
+                    child.id,
+                    child.environmentId,
+                    sideThreadOpenIntentOf(event, isMacPlatform(navigator.platform)),
+                  )
+                }
+              >
+                {child.title}
+              </InlineButton>
+              {index < childThreadInputs.length - 1 ? "," : null}
+            </span>
+          </Fragment>
+        )),
     actions: (
-      <InlineButton
-        onClick={(event) =>
-          onOpenThread(
-            first.id,
-            first.environmentId,
-            sideThreadOpenIntentOf(event, isMacPlatform(navigator.platform)),
-          )
-        }
-      >
-        {first.hasPendingApprovals ? <T>Open approval</T> : <T>Open question</T>}
-      </InlineButton>
+      <span className="flex items-center gap-1 self-center">
+        <Button
+          size="xs"
+          onClick={(event) =>
+            onOpenThread(
+              first.id,
+              first.environmentId,
+              sideThreadOpenIntentOf(event, isMacPlatform(navigator.platform)),
+            )
+          }
+        >
+          {first.hasPendingApprovals ? (
+            <T context="verb, opens an approval request">Review</T>
+          ) : (
+            <T context="verb, opens a question to answer it">Answer</T>
+          )}
+        </Button>
+        {input.workActions}
+      </span>
     ),
   };
 }
@@ -227,6 +251,28 @@ export function runStopNowItem(input: {
       </>
     ),
   };
+}
+
+/** Whether every pending task is a thread already listed as waiting on the user. */
+export function backgroundWorkOnlyAwaitsUser(input: {
+  readonly environmentId: EnvironmentId;
+  readonly tasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>;
+  readonly turnItems: ThreadStructure["turnItems"];
+  readonly childThreadInputs: ReadonlyArray<EnvironmentThreadShell>;
+}): boolean {
+  return (
+    input.tasks.length > 0 &&
+    input.tasks.every((task) => {
+      if (task.kind !== "subagent") return false;
+      const item = backgroundTaskItem(task, input.turnItems);
+      const remote = item?.type === "subagent" ? item.remoteChild : undefined;
+      const threadId = remote?.threadId ?? task.childThreadId;
+      const environmentId = remote?.environmentId ?? input.environmentId;
+      return input.childThreadInputs.some(
+        (child) => child.id === threadId && child.environmentId === environmentId,
+      );
+    })
+  );
 }
 
 /** Background commands and subagents, for the end of the timeline. */

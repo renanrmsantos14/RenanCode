@@ -11,6 +11,7 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { T, useGT } from "gt-react";
+import { EllipsisIcon } from "lucide-react";
 import { useState } from "react";
 import type { CommandOutputView } from "@t3tools/client-runtime/state/command-output";
 
@@ -27,6 +28,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "../ui/dialog";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { CommandOutputPanel, useCommandOutputStreaming } from "./CommandOutputPanel";
 import { ShellCommandBlock } from "./ShellCommandBlock";
 
@@ -56,6 +58,18 @@ function RemoteSubagentOpenButton(props: {
   );
 }
 
+/** The turn item a pending task came from. */
+export function backgroundTaskItem(
+  task: OrchestrationV2PendingBackgroundTask,
+  turnItems: ThreadStructure["turnItems"],
+) {
+  return turnItems.findLast((candidate) =>
+    task.itemId === undefined
+      ? (candidate.nativeItemRef?.nativeId || candidate.id) === (task.nativeItemId ?? task.taskId)
+      : candidate.id === task.itemId,
+  );
+}
+
 export function BackgroundWorkDetails(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
@@ -68,6 +82,12 @@ export function BackgroundWorkDetails(props: {
   ) => void;
   /** The single task's text as the line shows it; without it, Details is always offered. */
   readonly lineLabel: string | undefined;
+  /** Offers Details and Stop in a menu, for a line whose main action is another one. */
+  readonly menu?: {
+    readonly stopDisabled: boolean;
+    readonly stopping: boolean;
+    readonly onStop: () => Promise<void>;
+  };
 }) {
   const gt = useGT();
   const trigger = useSideThreadTrigger();
@@ -89,11 +109,7 @@ export function BackgroundWorkDetails(props: {
   const streamsOutput = useCommandOutputStreaming(props.environmentId);
   const parentRef = scopeThreadRef(props.environmentId, props.threadId);
   const sections = props.tasks.map((task) => {
-    const item = props.turnItems.findLast((candidate) =>
-      task.itemId === undefined
-        ? (candidate.nativeItemRef?.nativeId || candidate.id) === (task.nativeItemId ?? task.taskId)
-        : candidate.id === task.itemId,
-    );
+    const item = backgroundTaskItem(task, props.turnItems);
     const command = task.command ?? (item?.type === "command_execution" ? item.input : undefined);
     const description = task.description?.trim();
     const describedApart = !!description && description !== command?.trim();
@@ -147,16 +163,48 @@ export function BackgroundWorkDetails(props: {
     !!only && !only.addsToLine && (!only.outputItemId || only.outputItemId !== outputSeenFor);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger
-        // Opening a dialog that only repeats the line is noise, unless the line is cut off.
-        render={
-          <InlineButton
-            className={repeatsLine ? "hidden in-data-text-cut-off:inline-flex" : undefined}
-          />
-        }
-      >
-        <T>Details</T>
-      </DialogTrigger>
+      {props.menu ? (
+        <Menu>
+          <MenuTrigger
+            render={
+              <Button
+                size="icon-xs"
+                variant="ghost-muted"
+                aria-label={gt`Background work options`}
+              />
+            }
+          >
+            <EllipsisIcon />
+          </MenuTrigger>
+          <MenuPopup side="top" align="end" width="content">
+            <MenuItem onClick={() => setOpen(true)}>
+              <T>Details</T>
+            </MenuItem>
+            <MenuItem
+              variant="destructive"
+              disabled={props.menu.stopDisabled}
+              onClick={() => void props.menu?.onStop()}
+            >
+              {props.menu.stopping ? (
+                <T>Stopping...</T>
+              ) : (
+                <T context="verb, stops background work">Stop</T>
+              )}
+            </MenuItem>
+          </MenuPopup>
+        </Menu>
+      ) : (
+        <DialogTrigger
+          // Opening a dialog that only repeats the line is noise, unless the line is cut off.
+          render={
+            <InlineButton
+              className={repeatsLine ? "hidden in-data-text-cut-off:inline-flex" : undefined}
+            />
+          }
+        >
+          <T>Details</T>
+        </DialogTrigger>
+      )}
       <DialogPopup>
         <DialogHeader>
           <DialogTitle>

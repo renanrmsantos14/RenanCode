@@ -62,6 +62,7 @@ import { composerDraftHasUserContent, useComposerDraftStore } from "../../compos
 import { useEnvironmentScope, useEnvironmentScopeDenied } from "~/state/session";
 import { threadEnvironment } from "../../state/threads";
 import { vcsEnvironment } from "../../state/vcs";
+import { BackgroundWorkDetails } from "./BackgroundWorkDetails";
 import { useChildThreadInputs, readThreadShell, waitForThreadShell } from "../../state/entities";
 import { serverEnvironment } from "../../state/server";
 import { environmentShell } from "../../state/shell";
@@ -76,6 +77,7 @@ import {
 } from "../../state/use-orchestration-command";
 import {
   backgroundWorkNowItem,
+  backgroundWorkOnlyAwaitsUser,
   childInputNowItem,
   goalNowItem,
   runStopNowItem,
@@ -541,17 +543,6 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
   };
   const onOpenRelatedThreadStable = useStableCallback(onOpenRelatedThread);
   const childThreadInputs = useChildThreadInputs(activeThreadRef);
-  const childInputNow = childInputNowItem(
-    {
-      childThreadInputs,
-      parentAwaitingUser: Boolean(
-        activePendingApproval || activePendingUserInput || activeThreadShell?.hasPendingUserInput,
-      ),
-      onOpenThread: onOpenRelatedThreadStable,
-    },
-    messages,
-  );
-
   const sendStandaloneCommand = async (text: string, failureMessage: string) => {
     if (!activeThread || !clientSettingsHydrated || sendInFlightRef.current) return;
     const context = composerRef.current?.getSendContext();
@@ -643,22 +634,61 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
           onForceStop: () => void forceStop.forceStopThread(activeThread.id, runStop.runId),
         })
       : null;
-  const backgroundWorkNow = activeThread
-    ? backgroundWorkNowItem(
-        {
-          environmentId,
-          threadId: activeThread.id,
-          tasks: activeBackgroundTasks,
-          turnItems,
-          // Interrupt stops the active run first, not this work; the composer owns that Stop.
-          stopDisabled: runIsLive || !canOperateThread || isStoppingBackgroundWork,
-          stopping: isStoppingBackgroundWork,
-          onStop: handleStopBackgroundWorkStable,
-          onOpenThread: onOpenRelatedThreadStable,
-        },
-        messages,
-      )
-    : null;
+  const parentAwaitingUser = Boolean(
+    activePendingApproval || activePendingUserInput || activeThreadShell?.hasPendingUserInput,
+  );
+  // A work line that only names the threads waiting on you repeats the attention line.
+  const workOnlyAwaitsUser =
+    !parentAwaitingUser &&
+    runStop?.state !== "unresponsive" &&
+    backgroundWorkOnlyAwaitsUser({
+      environmentId,
+      tasks: activeBackgroundTasks,
+      turnItems,
+      childThreadInputs,
+    });
+  // Interrupt stops the active run first, not this work; the composer owns that Stop.
+  const stopBackgroundWorkDisabled = runIsLive || !canOperateThread || isStoppingBackgroundWork;
+  const childInputNow = childInputNowItem(
+    {
+      childThreadInputs,
+      parentAwaitingUser,
+      onOpenThread: onOpenRelatedThreadStable,
+      workActions:
+        activeThread && workOnlyAwaitsUser ? (
+          <BackgroundWorkDetails
+            environmentId={environmentId}
+            threadId={activeThread.id}
+            tasks={activeBackgroundTasks}
+            turnItems={turnItems}
+            onOpenThread={onOpenRelatedThreadStable}
+            lineLabel={undefined}
+            menu={{
+              stopDisabled: stopBackgroundWorkDisabled,
+              stopping: isStoppingBackgroundWork,
+              onStop: handleStopBackgroundWorkStable,
+            }}
+          />
+        ) : undefined,
+    },
+    messages,
+  );
+  const backgroundWorkNow =
+    activeThread && !workOnlyAwaitsUser
+      ? backgroundWorkNowItem(
+          {
+            environmentId,
+            threadId: activeThread.id,
+            tasks: activeBackgroundTasks,
+            turnItems,
+            stopDisabled: stopBackgroundWorkDisabled,
+            stopping: isStoppingBackgroundWork,
+            onStop: handleStopBackgroundWorkStable,
+            onOpenThread: onOpenRelatedThreadStable,
+          },
+          messages,
+        )
+      : null;
   // The relative times read the clock; nowMinute re-renders them on the minute.
   const snoozedUntil = activeThreadShell?.snoozedUntil ?? null;
   const settledAt = activeThreadShell?.settledAt ?? null;

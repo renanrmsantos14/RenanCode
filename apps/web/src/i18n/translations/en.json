@@ -10938,8 +10938,6 @@
   "80de5b45f1bfe113": "Failed to resume goal.",
   "7fd704ecd22e0262": "Failed to clear goal.",
   "ec4a8e73f4673cde": "Dismiss branch change notice",
-  "c186a804cc67f057": "Open approval",
-  "f7a70ef48552c98f": "Open question",
   "9ac6bebc42b426de": "Resume",
   "426354e32729bb5a": "Clear",
   "0e3886b02fb92ae3": "Agent not responding to Stop",
@@ -23839,5 +23837,10 @@
   "f105ebba00bd4f07": "Could not start a review guide",
   "e8df527f9bcfdf0c": "Answer sent",
   "baf3a82a18b6dca4": "View request",
-  "8977c6446e12eca6": "Local session result"
+  "8977c6446e12eca6": "Local session result",
+  "77be0c20941c47c8": "Background work options",
+  "d885ab0c9e2ab6fa": [{ "i": 1, "v": "v" }, " needs your approval"],
+  "a33da849f835c4d6": [{ "i": 1, "v": "v" }, " needs your answer"],
+  "db40c638ce152dee": "Review",
+  "1b858b5c9dbab300": "Answer"
 }
