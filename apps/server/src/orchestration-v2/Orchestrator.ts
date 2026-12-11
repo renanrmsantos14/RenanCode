@@ -109,6 +109,10 @@ import { isPlaceholderThreadTitle } from "./placeholderThreadTitle.ts";
 import { combinePullRequestWatchWakes, type PullRequestWatchWake } from "./pullRequestWatch.ts";
 import { outputRequestProblem } from "./runOutput.ts";
 import { userFacingDispatchErrorMessage } from "./UserFacingErrors.ts";
+import {
+  isLocalSessionNotice,
+  LOCAL_SESSION_REQUEST_NOTE,
+} from "../claudeCloud/localSessionRequest.ts";
 import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
 import { withoutParentSpan } from "../serverActivation.ts";
 import { recordThreadOpen } from "@t3tools/shared/paletteSearch";
@@ -989,6 +993,8 @@ function mayStartSubagentFollowup(
   if (command.scheduledTaskId !== undefined || command.restartContinuationOfRunId !== undefined)
     return false;
   if (isCompactionCommandMessage({ role: "user", ...command })) return false;
+  // The cloud session only acknowledges these; its parent waits on the local session's result.
+  if (isClaudeCloudThreadId(command.threadId) && isLocalSessionNotice(command.text)) return false;
   if (command.notification !== undefined)
     return (
       command.notification.source.kind !== "monitor" || command.notification.outcome !== "updated"
@@ -11299,13 +11305,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             return (followups.find((row) => workRunIds.has(row.id)) ?? followups[0])
               ?.delegatedTaskId;
           });
+    const originalTaskId = child.forkedFrom?.type === "node" ? child.forkedFrom.nodeId : undefined;
     const parent = yield* projectionStore
       .getThreadRecords(parentThreadId, ["runs", "subagents"], {
         // Every run followUpOwnerRun can pick, so a long parent's history stays unread.
         runStatuses: ["preparing", "starting", "running", "waiting"],
         includeLatestExecutedRun: true,
         subagentIds: [
-          ...(child.forkedFrom?.type === "node" ? [child.forkedFrom.nodeId] : []),
+          ...(originalTaskId === undefined ? [] : [originalTaskId]),
           ...(latestFollowupId === undefined ? [] : [latestFollowupId]),
         ],
       })
@@ -11314,9 +11321,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       (task) =>
         task.origin === "app_owned" &&
         task.childThreadId === child.id &&
-        task.id === (child.forkedFrom?.type === "node" ? child.forkedFrom.nodeId : undefined),
+        task.id === originalTaskId,
     );
-    if (original === undefined || original.result === null) return;
+    const taskId = idAllocator.derive.delegatedTaskNode({ commandId: command.commandId });
+    // A cloud session's thread names its task before this first message creates it.
+    const startsTask = original === undefined && originalTaskId === taskId;
+    if (!startsTask && (original === undefined || original.result === null)) return;
     const openFollowup = parent.subagents.find(
       (task) =>
         task.id === latestFollowupId &&
@@ -11345,10 +11355,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       .pipe(mapDispatchError(command));
     const now = message.createdAt;
     const adapter = yield* providerAdapters.get(run.providerInstanceId);
-    const taskId = idAllocator.derive.delegatedTaskNode({ commandId: command.commandId });
+    const prompt = command.text.replace(LOCAL_SESSION_REQUEST_NOTE, "");
     const task: OrchestrationV2Subagent = {
       ...original,
-      createdBy: command.createdBy,
+      threadId: parentThreadId,
+      origin: "app_owned",
+      childThreadId: child.id,
+      nativeTaskRef: null,
+      createdBy: startsTask ? "agent" : command.createdBy,
       driver: adapter.driver,
       id: taskId,
       runId: owner.id,
@@ -11357,7 +11371,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       providerThreadId: run.providerThreadId,
       model: run.modelSelection.model,
       modelSelection: run.modelSelection,
-      prompt: command.text,
+      prompt,
       title: child.title,
       completionWake: "always",
       completionDelivery: { state: "pending", observedByRunId: null },
@@ -11407,14 +11421,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       driver: task.driver,
       providerInstanceId: task.providerInstanceId,
       childThreadId: child.id,
-      prompt: command.text,
+      prompt,
       result: null,
     };
     const emitEvent = emit(events, command);
     // Stop disposed the results owed at the time; a follow-up started after it is owed a wake again.
+    // A new task's start was asked for before a Stop it finds, so that Stop covers it.
     // Re-read the owner so a terminal update since `parent` was read is kept.
     const currentOwner =
-      owner.delegatedCompletion?.disposition === "stopped"
+      !startsTask && owner.delegatedCompletion?.disposition === "stopped"
         ? (yield* projectionStore
             .getThreadRecords(parentThreadId, ["runs"], { runIds: [owner.id] })
             .pipe(mapDispatchError(command))).runs[0]
@@ -11437,13 +11452,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         },
       });
     }
-    yield* emitEvent({
-      type: "run.updated",
-      threadId: child.id,
-      runId: run.id,
-      occurredAt: now,
-      payload: { ...run, delegatedTaskId: taskId },
-    });
+    if (!startsTask) {
+      yield* emitEvent({
+        type: "run.updated",
+        threadId: child.id,
+        runId: run.id,
+        occurredAt: now,
+        payload: { ...run, delegatedTaskId: taskId },
+      });
+    }
     yield* emitEvent({
       type: "node.updated",
       threadId: parentThreadId,

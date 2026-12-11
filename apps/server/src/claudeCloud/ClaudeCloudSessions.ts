@@ -32,6 +32,7 @@ import {
   type HostPressure,
   CALM_HOST_PRESSURE,
 } from "@t3tools/contracts";
+import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import {
   endOrphanedNativeSubagent,
   endRunlessRootTurns,
@@ -1745,6 +1746,7 @@ const make = Effect.gen(function* () {
   // The last turn end seen per session: rows before it are not revived, nor fetched again for that.
   const turnEnds = new Map<string, number>();
   const projectBySession = new Map<string, ProjectId>();
+  const sessionTasks = new Map<string, ClaudeCloudSessionTask>();
   // The last event each idle session was checked for a pull request at, so a quiet poll skips it.
   const pullRequestCheckedAt = new Map<string, string>();
 
@@ -1916,7 +1918,6 @@ const make = Effect.gen(function* () {
     account: CloudAccount,
     session: CloudSession,
     projectId: ProjectId,
-    parent?: ClaudeCloudSessionParent,
   ) {
     const threadId = cloudThreadId(session.id);
     const existing = yield* Effect.option(
@@ -2130,6 +2131,8 @@ const make = Effect.gen(function* () {
           events: framesByLaunch.get(launch.toolUseId) ?? [],
         }),
       );
+    // Read after the cloud fetch: the poller can mirror a session while its start links it.
+    const task = sessionTasks.get(session.id);
     const existingSubagentEvents = Option.isSome(existing)
       ? subagentEvents(existing.value.thread)
       : [];
@@ -2141,7 +2144,7 @@ const make = Effect.gen(function* () {
       existing.value.thread.title === title &&
       existing.value.thread.branch === branch &&
       (existing.value.thread.cloudWorkStartedAt != null) === sessionRunning &&
-      (parent === undefined || existing.value.thread.lineage.parentThreadId === parent.threadId)
+      (task === undefined || existing.value.thread.lineage.parentThreadId === task.threadId)
     ) {
       syncedSequence.set(session.id, lastSequence);
       syncedEventAt.set(session.id, session.last_event_at ?? session.created_at);
@@ -2185,8 +2188,7 @@ const make = Effect.gen(function* () {
             branch,
             updatedAt,
             cloudWorkStartedAt,
-            // The poller can mirror a session before its start does; the start still links it.
-            ...(parent === undefined ? {} : { lineage: subagentLineage(parent) }),
+            ...(task === undefined ? {} : subagentOrigin(task)),
           },
         }
       : {
@@ -2214,11 +2216,16 @@ const make = Effect.gen(function* () {
             branchPullRequest: null,
             activeProviderThreadId: null,
             historyOrigin: "v1_import",
-            lineage:
-              parent === undefined
-                ? { parentThreadId: null, relationshipToParent: null, rootThreadId: threadId }
-                : subagentLineage(parent),
-            forkedFrom: null,
+            ...(task === undefined
+              ? {
+                  lineage: {
+                    parentThreadId: null,
+                    relationshipToParent: null,
+                    rootThreadId: threadId,
+                  },
+                  forkedFrom: null,
+                }
+              : subagentOrigin(task)),
             createdAt: DateTime.makeUnsafe(session.created_at),
             updatedAt,
             archivedAt: null,
@@ -2700,6 +2707,13 @@ const make = Effect.gen(function* () {
       return yield* startError("unavailable", "claude.ai did not return a session id.");
     }
     projectBySession.set(sessionId, project.id);
+    const commandId = CommandId.make(`server:claude-cloud-start:${input.messageId}`);
+    if (parent !== undefined) {
+      sessionTasks.set(sessionId, {
+        ...parent,
+        taskNodeId: IdAllocator.derive.delegatedTaskNode({ commandId }),
+      });
+    }
     const now = DateTime.formatIso(yield* DateTime.now);
     // Mirror right away so the client can open the thread; the poller fills in the rest.
     yield* syncSession(
@@ -2712,13 +2726,12 @@ const make = Effect.gen(function* () {
         ...(input.model === undefined ? {} : { config: { model: input.model } }),
       },
       project.id,
-      parent,
     ).pipe(Effect.mapError((cause) => startError("unavailable", cause.message)));
     const threadId = cloudThreadId(sessionId);
     yield* orchestrator
       .dispatch({
         type: "message.dispatch",
-        commandId: CommandId.make(`server:claude-cloud-start:${input.messageId}`),
+        commandId,
         threadId,
         messageId: input.messageId,
         text: `${input.text}${LOCAL_SESSION_REQUEST_NOTE}`,
@@ -2765,10 +2778,18 @@ export interface ClaudeCloudSessionParent {
   readonly rootThreadId: ThreadId;
 }
 
-const subagentLineage = (parent: ClaudeCloudSessionParent) => ({
-  parentThreadId: parent.threadId,
-  relationshipToParent: "subagent" as const,
-  rootThreadId: parent.rootThreadId,
+interface ClaudeCloudSessionTask extends ClaudeCloudSessionParent {
+  /** The parent's task for the session, created with its first message. */
+  readonly taskNodeId: NodeId;
+}
+
+const subagentOrigin = (task: ClaudeCloudSessionTask) => ({
+  lineage: {
+    parentThreadId: task.threadId,
+    relationshipToParent: "subagent" as const,
+    rootThreadId: task.rootThreadId,
+  },
+  forkedFrom: { type: "node" as const, nodeId: task.taskNodeId },
 });
 
 export class ClaudeCloudSessions extends Context.Service<
