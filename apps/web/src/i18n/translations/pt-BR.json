@@ -16716,7 +16716,7 @@
   "409e93ab18470e6c": "Ajusta o contraste das cores e bordas em toda a interface.",
   "08e2a3703f431839": "Redefinir o contraste para o padrão",
   "8f3d078ad0b3d58a": "Contraste",
-  "1ec7e7bb272d81c4": "Valores mais altos deixam menus, caixas de diálogo e o editor de mensagens mais sólidos.",
+  "1c36d638fc55c267": "Valores mais altos deixam menus e caixas de diálogo mais sólidos.",
   "2fa3191da06ef7ad": "Redefinir a opacidade do vidro para o padrão",
   "0652b727552bc684": "Opacidade do vidro",
   "1813954669ddaa0c": "Define até que largura as mensagens e o editor de mensagens podem crescer em telas grandes.",
@@ -24145,5 +24145,7 @@
   "6d7f7e9d1c304fbf": "O guia de revisão falhou",
   "3c0251c48f1b09b1": "Abrir guia",
   "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão",
-  "e8df527f9bcfdf0c": "Resposta enviada"
+  "e8df527f9bcfdf0c": "Resposta enviada",
+  "baf3a82a18b6dca4": "Ver pedido",
+  "8977c6446e12eca6": "Resultado da sessão local"
 }

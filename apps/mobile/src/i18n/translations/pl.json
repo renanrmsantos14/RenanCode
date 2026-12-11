@@ -3993,7 +3993,6 @@
   "ce852cc30a03a172": ["Sesja lokalna · Czeka na Ciebie na: ", ["label"]],
   "f650934fa56464f8": ["Sesja lokalna · Zakończono na: ", ["label"]],
   "68e2963969e32f30": "Sesja lokalna · Zatwierdzona",
-  "aaa3783765ed6807": "Sesja lokalna · Zatwierdzona · Otwórz lokalny wątek",
   "9de68d7a013a19b2": "Sesja lokalna · Obsłużona na innym komputerze",
   "50aa266839c89146": "Sesja lokalna · Odrzucona",
   "3b3bb975cf5238bf": "Nie udało się odpowiedzieć na sesję lokalną.",
@@ -14610,7 +14609,6 @@
   "0eacc25529bfcee6": "Wczytywanie pominiętej aktywności…",
   "b305d7ec9afe74c5": "Wczytaj pominiętą aktywność",
   "ded43a280aed9f20": "Otwórz wątek",
-  "5097fdc4275cdf52": "Automatyzacja",
   "7635dd64bbbe10ec": "Otwórz automatyzację",
   "2a2fa55f8a6965af": "Cel",
   "a49ef781dc54ea85": "Kopiuj cel",
@@ -15599,5 +15597,8 @@
   "e8df527f9bcfdf0c": "Odpowiedź wysłana",
   "97040363f1f62ee7": "Pokaż szczegóły",
   "88520f583bd9918c": "Ukryj szczegóły",
-  "ba30007427030d21": "Brak"
+  "ba30007427030d21": "Brak",
+  "933d33f64c6aaa41": "Pokaż prośbę",
+  "baf3a82a18b6dca4": "Pokaż prośbę",
+  "8977c6446e12eca6": "Wynik sesji lokalnej"
 }

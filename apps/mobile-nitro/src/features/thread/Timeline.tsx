@@ -61,6 +61,7 @@ import {
   collectComposerContextReferences,
   replaceComposerContextReferences,
 } from "@t3tools/shared/composerContextReferences";
+import { withoutLocalSessionRequest } from "@t3tools/shared/localSession";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { proposedPlanTitle, stripDisplayedPlanMarkdown } from "@t3tools/shared/proposedPlanText";
 import { hostedThreadLink } from "@t3tools/shared/threadLinks";
@@ -507,6 +508,15 @@ const UserMessage = memo(function UserMessage(props: {
           >
             {m(msg("Sent by T3 Code"))}
           </Text>
+        ) : presentation.attribution === "local-session" ? (
+          <Text
+            fontSize={11}
+            fontWeight="medium"
+            color={theme.muted}
+            layout={USER_ATTRIBUTION_LAYOUT}
+          >
+            {m(msg("Local session result"))}
+          </Text>
         ) : presentation.attribution === "guest" ? (
           <GuestMessageName name={presentation.guestName ?? m(msg("Guest"))} />
         ) : null}
@@ -624,7 +634,7 @@ const AssistantMessage = memo(function AssistantMessage(props: {
       ? environmentThreadDetails.assistantMessageTextAtom(threadRef, itemId)
       : noStreamingText,
   );
-  const text = liveText ?? message.text;
+  const text = withoutLocalSessionRequest(liveText ?? message.text, message.streaming);
   const attachments = message.attachments ?? [];
   const hasText = text.trim().length > 0;
   if (!hasText && attachments.length === 0) return null;
@@ -656,7 +666,7 @@ const AssistantMessage = memo(function AssistantMessage(props: {
       )}
       {props.showMeta ? (
         <View layout={ASSISTANT_META_LAYOUT}>
-          <CopyButton text={message.text} size={30} />
+          <CopyButton text={text} size={30} />
           {canQuote && hasText ? (
             <Pressable
               onPress={() =>
@@ -664,7 +674,7 @@ const AssistantMessage = memo(function AssistantMessage(props: {
                   environmentId: threadRef.environmentId,
                   threadId: threadRef.threadId,
                   messageId: message.id,
-                  markdown: message.text,
+                  markdown: text,
                   onCite: onQuote,
                 })
               }

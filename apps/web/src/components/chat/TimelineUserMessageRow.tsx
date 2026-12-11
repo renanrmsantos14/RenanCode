@@ -43,6 +43,7 @@ import {
   EyeIcon,
   type LucideIcon,
   MessagesSquareIcon,
+  MonitorIcon,
   MonitorUpIcon,
   Redo2Icon,
   PencilIcon,
@@ -368,8 +369,8 @@ function UserMessageContent({ row }: { row: Extract<TimelineRow, { kind: "messag
       fromEnvironmentId={row.message.linkedSender?.environmentId ?? null}
       toEnvironmentId={ctx.activeThreadEnvironmentId}
     />
-  ) : resolveUserMessagePresentation(row.message).attribution === "automation" ? (
-    <AutomationMessageRow row={row} />
+  ) : isFoldedAttribution(resolveUserMessagePresentation(row.message).attribution) ? (
+    <FoldedMessageRow row={row} />
   ) : (
     <UserTimelineRow row={row} />
   );
@@ -418,13 +419,19 @@ function ThreadMovedRow(props: {
   );
 }
 
-/** Automation prompts are long, repeated runbooks; a folded bubble keeps them out of the way. */
-function AutomationMessageRow({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
+const isFoldedAttribution = (
+  attribution: ReturnType<typeof resolveUserMessagePresentation>["attribution"],
+) => attribution === "automation" || attribution === "local-session";
+
+/** Automation prompts and local session results are long; a folded bubble keeps them out of the way. */
+function FoldedMessageRow({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
   const ctx = use(TimelineRowCtx);
   const gt = useGT();
   const [expanded, setExpanded] = useState(false);
   const revealRef = findRevealRef(() => setExpanded(true));
-  const { text, scheduledTaskId } = resolveUserMessagePresentation(row.message);
+  const { text, attribution, scheduledTaskId } = resolveUserMessagePresentation(row.message);
+  const localSession = attribution === "local-session";
+  const label = localSession ? gt`Local session result` : gt`Automation`;
   const summary =
     useScheduledTaskTitle(ctx.activeThreadEnvironmentId, scheduledTaskId) ??
     text.trim().split(/\r?\n/, 1)[0] ??
@@ -436,7 +443,10 @@ function AutomationMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mess
   const bodyMounted = expanded || ctx.findActive;
 
   return (
-    <div className="group flex flex-col items-end gap-1" data-user-message-attribution="automation">
+    <div
+      className="group flex flex-col items-end gap-1"
+      data-user-message-attribution={attribution}
+    >
       {row.message.inputIntent === "steer" ||
       row.message.inputIntent === "promoted_queued_to_steer" ? (
         <UserMessageIntentMarker
@@ -452,12 +462,12 @@ function AutomationMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mess
         )}
         data-user-message-bubble=""
       >
-        <MessageAuthorHeading>{gt`Automation`}</MessageAuthorHeading>
+        <MessageAuthorHeading>{label}</MessageAuthorHeading>
         <FoldedMessageHeader
-          icon={CalendarClockIcon}
-          label={gt`Automation`}
+          icon={localSession ? MonitorIcon : CalendarClockIcon}
+          label={label}
           fitLabel
-          summary={summary}
+          summary={localSession && expanded ? "" : summary}
           expanded={expanded}
           onToggle={() => setExpanded((value) => !value)}
         />

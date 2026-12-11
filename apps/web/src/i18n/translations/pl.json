@@ -18056,7 +18056,7 @@
   "409e93ab18470e6c": "Dopasuj kontrast kolorów i obramowań w całym interfejsie.",
   "08e2a3703f431839": "Przywróć domyślny kontrast",
   "8f3d078ad0b3d58a": "Kontrast",
-  "1ec7e7bb272d81c4": "Wyższe wartości czynią menu, okna dialogowe i edytor bardziej nieprzezroczystymi.",
+  "1c36d638fc55c267": "Wyższe wartości czynią menu i okna dialogowe bardziej nieprzezroczystymi.",
   "2fa3191da06ef7ad": "Przywróć domyślną nieprzezroczystość szkła",
   "0652b727552bc684": "Nieprzezroczystość szkła",
   "1813954669ddaa0c": "Ustaw, jak szeroko mogą rozciągać się wiadomości i edytor na dużych ekranach.",
@@ -25811,5 +25811,7 @@
   "6d7f7e9d1c304fbf": "Przewodnik przeglądu nie powiódł się",
   "3c0251c48f1b09b1": "Otwórz przewodnik",
   "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu",
-  "e8df527f9bcfdf0c": "Odpowiedź wysłana"
+  "e8df527f9bcfdf0c": "Odpowiedź wysłana",
+  "baf3a82a18b6dca4": "Pokaż prośbę",
+  "8977c6446e12eca6": "Wynik sesji lokalnej"
 }

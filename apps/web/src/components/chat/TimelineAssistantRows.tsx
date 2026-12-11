@@ -6,6 +6,7 @@ import {
   readAloudHighlightRoot,
 } from "../../speech/readAloudHighlight";
 import { shouldPreserveAssistantLineBreaks } from "@t3tools/shared/assistantInsights";
+import { withoutLocalSessionRequest } from "@t3tools/shared/localSession";
 import { MessageId, type TurnItemId } from "@t3tools/contracts";
 import { canForkProjectedAssistantItem } from "@t3tools/client-runtime/state/thread-workflows";
 import { agentWorkingDirectories } from "@t3tools/client-runtime/workspace-basename-lookup";
@@ -41,10 +42,11 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
     row.message.streaming ? ctx.threadRef : null,
     row.projectedItem?.item.id,
   );
-  const text = liveText ?? row.message.text;
+  const rawText = liveText ?? row.message.text;
+  const text = withoutLocalSessionRequest(rawText, row.message.streaming);
   const readAloudId = `${ctx.routeThreadKey}:${row.message.id}`;
   const messageText =
-    !row.message.streaming && !row.suppressEmptyResponse && text.trim().length === 0
+    !row.message.streaming && !row.suppressEmptyResponse && rawText.trim().length === 0
       ? gt`(empty response)`
       : text;
 
@@ -103,7 +105,7 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
           <AssistantMessageMeta
             className="mt-1.5"
             projectedItem={row.projectedItem}
-            message={row.message}
+            message={text === rawText ? row.message : { ...row.message, text }}
             showCopyButton={row.showAssistantCopyButton}
             copyStreaming={row.assistantCopyStreaming}
           />

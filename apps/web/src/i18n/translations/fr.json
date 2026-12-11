@@ -16770,7 +16770,7 @@
   "409e93ab18470e6c": "Ajustez le contraste des couleurs et des bordures dans toute l’interface.",
   "08e2a3703f431839": "Réinitialiser le contraste à la valeur par défaut",
   "8f3d078ad0b3d58a": "Contraste",
-  "1ec7e7bb272d81c4": "Des valeurs plus élevées rendent les menus, les boîtes de dialogue et la zone de saisie plus opaques.",
+  "1c36d638fc55c267": "Des valeurs plus élevées rendent les menus et les boîtes de dialogue plus opaques.",
   "2fa3191da06ef7ad": "Réinitialiser l’opacité du verre à la valeur par défaut",
   "0652b727552bc684": "Opacité du verre",
   "1813954669ddaa0c": "Définissez la largeur maximale des messages et de la zone de saisie sur les grands écrans.",
@@ -24257,5 +24257,7 @@
   "6d7f7e9d1c304fbf": "Échec du guide de revue",
   "3c0251c48f1b09b1": "Ouvrir le guide",
   "f105ebba00bd4f07": "Impossible de démarrer un guide de revue",
-  "e8df527f9bcfdf0c": "Réponse envoyée"
+  "e8df527f9bcfdf0c": "Réponse envoyée",
+  "baf3a82a18b6dca4": "Voir la demande",
+  "8977c6446e12eca6": "Résultat de la session locale"
 }

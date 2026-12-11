@@ -19,8 +19,10 @@ import { claudeCloudEnvironment } from "../../state/claudeCloud.ts";
 import { environmentPresentations } from "../../state/environments.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { Button } from "../../ui/Button.tsx";
+import { Icon } from "../../ui/Icon.tsx";
+import { Pressable } from "../../ui/Pressable.tsx";
 import { useTheme } from "../../ui/theme.ts";
-import { Card, RequestError, RequestNote, RequestOutcome } from "./RequestCards.tsx";
+import { Card, RequestError, RequestNote } from "./RequestCards.tsx";
 
 type LocalSessionRequestItem = Extract<
   OrchestrationV2ProjectedTurnItem["item"],
@@ -45,6 +47,8 @@ function AnsweredLocalSessionRequest(props: {
   readonly item: LocalSessionRequestItem;
 }) {
   const m = useMessages();
+  const theme = useTheme();
+  const [expanded, setExpanded] = useState(false);
   const presentations = useAtomValue(environmentPresentations.presentationsAtom);
   const { item } = props;
   const machine = item.localEnvironment;
@@ -82,28 +86,68 @@ function AnsweredLocalSessionRequest(props: {
         : machine !== undefined && progress === "finished"
           ? m(msg`Local session · Finished on ${{ label: machineLabel }}`)
           : item.localSessionStatus === "approved"
-            ? m(
-                onPress === undefined
-                  ? msg("Local session · Approved")
-                  : msg("Local session · Approved · Open local thread"),
-              )
+            ? m(msg("Local session · Approved"))
             : item.localSessionStatus === "superseded"
               ? m(msg("Local session · Answered on another machine"))
               : m(msg("Local session · Declined"));
   const question = progress === "needs_input" ? item.localSessionQuestion?.trim() : undefined;
-  const icon =
-    item.localSessionStatus === "approved"
-      ? "checkmark"
-      : item.localSessionStatus === "superseded"
-        ? "lock"
-        : "minus";
   return (
-    <View layout={{ gap: 2 }}>
-      <RequestOutcome icon={icon} label={outcome} {...(onPress === undefined ? {} : { onPress })} />
-      {question ? (
-        <View layout={{ paddingLeft: 25, paddingRight: 4 }}>
-          <RequestNote numberOfLines={3}>{question}</RequestNote>
+    <Card>
+      <View layout={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+        <Icon name="desktopcomputer" size={18} color={theme.iconSubtle} />
+        <View layout={{ flex: 1, gap: 2 }}>
+          <Text fontSize={14} fontWeight="medium" color={theme.foreground} numberOfLines={1}>
+            {item.task}
+          </Text>
+          <Text
+            fontSize={12}
+            lineHeight={17}
+            color={
+              machine !== undefined && progress === "needs_input"
+                ? theme.warningForeground
+                : theme.muted
+            }
+            numberOfLines={2}
+          >
+            {outcome}
+          </Text>
         </View>
+      </View>
+      {question ? <RequestNote numberOfLines={3}>{question}</RequestNote> : null}
+      {onPress === undefined ? null : (
+        <Button label={m(msg("Open local thread"))} compact fullWidth onPress={onPress} />
+      )}
+      <Pressable
+        onPress={() => setExpanded((value) => !value)}
+        layout={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 4,
+          minHeight: 32,
+          alignSelf: "flex-start",
+        }}
+      >
+        <RequestNote>{m(msg("View request"))}</RequestNote>
+        <Icon name={expanded ? "chevron.up" : "chevron.down"} size={11} color={theme.iconSubtle} />
+      </Pressable>
+      {expanded ? <RequestDetails item={item} /> : null}
+    </Card>
+  );
+}
+
+function RequestDetails({ item }: { readonly item: LocalSessionRequestItem }) {
+  const theme = useTheme();
+  const m = useMessages();
+  return (
+    <View layout={{ gap: 4 }}>
+      <Text fontSize={14} lineHeight={20} color={theme.foreground}>
+        {item.task}
+      </Text>
+      {item.reason.trim() !== "" ? (
+        <RequestNote>{m(msg`Reason: ${{ reason: item.reason }}`)}</RequestNote>
+      ) : null}
+      {item.model !== undefined && item.model !== "" ? (
+        <RequestNote>{m(msg`Model: ${{ model: item.model }}`)}</RequestNote>
       ) : null}
     </View>
   );
@@ -161,17 +205,7 @@ function PendingLocalSessionRequest(props: {
           {m(msg("The cloud session asks for work that needs this machine."))}
         </RequestNote>
       </View>
-      <View layout={{ gap: 4 }}>
-        <Text fontSize={14} lineHeight={20} color={theme.foreground}>
-          {item.task}
-        </Text>
-        {item.reason.trim() !== "" ? (
-          <RequestNote>{m(msg`Reason: ${{ reason: item.reason }}`)}</RequestNote>
-        ) : null}
-        {item.model !== undefined && item.model !== "" ? (
-          <RequestNote>{m(msg`Model: ${{ model: item.model }}`)}</RequestNote>
-        ) : null}
-      </View>
+      <RequestDetails item={item} />
       {waitingForPlatform !== undefined ? (
         <RequestNote>
           {waitingForPlatform === "windows"

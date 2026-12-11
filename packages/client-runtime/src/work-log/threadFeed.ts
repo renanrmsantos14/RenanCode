@@ -75,6 +75,7 @@ import {
 } from "@t3tools/shared/toolActivityCopy";
 import { claudeResumeCompactionAge } from "@t3tools/shared/claudeCompaction";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
+import { readLocalSessionReply } from "@t3tools/shared/localSession";
 import { truncate } from "@t3tools/shared/String";
 import {
   findHtmlVariantChoice,
@@ -3189,6 +3190,9 @@ export function buildThreadFeed(
       item.type === "user_message" &&
       foldedAnswerRunIdByMessageId.get(item.messageId) === item.runId
     )
+      continue;
+    // The request's card shows the local session's status.
+    if (item.type === "user_message" && readLocalSessionReply(item.text)?.kind === "status")
       continue;
     if (
       item.type === "run_interrupt_request" ||

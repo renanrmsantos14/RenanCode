@@ -15,6 +15,7 @@ import {
 } from "@t3tools/shared/composerContextReferences";
 import { filePreviewKind } from "@t3tools/shared/filePreview";
 import { imageMimeType } from "@t3tools/shared/image";
+import { readLocalSessionReply, withoutLocalSessionRequest } from "@t3tools/shared/localSession";
 import { withoutUiCardAnswerTag } from "@t3tools/shared/uiCard";
 import { videoMimeType } from "@t3tools/shared/video";
 import { msg } from "gt-i18n";
@@ -64,19 +65,24 @@ export function resolveUserMessagePresentation(message: {
   readonly id?: string;
   readonly role: string;
   readonly text: string;
+  readonly streaming?: boolean | undefined;
   readonly createdBy?: OrchestrationV2Actor;
   readonly creationSource?: OrchestrationV2CreationSource;
   readonly scheduledTaskId?: ScheduledTaskId | undefined;
   readonly context?: { readonly guest?: GuestMessageAttribution | undefined } | undefined;
 }): {
   readonly text: string;
-  readonly attribution: "automation" | "agent" | "t3code" | "guest" | null;
+  readonly attribution: "automation" | "agent" | "t3code" | "guest" | "local-session" | null;
   readonly scheduledTaskId: ScheduledTaskId | undefined;
   /** Set when `attribution` is "guest". */
   readonly guestName?: string;
 } {
   if (message.role !== "user") {
-    return { text: message.text, attribution: null, scheduledTaskId: undefined };
+    return {
+      text: withoutLocalSessionRequest(message.text, message.streaming),
+      attribution: null,
+      scheduledTaskId: undefined,
+    };
   }
   // The stored text names the guest for the agent; people see the guest's own words.
   const guest = message.context?.guest;
@@ -93,6 +99,14 @@ export function resolveUserMessagePresentation(message: {
       text: message.text,
       attribution: "automation",
       scheduledTaskId: message.scheduledTaskId,
+    };
+  }
+  const localSession = readLocalSessionReply(message.text);
+  if (localSession !== undefined) {
+    return {
+      text: localSession.kind === "result" ? localSession.text : message.text,
+      attribution: "local-session",
+      scheduledTaskId: undefined,
     };
   }
   const legacyPrefix = LEGACY_AUTOMATION_PREFIX.exec(message.text);

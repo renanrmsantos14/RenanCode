@@ -1897,11 +1897,12 @@ function OpenSenderThreadButton(props: {
   );
 }
 
-/** Automation prompts are long, repeated runbooks; a folded bubble keeps them out of the way. */
-function ThreadAutomationMessageRow(props: {
+/** Automation prompts and local session results are long; a folded bubble keeps them out of the way. */
+function ThreadFoldedMessageRow(props: {
   readonly environmentId: EnvironmentId;
   readonly text: string;
   readonly context?: OrchestrationMessageContext;
+  readonly localSession: boolean;
   readonly scheduledTaskId: ScheduledTaskId | undefined;
   readonly timestampLabel: string;
   readonly expanded: boolean;
@@ -1918,6 +1919,7 @@ function ThreadAutomationMessageRow(props: {
   readonly onCancelPendingWorkRowCopy: () => void;
 }) {
   const gt = useGT();
+  const label = props.localSession ? gt`Local session result` : gt`Automation`;
   const navigation = useNavigation();
   const tasks = useEnvironmentQuery(
     props.scheduledTaskId
@@ -1939,7 +1941,9 @@ function ThreadAutomationMessageRow(props: {
       >
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt`Automation: ${{ summary }}`}
+          accessibilityLabel={
+            props.localSession ? `${label}: ${summary}` : gt`Automation: ${{ summary }}`
+          }
           accessibilityHint={
             props.expanded ? gt`Double tap to hide the prompt.` : gt`Double tap to show the prompt.`
           }
@@ -1952,17 +1956,15 @@ function ThreadAutomationMessageRow(props: {
           }}
         >
           <SymbolView
-            name="calendar.badge.clock"
+            name={props.localSession ? "desktopcomputer" : "calendar.badge.clock"}
             size={14}
             weight="medium"
             tintColorClassName="accent-user-bubble-foreground-muted"
             type="monochrome"
           />
-          <Text className="font-t3-medium text-sm text-user-bubble-foreground-muted">
-            <T>Automation</T>
-          </Text>
+          <Text className="font-t3-medium text-sm text-user-bubble-foreground-muted">{label}</Text>
           <Text numberOfLines={1} className="min-w-0 shrink text-sm text-user-bubble-foreground">
-            {summary}
+            {props.localSession && props.expanded ? "" : summary}
           </Text>
           <ThreadDisclosureChevron
             expanded={props.expanded}
@@ -2589,13 +2591,17 @@ function renderFeedEntry(
         />
       );
     }
-    if (isUser && presentation.attribution === "automation") {
+    if (
+      isUser &&
+      (presentation.attribution === "automation" || presentation.attribution === "local-session")
+    ) {
       const rowId = `automation:${message.id}`;
       return (
-        <ThreadAutomationMessageRow
+        <ThreadFoldedMessageRow
           environmentId={props.environmentId}
           text={presentation.text}
           context={message.context}
+          localSession={presentation.attribution === "local-session"}
           scheduledTaskId={presentation.scheduledTaskId}
           timestampLabel={props.formatMessageTime(message.createdAt)}
           expanded={props.expandedWorkRows[rowId] ?? false}
@@ -5263,7 +5269,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
                   return "message:assistant-progress";
                 }
                 const { attribution } = resolveUserMessagePresentation(entry.message);
-                return attribution === "automation" || attribution === "agent"
+                return attribution === "automation" ||
+                  attribution === "local-session" ||
+                  attribution === "agent"
                   ? `message:${attribution}`
                   : `message:${entry.message.role}`;
               }}
