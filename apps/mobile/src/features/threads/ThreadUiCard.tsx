@@ -33,6 +33,7 @@ export const UiCardContext = createContext<{
   readonly states: ReadonlyMap<string, UiCardState>;
   /** Resolves false when the answer was not sent. Absent while nothing can be answered. */
   readonly onAnswer?: ((text: string) => Promise<boolean>) | undefined;
+  readonly onToggleDetails?: (cardId: string) => void;
   /** The focused field, or null once it loses focus. */
   readonly onInputFocusChange?: (input: TextInputInstance | null) => void;
 }>({ states: new Map() });
@@ -62,9 +63,9 @@ export function ThreadUiCard({
   const state = states.get(card.id);
   // A queued answer stays out of the feed until its turn starts.
   const queued =
-    state === undefined || state.status === "open"
-      ? queuedRuns?.find(({ text }) => isUiCardAnswer(text, card.id))
-      : undefined;
+    state?.status === "answered"
+      ? undefined
+      : queuedRuns?.find(({ text }) => isUiCardAnswer(text, card.id));
   const status = queued ? "answered" : (state?.status ?? "open");
   const response = queued ? readUiCardAnswer(card, queued.text) : state?.response;
   const disabled = status !== "open" || phase !== "idle" || onAnswer === undefined;
@@ -170,6 +171,7 @@ function UiCardSummary({
   readonly response: UiCardResponse;
 }) {
   const gt = useGT();
+  const { onToggleDetails } = use(UiCardContext);
   const [expanded, setExpanded] = useState(false);
   const cancelled = response.kind === "cancel";
   const answer = cancelled
@@ -193,7 +195,10 @@ function UiCardSummary({
             accessibilityState={{ expanded }}
             className="min-h-11 justify-center"
             hitSlop={8}
-            onPress={() => setExpanded(!expanded)}
+            onPress={() => {
+              onToggleDetails?.(card.id);
+              setExpanded(!expanded);
+            }}
           >
             <Text className="font-t3-medium text-sm text-primary">
               {expanded ? gt`Hide details` : gt`Show details`}

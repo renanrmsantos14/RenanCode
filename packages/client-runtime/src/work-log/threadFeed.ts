@@ -2973,7 +2973,6 @@ export function htmlVariantChoices(
 }
 
 export interface UiCardState {
-  readonly card: UiCard;
   readonly status: UiCardStatus;
   /** Absent on an answered card when the message says something its controls cannot show. */
   readonly response?: UiCardResponse | undefined;
@@ -2998,21 +2997,23 @@ export function uiCardStates(
   readonly states: ReadonlyMap<string, UiCardState>;
   readonly answerEntryIds: ReadonlySet<string>;
 } {
+  const cards = new Map<string, UiCard>();
   const states = new Map<string, UiCardState>();
   const answerEntryIds = new Set<string>();
   for (const entry of feed) {
     if (entry.uiCard) {
-      states.set(entry.uiCard.id, { card: entry.uiCard, status: "open" });
+      cards.set(entry.uiCard.id, entry.uiCard);
+      states.set(entry.uiCard.id, { status: "open" });
     } else if (entry.type === "message" && entry.message?.role === "user") {
       const text = entry.message.text ?? "";
-      for (const [id, { card, status }] of states) {
-        if (status === "answered") continue;
+      for (const [id, card] of cards) {
+        if (states.get(id)?.status === "answered") continue;
         if (!isUiCardAnswer(text, id)) {
-          states.set(id, { card, status: "expired" });
+          states.set(id, { status: "expired" });
           continue;
         }
         const response = readUiCardAnswer(card, text);
-        states.set(id, { card, status: "answered", response });
+        states.set(id, { status: "answered", response });
         if (response && !entry.message.attachments?.length) answerEntryIds.add(entry.id);
       }
     }

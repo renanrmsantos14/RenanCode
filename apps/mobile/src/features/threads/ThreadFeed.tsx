@@ -4331,7 +4331,15 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const presentedFeed =
     answerEntryIds.size === 0
       ? fullFeed
-      : fullFeed.filter((entry) => !answerEntryIds.has(entry.id));
+      : fullFeed.filter(
+          (entry) =>
+            !answerEntryIds.has(entry.id) ||
+            // Waiting in the outbox, its bubble is the only place to see and edit it.
+            (entry.type === "message" &&
+              entry.pendingMessage !== undefined &&
+              !entry.acknowledged &&
+              entry.pendingMessage.messageId !== props.dispatchingMessageId),
+        );
   const pendingFoldMessageId =
     presentedFeed.findLast((entry) => entry.type === "pending-fold")?.messageId ?? null;
   const jumpRunId =
@@ -5199,6 +5207,12 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         states: cardStates,
         onAnswer: props.onAnswerUiCard,
         onInputFocusChange: handleUiCardInputFocus,
+        onToggleDetails: (cardId) => {
+          const row = presentedFeed.find(
+            (entry) => entry.type === "sent-message" && entry.uiCard?.id === cardId,
+          );
+          if (row) preserveDisclosurePosition(row.id, true);
+        },
       }}
     >
       <PresentationSource identifier={fileShareSourceIdentifier} style={{ flex: 1 }}>

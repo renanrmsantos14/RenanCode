@@ -1,4 +1,7 @@
+import { useAtomValue } from "@effect/atom-react";
 import {
+  isUiCardAnswer,
+  readUiCardAnswer,
   uiCardAnswerText,
   uiCardLabels,
   uiCardPicks,
@@ -7,6 +10,7 @@ import {
   type UiCard,
   type UiCardResponse,
 } from "@t3tools/shared/uiCard";
+import { Atom } from "effect/reactivity";
 import { plural, part, useGT } from "gt-react";
 import {
   CheckIcon,
@@ -18,6 +22,7 @@ import {
 import { Fragment, use, useState, type KeyboardEvent } from "react";
 
 import { cn } from "~/lib/utils";
+import { environmentThreadDetails } from "~/state/threads";
 
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -43,35 +48,44 @@ const ARROW_STEPS: Record<string, number | undefined> = {
 
 type Submit = (response: UiCardResponse) => void;
 
-// A queued answer stays out of the timeline until its turn starts; this outlives a row remount.
-const sentResponses = new Map<string, UiCardResponse>();
+const EMPTY_QUEUE_ATOM = Atom.make(null);
 const CONFIRMATION_MS = 1000;
 
 export function UiCardTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "ui-card" }> }) {
   const ctx = use(TimelineRowCtx);
   const gt = useGT();
   const card = row.uiCard;
-  const [phase, setPhase] = useState<"idle" | "sending" | "confirming">("idle");
-  const [submitted, setSubmitted] = useState(() => sentResponses.get(card.id));
+  const [phase, setPhase] = useState<"idle" | "sending" | "confirming" | "confirmed">("idle");
+  const [sending, setSending] = useState<UiCardResponse>();
   const [failure, setFailure] = useState<string>();
-  const response = row.status === "open" ? submitted : row.response;
+  const queue = useAtomValue(
+    ctx.threadRef === null
+      ? EMPTY_QUEUE_ATOM
+      : environmentThreadDetails.queueWorkflowAtom(ctx.threadRef),
+  );
+  // A queued answer stays out of the timeline until its turn starts.
+  const queued =
+    row.status === "answered"
+      ? undefined
+      : queue?.queuedRuns.find(({ text }) => isUiCardAnswer(text, card.id));
+  const status = queued ? "answered" : row.status;
+  const response = queued ? readUiCardAnswer(card, queued.text) : row.response;
   const send = ctx.canOperateThread ? ctx.onSendAppMessage : undefined;
-  const disabled = row.status !== "open" || phase !== "idle" || send === undefined;
+  const busy = phase === "sending" || phase === "confirming";
+  const disabled = status !== "open" || busy || send === undefined;
 
   const submit: Submit = (response) => {
     if (disabled || send === undefined || !uiCardResponseComplete(card, response)) return;
     setPhase("sending");
-    setSubmitted(response);
+    setSending(response);
     setFailure(undefined);
     send(uiCardAnswerText(card, response)).then(
       () => {
-        sentResponses.set(card.id, response);
         setPhase("confirming");
-        setTimeout(() => setPhase("idle"), CONFIRMATION_MS);
+        setTimeout(() => setPhase("confirmed"), CONFIRMATION_MS);
       },
       (error: unknown) => {
         setPhase("idle");
-        setSubmitted(undefined);
         const reason = error instanceof Error ? error.message : "";
         setFailure([gt`Couldn't send your answer`, reason].filter(Boolean).join(" · "));
       },
@@ -79,18 +93,25 @@ export function UiCardTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "
   };
 
   if (phase === "confirming") return <UiCardConfirmation />;
-  if (response && phase === "idle") {
-    return <UiCardSummary card={card} response={response} rowId={row.id} />;
+  if (response && !busy) {
+    return (
+      <UiCardSummary
+        card={card}
+        response={response}
+        rowId={row.id}
+        justConfirmed={phase === "confirmed"}
+      />
+    );
   }
 
   const Icon = KIND_ICONS[card.kind];
   return (
-    <div className={cn("min-w-0 px-1", row.status === "open" && "stagger-rise-children")}>
+    <div className={cn("min-w-0 px-1", status === "open" && "stagger-rise-children")}>
       <section
         aria-disabled={disabled || undefined}
         className={cn(
           "@container flex min-w-0 flex-col gap-3 rounded-2xl border bg-linear-to-b from-card to-muted/40 p-4 shadow-sm transition-opacity",
-          row.status !== "open" && "opacity-60",
+          status !== "open" && "opacity-60",
         )}
       >
         <header className="flex min-w-0 items-start gap-2.5">
@@ -106,13 +127,13 @@ export function UiCardTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "
               <p className="text-muted-foreground text-sm">{card.description}</p>
             )}
           </div>
-          {row.status === "answered" && (
+          {status === "answered" && (
             <Badge size="sm" variant="success">
               <CheckIcon />
               {gt`Answered`}
             </Badge>
           )}
-          {row.status === "expired" && (
+          {status === "expired" && (
             <Badge size="sm" variant="outline">
               {gt`Expired`}
             </Badge>
@@ -121,7 +142,7 @@ export function UiCardTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "
         <UiCardBody
           card={card}
           disabled={disabled}
-          sending={phase === "sending" ? submitted : undefined}
+          sending={phase === "sending" ? sending : undefined}
           submit={submit}
         />
         {failure !== undefined && (
@@ -160,8 +181,13 @@ function SentMark() {
   );
 }
 
-function UiCardSummary(props: { card: UiCard; response: UiCardResponse; rowId: string }) {
-  const { card, response, rowId } = props;
+function UiCardSummary(props: {
+  card: UiCard;
+  response: UiCardResponse;
+  rowId: string;
+  justConfirmed: boolean;
+}) {
+  const { card, response, rowId, justConfirmed } = props;
   const ctx = use(TimelineRowCtx);
   const gt = useGT();
   const [expanded, setExpanded] = useState(false);
@@ -171,7 +197,12 @@ function UiCardSummary(props: { card: UiCard; response: UiCardResponse; rowId: s
     : uiCardResponseParts(card, response).join(card.kind === "form" ? " · " : ", ") || gt`None`;
   return (
     <div className="min-w-0 px-1">
-      <section className="disclosure-enter flex min-w-0 flex-col rounded-2xl border bg-card px-4 py-3">
+      <section
+        className={cn(
+          "flex min-w-0 flex-col rounded-2xl border bg-card px-4 py-3",
+          justConfirmed && "disclosure-enter",
+        )}
+      >
         <header className="flex min-w-0 items-center gap-2.5">
           <span aria-hidden className="flex shrink-0 text-success-foreground">
             <CheckIcon className="size-4" />

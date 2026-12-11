@@ -275,15 +275,22 @@ function possibleResponses(card: UiCard, answer: string): UiCardResponse[] {
   }
 }
 
+// Timelines read every answer again on each streamed chunk.
+const lastRead = new WeakMap<UiCard, { answer: string; response: UiCardResponse | undefined }>();
+
 /**
  * What an answer picked, or undefined when its text is not one {@link uiCardAnswerText} makes: the
  * user can edit it while it is queued, and then only the message itself says what they meant.
  */
 export function readUiCardAnswer(card: UiCard, text: string): UiCardResponse | undefined {
   const answer = text.trim();
-  return possibleResponses(card, answer).find(
-    (response) => uiCardAnswerText(card, response) === answer,
+  const last = lastRead.get(card);
+  if (last?.answer === answer) return last.response;
+  const response = possibleResponses(card, answer).find(
+    (candidate) => uiCardAnswerText(card, candidate) === answer,
   );
+  lastRead.set(card, { answer, response });
+  return response;
 }
 
 /** The words of a response, in card order; empty when nothing was picked or filled in. */
