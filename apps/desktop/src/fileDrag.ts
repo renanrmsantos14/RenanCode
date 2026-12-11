@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalDate:off - Plain Electron IPC module: startDrag must run synchronously in the event handler.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date -- Plain Electron IPC module: startDrag must run synchronously in the event handler.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";

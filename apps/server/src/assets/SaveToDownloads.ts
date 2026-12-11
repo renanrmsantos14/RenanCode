@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- an exclusive copy has no Effect FileSystem equivalent.
+// oxlint-disable effecttsgo/node-builtin-import -- an exclusive copy has no Effect FileSystem equivalent.
 import * as NodeFSP from "node:fs/promises";
 import { OrchestratorMcpFailure } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";

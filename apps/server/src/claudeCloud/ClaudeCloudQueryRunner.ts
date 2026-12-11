@@ -456,7 +456,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("makeClaudeCloudQueryRunner"
           seen = Math.max(seen, Number(event.sequence_num));
           yield* closeAnsweredAsks(event);
           if (isCanUseToolRequest(event.payload)) {
-            // @effect-diagnostics-next-line abortControllerInEffect:off - The abort carries how the ask ended.
+            // oxlint-disable-next-line effecttsgo/abort-controller-in-effect -- The abort carries how the ask ended.
             const controller = new AbortController();
             const fiber = yield* Effect.forkDetach(
               answerPermission(event.payload, controller.signal),
