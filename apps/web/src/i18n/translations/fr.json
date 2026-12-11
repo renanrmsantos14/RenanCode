@@ -11176,8 +11176,6 @@
   "80de5b45f1bfe113": "Échec de la reprise de l’objectif.",
   "7fd704ecd22e0262": "Échec de l’effacement de l’objectif.",
   "ec4a8e73f4673cde": "Ignorer l’avis de changement de branche",
-  "c186a804cc67f057": "Ouvrir l’approbation",
-  "f7a70ef48552c98f": "Ouvrir la question",
   "9ac6bebc42b426de": "Reprendre",
   "426354e32729bb5a": "Effacer",
   "0e3886b02fb92ae3": "L’agent ne répond pas à l’arrêt",
@@ -24248,6 +24246,23 @@
   "e8df527f9bcfdf0c": "Réponse envoyée",
   "baf3a82a18b6dca4": "Voir la demande",
   "8977c6446e12eca6": "Résultat de la session locale",
+  "77be0c20941c47c8": "Options du travail en arrière-plan",
+  "d885ab0c9e2ab6fa": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " attend votre approbation"
+  ],
+  "a33da849f835c4d6": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " attend votre réponse"
+  ],
+  "db40c638ce152dee": "Examiner",
+  "1b858b5c9dbab300": "Répondre",
   "015a485547489ae6": "Pas encore de messages",
   "de02a440be900529": "Les fils que vous archivez restent ici et peuvent être restaurés à tout moment.",
   "478049513e5dde48": "Archiver un fil",

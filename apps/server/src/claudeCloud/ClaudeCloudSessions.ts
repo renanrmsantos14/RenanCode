@@ -1899,7 +1899,13 @@ const make = Effect.gen(function* () {
       if (found === null) return;
       const cwd = found.project.workspaceRoot;
       const provider = yield* sourceControlProviders.resolve({ cwd });
-      const open = yield* provider.listChangeRequests({ cwd, headSelector: branch, state: "open" });
+      const open = yield* provider.listChangeRequests({
+        cwd,
+        headSelector: branch,
+        state: "open",
+        // Unnamed, the lookup prefers a fork's `upstream`, where the session's branch never goes.
+        repository: `${found.repository.owner}/${found.repository.name}`,
+      });
       const pr = open.find((candidate) => candidate.headRefName === branch);
       if (pr !== undefined) yield* linkPullRequest(session, projectId, pr.url);
     },
@@ -2136,6 +2142,18 @@ const make = Effect.gen(function* () {
     const existingSubagentEvents = Option.isSome(existing)
       ? subagentEvents(existing.value.thread)
       : [];
+    // Read from the session's own log, so every machine mirroring it links the same PRs. The machine
+    // that ran the turn has nothing left to write, and links here what the turn opened.
+    const linkPullRequests = Effect.gen(function* () {
+      yield* Effect.forEach(
+        cloudAgentPullRequestUrls(events),
+        (url) => linkPullRequest(session, projectId, url),
+        { discard: true },
+      );
+      if (!sessionRunning && branch !== null) {
+        yield* linkSessionPullRequest(session, projectId, branch);
+      }
+    });
     // A prompt sent from T3 moves the thread's updatedAt without new cloud content; nothing to write.
     if (
       entries.length === 0 &&
@@ -2148,9 +2166,7 @@ const make = Effect.gen(function* () {
     ) {
       syncedSequence.set(session.id, lastSequence);
       syncedEventAt.set(session.id, session.last_event_at ?? session.created_at);
-      if (!sessionRunning && branch !== null) {
-        yield* linkSessionPullRequest(session, projectId, branch);
-      }
+      yield* linkPullRequests;
       return;
     }
     const driver = ProviderDriverKind.make("claudeAgent");
@@ -2279,15 +2295,7 @@ const make = Effect.gen(function* () {
     });
     syncedSequence.set(session.id, lastSequence);
     syncedEventAt.set(session.id, session.last_event_at ?? session.created_at);
-    // Read from the session's own log, so every machine mirroring it links the same PRs.
-    yield* Effect.forEach(
-      cloudAgentPullRequestUrls(events),
-      (url) => linkPullRequest(session, projectId, url),
-      { discard: true },
-    );
-    if (!sessionRunning && branch !== null) {
-      yield* linkSessionPullRequest(session, projectId, branch);
-    }
+    yield* linkPullRequests;
   });
 
   // Archived on claude.ai: archive the T3 thread too. The archive effect then gets a 409, a no-op.

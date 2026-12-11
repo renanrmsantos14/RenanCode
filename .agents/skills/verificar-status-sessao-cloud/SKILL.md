@@ -64,5 +64,6 @@ Teste: `ClaudeCloudSessions.test.ts` ("cloud PR image links").
 O espelho lê o log da sessão e vincula todo PR que o agente abre ou acompanha: `gh pr create`, POST em `repos/<dono>/<repo>/pulls` por `gh api` ou curl, mutation `createPullRequest`, ferramenta `*create_pull_request` e `subscribe_pr_activity` do próprio Claude cloud. Com a sessão parada, ele também vincula o PR aberto da branch da sessão, mesmo que a thread já tenha outro PR (a nuvem reaproveita a branch de PR em PR).
 
 16. Numa sessão cloud, peça dois PRs em sequência na mesma branch (faça o merge do primeiro antes) e um PR noutro repositório. Esperado: os três aparecem em `list_thread_pull_requests` da thread, com `source: agent`. Se desvincular um, ele não volta no sync seguinte.
+17. Repita o 16 conversando pelo composer de uma máquina cujo clone tem remote `upstream` além do `origin` (caso do RenanDock no Windows). Esperado: o PR aparece em `list_thread_pull_requests` dessa máquina e das outras. A máquina que conduz o turno não tem o que espelhar, por isso é a que mais facilmente fica sem o vínculo.
 
 Teste: `ClaudeCloudSessions.test.ts` ("GitHub API or watched by the cloud agent").

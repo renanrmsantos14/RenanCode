@@ -11048,8 +11048,6 @@
   "80de5b45f1bfe113": "Det gick inte att återuppta målet.",
   "7fd704ecd22e0262": "Det gick inte att rensa målet.",
   "ec4a8e73f4673cde": "Stäng meddelandet om grenbyte",
-  "c186a804cc67f057": "Öppna godkännande",
-  "f7a70ef48552c98f": "Öppna fråga",
   "9ac6bebc42b426de": "Återuppta",
   "426354e32729bb5a": "Rensa",
   "0e3886b02fb92ae3": "Agenten svarar inte på Stoppa",
@@ -23973,6 +23971,23 @@
   "e8df527f9bcfdf0c": "Svaret har skickats",
   "baf3a82a18b6dca4": "Visa begäran",
   "8977c6446e12eca6": "Resultat från lokal session",
+  "77be0c20941c47c8": "Alternativ för bakgrundsarbete",
+  "d885ab0c9e2ab6fa": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " behöver ditt godkännande"
+  ],
+  "a33da849f835c4d6": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " behöver ditt svar"
+  ],
+  "db40c638ce152dee": "Granska",
+  "1b858b5c9dbab300": "Svara",
   "015a485547489ae6": "Inga meddelanden än",
   "de02a440be900529": "Trådar du arkiverar finns kvar här och kan återställas när som helst.",
   "478049513e5dde48": "Arkivera en tråd",
