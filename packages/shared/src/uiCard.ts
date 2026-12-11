@@ -243,6 +243,76 @@ export type UiCardStatus = "open" | "answered" | "expired";
 export const isUiCardAnswer = (text: string, id: string) =>
   text.trimEnd().endsWith(uiCardAnswerTag(id));
 
+function possibleResponses(card: UiCard, answer: string): UiCardResponse[] {
+  const labels = uiCardLabels(card);
+  const lines = answer.split("\n");
+  switch (card.kind) {
+    case "actions":
+      return labels.map((_, action) => ({ kind: "actions", action }));
+    case "choice": {
+      // At most 2^UI_CARD_MAX_OPTIONS short strings; labels may hold the ", " that joins them.
+      const picks = card.multiSelect
+        ? Array.from({ length: 2 ** labels.length }, (_, mask) =>
+            labels.flatMap((_, index) => (mask & (1 << index) ? [index] : [])),
+          )
+        : labels.map((_, index) => [index]);
+      return picks.map((selected) => ({ kind: "choice", selected }));
+    }
+    case "checklist":
+      return [
+        {
+          kind: "checklist",
+          checked: labels.flatMap((label, index) => (lines.includes(`- ${label}`) ? [index] : [])),
+        },
+      ];
+    case "form": {
+      const values = labels.map((label, index) => lines[index + 1]?.slice(label.length + 2) ?? "");
+      return [
+        { kind: "cancel" },
+        { kind: "form", values: values.map((value) => (value === EMPTY_VALUE ? "" : value)) },
+      ];
+    }
+  }
+}
+
+/**
+ * What an answer picked, or undefined when its text is not one {@link uiCardAnswerText} makes: the
+ * user can edit it while it is queued, and then only the message itself says what they meant.
+ */
+export function readUiCardAnswer(card: UiCard, text: string): UiCardResponse | undefined {
+  const answer = text.trim();
+  return possibleResponses(card, answer).find(
+    (response) => uiCardAnswerText(card, response) === answer,
+  );
+}
+
+/** The words of a response, in card order; empty when nothing was picked or filled in. */
+export function uiCardResponseParts(card: UiCard, response: UiCardResponse): ReadonlyArray<string> {
+  switch (response.kind) {
+    case "cancel":
+      return [];
+    case "form":
+      return response.values.filter((value) => value.trim() !== "");
+    default: {
+      const picked = uiCardPicks(response);
+      return uiCardLabels(card).filter((_, index) => picked.includes(index));
+    }
+  }
+}
+
+export function uiCardPicks(response: UiCardResponse): ReadonlyArray<number> {
+  switch (response.kind) {
+    case "actions":
+      return [response.action];
+    case "choice":
+      return response.selected;
+    case "checklist":
+      return response.checked;
+    default:
+      return [];
+  }
+}
+
 /** What people read: the tag only links the answer to its card. */
 export const withoutUiCardAnswerTag = (text: string) =>
   text.replace(/\s*\[card:[0-9a-z]+\]\s*$/, "");

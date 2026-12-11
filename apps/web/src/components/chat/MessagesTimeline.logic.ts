@@ -91,7 +91,13 @@ import {
   type HtmlVariantReference,
 } from "@t3tools/shared/htmlRender";
 import { mcpAppReferencesEqual, type McpAppReference } from "@t3tools/shared/mcpApp";
-import { isUiCardAnswer, type UiCard, type UiCardStatus } from "@t3tools/shared/uiCard";
+import {
+  isUiCardAnswer,
+  readUiCardAnswer,
+  type UiCard,
+  type UiCardResponse,
+  type UiCardStatus,
+} from "@t3tools/shared/uiCard";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { formatWorkspaceRelativePath } from "../../filePathDisplay";
 import { m, type MessageResolver } from "../../i18n/messages";
@@ -799,6 +805,8 @@ type MessagesTimelineRowContent =
       uiCard: UiCard;
       /** Answered or expired by a later user message; either way it no longer takes input. */
       status: UiCardStatus;
+      /** Absent on an answered card when the message says something its controls cannot show. */
+      response: UiCardResponse | undefined;
     }
   | {
       kind: "sent-message";
@@ -1944,6 +1952,7 @@ export function deriveMessagesTimelineRows(
         availableRevertTurnCounts: input.availableRevertTurnCounts,
       })
     : new Map<MessageId, number>();
+  const uiCardAnswerEntryIds = new Set<string>();
   const nextRows: MessagesTimelineRow[] = [];
   const terminalAssistantMessageIds = deriveTerminalAssistantMessageIds(timelineEntries);
   const failedRunIds = failedTimelineRunIds(timelineEntries, input.latestRun ?? null);
@@ -2582,13 +2591,17 @@ export function deriveMessagesTimelineRows(
 
     if (timelineEntry.kind === "ui-card") {
       let status: UiCardStatus = "open";
+      let response: UiCardResponse | undefined;
       for (let next = index + 1; next < timelineEntries.length; next++) {
         const entry = timelineEntries[next];
         if (entry?.kind !== "message" || entry.message.role !== "user") continue;
-        status = isUiCardAnswer(entry.message.text, timelineEntry.uiCard.id)
-          ? "answered"
-          : "expired";
-        if (status === "answered") break;
+        status = "expired";
+        if (!isUiCardAnswer(entry.message.text, timelineEntry.uiCard.id)) continue;
+        status = "answered";
+        response = readUiCardAnswer(timelineEntry.uiCard, entry.message.text);
+        // The card shows everything such a message says, so its bubble would only repeat it.
+        if (response && !entry.message.attachments?.length) uiCardAnswerEntryIds.add(entry.id);
+        break;
       }
       nextRows.push({
         kind: "ui-card",
@@ -2596,6 +2609,7 @@ export function deriveMessagesTimelineRows(
         createdAt: timelineEntry.createdAt,
         uiCard: timelineEntry.uiCard,
         status,
+        response,
       });
       continue;
     }
@@ -2676,6 +2690,8 @@ export function deriveMessagesTimelineRows(
       }
       continue;
     }
+
+    if (uiCardAnswerEntryIds.has(timelineEntry.id)) continue;
 
     const assistantResponseStillInProgress =
       timelineEntry.message.role === "assistant" &&
@@ -3273,7 +3289,12 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
 
     case "ui-card": {
       const bc = b as typeof a;
-      return a.createdAt === bc.createdAt && a.uiCard.id === bc.uiCard.id && a.status === bc.status;
+      return (
+        a.createdAt === bc.createdAt &&
+        a.uiCard.id === bc.uiCard.id &&
+        a.status === bc.status &&
+        (a.response === undefined) === (bc.response === undefined)
+      );
     }
 
     case "sent-message": {

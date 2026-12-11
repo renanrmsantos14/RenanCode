@@ -3,6 +3,8 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   isUiCardAnswer,
   readUiCard,
+  readUiCardAnswer,
+  uiCardAnswerTag,
   uiCardAnswerText,
   uiCardResponseComplete,
   withoutUiCardAnswerTag,
@@ -19,6 +21,14 @@ const actions = card({
   kind: "actions",
   title: "PR #370 is ready",
   actions: [{ label: "Merge", primary: true }, { label: "Wait" }],
+});
+
+const regions = card({
+  id: "ch01ce12",
+  kind: "choice",
+  title: "Regions?",
+  options: [{ label: "North" }, { label: "South" }, { label: "East" }],
+  multiSelect: true,
 });
 
 const form = card({
@@ -115,6 +125,25 @@ describe("isUiCardAnswer", () => {
     expect(withoutUiCardAnswerTag("Deploy\n- Docs\n[card:k3f9x2ab]")).toBe("Deploy\n- Docs");
     expect(withoutUiCardAnswerTag("about [card:k3f9x2ab] earlier")).toBe(
       "about [card:k3f9x2ab] earlier",
+    );
+  });
+});
+
+describe("readUiCardAnswer", () => {
+  it.each([
+    [actions, { kind: "actions", action: 0 }],
+    [regions, { kind: "choice", selected: [0, 2] }],
+    [checklist, { kind: "checklist", checked: [] }],
+    [checklist, { kind: "checklist", checked: [1] }],
+    [form, { kind: "form", values: ["Rio: centro", "", "Van"] }],
+    [form, { kind: "cancel" }],
+  ] as const)("reads back what uiCardAnswerText wrote", (card, response) => {
+    expect(readUiCardAnswer(card, uiCardAnswerText(card, response))).toEqual(response);
+  });
+
+  it("does not guess at an edited answer", () => {
+    expect(readUiCardAnswer(actions, `Merge, but wait for CI ${uiCardAnswerTag(actions.id)}`)).toBe(
+      undefined,
     );
   });
 });
