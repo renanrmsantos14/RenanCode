@@ -3871,7 +3871,6 @@
   "ce852cc30a03a172": ["Session locale · En attente de votre réponse sur ", ["label"]],
   "f650934fa56464f8": ["Session locale · Terminée sur ", ["label"]],
   "68e2963969e32f30": "Session locale · Approuvée",
-  "aaa3783765ed6807": "Session locale · Approuvée · Ouvrir le fil local",
   "9de68d7a013a19b2": "Session locale · Traitée sur une autre machine",
   "50aa266839c89146": "Session locale · Refusée",
   "3b3bb975cf5238bf": "Impossible de répondre à la session locale.",
@@ -13598,7 +13597,6 @@
   "0eacc25529bfcee6": "Chargement de l’activité ignorée…",
   "b305d7ec9afe74c5": "Charger l’activité ignorée",
   "ded43a280aed9f20": "Ouvrir le fil",
-  "5097fdc4275cdf52": "Automatisation",
   "7635dd64bbbe10ec": "Ouvrir l’automatisation",
   "2a2fa55f8a6965af": "Objectif",
   "a49ef781dc54ea85": "Copier l’objectif",
@@ -14549,5 +14547,8 @@
   "e8df527f9bcfdf0c": "Réponse envoyée",
   "97040363f1f62ee7": "Afficher les détails",
   "88520f583bd9918c": "Masquer les détails",
-  "ba30007427030d21": "Aucun"
+  "ba30007427030d21": "Aucun",
+  "933d33f64c6aaa41": "Voir la demande",
+  "baf3a82a18b6dca4": "Voir la demande",
+  "8977c6446e12eca6": "Résultat de la session locale"
 }

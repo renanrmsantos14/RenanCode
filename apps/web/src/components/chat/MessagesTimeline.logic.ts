@@ -107,6 +107,7 @@ import {
   formatReadToolLabel,
   formatSearchToolLabel,
 } from "@t3tools/shared/toolActivityCopy";
+import { readLocalSessionReply } from "@t3tools/shared/localSession";
 import { isHostPath } from "@t3tools/shared/path";
 import { KEEP_WARM_PING_TEXT } from "@t3tools/shared/promptCache";
 
@@ -2692,6 +2693,12 @@ export function deriveMessagesTimelineRows(
     }
 
     if (uiCardAnswerEntryIds.has(timelineEntry.id)) continue;
+    // The request's card shows the local session's status.
+    if (
+      timelineEntry.message.role === "user" &&
+      readLocalSessionReply(timelineEntry.message.text)?.kind === "status"
+    )
+      continue;
 
     const assistantResponseStillInProgress =
       timelineEntry.message.role === "assistant" &&

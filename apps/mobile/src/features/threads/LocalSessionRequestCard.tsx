@@ -11,15 +11,16 @@ import {
 } from "@t3tools/contracts";
 import { T, useGT } from "gt-react-native";
 import { useRef, useState } from "react";
-import { View, type ColorValue } from "react-native";
+import { Pressable, View, type ColorValue } from "react-native";
 
-import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
+import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { claudeCloudEnvironment } from "../../state/claudeCloud";
 import { useEnvironments } from "../../state/environments";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { ThreadDisclosureChevron } from "./thread-work-log";
 import { useOpenThreadLink } from "./useOpenThreadLink";
 
 type LocalSessionRequestItem = Extract<
@@ -53,6 +54,7 @@ function AnsweredLocalSessionRequest(props: {
   readonly iconColor: ColorValue;
 }) {
   const gt = useGT();
+  const [expanded, setExpanded] = useState(false);
   const openThreadLink = useOpenThreadLink(props.environmentId);
   const { presentationById } = useEnvironments();
   const { item } = props;
@@ -60,12 +62,6 @@ function AnsweredLocalSessionRequest(props: {
     props.environmentId,
     item.localEnvironment === undefined ? [] : [item.localEnvironment.environmentId],
   );
-  const icon: AppSymbolName =
-    item.localSessionStatus === "approved"
-      ? "checkmark"
-      : item.localSessionStatus === "superseded"
-        ? { ios: "lock", android: "lock" }
-        : "minus";
   const machine = item.localEnvironment;
   const progress = item.localSessionStatus === "declined" ? undefined : item.localSessionProgress;
   const machineLabel = machine?.label ?? "";
@@ -100,24 +96,80 @@ function AnsweredLocalSessionRequest(props: {
       presentationById.get(targetEnvironmentId)?.connection.phase === "connected" ||
       linkedEnvironments.has(targetEnvironmentId));
   return (
-    <View className="mb-3 gap-1 px-1">
-      <View className="min-h-9 flex-row items-center gap-2">
-        <SymbolView name={icon} size={13} tintColor={props.iconColor} type="monochrome" />
-        <Text className="flex-1 font-sans text-sm text-foreground-muted" numberOfLines={2}>
-          {label}
-        </Text>
+    <View className="mb-3 gap-3 rounded-[20px] border border-border bg-card-alt p-4">
+      <View className="flex-row items-center gap-3">
+        <SymbolView
+          name="desktopcomputer"
+          size={18}
+          tintColor={props.iconColor}
+          type="monochrome"
+        />
+        <View className="min-w-0 flex-1 gap-0.5">
+          <Text className="font-t3-medium text-sm text-foreground" numberOfLines={1}>
+            {item.task}
+          </Text>
+          <Text
+            className={
+              machine !== undefined && progress === "needs_input"
+                ? "font-sans text-xs text-warning-foreground"
+                : "font-sans text-xs text-foreground-muted"
+            }
+            numberOfLines={2}
+          >
+            {label}
+          </Text>
+        </View>
       </View>
       {question ? (
-        <Text className="font-sans text-xs text-foreground-muted" numberOfLines={3}>
+        <Text className="font-sans text-xs text-foreground" numberOfLines={3}>
           {question}
         </Text>
       ) : null}
       {target !== undefined && reachable ? (
         <Button
           label={gt`Open local thread`}
-          tone="text"
+          tone="secondary"
+          size="compact"
+          fullWidth
           onPress={() => openThreadLink(scopeThreadRef(target.environmentId, target.threadId))}
         />
+      ) : null}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded }}
+        hitSlop={8}
+        className="min-h-8 flex-row items-center gap-1 self-start"
+        onPress={() => setExpanded((value) => !value)}
+      >
+        <Text className="font-sans text-xs text-foreground-muted">
+          <T>View request</T>
+        </Text>
+        <ThreadDisclosureChevron
+          expanded={expanded}
+          collapsedDirection="down"
+          size={11}
+          tintColor={props.iconColor}
+        />
+      </Pressable>
+      {expanded ? <RequestDetails item={item} /> : null}
+    </View>
+  );
+}
+
+function RequestDetails({ item }: { readonly item: LocalSessionRequestItem }) {
+  const gt = useGT();
+  return (
+    <View className="gap-1">
+      <Text className="font-sans text-sm text-foreground">{item.task}</Text>
+      {item.reason.trim() !== "" ? (
+        <Text className="font-sans text-xs text-foreground-muted">
+          {gt`Reason: ${{ reason: item.reason }}`}
+        </Text>
+      ) : null}
+      {item.model !== undefined && item.model !== "" ? (
+        <Text className="font-sans text-xs text-foreground-muted">
+          {gt`Model: ${{ model: item.model }}`}
+        </Text>
       ) : null}
     </View>
   );
@@ -171,19 +223,7 @@ function PendingLocalSessionRequest(props: {
           <T>The cloud session asks for work that needs this machine.</T>
         </Text>
       </View>
-      <View className="gap-1">
-        <Text className="font-sans text-sm text-foreground">{item.task}</Text>
-        {item.reason.trim() !== "" ? (
-          <Text className="font-sans text-xs text-foreground-muted">
-            {gt`Reason: ${{ reason: item.reason }}`}
-          </Text>
-        ) : null}
-        {item.model !== undefined && item.model !== "" ? (
-          <Text className="font-sans text-xs text-foreground-muted">
-            {gt`Model: ${{ model: item.model }}`}
-          </Text>
-        ) : null}
-      </View>
+      <RequestDetails item={item} />
       {waitingForPlatform !== undefined ? (
         <Text className="font-sans text-xs text-foreground-muted">
           {waitingForPlatform === "windows"

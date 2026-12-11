@@ -216,6 +216,10 @@
       "types": "./src/htmlRender.ts",
       "import": "./src/htmlRender.ts"
     },
+    "./localSession": {
+      "types": "./src/localSession.ts",
+      "import": "./src/localSession.ts"
+    },
     "./uiCard": {
       "types": "./src/uiCard.ts",
       "import": "./src/uiCard.ts"
