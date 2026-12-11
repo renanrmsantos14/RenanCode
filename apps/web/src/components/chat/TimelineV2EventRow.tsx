@@ -88,7 +88,7 @@ export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
       />
     );
   }
-  return (
+  const lifecycleRow = (
     <V2LifecycleRow
       environmentId={ctx.activeThreadEnvironmentId}
       item={item}
@@ -99,6 +99,11 @@ export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
         retryRunId === null ? undefined : () => ctx.onRetryWorkspacePreparation?.(retryRunId)
       }
     />
+  );
+  return item.type === "run_interrupt_result" ? (
+    <WorkLogBlock continues={row.continuesWorkLog}>{lifecycleRow}</WorkLogBlock>
+  ) : (
+    lifecycleRow
   );
 }
 
