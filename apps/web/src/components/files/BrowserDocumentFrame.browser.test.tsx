@@ -213,20 +213,26 @@ describe("HtmlRenderDocument", () => {
     </body></html>`);
     const src = URL.createObjectURL(new Blob([html], { type: "text/html" }));
     using _url = { [Symbol.dispose]: () => URL.revokeObjectURL(src) };
+    // The fork opens images in review mode instead of the upstream image dialog.
+    const openMedia = vi.fn<OpenMedia>();
     await using screen = await render(
-      <HtmlRenderDocument src={src} title="Gallery" className="h-72 w-60" />,
+      <MediaReviewContext value={openMedia}>
+        <HtmlRenderDocument src={src} title="Gallery" className="h-72 w-60" />
+      </MediaReviewContext>,
     );
+    const openedName = (call: number) => {
+      const [preview] = openMedia.mock.calls[call]!;
+      return preview.images[preview.index]?.name;
+    };
 
     const frame = page.frameLocator(screen.getByTitle("Gallery"));
     await frame.getByAltText("Hidden").click();
-    await expect
-      .element(page.getByRole("dialog").getByRole("img", { name: "Riviera" }))
-      .toBeVisible();
-    await page.getByRole("button", { name: "Close image preview" }).click();
-    await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+    await vi.waitFor(() => expect(openMedia).toHaveBeenCalledTimes(1));
+    expect(openedName(0)).toBe("Riviera");
 
     await frame.getByAltText("Top").click();
-    await expect.element(page.getByRole("dialog").getByRole("img", { name: "Top" })).toBeVisible();
+    await vi.waitFor(() => expect(openMedia).toHaveBeenCalledTimes(2));
+    expect(openedName(1)).toBe("Top");
   });
 });
 

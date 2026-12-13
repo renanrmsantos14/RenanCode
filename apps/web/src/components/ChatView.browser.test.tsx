@@ -857,6 +857,8 @@ it("opening the right panel keeps the chat on screen", async () => {
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+    // The fork defaults to the simple panel, which has no tab strip to read.
+    simpleRightPanel: false,
   });
   await page.viewport(1400, 900);
   const router = getRouter(
