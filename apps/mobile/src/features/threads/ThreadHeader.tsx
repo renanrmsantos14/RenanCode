@@ -45,8 +45,6 @@ export function ThreadHeader(props: {
   readonly onOpenFilesInspector: () => void;
   /** A created thread, which can be shared with a guest. */
   readonly threadRef?: ScopedThreadRef | null;
-  readonly hasSubagents?: boolean;
-  readonly onOpenAgentsInspector?: () => void;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -67,20 +65,7 @@ export function ThreadHeader(props: {
   const navigation = useNavigation();
   const threadRef = props.threadRef ?? null;
   const canShareWithGuest = useCanShareWithGuest(threadRef?.environmentId ?? null);
-  const agentsVisible = props.inspectorMode === "agents" && panes.auxiliaryPaneVisible;
   const actions: AppBarAction[] = [
-    ...(props.hasSubagents && props.onOpenAgentsInspector
-      ? [
-          {
-            accessibilityLabel: gt`Agents`,
-            icon: "person.2",
-            selected: agentsVisible,
-            separateBackground: false,
-            overflowOnly: compact,
-            onPress: agentsVisible ? toggleAuxiliaryPane : props.onOpenAgentsInspector,
-          } satisfies AppBarAction,
-        ]
-      : []),
     ...(props.hasThreadCwd
       ? [
           {

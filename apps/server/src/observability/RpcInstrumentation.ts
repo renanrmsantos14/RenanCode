@@ -195,6 +195,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.actionsCancel]: "actions",
   [WS_METHODS.actionsSubscribeRefreshes]: "actions",
   [WS_METHODS.issuesList]: "issues",
+  [WS_METHODS.issuesSummaries]: "issues",
   [WS_METHODS.issuesDetail]: "issues",
   [WS_METHODS.issuesComments]: "issues",
   [WS_METHODS.issuesTemplates]: "issues",

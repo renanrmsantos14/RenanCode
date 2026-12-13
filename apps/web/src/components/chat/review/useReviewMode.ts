@@ -9,7 +9,7 @@ import { useStableCallback } from "~/hooks/useStableCallback";
 import { useTheme } from "~/hooks/useTheme";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import type { ExpandedImagePreview } from "../ExpandedImagePreview";
-import { registerThreadOverlay } from "../threadOverlayRetention";
+import { registerChatOverlay } from "../threadOverlayRetention";
 import {
   deriveReviewGallery,
   findReviewIndex,
@@ -72,9 +72,9 @@ export function closeReviewIn(scope: string | null): void {
   if (appAtomRegistry.get(reviewStateAtom)?.scope === scope) closeReview();
 }
 
-registerThreadOverlay((threadKey) => {
+registerChatOverlay((shown) => {
   const current = appAtomRegistry.get(reviewStateAtom);
-  if (current !== null && current.scope !== threadKey) closeReview();
+  if (current?.scope != null && !shown(current.scope)) closeReview();
 });
 
 /** Opens `preview` in review as its own list. */

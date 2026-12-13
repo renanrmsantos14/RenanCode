@@ -11,6 +11,7 @@ import {
   useCanNavigateHistory,
   type HistoryDirection,
 } from "../../navigationHistory";
+import { hasMcpFailuresAtom } from "../../state/presentation";
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { cn } from "../../lib/utils";
 import {
@@ -197,6 +198,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const isOnUtilityPage = useLocation({
     select: (location) => isSidebarUtilityPage(location.pathname),
   });
+  const hasMcpFailures = useAtomValue(hasMcpFailuresAtom);
   const handleBackClick = () => {
     if (isMobile) {
       setOpenMobile(false);
@@ -230,6 +232,12 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
                   size="icon"
                 >
                   {item.icon}
+                  {item.key === "settings" && hasMcpFailures ? (
+                    <span
+                      aria-hidden
+                      className="absolute right-1 top-1 size-2 rounded-full bg-warning ring-2 ring-sidebar"
+                    />
+                  ) : null}
                 </SidebarMenuButton>
               }
               label={item.label}
