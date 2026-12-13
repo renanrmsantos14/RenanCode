@@ -1,6 +1,21 @@
 {
-  "013744f178d99e87": "RenanCode no pudo iniciarse",
   "eb7a98801da6a8d7": "Este directorio de T3 no está disponible",
+  "a296e790f9a214aa": ["¿Cambiar a ", ["requestedApp"], "?"],
+  "0ce4afa127b42905": [
+    "Al cambiar, se cerrará ",
+    ["runningApp"],
+    ". Los comandos de los terminales locales se detendrán y los agentes en ejecución podrían interrumpirse."
+  ],
+  "ca6445ddae9080f7": ["Cambiar a ", ["requestedApp"]],
+  "a1f25b9eb19f653d": ["No se puede cambiar a ", ["requestedApp"]],
+  "e596d72661bcd5cc": "Comprueba que la aplicación siga instalada y que tengas permiso para abrirla.",
+  "bc6141a0927f0417": [
+    "Después de este mensaje, se cerrará ",
+    ["runningApp"],
+    ". Abre ",
+    ["requestedApp"],
+    " manualmente para continuar."
+  ],
   "64e0499bb84f2dbc": "Introduce la URL raíz de un servidor de desarrollo de T3 Code activo en este dispositivo, en tu LAN o en tu tailnet.",
   "be9c862bf6362cf6": "Introduce la ruta completa de una carpeta de compilación que contenga index.html.",
   "2fcf62b16083c240": "No se pudo guardar la preferencia de interfaz",
@@ -12,74 +27,15 @@
     " está disponible. Puede incluir una corrección."
   ],
   "72dea87608e4858d": ["Actualizar a ", ["version"]],
-  "d9b1c5f54ea8cbfd": [
-    "Descargando ",
-    ["version"],
-    ". RenanCode se reiniciará cuando termine la descarga."
-  ],
-  "68b6ac8fb59b042e": [
-    "Descargando ",
-    ["version"],
-    " (",
-    ["percent"],
-    " %). RenanCode se reiniciará cuando termine la descarga."
-  ],
-  "bf2b26aeee1552f1": [
-    "La versión ",
-    ["version"],
-    " se inició correctamente en este ordenador. Descárgala e instálala para volver a ella."
-  ],
-  "518893f91e445430": ["Descargar ", ["version"]],
-  "60372d4553a730fd": "Consigue otra versión en la página de versiones.",
+  "542df728e6d87def": "Busca actualizaciones en la página de versiones.",
   "c53bda742e62e95f": "Abrir versiones",
-  "992a77a9538e74e6": "La política gestionada de tu organización impidió que RenanCode se iniciara. Envía los detalles de abajo a tu administrador de TI.",
-  "f0165108540da32f": "RenanCode no pudo iniciarse",
+  "1b72f23fba113a64": "Esta versión de T3 Code no admite el historial de migraciones de la base de datos. Usa la compilación que escribió por última vez en la base de datos o instala una actualización compatible.",
   "2a1bb6d6e945a5e9": "Copiar detalles",
   "36376190a4b2e0fa": "Salir",
   "8ac85f6f6b935f15": "El servidor no escribió ninguna salida.",
-  "6616cc147febdff8": [
-    "Versión ",
-    ["version"],
-    ". RenanCode lo vuelve a intentar en segundo plano. Registros: ",
-    ["logDir"]
-  ],
+  "4b99117c06a10209": ["Versión ", ["version"], ". Registros: ", ["logDir"]],
   "4f12f349194f1c68": "El backend de WSL sigue sin estar disponible",
-  "807407d1521d2ae8": "RenanCode usará el backend de Windows en este inicio y volverá a intentar WSL la próxima vez que se abra la app.",
   "1d2cdba7f33a334f": "No se pudo iniciar el backend de WSL",
-  "71828fa2965dd9f6": "Se usa el backend de Windows para que RenanCode pueda abrirse. Vuelve a activar el backend de WSL en Ajustes > Compartir y acceso cuando la distro de WSL esté arreglada.",
-  "2340a45f38312069": "Otro servidor de RenanCode, como el servicio en segundo plano, está usando este directorio de datos, o hay configurado un servicio en segundo plano antiguo para él. Detén ese servidor o prueba `t3 update`. Si el lanzador antiguo no puede actualizarse, ejecuta `t3 service uninstall` y, si quieres, reinstálalo con `t3 service install` desde una CLI actual. Usa `npx t3@latest` si falta `t3` o está desactualizado, y pasa `--base-dir` con el directorio de T3 del servicio a cada comando. Después vuelve a abrir RenanCode. También puedes definir otro T3CODE_HOME y emparejarte con el servidor en ejecución.",
-  "b454425a1c4c84f6": [
-    "El servicio en segundo plano de RenanCode está usando este directorio de T3 (PID ",
-    ["pid"],
-    ", puerto ",
-    ["port"],
-    ", versión ",
-    ["version"],
-    "). Detenlo con `t3 service uninstall`, pasando `--base-dir` con este directorio de T3, y vuelve a abrir RenanCode. También puedes definir otro T3CODE_HOME y emparejarte con el servidor en ejecución."
-  ],
-  "c7c6ec3015004d33": [
-    "El servicio en segundo plano de RenanCode está usando este directorio de T3 (PID ",
-    ["pid"],
-    ", puerto ",
-    ["port"],
-    "). Detenlo con `t3 service uninstall`, pasando `--base-dir` con este directorio de T3, y vuelve a abrir RenanCode. También puedes definir otro T3CODE_HOME y emparejarte con el servidor en ejecución."
-  ],
-  "1fae9c00b86aac2c": [
-    "Otro servidor de RenanCode (por ejemplo, `t3 serve` o uno iniciado por SSH) está usando este directorio de T3 (PID ",
-    ["pid"],
-    ", puerto ",
-    ["port"],
-    ", versión ",
-    ["version"],
-    "). Si lo inició por SSH una app de RenanCode en otra máquina, esa app lo reinicia: quita o desconecta allí ese entorno SSH, o cierra esa app. Después detén el servidor y vuelve a abrir RenanCode. También puedes definir otro T3CODE_HOME y emparejarte con el servidor en ejecución."
-  ],
-  "743a62c07c6c5a26": [
-    "Otro servidor de RenanCode (por ejemplo, `t3 serve` o uno iniciado por SSH) está usando este directorio de T3 (PID ",
-    ["pid"],
-    ", puerto ",
-    ["port"],
-    "). Si lo inició por SSH una app de RenanCode en otra máquina, esa app lo reinicia: quita o desconecta allí ese entorno SSH, o cierra esa app. Después detén el servidor y vuelve a abrir RenanCode. También puedes definir otro T3CODE_HOME y emparejarte con el servidor en ejecución."
-  ],
   "8d0e24a49eef1cd1": "Comprueba el servidor de desarrollo y vuelve a intentarlo.",
   "84da4a267b180590": "Compila la app web en esta carpeta. La ventana se recarga cuando aparece index.html.",
   "248cca9d2ff58753": "Frontend personalizado no disponible",
@@ -89,8 +45,6 @@
   "bec9cd92b8557fb9": "Configurar Accesibilidad",
   "b4083a48aa3b4572": "Configurar Acceso total al disco",
   "399c67c8d01fcfa7": "Cerrar el asistente de permisos",
-  "70e57cbf9f16bb58": "↑ Arrastra RenanCode a la lista de arriba",
-  "efca92fe08402266": "Arrastra RenanCode a Ajustes del Sistema o haz clic para mostrarlo en el Finder",
   "8930286b4c6e67d8": "Ninguna autoridad de confianza emitió este certificado.",
   "fafa28a9a0c86ad8": "Este certificado no es para esta dirección.",
   "534feb3050ddeb82": "Este certificado ha caducado o aún no es válido.",
@@ -129,7 +83,6 @@
   "936b24e87270b744": "Nightly",
   "e0b83984bb26f730": "Estable",
   "401d077e95c45668": "¡Estás al día!",
-  "95a61408ed8a48fe": ["RenanCode ", ["version"], " es la versión más reciente disponible."],
   "bc180ba81f137d59": "Actualización disponible",
   "a26766a65f6111e3": "Hay una nueva versión de T3 Code disponible.",
   "e63b9fa18a099b0c": ["T3 Code ", ["version"], " está disponible."],
@@ -221,5 +174,64 @@
   "699e785bd8e7ccee": "Copiar dirección de correo",
   "7b82ecc522028dbb": "Copiar imagen",
   "a99041bf11de0677": "Configuración de escritorio",
-  "4188ef53a7b02ef1": "Imágenes"
+  "4188ef53a7b02ef1": "Imágenes",
+  "013744f178d99e87": "RenanCode no pudo iniciarse",
+  "d9b1c5f54ea8cbfd": [
+    "Descargando ",
+    ["version"],
+    ". RenanCode se reiniciará cuando termine la descarga."
+  ],
+  "68b6ac8fb59b042e": [
+    "Descargando ",
+    ["version"],
+    " (",
+    ["percent"],
+    " %). RenanCode se reiniciará cuando termine la descarga."
+  ],
+  "992a77a9538e74e6": "La política gestionada de tu organización impidió que RenanCode se iniciara. Envía los detalles de abajo a tu administrador de TI.",
+  "f0165108540da32f": "RenanCode no pudo iniciarse",
+  "6616cc147febdff8": [
+    "Versión ",
+    ["version"],
+    ". RenanCode lo vuelve a intentar en segundo plano. Registros: ",
+    ["logDir"]
+  ],
+  "807407d1521d2ae8": "RenanCode usará el backend de Windows en este inicio y volverá a intentar WSL la próxima vez que se abra la app.",
+  "71828fa2965dd9f6": "Se usa el backend de Windows para que RenanCode pueda abrirse. Vuelve a activar el backend de WSL en Ajustes > Compartir y acceso cuando la distro de WSL esté arreglada.",
+  "2340a45f38312069": "Otro servidor de RenanCode, como el servicio en segundo plano, está usando este directorio de datos, o hay configurado un servicio en segundo plano antiguo para él. Detén ese servidor o prueba `t3 update`. Si el lanzador antiguo no puede actualizarse, ejecuta `t3 service uninstall` y, si quieres, reinstálalo con `t3 service install` desde una CLI actual. Usa `npx t3@latest` si falta `t3` o está desactualizado, y pasa `--base-dir` con el directorio de T3 del servicio a cada comando. Después vuelve a abrir RenanCode. También puedes definir otro T3CODE_HOME y emparejarte con el servidor en ejecución.",
+  "b454425a1c4c84f6": [
+    "El servicio en segundo plano de RenanCode está usando este directorio de T3 (PID ",
+    ["pid"],
+    ", puerto ",
+    ["port"],
+    ", versión ",
+    ["version"],
+    "). Detenlo con `t3 service uninstall`, pasando `--base-dir` con este directorio de T3, y vuelve a abrir RenanCode. También puedes definir otro T3CODE_HOME y emparejarte con el servidor en ejecución."
+  ],
+  "c7c6ec3015004d33": [
+    "El servicio en segundo plano de RenanCode está usando este directorio de T3 (PID ",
+    ["pid"],
+    ", puerto ",
+    ["port"],
+    "). Detenlo con `t3 service uninstall`, pasando `--base-dir` con este directorio de T3, y vuelve a abrir RenanCode. También puedes definir otro T3CODE_HOME y emparejarte con el servidor en ejecución."
+  ],
+  "1fae9c00b86aac2c": [
+    "Otro servidor de RenanCode (por ejemplo, `t3 serve` o uno iniciado por SSH) está usando este directorio de T3 (PID ",
+    ["pid"],
+    ", puerto ",
+    ["port"],
+    ", versión ",
+    ["version"],
+    "). Si lo inició por SSH una app de RenanCode en otra máquina, esa app lo reinicia: quita o desconecta allí ese entorno SSH, o cierra esa app. Después detén el servidor y vuelve a abrir RenanCode. También puedes definir otro T3CODE_HOME y emparejarte con el servidor en ejecución."
+  ],
+  "743a62c07c6c5a26": [
+    "Otro servidor de RenanCode (por ejemplo, `t3 serve` o uno iniciado por SSH) está usando este directorio de T3 (PID ",
+    ["pid"],
+    ", puerto ",
+    ["port"],
+    "). Si lo inició por SSH una app de RenanCode en otra máquina, esa app lo reinicia: quita o desconecta allí ese entorno SSH, o cierra esa app. Después detén el servidor y vuelve a abrir RenanCode. También puedes definir otro T3CODE_HOME y emparejarte con el servidor en ejecución."
+  ],
+  "70e57cbf9f16bb58": "↑ Arrastra RenanCode a la lista de arriba",
+  "efca92fe08402266": "Arrastra RenanCode a Ajustes del Sistema o haz clic para mostrarlo en el Finder",
+  "95a61408ed8a48fe": ["RenanCode ", ["version"], " es la versión más reciente disponible."]
 }

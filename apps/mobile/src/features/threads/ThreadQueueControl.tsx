@@ -10,9 +10,15 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { moveQueuedRun } from "@t3tools/client-runtime/state/thread-workflows";
+import { queuedRunMoves } from "@t3tools/client-runtime/state/thread-workflows";
 import { resolveUserMessagePresentation } from "@t3tools/client-runtime/user-message";
-import type { ChatAttachment, EnvironmentId, RunId, ThreadId } from "@t3tools/contracts";
+import {
+  AuthOrchestrationOperateScope,
+  type ChatAttachment,
+  type EnvironmentId,
+  type RunId,
+  type ThreadId,
+} from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 import { Image } from "expo-image";
 import * as Haptics from "expo-haptics";
@@ -40,6 +46,7 @@ import { useMissingWorkspace } from "./useThreadWorkspace";
 import { useQuietThreadShell } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
+import { useEnvironmentScope } from "../../state/session";
 import { assetImageSource } from "../../lib/assetImageSource";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { beginQueuedRunEdit, useQueuedRunEdit } from "../../state/queued-run-edit";
@@ -58,7 +65,7 @@ const EMPTY_QUEUED_COUNT_ATOM = Atom.make(0).pipe(
 );
 
 type QueueTarget = { readonly environmentId: EnvironmentId; readonly threadId: ThreadId };
-type QueueAction = "steer" | "edit" | "remove" | "move-up" | "move-down";
+type QueueAction = "steer" | "edit" | "moveUp" | "moveDown" | "remove";
 
 function useThreadQueueWorkflow(target: QueueTarget) {
   return useAtomValue(environmentThreadDetails.queueWorkflowAtom(target));
@@ -160,6 +167,8 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
   const [previewFile, setPreviewFile] = useState<FilePreviewSource | null>(null);
   const busyRef = useRef(false);
   const queuedRuns = workflow?.queuedRuns ?? [];
+  const canOperate = useEnvironmentScope(target.environmentId, AuthOrchestrationOperateScope);
+  const movesFor = (index: number) => (canOperate ? queuedRunMoves(queuedRuns, index, m) : []);
 
   const hadQueuedRuns = useRef(queuedRuns.length > 0);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- pops the navigator once the server-side queue empties after it had runs
@@ -205,44 +214,40 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
       navigation.goBack();
       return;
     }
-    const moved =
-      action === "move-up" || action === "move-down"
-        ? moveQueuedRun(
-            queuedRuns.map((entry) => entry.run.id),
-            runId,
-            action === "move-up" ? index - 1 : index + 1,
-          )
-        : null;
-    if (moved === null && action !== "steer" && action !== "remove") return;
+    const beforeRunId = movesFor(index).find(({ id }) => id === action)?.beforeRunId;
+    if (action !== "steer" && action !== "remove" && beforeRunId === undefined) return;
     if (action === "steer" && workspaceMissing) return;
     busyRef.current = true;
     setBusyRunId(runId);
     void Haptics.selectionAsync();
-    const result = moved
-      ? await reorder({
-          ...target,
-          input: { threadId: target.threadId, runId, beforeRunId: moved.beforeRunId },
-        })
-      : action === "remove"
-        ? await cancel(buildCancelQueuedRunCommand({ ...target, runId }))
-        : workflow?.canSendNow
-          ? await resume({ ...target, input: { threadId: target.threadId, runId } })
-          : workflow?.activeRun && workflow.canPromoteToSteer
-            ? await promote({
-                ...target,
-                input: {
-                  threadId: target.threadId,
-                  queuedRunId: runId,
-                  targetRunId: workflow.activeRun.id,
-                },
-              })
-            : null;
+    const result =
+      beforeRunId !== undefined
+        ? await reorder({
+            ...target,
+            input: { threadId: target.threadId, runId, beforeRunId },
+          })
+        : action === "remove"
+          ? await cancel(buildCancelQueuedRunCommand({ ...target, runId }))
+          : workflow?.canSendNow
+            ? await resume({ ...target, input: { threadId: target.threadId, runId } })
+            : workflow?.activeRun && workflow.canPromoteToSteer
+              ? await promote({
+                  ...target,
+                  input: {
+                    threadId: target.threadId,
+                    queuedRunId: runId,
+                    targetRunId: workflow.activeRun.id,
+                  },
+                })
+              : null;
     busyRef.current = false;
     setBusyRunId(null);
     if (action !== "remove" && result?._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
       Dialog.alert(
-        m(moved ? msg("Could not reorder queued message") : msg("Could not send queued message")),
+        beforeRunId !== undefined
+          ? m(msg("Could not save the queued message"))
+          : m(msg("Could not send queued message")),
         errorDisplayMessage(error, m) ?? m(msg("Try again.")),
       );
     }
@@ -334,29 +339,18 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
                           },
                         ]
                       : []),
-                    ...(queuedRuns.length > 1
-                      ? [
-                          {
-                            id: "move-up",
-                            title: gt`Move up`,
-                            attributes: {
-                              disabled: busyRunId !== null || controls.isEditing || index === 0,
-                            },
-                            image: "chevron.up",
-                          },
-                          {
-                            id: "move-down",
-                            title: gt`Move down`,
-                            attributes: {
-                              disabled:
-                                busyRunId !== null ||
-                                controls.isEditing ||
-                                index === queuedRuns.length - 1,
-                            },
-                            image: "chevron.down",
-                          },
-                        ]
-                      : []),
+                    ...movesFor(index).map(({ id, title, beforeRunId }) => ({
+                      id,
+                      title,
+                      image: id === "moveUp" ? "chevron.up" : "chevron.down",
+                      attributes: {
+                        disabled:
+                          resuming ||
+                          busyRunId !== null ||
+                          controls.isEditing ||
+                          beforeRunId === undefined,
+                      },
+                    })),
                     {
                       id: "edit",
                       title: gt({ context: "verb, menu action" })`Edit`,

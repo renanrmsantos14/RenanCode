@@ -126,6 +126,7 @@ export function QueuedRunsControl({
   ...props
 }: {
   readonly ref?: Ref<QueuedRunsControlHandle>;
+  readonly canOperateThread: boolean;
   readonly steerShortcut?: KeybindingShortcut | null;
   readonly editShortcutLabel?: string | null;
   readonly environmentId: EnvironmentId;
@@ -415,7 +416,11 @@ export function QueuedRunsControl({
               const movesCommandFirst =
                 isSlashCommand(sentText) && parseGoalCommand(sentText) === null;
               const reorderable =
-                item.serverIndex !== null && !isEditing && queued.length > 1 && busyRunId === null;
+                props.canOperateThread &&
+                item.serverIndex !== null &&
+                !isEditing &&
+                queued.length > 1 &&
+                busyRunId === null;
               return (
                 <SortableQueuedRow
                   key={item.key}
@@ -438,7 +443,10 @@ export function QueuedRunsControl({
                       onOpenThread={props.onOpenThread}
                       onImageExpand={props.onImageExpand}
                     >
-                      {item.serverIndex !== null && !isEditing && queued.length > 1 ? (
+                      {props.canOperateThread &&
+                      item.serverIndex !== null &&
+                      !isEditing &&
+                      queued.length > 1 ? (
                         <span className="flex shrink-0 items-center opacity-0 transition-opacity duration-200 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover/queued:opacity-100">
                           {dragHandle}
                           <SharedTooltipTrigger
