@@ -1,4 +1,5 @@
 import { assert, describe, it, vi } from "@effect/vitest";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import {
   MessageId,
@@ -70,7 +71,7 @@ function makeLayer(input: {
         }),
         Layer.mock(TextGeneration.TextGeneration)({ generateNextAction: input.generate }),
         Layer.mock(EventSink.EventSinkV2)({ commitCommand: input.commit }),
-        IdAllocator.layer,
+        IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layer)),
         ServerSettings.layerTest({}),
       ),
     ),

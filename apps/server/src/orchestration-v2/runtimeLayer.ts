@@ -377,7 +377,9 @@ const layerClaudeCloudSessionsProvided = ClaudeCloudSessions.layer.pipe(
       layerOrchestratorProvided,
       layerEventSink,
       FetchHttpClient.layer,
-      TextGeneration.layer.pipe(Layer.provide(ProviderInstallationGate.layer)),
+      TextGeneration.layer.pipe(
+        Layer.provide(Layer.merge(ProviderInstallationGate.layer, FetchHttpClient.layer)),
+      ),
     ),
   ),
 );

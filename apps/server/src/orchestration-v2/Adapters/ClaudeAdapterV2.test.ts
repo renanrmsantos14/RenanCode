@@ -3243,6 +3243,7 @@ describe("ClaudeAdapterV2 background compaction", () => {
           reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
           listPermissionRules: Effect.succeed([]),
           stopTask: () => Effect.void,
+          toggleMcpServer: () => Effect.void,
           interrupt: Effect.void,
           close,
         });
@@ -11190,10 +11191,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         { id: "step-0", text: "Read the code", status: "completed" },
         { id: "step-1", text: "Write tests", status: "running" },
       ]);
-    }).pipe(
-      Effect.scoped,
-      Effect.provide(layerAdapterTest),
-    ),
+    }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
   it.effect.each([
@@ -14477,9 +14475,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       }
       // The Claude app already answered, so this runner posts nothing of its own.
       assert.deepEqual(posts, []);
-    }).pipe(
-      Effect.provide(layerAdapterTest),
-    ),
+    }).pipe(Effect.provide(layerAdapterTest)),
   );
 
   it.effect("fails a prompt Claude completes without starting a turn for it", () =>
@@ -17916,9 +17912,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       assert.include(childTexts, "SECURITY WARNING: review it.\n\nFG_REPORT");
       assert.include(childTexts, "BG_REPORT");
       assert.notInclude(childTexts, PLACEHOLDER);
-    }).pipe(
-      Effect.provide(layerAdapterTest),
-    ),
+    }).pipe(Effect.provide(layerAdapterTest)),
   );
 
   it.effect("releases the idle pin when a post-settle subagent stops without completing", () =>

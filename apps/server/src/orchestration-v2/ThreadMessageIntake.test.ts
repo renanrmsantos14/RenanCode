@@ -1,4 +1,3 @@
-import * as DateTime from "effect/DateTime";
 import * as DocumentText from "../provider/DocumentText.ts";
 // oxlint-disable effecttsgo/node-builtin-import -- seeds and reads attachment files synchronously to assert what intake stored
 import * as NodeFS from "node:fs";

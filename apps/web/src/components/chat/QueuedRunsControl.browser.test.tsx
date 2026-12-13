@@ -605,7 +605,12 @@ it("keeps the send shortcut without sending while editing the first queued messa
   const moveDown = page.getByRole("button", { name: "Move queued message down" });
   await expect.element(moveDown).toBeEnabled();
   await screen.rerender(
-    <QueuedRunsControl {...baseProps} ref={ref} editingRunId={secondRunId} canOperateThread={false} />,
+    <QueuedRunsControl
+      {...baseProps}
+      ref={ref}
+      editingRunId={secondRunId}
+      canOperateThread={false}
+    />,
   );
   await expect.element(moveDown).not.toBeInTheDocument();
 });
