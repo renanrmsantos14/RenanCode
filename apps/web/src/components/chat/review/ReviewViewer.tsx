@@ -134,6 +134,9 @@ interface ReviewEdit {
   readonly onStatusChange: (status: ImageAnnotationStatus) => void;
   readonly onSaved: (edited: EditedImage) => void;
   readonly onExit: () => void;
+  /** The shown image failed to load, so it cannot be drawn on. */
+  readonly unavailable: boolean;
+  readonly onUnavailable: () => void;
 }
 
 function useStageSize() {
@@ -203,7 +206,10 @@ function ReviewStageImage({
       name={item.name}
       mimeType={expandedMediaMimeType({ ...item, src: url })}
       bounds={size}
-      onError={() => setFailedUrl(url)}
+      onError={() => {
+        setFailedUrl(url);
+        edit.onUnavailable();
+      }}
       overlay={
         edit.editing && item.edit ? (
           <ImageAnnotationOverlay
@@ -339,7 +345,7 @@ function ReviewStage({
                   ref={editButtonRef}
                   aria-label={gt`Draw on image`}
                   aria-pressed={edit.editing}
-                  disabled={showContents || edit.status.saving}
+                  disabled={showContents || edit.unavailable || edit.status.saving}
                   onClick={edit.onToggle}
                   size="icon-micro"
                   variant={edit.editing ? "default" : "overlay"}
@@ -485,6 +491,7 @@ export function ReviewViewer({
     dirty: false,
     saving: false,
   });
+  const [unavailableKey, setUnavailableKey] = useState<string | null>(null);
   const editing = image !== undefined && editingKey === image.key && image.edit !== undefined;
   const exitEdit = () => {
     setEditingKey(null);
@@ -505,6 +512,12 @@ export function ReviewViewer({
       exitEdit();
     },
     onExit: exitEdit,
+    unavailable: image !== undefined && unavailableKey === image.key,
+    onUnavailable: () => {
+      setUnavailableKey(image?.key ?? null);
+      setEditingKey(null);
+      setEditStatus({ dirty: false, saving: false });
+    },
   };
   // An unsaved drawing holds the review on its image; a clean one ends on leaving.
   const navigationLocked = editing && editStatus.dirty;
