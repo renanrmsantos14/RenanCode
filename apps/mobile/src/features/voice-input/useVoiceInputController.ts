@@ -65,7 +65,8 @@ export function useVoiceInputController(input: {
       environmentId: captured.environmentId ?? null,
     });
   }, [session]);
-  const state = global.ownerKey === input.ownerKey ? global.state : IDLE_STATE;
+  const owns = global.ownerKey === input.ownerKey;
+  const state = owns ? global.state : IDLE_STATE;
   const isBusy = voiceInputBlocksSubmission(state);
   return {
     isAvailable:
@@ -75,11 +76,17 @@ export function useVoiceInputController(input: {
     state,
     audioLevels: global.audioLevels,
     elapsedSeconds: global.elapsedSeconds,
+    draftHadText: owns && global.draftHadText,
     isBusy,
     freezesEditor: isBusy,
     blocksSubmission: isBusy,
     start,
     stop: global.stop,
     cancel: global.cancel,
+    sendPending:
+      global.pendingSendOwnerKey !== null && global.pendingSendOwnerKey === input.ownerKey,
+    /** Finishes dictation and calls `send` once the transcript is in the draft. */
+    queueSend: (send: () => void) =>
+      input.ownerKey !== null && session.queueSend(input.ownerKey, send),
   };
 }

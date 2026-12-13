@@ -19,7 +19,6 @@ import { ScrollToEndButton, WorkspaceFileDropOverlay } from "./chat/TimelineOver
 import { isAutoRoutedDraft } from "./chat/taskRouting";
 import { usePasteToFocusComposer } from "./chat/usePasteToFocusComposer";
 import { useFocusComposerOnThreadOpen } from "./chat/useFocusComposerOnThreadOpen";
-import { configuredHostedAppUrl } from "../hostedPairing";
 import {
   announcedRun,
   isDetailBehindShell,
@@ -173,7 +172,6 @@ import { resolveProjectAccentColor } from "@t3tools/shared/projectAccentColor";
 import { useProjectImageColor } from "../projectImageColor";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { orchestrationV2WorktreePending } from "@t3tools/shared/orchestrationV2ThreadError";
-import { resolveThreadReferenceCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import { resolveTerminalSessionLabel } from "@t3tools/shared/terminalLabelsCopy";
 import { useAtomValue } from "@effect/atom-react";
 import {
@@ -206,6 +204,7 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
+import { deriveComposerTaskPlan } from "@t3tools/client-runtime/state/turn-item-presentation";
 import { AsyncResult } from "effect/reactivity";
 import { isElectron } from "../env";
 import { useActiveThreadRef } from "../hooks/useActiveThreadRef";
@@ -214,7 +213,6 @@ import {
   deriveTimelineEntriesFromVisibleTurnItems,
   derivePhase,
   deriveActiveWorkStartedAt,
-  deriveComposerTaskPlan,
   deriveCanInterruptRunningThread,
   findLatestTaskList,
   isLatestRunSettled,
@@ -225,8 +223,9 @@ import { type LegendListRef } from "@legendapp/list/react";
 import { useWorkspaceRevision } from "../hooks/useWorkspaceRevision";
 import { DEFAULT_INTERACTION_MODE, type ChatMessage } from "../types";
 import { buildThreadRouteParams } from "../threadRoutes";
+import { isCommandPaletteOpen } from "../commandPaletteBus";
 import { useTheme } from "../hooks/useTheme";
-import { copyThreadReference } from "../lib/copyThreadReference";
+import { copyActiveReference } from "../lib/copyThreadReference";
 import { subscribeSnapShotComposerFocus } from "../lib/desktopSnapShot";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { FileMetadataThreadProvider } from "../hooks/FileMetadataThreadProvider";
@@ -299,7 +298,7 @@ import { usePanelAnimationSettings, usePanelPresence } from "../panelAnimations"
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
 import { useWorktreeRepositoryChoices } from "../hooks/useWorktreeRepositoryChoices";
 import { useRememberedWorktreeRepositories } from "../worktreeRepositoryChoiceStore";
-import { useOpenPanelPullRequestUrl } from "../hooks/useOpenPanelPullRequestUrl";
+import { useActiveCopyReferenceReader } from "../hooks/useActiveCopyReferenceTarget";
 import { isPreviewFocused } from "../lib/previewFocus";
 import { getTerminalFocusOwner } from "../lib/terminalFocus";
 import { draftModelSelectionApplies, threadHasStarted } from "../lib/chatThreadActions";
@@ -525,6 +524,7 @@ const EMPTY_USAGE_LIMIT_SOURCES: UsageLimitSourceSnapshots = [];
 import type { CodexArtifactTemplate } from "@t3tools/shared/codexArtifactTemplates";
 import {
   htmlRenderFileName,
+  htmlVariantSentText,
   type HtmlRenderReference,
   type HtmlVariantChoice,
 } from "@t3tools/shared/htmlRender";
@@ -1816,25 +1816,6 @@ export default function ChatView(props: ChatViewProps) {
     // their questions stay in the composer.
     questionPlacement: embedded || review.active ? "composer" : settings.questionPlacement,
   });
-  const followHtmlVariant = (choice: HtmlVariantChoice) => {
-    if (onChooseHtmlVariant(choice.index, choice.label)) return true;
-    const composer = composerRef.current;
-    // The viewer and the timeline both have a Choose button; picking twice keeps one sentence.
-    const already = promptRef.current.trimEnd().endsWith(choice.text.trimEnd());
-    const inserted =
-      already || (composer?.insertTextAtEnd(choice.text, { ensureLeadingBoundary: true }) ?? false);
-    if (inserted) {
-      composer?.focusAtEnd();
-    } else {
-      toastManager.add({
-        type: "warning",
-        title: gt`The composer is not ready`,
-        description: gt`Try again after the connection or pending input is resolved.`,
-      });
-    }
-    return inserted;
-  };
-  const followHtmlVariantStable = useStableCallback(followHtmlVariant);
   const openQuestionsPanel = useStableCallback(() => {
     if (activeThreadRef) useRightPanelStore.getState().open(activeThreadRef, "questions");
   });
@@ -2514,6 +2495,35 @@ export default function ChatView(props: ChatViewProps) {
     }
   };
   const sendAppMessageStable = useStableCallback(sendAppMessage);
+  const htmlVariantSendInFlightRef = useRef(false);
+  const followHtmlVariant = (choice: HtmlVariantChoice) => {
+    if (onChooseHtmlVariant(choice.index, choice.label)) return true;
+    // A queued turn would sit behind the open question, so the choice becomes its typed answer.
+    if (activePendingUserInput) {
+      const composer = composerRef.current;
+      const inserted =
+        composer?.insertTextAtEnd(choice.text, { ensureLeadingBoundary: true }) ?? false;
+      if (inserted) composer?.focusAtEnd();
+      else toastManager.add({ type: "warning", title: gt`The composer is not ready` });
+      return inserted;
+    }
+    // The viewer and the timeline both have a Choose button; a double click must not send twice.
+    if (htmlVariantSendInFlightRef.current) return true;
+    htmlVariantSendInFlightRef.current = true;
+    sendAppMessage(htmlVariantSentText(choice))
+      .catch((error: unknown) => {
+        toastManager.add({
+          type: "error",
+          title: gt`Couldn't send your choice`,
+          ...(error instanceof Error ? { description: error.message } : {}),
+        });
+      })
+      .finally(() => {
+        htmlVariantSendInFlightRef.current = false;
+      });
+    return true;
+  };
+  const followHtmlVariantStable = useStableCallback(followHtmlVariant);
   const queuedRunsControlRef = useRef<QueuedRunsControlHandle>(null);
   const steerNextQueuedMessage = (repeat = false) =>
     routeKind !== "draft" && queuedRunsControlRef.current?.steerNext(repeat) === true;
@@ -3056,25 +3066,25 @@ export default function ChatView(props: ChatViewProps) {
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- The scroll-to-bottom button changes the overlay's height without resizing the observed node first.
     showScrollToBottom,
   ]);
-  const openPanelPullRequestUrl = useOpenPanelPullRequestUrl(activeThreadRef);
-  const activeThreadReferenceCopyTarget =
-    activeThreadRef === null || !isServerThread
-      ? null
-      : resolveThreadReferenceCopyTarget(
-          {
+  const readActiveThreadReferenceCopyTarget = useActiveCopyReferenceReader({
+    panelRef: embedded ? null : activeThreadRef,
+    workspaceRoot: gitCwd ?? activeProjectCwd ?? null,
+    thread:
+      activeThreadRef === null || !isServerThread
+        ? null
+        : {
             threadRef: activeThreadRef,
             title: activeThread?.title ?? "",
-            openPanelPullRequestUrl,
             pullRequests: activeThread?.pullRequests,
             linkedPullRequestUrl: linkedThreadPullRequest?.url ?? null,
-            hostedAppUrl: configuredHostedAppUrl(),
           },
-          messages,
-        );
+  });
   const copyActiveThreadReference = () => {
-    if (activeThreadReferenceCopyTarget === null) return;
-    void copyThreadReference(activeThreadReferenceCopyTarget);
+    const target = readActiveThreadReferenceCopyTarget();
+    if (target === null) return;
+    void copyActiveReference(target, { notifySuccess: true });
   };
+  const copyActiveThreadReferenceStable = useStableCallback(copyActiveThreadReference);
   const pullRequestPanelTarget = activeThread
     ? threadPullRequestPanelTarget({
         projectId: activeThread.projectId,
@@ -3612,6 +3622,9 @@ export default function ChatView(props: ChatViewProps) {
       if (action === "rightPanel.toggle") toggleRightPanelStable();
       else if (action === "rightPanel.toggleMaximized") toggleRightPanelMaximizedStable();
       else if (action === "rightPanel.close") closeActiveRightPanelSurfaceStable();
+      else if (action === "thread.copyReference" && !isCommandPaletteOpen()) {
+        copyActiveThreadReferenceStable();
+      }
     });
   }, [
     embedded,
@@ -3619,6 +3632,7 @@ export default function ChatView(props: ChatViewProps) {
     toggleRightPanelStable,
     toggleRightPanelMaximizedStable,
     closeActiveRightPanelSurfaceStable,
+    copyActiveThreadReferenceStable,
   ]);
 
   usePasteToFocusComposer(embedded ? null : activeThreadId, composerRef);
@@ -4361,7 +4375,7 @@ export default function ChatView(props: ChatViewProps) {
           <MockupViewer
             viewer={mockupViewer}
             covered={review.active}
-            onChoose={followHtmlVariantStable}
+            onChoose={canOperateThread ? followHtmlVariantStable : undefined}
             renderPage={(variant) => (
               <HtmlVariantStage
                 environmentId={environmentId}
@@ -4507,7 +4521,7 @@ export default function ChatView(props: ChatViewProps) {
                   citationRequest={citationRequest}
                   citationHistory={citationHistory}
                   onCiteAssistantText={citeAssistantTextStable}
-                  onFollowHtmlVariant={followHtmlVariantStable}
+                  onFollowHtmlVariant={canOperateThread ? followHtmlVariantStable : undefined}
                   {...(embedded || viewerActive
                     ? {}
                     : { onOpenHtmlRender: openHtmlRenderFullscreenStable })}
@@ -4657,12 +4671,18 @@ export default function ChatView(props: ChatViewProps) {
               <div ref={draftHeroTransitionGroupRef} className="chat-composer-lane w-full">
                 <div
                   data-chat-composer-stack="true"
-                  className="group/composer-stack pointer-events-auto relative z-10 mx-auto w-full max-w-(--chat-content-max-width)"
+                  className={cn(
+                    "group/composer-stack pointer-events-auto relative z-10 mx-auto w-full max-w-(--chat-content-max-width)",
+                    // Hides the timeline below the composer and around its bottom corners.
+                    !isDraftHeroState &&
+                      "before:pointer-events-none before:absolute before:inset-x-0 before:bottom-0 before:-z-1 before:h-[calc(env(safe-area-inset-bottom)+2.75rem)] before:bg-background",
+                  )}
                 >
                   {isDraftHeroState ? (
                     <div className="absolute inset-x-0 bottom-full">
                       <div
-                        className="pb-4 group-has-data-[composer-shoulder-tab]/composer-stack:pb-0"
+                        // The dictation level pill floats in the same spot, so the headline steps up for it.
+                        className="pb-4 group-has-data-[composer-shoulder-tab]/composer-stack:pb-0 group-has-data-[chat-composer-dictation-pill]/composer-stack:pb-14"
                         style={
                           forceExpandedMobileComposer
                             ? { viewTransitionName: MOBILE_DRAFT_HEADLINE_VIEW_TRANSITION_NAME }
@@ -4784,6 +4804,7 @@ export default function ChatView(props: ChatViewProps) {
                                                 : projectCloneSendBlockReason))
                                 }
                                 isPreparingWorktree={isPreparingWorktree && !sendQueuesBehindSetup}
+                                scrollToEndShown={showScrollToBottom && !isThreadFindActive}
                                 bannerItems={
                                   isDraftHeroState || composerBannerItems.length === 0
                                     ? EMPTY_COMPOSER_BANNER_ITEMS

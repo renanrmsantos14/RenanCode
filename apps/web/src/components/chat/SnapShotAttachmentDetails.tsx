@@ -115,7 +115,10 @@ export function SnapShotCopyButton({
         }
       >
         {copied ? (
-          <CheckIcon className="size-3 text-primary" aria-hidden="true" />
+          <CheckIcon
+            className="motion-safe:animate-icon-pop size-3 text-primary"
+            aria-hidden="true"
+          />
         ) : (
           <CopyIcon className="size-3" aria-hidden="true" />
         )}

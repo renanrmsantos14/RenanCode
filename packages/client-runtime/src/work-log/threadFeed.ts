@@ -75,6 +75,7 @@ import {
 } from "@t3tools/shared/toolActivityCopy";
 import { claudeResumeCompactionAge } from "@t3tools/shared/claudeCompaction";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
+import { readLocalSessionReply } from "@t3tools/shared/localSession";
 import { truncate } from "@t3tools/shared/String";
 import {
   findHtmlVariantChoice,
@@ -88,7 +89,16 @@ import {
   htmlVariantsFromToolItem,
   sentMessageFromToolItem,
   mcpAppFromToolItem,
+  uiCardFromToolItem,
 } from "@t3tools/shared/toolOutput";
+import {
+  isUiCardAnswer,
+  readUiCardAnswer,
+  uiCardLabels,
+  type UiCard,
+  type UiCardResponse,
+  type UiCardStatus,
+} from "@t3tools/shared/uiCard";
 import * as DateTime from "effect/DateTime";
 import { mFallback, msg, plural, part, type M, type Msg } from "gt-i18n";
 import { runStopReasonLabel } from "../contractLabels.ts";
@@ -207,6 +217,7 @@ type RawThreadFeedEntry = (
       readonly createdAt: string;
       readonly runId: RunId | null;
       readonly text: string;
+      readonly uiCard?: UiCard;
     }
   | {
       readonly type: "mcp-app";
@@ -1019,7 +1030,7 @@ export async function resolveWorkRowCopyText(input: {
   const abortFetch = () => fetchController.abort();
   input.signal?.addEventListener("abort", abortFetch, { once: true });
   const timeoutMs = input.timeoutMs ?? COPY_DETAIL_FETCH_TIMEOUT_MS;
-  // @effect-diagnostics-next-line globalTimers:off - Plain promise timeout for UI clipboard fetch, outside an Effect runtime.
+  // oxlint-disable-next-line effecttsgo/global-timers -- Plain promise timeout for UI clipboard fetch, outside an Effect runtime.
   const timer = timeoutMs > 0 ? setTimeout(() => fetchController.abort(), timeoutMs) : undefined;
   try {
     const item = await input.fetchTurnItem(
@@ -1319,6 +1330,21 @@ function maxIsoTimestamp(left: string | null, right: string | null): string | nu
   if (left === null) return right;
   if (right === null) return left;
   return Date.parse(right) > Date.parse(left) ? right : left;
+}
+
+// Work cut short by Stop or a restart ends when it stopped, not when it started.
+function feedEntryEnd(entry: ThreadFeedEntry): string {
+  if (entry.type === "message") return entry.message.updatedAt;
+  if (entry.type !== "activity-group") return entry.createdAt;
+  return entry.activities.reduce((end, { createdAt, projectedItem: { item } }) => {
+    const activityEnd =
+      item.type !== "subagent" &&
+      item.completedAt &&
+      (item.status === "interrupted" || item.status === "cancelled")
+        ? DateTime.formatIso(item.completedAt)
+        : createdAt;
+    return maxIsoTimestamp(end, activityEnd) ?? end;
+  }, entry.createdAt);
 }
 
 function unsettledRunId(latestRun: ThreadFeedLatestRun | null): RunId | null {
@@ -1668,8 +1694,7 @@ function deriveThreadFeedRunFolds(
       );
     if (!hidesNonCompactionWork(group.entries)) continue;
     const latestRunMatches = latestRun?.runId === runId;
-    const lastEntryEnd =
-      lastEntry.type === "message" ? lastEntry.message.updatedAt : lastEntry.createdAt;
+    const lastEntryEnd = feedEntryEnd(lastEntry);
     const elapsedMs =
       latestRunMatches && latestRun.startedAt && latestRun.completedAt
         ? computeElapsedMs(latestRun.startedAt, latestRun.completedAt)
@@ -1704,9 +1729,7 @@ function deriveThreadFeedRunFolds(
         const entries = group.entries.slice(startIndex, group.steerSegments[index + 1]?.startIndex);
         const segmentMs = computeElapsedMs(
           steer.createdAt,
-          entries
-            .map((entry) => (entry.type === "message" ? entry.message.updatedAt : entry.createdAt))
-            .reduce<string | null>(maxIsoTimestamp, null) ?? steer.createdAt,
+          entries.map(feedEntryEnd).reduce<string | null>(maxIsoTimestamp, null) ?? steer.createdAt,
         );
         return {
           runId: steerFoldRunId(runId, steer.id),
@@ -2624,6 +2647,7 @@ function appendPresentedFeedEntry(
       failedRun,
       windowsHost,
       resolve,
+      locale,
     );
     cached = { activeRunId, isWorking, activeTail, failedRun, windowsHost, locale, rows };
     presentedActivityGroupsCache.set(entry, cached);
@@ -2643,6 +2667,7 @@ function appendActivityGroupRows(
   failedRun: boolean,
   windowsHost: boolean,
   resolve: M,
+  locale: string | undefined,
 ): void {
   const groupAnchorIdByActivityId = new Map<string, string>();
   let groupAnchorId: string | null = null;
@@ -2680,6 +2705,7 @@ function appendActivityGroupRows(
       activeTail && isTrailingRun,
       windowsHost,
       resolve,
+      locale,
     );
     const images = workEntriesViewedImages(groupableRun.map((activity) => activity.workEntry));
     if (images.length > 0) {
@@ -2723,6 +2749,7 @@ function appendToolGroupRows(
   activeTail: boolean,
   windowsHost: boolean,
   resolve: M,
+  locale: string | undefined,
 ): void {
   const expanded = expandedWorkGroupIds.has(groupId);
   const latestActiveActivity = activities.findLast(
@@ -2737,6 +2764,7 @@ function appendToolGroupRows(
   const groupSummary = summarizeToolGroup(
     activities.map((activity) => activity.workEntry),
     resolve,
+    locale,
   );
   const latestThought =
     live && !expanded
@@ -2945,6 +2973,67 @@ export function htmlVariantChoices(
   return choices;
 }
 
+export interface UiCardState {
+  readonly status: UiCardStatus;
+  /** Absent on an answered card when the message says something its controls cannot show. */
+  readonly response?: UiCardResponse | undefined;
+}
+
+/**
+ * Where each card stands, per card id: any later user message expires it unless one answers it.
+ * `answerEntryIds` are the messages whose card already shows everything they say.
+ */
+export function uiCardStates(
+  feed: ReadonlyArray<{
+    readonly id: string;
+    readonly type: string;
+    readonly uiCard?: UiCard | undefined;
+    readonly message?: {
+      readonly role?: string;
+      readonly text?: string;
+      readonly attachments?: ReadonlyArray<unknown> | undefined;
+    };
+  }>,
+): {
+  readonly states: ReadonlyMap<string, UiCardState>;
+  readonly answerEntryIds: ReadonlySet<string>;
+} {
+  const cards = new Map<string, UiCard>();
+  const states = new Map<string, UiCardState>();
+  const answerEntryIds = new Set<string>();
+  for (const entry of feed) {
+    if (entry.uiCard) {
+      cards.set(entry.uiCard.id, entry.uiCard);
+      states.set(entry.uiCard.id, { status: "open" });
+    } else if (entry.type === "message" && entry.message?.role === "user") {
+      const text = entry.message.text ?? "";
+      for (const [id, card] of cards) {
+        if (states.get(id)?.status === "answered") continue;
+        if (!isUiCardAnswer(text, id)) {
+          states.set(id, { status: "expired" });
+          continue;
+        }
+        const response = readUiCardAnswer(card, text);
+        states.set(id, { status: "answered", response });
+        if (response && !entry.message.attachments?.length) answerEntryIds.add(entry.id);
+      }
+    }
+  }
+  return { states, answerEntryIds };
+}
+
+// A feed reader without the interactive card shows what was asked and where to answer.
+function uiCardFallbackMarkdown(card: UiCard, hint: string): string {
+  return [
+    `**${card.title}**`,
+    ...(card.description === undefined ? [] : [card.description]),
+    uiCardLabels(card)
+      .map((label) => `- ${label}`)
+      .join("\n"),
+    `_${hint}_`,
+  ].join("\n\n");
+}
+
 export function createThreadFeedCache(): ThreadFeedCache {
   return { feedBuild: null, presentation: null };
 }
@@ -3102,6 +3191,9 @@ export function buildThreadFeed(
       foldedAnswerRunIdByMessageId.get(item.messageId) === item.runId
     )
       continue;
+    // The request's card shows the local session's status.
+    if (item.type === "user_message" && readLocalSessionReply(item.text)?.kind === "status")
+      continue;
     if (
       item.type === "run_interrupt_request" ||
       (item.type === "run_interrupt_result" &&
@@ -3156,18 +3248,21 @@ export function buildThreadFeed(
       entryRows.push(index);
       continue;
     }
-    const sentMessage =
-      item.type === "dynamic_tool" && item.status === "completed"
-        ? sentMessageFromToolItem(item)
-        : undefined;
-    if (sentMessage !== undefined) {
+    const completedTool =
+      item.type === "dynamic_tool" && item.status === "completed" ? item : undefined;
+    const uiCard = completedTool && uiCardFromToolItem(completedTool);
+    const shownText = uiCard
+      ? uiCardFallbackMarkdown(uiCard, resolve(msg("Answer this card in the web or desktop app.")))
+      : completedTool && sentMessageFromToolItem(completedTool);
+    if (shownText !== undefined) {
       const entry: RawThreadFeedEntry = {
         type: "sent-message",
         id: `sent-message:${row.visibility}:${row.sourceThreadId}:${row.sourceItemId}`,
         historyEndOrdinal: item.ordinal,
         createdAt,
         runId: item.runId,
-        text: sentMessage,
+        text: shownText,
+        ...(uiCard ? { uiCard } : {}),
       };
       projectedEntriesCache.set(row, { attemptId, locale, entries: [entry] });
       entries.push(entry);

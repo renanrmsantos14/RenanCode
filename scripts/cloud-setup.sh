@@ -10,8 +10,14 @@ if [ "$(node -v 2>/dev/null)" != "v$want" ]; then
   dir="$HOME/.cache/node-v$want"
   if [ ! -x "$dir/bin/node" ]; then
     echo "baixando Node $want"
-    mkdir -p "$dir"
-    curl -fsSL "https://nodejs.org/dist/v$want/node-v$want-linux-x64.tar.xz" | tar -xJ -C "$dir" --strip-components=1
+    rm -rf "$dir.tmp" "$dir.tar.xz"
+    mkdir -p "$dir.tmp"
+    # Arquivo em disco com retomada: uma conexão travada recomeça de onde parou.
+    curl -fsSL --retry 5 --retry-all-errors -C - --connect-timeout 20 --max-time 120 \
+      -o "$dir.tar.xz" "https://nodejs.org/dist/v$want/node-v$want-linux-x64.tar.xz"
+    tar -xJf "$dir.tar.xz" -C "$dir.tmp" --strip-components=1
+    rm -rf "$dir" "$dir.tar.xz"
+    mv "$dir.tmp" "$dir"
   fi
   export PATH="$dir/bin:$PATH"
 fi

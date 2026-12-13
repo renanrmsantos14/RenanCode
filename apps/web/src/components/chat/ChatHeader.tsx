@@ -137,6 +137,11 @@ export const ChatHeader = memo(function ChatHeader({
       ? renaming.title
       : null;
   const isRenamingTitle = renamingTitle !== null;
+  // The heading also remounts when a rename closes; only a title that replaced another swaps in.
+  const [titleSwap, setTitleSwap] = useState({ title: activeThreadTitle, animate: false });
+  if (titleSwap.title !== activeThreadTitle) {
+    setTitleSwap({ title: activeThreadTitle, animate: true });
+  }
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- measures the breadcrumb list DOM via ResizeObserver, a frame and font loads to collapse the parent title
   useEffect(() => {
     const list = breadcrumbContainerRef.current?.querySelector("ol");
@@ -393,7 +398,12 @@ export const ChatHeader = memo(function ChatHeader({
               }
               label={activeThreadTitle}
             >
-              <h2 className="min-w-0" dir={textDirection(activeThreadTitle)}>
+              <h2
+                key={activeThreadTitle}
+                className={cn("min-w-0", titleSwap.animate && "swap-text-in")}
+                dir={textDirection(activeThreadTitle)}
+                onAnimationEnd={() => setTitleSwap((current) => ({ ...current, animate: false }))}
+              >
                 <WorkspaceBreadcrumbText>{activeThreadTitle}</WorkspaceBreadcrumbText>
               </h2>
               <ChevronDownIcon

@@ -31,7 +31,10 @@ import {
 } from "../ui/sidebar";
 import { useUsageLimitAccounts } from "../usage/useUsageLimitAccounts";
 import { useWorkflowEnvironmentIds } from "../workflows/useWorkflowEnvironmentIds";
+import { MachinesRailItem } from "./MachinesRailItem";
 import { isAppModalPage, isSidebarUtilityPage, useNavigateToMainApp } from "./mainAppLocation";
+import { SidebarUpdatePill } from "./SidebarUpdatePill";
+import { threadsAwaitingUserCountAtom } from "./threadsAwaitingUser";
 import { useUtilityNavItems, type UtilityNavItem } from "./utilityNavItems";
 
 const RING_RADIUS = 9;
@@ -210,7 +213,9 @@ function ThreadsRailItem({
   const { setOpen, toggleSidebar } = useSidebar();
   const sidebarOpen = useSidebarVisibility();
   const navigateToMainApp = useNavigateToMainApp();
-  const label = gt`Threads`;
+  const awaiting = useAtomValue(threadsAwaitingUserCountAtom);
+  const label =
+    awaiting > 0 ? `${gt`Threads`} · ${gt`${{ count: awaiting }} waiting on you`}` : gt`Threads`;
   const handleClick = () => {
     if (active) {
       toggleSidebar();
@@ -237,6 +242,15 @@ function ThreadsRailItem({
         label={shortcutLabel ? `${label} (${shortcutLabel})` : label}
         side="right"
       />
+      {awaiting > 0 ? (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-3xs leading-none font-medium text-primary-foreground tabular-nums ring-2 ring-sidebar"
+          data-rail-threads-count=""
+        >
+          {awaiting > 9 ? "9+" : awaiting}
+        </span>
+      ) : null}
     </SidebarMenuItem>
   );
 }
@@ -306,13 +320,17 @@ export function AppRail() {
         {isMacosDesktop ? null : logo}
       </div>
       {isMacosDesktop ? <div className="flex shrink-0 justify-center pb-2">{logo}</div> : null}
-      <SidebarMenu className="mt-1 min-h-0 flex-1 items-center overflow-y-auto">
-        <ThreadsRailItem active={threadsActive} shortcutLabel={shortcutLabel} />
-        {main.map((item) => (
-          <RailItem key={item.key} item={item} active={isActive(item)} />
-        ))}
-      </SidebarMenu>
+      <div className="min-h-0 w-full flex-1 overflow-y-auto pt-1">
+        <SidebarMenu className="items-center">
+          <ThreadsRailItem active={threadsActive} shortcutLabel={shortcutLabel} />
+          {main.map((item) => (
+            <RailItem key={item.key} item={item} active={isActive(item)} />
+          ))}
+        </SidebarMenu>
+      </div>
       <SidebarMenu className="mb-3 shrink-0 items-center">
+        <SidebarUpdatePill rail />
+        <MachinesRailItem />
         {usage ? (
           environmentId === null ? (
             <RailItem item={usage} active={isActive(usage)} />

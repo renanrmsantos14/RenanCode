@@ -1,15 +1,11 @@
 import type { ThreadStructure, ThreadStructureRuntime } from "@t3tools/client-runtime/state/shell";
 import { msg, plural, part } from "gt-react";
-import {
-  resolveThreadWorkingStartedAt,
-  type ThreadStructureTurnItem,
-} from "@t3tools/client-runtime/state/models";
+import { resolveThreadWorkingStartedAt } from "@t3tools/client-runtime/state/models";
 import {
   type AssetResource,
   type OrchestrationV2Checkpoint,
   type OrchestrationV2ExecutionNode,
   type OrchestrationV2PlanArtifact,
-  type OrchestrationV2PlanStep,
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2RunAttempt,
   type OrchestrationV2TurnItem,
@@ -32,7 +28,9 @@ import {
   mcpAppFromToolItem,
   isUpdatePlanToolItem,
   sentMessageFromToolItem,
+  uiCardFromToolItem,
 } from "@t3tools/shared/toolOutput";
+import type { UiCard } from "@t3tools/shared/uiCard";
 import {
   contextCompactionLabel,
   workEntryIndicatesToolFailure,
@@ -137,6 +135,13 @@ export type TimelineEntry = (
       readonly createdAt: string;
       readonly runId: RunId | null;
       readonly htmlVariants: ReadonlyArray<HtmlVariantReference>;
+    }
+  | {
+      readonly id: string;
+      readonly kind: "ui-card";
+      readonly createdAt: string;
+      readonly runId: RunId | null;
+      readonly uiCard: UiCard;
     }
   | {
       readonly id: string;
@@ -605,19 +610,6 @@ export interface TimelineEntriesProjection {
   readonly entries: TimelineEntry[];
 }
 
-/** The plan pinned to the composer: the latest one, until a later run starts without one. */
-export function deriveComposerTaskPlan(
-  rows: ReadonlyArray<{ readonly item: ThreadStructureTurnItem }>,
-): ReadonlyArray<OrchestrationV2PlanStep> | null {
-  const index = rows.findLastIndex(({ item }) => item.type === "todo_list");
-  const plan = rows[index]?.item;
-  if (plan?.type !== "todo_list") return null;
-  const laterRun = rows.findLastIndex(
-    ({ item }) => item.runId !== null && item.runId !== plan.runId,
-  );
-  return laterRun > index ? null : plan.steps;
-}
-
 export function deriveTimelineEntriesFromVisibleTurnItems(
   input: TimelineEntriesInput,
 ): TimelineEntry[] {
@@ -772,6 +764,22 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
         createdAt,
         runId: item.runId,
         htmlVariants,
+        ...attemptMetadata,
+      });
+      continue;
+    }
+
+    const uiCard =
+      item.type === "dynamic_tool" && item.status === "completed"
+        ? uiCardFromToolItem(item)
+        : undefined;
+    if (uiCard !== undefined) {
+      entries.push({
+        id: item.id,
+        kind: "ui-card",
+        createdAt,
+        runId: item.runId,
+        uiCard,
         ...attemptMetadata,
       });
       continue;

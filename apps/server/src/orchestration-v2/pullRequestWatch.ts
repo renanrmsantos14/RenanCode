@@ -1,6 +1,7 @@
 import type {
   OrchestrationV2Notification,
   PullRequestCheck,
+  PullRequestChecksState,
   PullRequestComment,
   PullRequestDetail,
   ThreadPullRequestWatch,
@@ -311,6 +312,7 @@ export function evaluatePullRequestWatch(
       checksAwaitedSince,
       checksPending,
       ...(watch.until !== undefined && { until: watch.until }),
+      ...(watch.published !== undefined && { published: watch.published }),
     },
     exhausted: commentsOnly && wakes >= PULL_REQUEST_WATCH_WAKE_LIMIT,
   };
@@ -508,13 +510,50 @@ export function combinePullRequestWatchWakes(
   };
 }
 
+/** How the merge commit's checks ended; null when none ran. */
+const MERGE_CHECKS_NEWS: Record<
+  PullRequestChecksState | "none",
+  {
+    readonly text: string;
+    readonly summary: string;
+    readonly outcome: OrchestrationV2Notification["outcome"];
+  }
+> = {
+  passing: {
+    text: "Every check that ran on the merge passed, including any deploy or release. Tell the user what went live and where.",
+    summary: "post-merge checks passed",
+    outcome: "completed",
+  },
+  failing: {
+    text: "A check that ran on the merge failed, so a deploy or release may not have gone out. Other runs may still be going: check them, read the failed run's log, and tell the user what did and did not go live. A run cancelled by a newer merge is not a failure if the newer run passed.",
+    summary: "post-merge checks failed",
+    outcome: "failed",
+  },
+  pending: {
+    text: "The checks that ran on the merge have not finished after two hours. Look at what is stuck and tell the user.",
+    summary: "post-merge checks still running",
+    outcome: "updated",
+  },
+  none: {
+    text: "No check ran on the merge, so nothing was published automatically. Tell the user.",
+    summary: "no post-merge checks",
+    outcome: "updated",
+  },
+};
+
 export function pullRequestWatchEndMessage(input: {
   readonly number: number;
   readonly url: string;
   readonly detail: Pick<PullRequestDetail, "state" | "baseBranch" | "mergeCommitSha" | "mergedBy">;
+  /** Set when the watch also followed the merge commit's checks. */
+  readonly mergeChecks?: PullRequestChecksState | null | undefined;
 }): { readonly text: string; readonly notification: OrchestrationV2Notification } {
   const { detail } = input;
   const merged = detail.state === "merged";
+  const news =
+    merged && input.mergeChecks !== undefined
+      ? MERGE_CHECKS_NEWS[input.mergeChecks ?? "none"]
+      : undefined;
   const how = merged
     ? [
         `was merged into ${detail.baseBranch}`,
@@ -526,11 +565,12 @@ export function pullRequestWatchEndMessage(input: {
     text: [
       `Pull request #${input.number} (${input.url}) ${how}, so RenanCode stopped watching it.`,
       ...(merged ? [] : ["If it is reopened, call watch_pull_request to watch it again."]),
+      ...(news === undefined ? [] : [news.text]),
     ].join(" "),
     notification: {
       source: { kind: "monitor" },
-      outcome: merged ? "completed" : "updated",
-      summary: `#${input.number}: ${merged ? "merged" : "closed"}, stopped watching`,
+      outcome: news?.outcome ?? (merged ? "completed" : "updated"),
+      summary: `#${input.number}: ${merged ? "merged" : "closed"}, ${news?.summary ?? "stopped watching"}`,
     },
   };
 }

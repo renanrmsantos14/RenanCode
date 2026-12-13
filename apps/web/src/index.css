@@ -590,13 +590,17 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 }
 
 @utility dropdown-glass {
+  --dropdown-glass-surface: var(--popover);
+  @supports (color: oklch(from white l c h / 1)) {
+    --dropdown-glass-surface: oklch(from var(--popover) l c h / 1);
+  }
   background: color-mix(
     in srgb,
-    var(--popover) 18%,
-    color-mix(in srgb, var(--popover) var(--glass-opacity), transparent)
+    var(--dropdown-glass-surface) 18%,
+    color-mix(in srgb, var(--dropdown-glass-surface) var(--glass-opacity), transparent)
   );
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  backdrop-filter: blur(var(--glass-blur));
   border: 1px solid
     color-mix(
       in srgb,
@@ -605,7 +609,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     );
 
   @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-    background: var(--popover) !important;
+    background: var(--dropdown-glass-surface) !important;
   }
 }
 
@@ -1987,6 +1991,12 @@ body {
   padding-right: var(--desktop-window-right-resize-inset);
 }
 
+/* Pinch zoom pans the visual viewport only when scrolling chains out of every container, so
+   containment (kept at scale 1 to stop rubber-banding) is released while zoomed. */
+:root[data-pinch-zoomed] :is(#root, #root *) {
+  overscroll-behavior: auto;
+}
+
 .electron-windows {
   --desktop-window-right-resize-inset: 6px;
 }
@@ -3065,6 +3075,116 @@ code {
 @utility disclosure-enter {
   @media (prefers-reduced-motion: no-preference) {
     animation: disclosure-enter var(--duration-fast) var(--ease-out-quint);
+  }
+}
+
+/* Text that replaced other text in place: key the element by its content. */
+@keyframes swap-text-in {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+    filter: blur(3px);
+  }
+}
+
+/* Not named text-*: tailwind-merge reads that prefix as a text color and drops it in cn(). */
+@utility swap-text-in {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: swap-text-in var(--duration-base) var(--ease-out-quint);
+  }
+}
+
+@keyframes write-in {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@utility write-in {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: write-in 700ms ease-in-out both;
+  }
+}
+
+@keyframes stagger-rise {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+/* Direct children rise one after another, once, when the container mounts. */
+@utility stagger-rise-children {
+  @media (prefers-reduced-motion: no-preference) {
+    & > * {
+      animation: stagger-rise var(--duration-base) var(--ease-out-quint) backwards;
+    }
+    & > *:nth-child(2) {
+      animation-delay: 40ms;
+    }
+    & > *:nth-child(3) {
+      animation-delay: 80ms;
+    }
+    & > *:nth-child(4) {
+      animation-delay: 120ms;
+    }
+    & > *:nth-child(5) {
+      animation-delay: 160ms;
+    }
+    & > *:nth-child(6) {
+      animation-delay: 200ms;
+    }
+    & > *:nth-child(n + 7) {
+      animation-delay: 240ms;
+    }
+  }
+}
+
+@keyframes working-dot-hop {
+  0%,
+  62%,
+  100% {
+    translate: 0 0;
+    scale: 1;
+  }
+  26% {
+    translate: 0 -3px;
+    scale: 0.94 1.06;
+  }
+  44% {
+    translate: 0 0;
+    scale: 1.08 0.92;
+  }
+}
+
+/* Three dots beside the "Working" label. Stepped so they do not repaint every
+   frame; the visibility gate of the row pauses them offscreen and in hidden tabs. */
+@utility working-dots {
+  display: inline-flex;
+  gap: 3px;
+
+  & > span {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--muted-foreground);
+    opacity: 0.7;
+  }
+
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    & > span {
+      animation: working-dot-hop 0.96s steps(3, end) infinite;
+      animation-play-state: var(--visible-animation-state, paused);
+    }
+    & > span:nth-child(2) {
+      animation-delay: 0.13s;
+    }
+    & > span:nth-child(3) {
+      animation-delay: 0.26s;
+    }
   }
 }
 

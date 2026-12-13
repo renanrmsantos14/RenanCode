@@ -93,7 +93,11 @@ export function MarkdownTable({ children, ...props }: ComponentProps<"table">) {
             }
             label={copyLabel}
           >
-            {copied ? <CheckIcon className="size-3" /> : <CopyIcon className="size-3" />}
+            {copied ? (
+              <CheckIcon className="motion-safe:animate-icon-pop size-3" />
+            ) : (
+              <CopyIcon className="size-3" />
+            )}
           </SharedTooltipTrigger>
           <MenuPopup align="end">
             <MenuItem onClick={() => handleCopy("markdown")}>

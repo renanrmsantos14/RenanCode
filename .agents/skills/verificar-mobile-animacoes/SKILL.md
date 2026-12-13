@@ -1,6 +1,6 @@
 ---
 name: verificar-mobile-animacoes
-description: "Verifica as transições curtas do app mobile (Android): crossfade das abas, fade do FAB Nova thread, entrada da tela da thread, estados vazios e de carregamento, banners e seções reveladas por switch. Use após mudar apps/mobile/src/lib/motion.ts, WorkspaceTabPanes.tsx, EmptyState.tsx, AndroidHomeFab.android.tsx ou entering/exiting em apps/mobile/src/features/**."
+description: "Verifica as transições curtas do app mobile (Android): crossfade das abas, fade do FAB Nova thread, entrada da tela da thread, estados vazios e de carregamento, banners e seções reveladas por switch. Use após mudar apps/mobile/src/lib/motion.ts, WorkspaceTabPanes.tsx, EmptyState.tsx, AndroidHomeFab.android.tsx PressScale.tsx ou entering/exiting em apps/mobile/src/features/**."
 ---
 
 # Verificar transições do app mobile
@@ -27,7 +27,8 @@ Preparar: release instalado por `adb install -r` (ver memória adb-qr-celular) e
 7. Controle segmentado (Configurações e filtros): o indicador desliza e passa ~1 a 2 px do destino antes de assentar.
 8. Anexar imagem no composer: a miniatura cresce de 90% com leve sobra; remover é fade curto.
 9. Reordenar (arranjo da lista, rotas do ambiente, vozes) e abrir/fechar seções de um PR: desacelera no fim, sem movimento linear.
-10. Configurações do Android › Acessibilidade › Remover animações ligado: tudo troca seco, sem erro.
+10. No chat: cartões de escolha, opções de pergunta e botões de comparar encolhem para 97% ao toque e vibram de leve; cartão, render HTML e comparação novos entram com fade curto, e reabrir a thread não repete.
+11. Configurações do Android › Acessibilidade › Remover animações ligado: tudo troca seco, sem erro.
 
 ## Evidência obrigatória
 

@@ -1,7 +1,8 @@
 import { mediaFileReference, mediaUrlReference } from "@t3tools/client-runtime/media-reference";
 import type { AssetResource, EnvironmentId, SOURCE_CONTROL_MEDIA_ASSET } from "@t3tools/contracts";
+import { isWindowsAbsolutePath } from "@t3tools/shared/path";
 import { msg, useGT, useMessages } from "gt-react";
-import { TriangleAlertIcon } from "lucide-react";
+import { GlobeIcon, TriangleAlertIcon } from "lucide-react";
 import {
   createContext,
   memo,
@@ -17,6 +18,7 @@ import { useAssetUrlRefresh, useAssetUrlState } from "../../assets/assetUrls";
 import { useFileDrag } from "../../assets/useFileDrag";
 import type { MessageResolver } from "../../i18n/messages";
 import { cn } from "../../lib/utils";
+import { DRIVE_COLON } from "../../markdown-clipboard";
 import { useRightPanelStore } from "../../rightPanelStore";
 import { MediaActions, type MediaActionSource } from "../media/MediaActions";
 import { MediaVideoPlayer } from "../media/MediaVideoPlayer";
@@ -35,23 +37,54 @@ const CHAT_MARKDOWN_IMAGE_SIZE_CLASS_NAME = cn(
   CHAT_MARKDOWN_MEDIA_BOUNDS_CLASS_NAME,
 );
 
+// A literal character reference would be decoded once the copy is pasted back.
+const CHARACTER_REFERENCE = /&(?=#?[A-Za-z0-9]+;)/g;
+
 export function markdownImageCopy(alt: string, src: string, title: string | undefined): string {
-  const escapedAlt = alt.replaceAll("\\", "\\\\").replaceAll("[", "\\[").replaceAll("]", "\\]");
+  const escapedAlt = alt
+    .replaceAll("\\", "\\\\")
+    .replaceAll("[", "\\[")
+    .replaceAll("]", "\\]")
+    .replaceAll("<", "\\<")
+    // Alt text is plain, so its emphasis, code and math marks were literal.
+    .replace(/[*_`~$]/g, "\\$&")
+    .replace(CHARACTER_REFERENCE, "\\&")
+    // Escapes after a bare drive colon would paste back literally; `C\:` opts out of that.
+    .replace(DRIVE_COLON, "$1$2\\:");
   const titleSuffix =
-    title === undefined ? "" : ` "${title.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
-  return `![${escapedAlt}](${markdownDestination(src)}${titleSuffix})`;
+    title === undefined
+      ? ""
+      : ` "${title.replaceAll("\\", "\\\\").replaceAll('"', '\\"').replace(CHARACTER_REFERENCE, "\\&")}"`;
+  // A raw line break in alt or title would end the paragraph or start a new block once pasted back.
+  return markdownImageSource(escapedAlt, src, titleSuffix).replace(
+    /[\r\n]/g,
+    (lineBreak) => `&#${lineBreak.charCodeAt(0)};`,
+  );
+}
+
+/** Builds an image from alt that is already Markdown source, such as a link's label. */
+export function markdownImageSource(altSource: string, src: string, titleSuffix = ""): string {
+  // A title needs a destination before it, and an empty one is only written as `<>`.
+  const destination = src === "" && titleSuffix ? "<>" : markdownDestination(src);
+  return `![${altSource}](${destination}${titleSuffix})`;
 }
 
 // Raw HTML sources keep spaces and parentheses that a bare Markdown destination cannot hold.
-function markdownDestination(src: string): string {
-  if (!/[\s<>()]/.test(src)) return src;
-  const escaped = src
-    .replaceAll("\\", "\\\\")
-    .replaceAll("<", "\\<")
-    .replaceAll(">", "\\>")
-    .replaceAll("\n", "%0A")
-    .replaceAll("\r", "%0D");
-  return `<${escaped}>`;
+export function markdownDestination(src: string): string {
+  // Renderers keep escapes inside a drive path literally, so it keeps its backslashes as written.
+  const windowsPath = isWindowsAbsolutePath(src);
+  // A literal character reference would be decoded once the copy is pasted back, and `&amp;`
+  // survives both `decodeString` and the drive-path rule that keeps `\&` a literal backslash.
+  const referenced = src.replace(CHARACTER_REFERENCE, "&amp;");
+  const escaped = windowsPath
+    ? // `\>` inside `<...>` keeps the closer open, so angle brackets become character references.
+      referenced.replaceAll("<", "&#60;").replaceAll(">", "&#62;")
+    : referenced.replaceAll("\\", "\\\\").replaceAll("<", "\\<").replaceAll(">", "\\>");
+  const destination = escaped.replaceAll("\n", "%0A").replaceAll("\r", "%0D");
+  // A drive path ending in `\` would escape the closer; `&#92;` restores the same character.
+  const closed =
+    windowsPath && destination.endsWith("\\") ? `${destination.slice(0, -1)}&#92;` : destination;
+  return /[\s<>()]/.test(src) ? `<${closed}>` : closed;
 }
 
 function parseImageDimension(value: string | number | undefined): number {
@@ -541,3 +574,23 @@ export const ChatMarkdownAssetImage = memo(function ChatMarkdownAssetImage(props
     />
   );
 });
+
+export const PAGE_SCREENSHOT_LINK_CLASS_NAME = cn(
+  CHAT_MARKDOWN_MEDIA_MAX_WIDTH_CLASS_NAME,
+  "inline-flex flex-col overflow-hidden rounded-lg border border-border bg-card no-underline! transition-colors hover:border-ring/60 focus-visible:border-ring [&_[data-review-image]]:block! [&_[data-review-image]]:rounded-none! [&_[data-review-image]]:border-0!",
+);
+
+export function PageScreenshotCaption(props: { readonly url: string }) {
+  const gt = useGT();
+  return (
+    <span
+      data-markdown-copy=""
+      data-thread-find-ignore
+      className="flex select-none items-center gap-2 border-t border-border px-3 py-2 text-xs text-muted-foreground"
+    >
+      <GlobeIcon aria-hidden className="size-3.5 shrink-0" />
+      <span className="min-w-0 flex-1 truncate">{new URL(props.url).host}</span>
+      <span className="shrink-0 font-medium text-foreground">{gt`Open in integrated browser`}</span>
+    </span>
+  );
+}

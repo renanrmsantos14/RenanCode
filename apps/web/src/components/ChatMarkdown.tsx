@@ -101,6 +101,7 @@ import { parseComposerContextHref } from "@t3tools/shared/composerContextReferen
 import { parseThreadLinkHref } from "@t3tools/shared/threadLinks";
 import { AssistantCitationEmbed } from "./chat/AssistantCitationChip";
 import { MarkdownThreadLink } from "./chat/MarkdownThreadLink";
+import { configuredHostedAppUrl } from "../hostedPairing";
 import { artifactTemplateFromHastProperties } from "@t3tools/shared/codexArtifactTemplates";
 import {
   decodeMarkdownLinkEscapes,
@@ -238,13 +239,21 @@ import {
   ChatMarkdownImageFallback,
   ChatMarkdownVideo,
   MarkdownLinkContext,
+  PAGE_SCREENSHOT_LINK_CLASS_NAME,
+  PageScreenshotCaption,
+  markdownDestination,
   markdownImageCopy,
 } from "./chat/ChatMarkdownMedia";
 import { MarkdownExternalLinkContent } from "./chat/MarkdownExternalLink";
 import { MarkdownFileLink } from "./chat/MarkdownFileLink";
-import { canUseMarkdownFileShellActions } from "./chat/MarkdownFileLink.logic";
+import { canUseMarkdownFileShellActions, isSystemBrowserFile } from "./chat/MarkdownFileLink.logic";
 import { handleMarkdownFragmentClick } from "./chat/markdownFragments";
-import { hastHasText, hastPlainTextDeep, plainHastText } from "./chat/markdownHast.logic";
+import {
+  hastHasText,
+  hastPlainTextDeep,
+  isPageScreenshotLink,
+  plainHastText,
+} from "./chat/markdownHast.logic";
 import {
   extractCodeBlock,
   extractFenceLanguage,
@@ -451,6 +460,14 @@ function safeUrl(value: string): string {
     ? value
     : "";
 }
+
+// A thread route on this page's origin, the configured hosted app, or the message's own server.
+const parseChatThreadLinkHref = (href: string, environmentId: EnvironmentId | null) =>
+  parseThreadLinkHref(href, [
+    window.location.origin,
+    configuredHostedAppUrl(),
+    ...(environmentId ? [readPreparedConnection(environmentId)?.httpBaseUrl ?? ""] : []),
+  ]);
 
 function markdownUrlTransform(href: string) {
   if (parseAssistantCitationHref(href)) return href;
@@ -828,6 +845,7 @@ function useChatMarkdownState(
   // Keyed by the file links found, not the text, so streamed text that adds none keeps the
   // renderer context, and every block reading it, unchanged.
   // A template literal marks the key as a string, so the compiler memoizes the maps on its value.
+  // oxlint-disable-next-line typescript/no-unnecessary-template-expression -- the template literal is what lets the React Compiler treat the key as a primitive string, as the comment above says
   const fileLinksKey = `${fileLinkSourcesKey(text, cwd, imageBaseDir, isStreaming ? (streamingBlocks ?? splitMarkdownBlocks(text) ?? [text]) : null)}`;
   const { markdownFileLinkMetaByHref, inlineCodeFileLinkMetaByText, fileLinkParentSuffixByPath } =
     resolveFileLinkSources(fileLinksKey, cwd, imageBaseDir);
@@ -1022,10 +1040,11 @@ function useChatMarkdownState(
   const fileLinkChip = (
     fileLinkMeta: MarkdownFileLinkMeta,
     copyMarkdown: string,
-    // Read aloud says a path in code and a link labelled with its file, not an image or a chip
-    // that follows a link's own label.
+    // Read aloud says a path in code and a link labelled with its file, not an image.
     spoken: boolean,
     mediaSource?: string,
+    // A link's own descriptive label, which then renders as the link instead of a chip.
+    linkLabel?: ReactNode,
   ) => {
     // A cloud session's paths live on its VM; this machine cannot open, read or reveal them.
     if (threadRef && isClaudeCloudThreadId(threadRef.threadId)) {
@@ -1049,6 +1068,13 @@ function useChatMarkdownState(
       isClientHost &&
       canOperateHost &&
       availableEditors.includes("file-manager");
+    const canOpenInSystemBrowser =
+      environmentId !== null &&
+      window.desktopBridge !== undefined &&
+      isClientHost &&
+      canOperateHost &&
+      availableEditors.includes("file-manager") &&
+      isSystemBrowserFile(fileLinkMeta.filePath);
     const mediaPath = mediaSource ?? fileLinkMeta.filePath;
     const canPreviewMedia =
       mediaMimeTypeFromExtension(
@@ -1148,12 +1174,23 @@ function useChatMarkdownState(
                 )
             : undefined
         }
+        onOpenInSystemBrowser={
+          canOpenInSystemBrowser
+            ? async () =>
+                openInEditor({
+                  environmentId,
+                  input: { cwd: (await resolveHostPath()).absolutePath, editor: "file-manager" },
+                })
+            : undefined
+        }
         onOpenInBrowser={
           canPreviewFiles && isBrowserPreviewFile(fileLinkMeta.filePath)
             ? () => openMarkdownFileInPreview(fileLinkMeta.filePath)
             : undefined
         }
-      />
+      >
+        {linkLabel}
+      </MarkdownFileLink>
     );
   };
 
@@ -1427,11 +1464,12 @@ const CHAT_MARKDOWN_COMPONENTS = {
     if (citation) {
       return <AssistantCitationEmbed citation={citation} leading={leading} trailing={trailing} />;
     }
-    const threadLink = href ? parseThreadLinkHref(href) : null;
+    const threadLink = href ? parseChatThreadLinkHref(href, environmentId) : null;
     if (threadLink) {
       const written = hastPlainTextDeep(node);
       // An autolink's text is its own URL, which is no label.
-      const label = written && parseThreadLinkHref(written) === null ? written : null;
+      const label =
+        written && parseChatThreadLinkHref(written, environmentId) === null ? written : null;
       return environmentId ? (
         <MarkdownThreadLink
           environmentId={environmentId}
@@ -1519,11 +1557,18 @@ const CHAT_MARKDOWN_COMPONENTS = {
               : undefined;
       const canOpenInPreview =
         canOperatePreview && Boolean(threadRef && isPreviewAvailableFor(threadRef.environmentId));
+      const pageScreenshot = href !== undefined && isPageScreenshotLink(node, href);
+      // Without the integrated browser the page is out of reach, so the image keeps its own click.
+      if (pageScreenshot && !canOpenInPreview) return children;
       const linkChildren = <MarkdownLinkContext value>{children}</MarkdownLinkContext>;
       const link = (
         <a
           {...props}
-          className={cn(props.className, pullRequestAutolink === "commit" && "font-mono")}
+          className={cn(
+            props.className,
+            pullRequestAutolink === "commit" && "font-mono",
+            pageScreenshot && PAGE_SCREENSHOT_LINK_CLASS_NAME,
+          )}
           data-markdown-copy={pullRequestCopy}
           data-markdown-image-link={!hasText || undefined}
           href={href}
@@ -1585,7 +1630,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
               resolveLinkTarget({
                 url: href,
                 event,
-                preference: linkTargetPreference,
+                preference: pageScreenshot ? "app" : linkTargetPreference,
                 canOpenInApp: canOpenInPreview,
               }) !== "app"
             ) {
@@ -1693,6 +1738,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
           ) : (
             linkChildren
           )}
+          {pageScreenshot ? <PageScreenshotCaption url={href} /> : null}
         </a>
       );
       if (!faviconHost || !href) {
@@ -1756,22 +1802,16 @@ const CHAT_MARKDOWN_COMPONENTS = {
       source.startsWith("[") && source.includes("](")
         ? source
         : // Drive paths keep backslash escapes literally, so character references stand in.
-          `[${(label || fileLinkMeta.basename).replace(/[\\[\]]/g, (char) => `&#${char.charCodeAt(0)};`)}](${normalizedHref})`;
-    // Media previews resolve the parsed host path; they do not understand the sandbox: scheme.
+          `[${(label || fileLinkMeta.basename).replace(/[\\[\]]/g, (char) => `&#${char.charCodeAt(0)};`)}](${markdownDestination(normalizedHref)})`;
+    // Path, blank, and image-only labels render as a chip; any other label is the link itself.
     const labelledWithFile = isMarkdownFileLinkLabel(label, normalizedHref);
-    const chip = fileLinkChip(
+    // Media previews resolve the parsed host path; they do not understand the sandbox: scheme.
+    return fileLinkChip(
       fileLinkMeta,
       copyMarkdown,
       labelledWithFile,
       parseMarkdownSandboxFileLink(normalizedHref) ? undefined : normalizedHref,
-    );
-    return labelledWithFile ? (
-      chip
-    ) : (
-      <span data-markdown-copy={copyMarkdown}>
-        <span className="whitespace-normal">{children} </span>
-        {chip}
-      </span>
+      labelledWithFile ? undefined : children,
     );
   },
   code: MarkdownCode,
@@ -1789,7 +1829,8 @@ const CHAT_MARKDOWN_COMPONENTS = {
       fileLinkChip,
       resolvedTheme,
     } = use(ChatMarkdownRendererContext);
-    const imageExpand = use(MarkdownLinkContext) ? undefined : expandMedia;
+    const insideLink = use(MarkdownLinkContext);
+    const imageExpand = insideLink ? undefined : expandMedia;
     const contextReference = typeof src === "string" ? parseComposerContextHref(src) : null;
     if (contextReference) {
       const label = alt || contextReference.contextId;
@@ -1833,6 +1874,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
                   path: filePath,
                 },
                 onOpen: () => useRightPanelStore.getState().openFile(threadRef, filePath),
+                workspaceMutationId,
               }
             : imageSource._tag === "Direct"
               ? { src: resolveProtocolRelativeMediaUrl(imageSource.uri) }
@@ -1842,6 +1884,10 @@ const CHAT_MARKDOWN_COMPONENTS = {
     }
     if (shouldRenderMarkdownImageAsFileLink(imageSource, mediaKind)) {
       const fileLinkMeta = resolveMarkdownFileLinkMeta(srcString, cwd, imageBaseDir ?? cwd);
+      // A file chip is a link, and a link inside a link is invalid HTML.
+      if (fileLinkMeta && insideLink) {
+        return <span data-markdown-copy={copyMarkdown}>{altText || fileLinkMeta.basename}</span>;
+      }
       if (fileLinkMeta) return fileLinkChip(fileLinkMeta, copyMarkdown, false, srcString);
     }
     const kind = mediaKind ?? "image";

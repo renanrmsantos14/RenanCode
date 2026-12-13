@@ -239,7 +239,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
         );
       })}
       <SidebarThreadUndoNotice />
-      <SidebarUpdatePill />
+      {isMobile ? <SidebarUpdatePill /> : null}
     </SidebarMenu>
   );
 });

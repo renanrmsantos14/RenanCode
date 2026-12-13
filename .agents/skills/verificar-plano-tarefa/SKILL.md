@@ -1,6 +1,6 @@
 ---
 name: verificar-plano-tarefa
-description: "Verifica o plano da tarefa: a tool update_plan do MCP t3-code (items, advance, done/start), a projeção em todo_list pelo ClaudeAdapterV2 e a faixa ComposerTaskPlan presa acima do composer. Use após mudar packages/shared/src/taskPlan.ts, toolkits/message (update_plan), emitClaudePlanProjection, session-logic.ts (task-plan, deriveComposerTaskPlan), ChatComposer.tsx (taskPlan) ou ComposerTaskPlan.tsx."
+description: "Verifica o plano da tarefa: a tool update_plan do MCP t3-code (items, advance, done/start), a projeção em todo_list pelo ClaudeAdapterV2 e a faixa ComposerTaskPlan presa acima do composer. Use após mudar packages/shared/src/taskPlan.ts, toolkits/message (update_plan), emitClaudePlanProjection, deriveComposerTaskPlan (client-runtime/state/turnItemPresentation.ts), ChatComposer.tsx (taskPlan) ComposerTaskPlan.tsx ou ThreadTaskPlan.tsx (mobile)."
 ---
 
 # Verificar o plano da tarefa
@@ -10,7 +10,7 @@ description: "Verifica o plano da tarefa: a tool update_plan do MCP t3-code (ite
 - `applyTaskPlanUpdate`: três formas exclusivas, 1 a 12 etapas, no máximo uma `in_progress`; `advance` nunca volta a uma pendente anterior. `start` sem concluir a etapa em andamento devolve essa etapa a pendente. `items` com várias `in_progress` mantém só a última e devolve as outras a pendente.
 - O handler guarda o último plano por thread em memória; após reiniciar o servidor o modelo reenvia `items`.
 - Só o Claude projeta o `todo_list` (`t3-plan:<providerTurnId>`, um por turno). Nos outros providers a chamada continua como linha de tool.
-- Web: a timeline ignora todo `todo_list` e `deriveComposerTaskPlan` o prende acima do composer enquanto nenhum run mais novo começar sem plano. As chamadas `update_plan` somem só quando o run tem `todo_list`. Mobile e a visualização somente leitura (convidado) não mostram o plano; mobile mostra a chamada como "Updated the plan".
+- Web: a timeline ignora todo `todo_list` e `deriveComposerTaskPlan` o prende acima do composer enquanto nenhum run mais novo começar sem plano. As chamadas `update_plan` somem só quando o run tem `todo_list`. Mobile usa a mesma derivação em `ThreadTaskPlan.tsx`, acima do composer (some no rascunho e com pergunta aberta). A visualização somente leitura (convidado) e o mobile-nitro não mostram o plano.
 - Nada conclui etapas sozinho no fim do turno.
 
 ## Testes rápidos
@@ -29,6 +29,11 @@ description: "Verifica o plano da tarefa: a tool update_plan do MCP t3-code (ite
 6. Tudo concluído: "Plano concluído" com `N/N`. Mandar nova mensagem (turno sem `update_plan`): a faixa some.
 7. Com `prefers-reduced-motion: reduce`, o spinner fica parado.
 8. Leitor de tela: botão com a etapa atual e `aria-expanded`; lista "Plano da tarefa" e cada linha "Etapa X de N: <texto>, <estado>".
+
+## Roteiro mobile (aparelho)
+
+1. Mesma tarefa: faixa acima do composer com etapa e `X/N`; tocar vibra de leve e abre a lista, com rolagem acima de ~200 px.
+2. Trocar de thread recolhe a lista; com o teclado aberto a faixa continua visível.
 
 ## Casos de borda
 

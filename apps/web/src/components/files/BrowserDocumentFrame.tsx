@@ -169,8 +169,21 @@ export function BrowserDocumentFrame(props: {
   readonly documentId?: string | undefined;
   /** Toolbar actions for the in-app PDF viewer; Chromium's own viewer brings its own. */
   readonly pdfActions?: ReactNode;
+  /** Scales an HTML render; the page lays out at the frame's width divided by it. Callers that
+   * offer zoom pass it from the start, so toggling zoom never remounts the page. */
+  readonly zoom?: number;
 }) {
+  const { zoom } = props;
   const key = props.documentKey ?? props.src;
+  const htmlDocument = (
+    <HtmlRenderDocument
+      key={key}
+      src={props.src}
+      title={props.title}
+      threadRef={props.threadRef}
+      className="min-h-0 flex-1"
+    />
+  );
   return props.pdf ? (
     <PdfDocument
       key={props.documentId ?? key}
@@ -182,13 +195,22 @@ export function BrowserDocumentFrame(props: {
       actions={props.pdfActions}
     />
   ) : props.htmlRender ? (
-    <HtmlRenderDocument
-      key={key}
-      src={props.src}
-      title={props.title}
-      threadRef={props.threadRef}
-      className="min-h-0 flex-1"
-    />
+    zoom === undefined ? (
+      htmlDocument
+    ) : (
+      <div className="relative min-h-0 flex-1 overflow-auto">
+        <div
+          className="absolute start-0 top-0 flex origin-top-left flex-col"
+          style={{
+            width: `${100 / zoom}%`,
+            height: `${100 / zoom}%`,
+            transform: `scale(${zoom})`,
+          }}
+        >
+          {htmlDocument}
+        </div>
+      </div>
+    )
   ) : (
     <FileDocument
       key={props.documentId ?? key}

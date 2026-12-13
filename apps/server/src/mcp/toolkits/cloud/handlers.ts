@@ -1,5 +1,6 @@
 import {
   MessageId,
+  ORCHESTRATOR_MCP_RUNNING_TASK_NEXT,
   OrchestratorMcpFailure,
   type ClaudeCloudStartSessionError,
 } from "@t3tools/contracts";
@@ -51,7 +52,10 @@ export const layer = McpToolAccess.toLayer(CloudToolkit, {
         return {
           threadId,
           link: McpInvocationContext.threadLinkFor(scope, threadId),
-          next: "The session runs on its own. End your turn or wait with `t3_thread_wait`, then read the result with `t3_thread_read`.",
+          next:
+            context.caller === undefined
+              ? "The session runs on its own. Wait with `t3_thread_wait`, then read the result with `t3_thread_read`."
+              : `${ORCHESTRATOR_MCP_RUNNING_TASK_NEXT} If it ends interrupted without you stopping it, the cloud may still be working: check with \`t3_thread_read\`.`,
         };
       }),
     // The session bills this environment's claude.ai login and mirrors here, so a link below full access cannot carry it.

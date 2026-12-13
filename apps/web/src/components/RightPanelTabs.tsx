@@ -92,7 +92,11 @@ import { isPreviewFileSurface, type RightPanelSurface } from "~/rightPanelStore"
 import { cn } from "~/lib/utils";
 import { issueStatePresentation } from "~/components/issue/issuePresentation";
 import { issueEnvironment } from "~/state/issues";
-import { resolveShortcutCommand, type ShortcutMatchContext } from "~/keybindings";
+import {
+  resolveShortcutCommand,
+  shortcutLabelForCommand,
+  type ShortcutMatchContext,
+} from "~/keybindings";
 import { readLocalApi } from "~/localApi";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { Button } from "~/components/ui/button";
@@ -136,6 +140,7 @@ import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { observeResize } from "~/lib/observeResize";
 import { surfaceShortcutKey } from "~/lib/surfaceShortcutKey";
 import { AttentionDot } from "./chat/AttentionDot";
+import { textDirection } from "~/textDirection";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 
 export interface RightPanelTabsHandle {
@@ -586,11 +591,18 @@ function RightPanelEmptyState(props: {
         "pb-(--workspace-topbar-height)",
       )}
     >
+      {/* The panel stays mounted while closed; the classes return on each open and replay the
+          entrance. A remount would also run on close and drop focus held by a row. */}
       <div className="w-full max-w-xs py-6">
-        <h3 className="mb-3 text-center font-medium text-foreground text-sm">
+        <h3
+          className={cn(
+            "mx-auto mb-3 w-fit text-center font-medium text-foreground text-sm",
+            props.open && "write-in",
+          )}
+        >
           <T>Open a surface</T>
         </h3>
-        <div className="flex flex-col gap-0.5">
+        <div className={cn("flex flex-col gap-0.5", props.open && "stagger-rise-children")}>
           {actions.map((action) =>
             action.available ? (
               <div
@@ -1266,7 +1278,10 @@ function RightPanelTab(
               onFocus={props.active ? undefined : () => preloadRightPanelSurface(surface.kind)}
               onClick={(event) => onActivate(surface, event.shiftKey)}
             >
-              <span className={cn("truncate", isPreviewFileSurface(surface) && "italic")}>
+              <span
+                className={cn("truncate", isPreviewFileSurface(surface) && "italic")}
+                dir={sideChatShell === null ? undefined : textDirection(title)}
+              >
                 {title}
               </span>
             </button>
@@ -1347,6 +1362,13 @@ const SIMPLE_PANEL_EXTRA_REVEAL_CLASSES = [
   "@[34rem]/views:inline-flex",
 ] as const;
 
+// Fixed views gain their labels one by one as the header widens.
+const SIMPLE_PANEL_LABEL_REVEAL_CLASSES = [
+  "@[12rem]/views:inline",
+  "@[16rem]/views:inline",
+  "@[20rem]/views:inline",
+] as const;
+
 type SimplePanelView = {
   key: string;
   label: string;
@@ -1361,7 +1383,7 @@ type SimplePanelView = {
 
 function SimplePanelViewButton(props: {
   view: SimplePanelView;
-  withLabel?: boolean;
+  labelClass?: string | undefined;
   revealClass?: string | undefined;
 }) {
   const { view } = props;
@@ -1376,12 +1398,12 @@ function SimplePanelViewButton(props: {
             disabled={!view.enabled}
             onClick={view.onOpen}
             {...(view.onPreload ? { onPointerEnter: view.onPreload } : {})}
-            size={props.withLabel ? "xs" : "icon-xs"}
+            size={props.labelClass ? "xs" : "icon-xs"}
             variant={view.active ? "secondary" : view.warning ? "ghost-warning" : "ghost-muted"}
           >
             <Icon className="size-3.5" />
-            {props.withLabel ? (
-              <span className="hidden @[20rem]/views:inline">{view.label}</span>
+            {props.labelClass ? (
+              <span className={cn("hidden", props.labelClass)}>{view.label}</span>
             ) : null}
           </Button>
         </span>
@@ -1409,8 +1431,12 @@ function SimplePanelHeader(props: {
         role="group"
         aria-label={gt`Panel views`}
       >
-        {props.primary.map((view) => (
-          <SimplePanelViewButton key={view.key} view={view} withLabel={!view.compact} />
+        {props.primary.map((view, index) => (
+          <SimplePanelViewButton
+            key={view.key}
+            view={view}
+            labelClass={view.compact ? undefined : SIMPLE_PANEL_LABEL_REVEAL_CLASSES[index]}
+          />
         ))}
         {props.extras.map((view, index) => (
           <SimplePanelViewButton
@@ -1657,8 +1683,10 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   };
   const openPullRequestView = () =>
     openOneView(() => {
-      if (pullRequestSurface) props.onActivate(pullRequestSurface);
+      const listSurface = latestSurfaceOfKind("pull-requests");
+      if (listSurface) props.onActivate(listSurface);
       else if (props.pullRequestsAvailable) props.onAddPullRequests();
+      else if (pullRequestSurface) props.onActivate(pullRequestSurface);
       else props.onAddPullRequest();
     });
   const openTerminalView = () => showView("terminal", props.onAddTerminal);
@@ -1669,6 +1697,10 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
 
   if ((props.open === false || !canAddSurface) && addSurfaceMenuOpen) setAddSurfaceMenuOpen(false);
 
+  // The panel is open whenever this button shows, so the label resolves the binding as open.
+  const addSurfaceShortcutLabel = shortcutLabelForCommand(props.keybindings, "rightPanel.new", {
+    context: { rightPanelOpen: true, terminalFocus: false },
+  });
   const addSurfaceMenuBlocked = () =>
     !addSurfaceMenuOpen && document.querySelector(LAUNCHER_SHORTCUT_BLOCKING_LAYERS) !== null;
   const onNewSurfaceKeyDown = useEffectEvent((event: KeyboardEvent) => {
@@ -1918,19 +1950,32 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   const addSurfaceMenu =
     props.open !== false && canAddSurface ? (
       <Menu open={addSurfaceMenuOpen} onOpenChange={setAddSurfaceMenuOpen}>
-        <MenuTrigger
-          ref={addSurfaceTriggerRef}
+        <SharedTooltipTrigger
           render={
-            <Button
-              aria-label={simplePanel ? gt`More panel views` : gt`Add panel surface`}
-              className={cn("shrink-0", simplePanel && ownsDesktopTitleBar && NO_DRAG_CLASS)}
-              size="icon-xs"
-              variant="ghost-muted"
+            <MenuTrigger
+              ref={addSurfaceTriggerRef}
+              render={
+                <Button
+                  aria-label={simplePanel ? gt`More panel views` : gt`Add panel surface`}
+                  className={cn("shrink-0", simplePanel && ownsDesktopTitleBar && NO_DRAG_CLASS)}
+                  size="icon-xs"
+                  variant="ghost-muted"
+                />
+              }
             />
           }
+          label={
+            simplePanel
+              ? gt`More panel views`
+              : addSurfaceShortcutLabel
+                ? gt`Add panel surface (${{ shortcut: addSurfaceShortcutLabel }})`
+                : gt`Add panel surface`
+          }
+          side="bottom"
+          disabled={addSurfaceMenuOpen}
         >
           {simplePanel ? <Ellipsis className="size-3.5" /> : <Plus className="size-3.5" />}
-        </MenuTrigger>
+        </SharedTooltipTrigger>
         <MenuPopup
           align="start"
           side="bottom"
@@ -1991,6 +2036,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       </Menu>
     ) : null;
 
+  const subagentsAction = addSurfaceActions.find((action) => action.kind === "subagents");
   const simplePanelPrimaryViews: SimplePanelView[] = [
     {
       key: "pull-request",
@@ -2012,6 +2058,18 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       enabled: terminalSurface !== undefined || props.terminalAvailable,
       onOpen: openTerminalView,
     },
+    ...(subagentsAction
+      ? [
+          {
+            key: "subagents",
+            label: messages(subagentsAction.label),
+            icon: subagentsAction.icon,
+            active: focusedSurface?.kind === "subagents",
+            enabled: subagentsAction.available || latestSurfaceOfKind("subagents") !== undefined,
+            onOpen: () => showView("subagents", subagentsAction.onClick),
+          },
+        ]
+      : []),
     ...(questionsSurface
       ? [
           {

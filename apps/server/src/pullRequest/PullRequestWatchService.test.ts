@@ -7,6 +7,7 @@ import {
   type PullRequestSummary,
   type OrchestrationV2ServerCommand as OrchestrationCommand,
   type OrchestrationProjectShell,
+  type PullRequestWatchUntil,
   type ThreadPullRequestLink,
   SourceControlProviderKind,
 } from "@t3tools/contracts";
@@ -196,8 +197,8 @@ const makeHarness = Effect.fn("makePullRequestWatchHarness")(function* (
   );
   return {
     commands,
-    setWatching: (watching: boolean, target: PullRequestTarget) =>
-      service.setWatching({ threadId: THREAD_ID, target, watching }),
+    setWatching: (watching: boolean, target: PullRequestTarget, until?: PullRequestWatchUntil) =>
+      service.setWatching({ threadId: THREAD_ID, target, watching, until }),
   };
 });
 
@@ -258,6 +259,14 @@ describe("PullRequestWatchService", () => {
         yield* freshMerged.setWatching(true, { repository: "t3tools/t3code", number: 1 }),
       ).toMatchObject({ number: 1, watching: false, wasWatching: false, state: "merged" });
       expect(yield* Ref.get(freshMerged.commands)).toEqual([]);
+      yield* freshMerged.setWatching(
+        true,
+        { repository: "t3tools/t3code", number: 1 },
+        "published",
+      );
+      expect(yield* Ref.get(freshMerged.commands)).toMatchObject([
+        { type: "thread.pull-request.watch", number: 1, until: "published" },
+      ]);
 
       const watch = {
         startedAt: "2026-08-20T00:00:00.000Z",
@@ -291,6 +300,29 @@ describe("PullRequestWatchService", () => {
       expect(yield* Ref.get(harness.commands)).toMatchObject([
         { type: "thread.pull-request.watch", number: 3, watching: true },
         { type: "thread.pull-request.watch", number: 3, watching: false },
+      ]);
+    }),
+  );
+
+  it.effect("watches a PR linked before a repository rename on its existing link", () =>
+    Effect.gen(function* () {
+      // link_pull_request on the old name stores the old repository with the URL the host reports.
+      const linked = makeLink(9, {
+        repository: "t3tools/old-name",
+        url: "https://github.com/t3tools/new-name/pull/9",
+        source: "agent",
+        headBranch: "feature",
+      });
+      const harness = yield* makeHarness({ thread: makeThread([linked]) });
+      yield* harness.setWatching(true, { url: "https://github.com/t3tools/new-name/pull/9" });
+      expect(yield* Ref.get(harness.commands)).toMatchObject([
+        {
+          type: "thread.pull-request.watch",
+          host: "github.com",
+          repository: "t3tools/old-name",
+          number: 9,
+          watching: true,
+        },
       ]);
     }),
   );

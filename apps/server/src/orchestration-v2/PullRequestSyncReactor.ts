@@ -57,7 +57,7 @@ const CLOSED_FINAL_AFTER_MS = 24 * 60 * 60 * 1_000;
 // this often; the rest keep the sweep's cadence.
 const RUNNING_CHECKS_SYNC_INTERVAL = "15 seconds";
 // After a merge, the base branch's checks (often a deploy) are read until they finish, this long.
-const MERGE_CHECKS_WINDOW_MS = 2 * 60 * 60 * 1_000;
+export const MERGE_CHECKS_WINDOW_MS = 2 * 60 * 60 * 1_000;
 // A push to the base branch takes a moment to register its checks, so none yet is not final.
 const MERGE_CHECKS_GRACE_MS = 3 * 60 * 1_000;
 // Failed checks after a merge are often redone by the next push's run, which carries the merge
@@ -534,7 +534,7 @@ function rateLimitRetryAt(cause: Cause.Cause<unknown>): number | undefined {
 }
 
 /** Checks still running on the head commit, or on the base branch after the merge. */
-function awaitsRunningChecks(
+export function awaitsRunningChecks(
   snapshot: Pick<
     ThreadPullRequestSnapshot,
     "state" | "checksState" | "mergedAt" | "mergeCommitChecksState"

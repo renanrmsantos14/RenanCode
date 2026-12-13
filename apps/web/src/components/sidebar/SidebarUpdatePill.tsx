@@ -19,6 +19,7 @@ import {
   getArm64IntelBuildWarningDescription,
   getDesktopUpdateActionError,
   getDesktopUpdateButtonTooltip,
+  getDesktopUpdateDisabledReason,
   getDesktopUpdateDownloadedVersion,
   getDesktopUpdateIdleTooltip,
   getDesktopUpdateInstallConfirmationMessage,
@@ -41,6 +42,7 @@ import {
   shouldShowDesktopUpdateCheckIcon,
 } from "./DesktopUpdateStatusIcon";
 import { SidebarUpdateReleaseNotes } from "./SidebarUpdateReleaseNotes";
+import { RailDot } from "./RailDot";
 import { SidebarUpdateCapsule } from "./SidebarUpdateCapsule";
 import { UpdateEverythingDialog } from "./UpdateEverythingDialog";
 import type { UpdateEverythingRun, UpdateRunLocalState } from "./updateEverything.logic";
@@ -197,11 +199,8 @@ export async function installLocalUpdate(
   }
 }
 
-export function SidebarUpdatePill() {
-  return <SidebarUpdateControl />;
-}
-
-function SidebarUpdateControl() {
+/** `rail` fits it to the 52px app rail: icon only, with the version in its tooltip. */
+export function SidebarUpdatePill({ rail = false }: { readonly rail?: boolean }) {
   const state = useDesktopUpdateState();
   const gt = useGT();
   const messages = useMessages();
@@ -438,8 +437,28 @@ function SidebarUpdateControl() {
     />
   );
 
+  const canShowIdleDesktopUpdate =
+    isElectron &&
+    state !== null &&
+    getDesktopUpdateDisabledReason(state, updatesDenial, messages) === null;
+
+  const popupSide = rail ? "right" : "top";
+  const version = state ? (
+    <>
+      v{state.currentVersion}
+      {localUpdateVersion && localUpdateVersion !== state.currentVersion ? (
+        <>
+          {" → "}
+          <strong className={cn("font-semibold", !rail && "text-sidebar-foreground")}>
+            v{localUpdateVersion}
+          </strong>
+        </>
+      ) : null}
+    </>
+  ) : null;
+
   let control: ReactNode = null;
-  if (isElectron || runsEverything || isRunningEverything) {
+  if (canShowIdleDesktopUpdate || showUpdateDetails || showCheckIcon) {
     const statusIcon = (
       <DesktopUpdateStatusIcon
         key={showCheckIcon ? checkAnimationKey : iconStatus}
@@ -458,12 +477,18 @@ function SidebarUpdateControl() {
             ? { status: "downloading", percent: state.downloadPercent }
             : { status: "waiting" };
       control = (
-        <SidebarMenuItem className="@container/sidebar-update ml-auto flex min-w-8 flex-1">
+        <SidebarMenuItem
+          className={cn(
+            "@container/sidebar-update flex",
+            rail ? "w-8 shrink-0" : "ml-auto min-w-8 flex-1",
+          )}
+        >
           <SidebarUpdateCapsule
             run={run}
             current={everything.machines}
             local={local}
             icon={statusIcon}
+            popoverSide={popupSide}
             {...(run.localVersion === null && action === "install" && window.desktopBridge
               ? {
                   onRestart: async () => {
@@ -492,7 +517,8 @@ function SidebarUpdateControl() {
           }
           aria-disabled={isInteractionDisabled || undefined}
           className={cn(
-            "inline-flex size-8 items-center justify-center rounded-full outline-hidden ring-ring transition-colors focus-visible:ring-2 focus-visible:ring-inset",
+            "inline-flex size-8 items-center justify-center outline-hidden ring-ring transition-colors focus-visible:ring-2 focus-visible:ring-inset",
+            rail ? "rounded-(--control-radius)" : "rounded-full",
             isInteractionDisabled ? "cursor-not-allowed" : "cursor-pointer",
             showUpdateIconState
               ? cn(
@@ -535,18 +561,10 @@ function SidebarUpdateControl() {
       );
 
       control = (
-        <SidebarMenuItem className="ml-auto flex shrink-0 items-center">
-          {state ? (
+        <SidebarMenuItem className={cn("relative flex shrink-0 items-center", !rail && "ml-auto")}>
+          {version && !rail ? (
             <span className="pointer-events-none me-1.5 text-xs text-muted-foreground tabular-nums select-none">
-              v{state.currentVersion}
-              {localUpdateVersion && localUpdateVersion !== state.currentVersion ? (
-                <>
-                  {" → "}
-                  <strong className="font-semibold text-sidebar-foreground">
-                    v{localUpdateVersion}
-                  </strong>
-                </>
-              ) : null}
+              {version}
             </span>
           ) : null}
           <Popover
@@ -585,7 +603,7 @@ function SidebarUpdateControl() {
               {!showReleaseNotesPopover ? (
                 <TooltipPopup
                   align="center"
-                  side="top"
+                  side={popupSide}
                   variant={showUpdateDetails ? "glass" : "default"}
                 >
                   {idleTooltip?.detail ? (
@@ -596,12 +614,15 @@ function SidebarUpdateControl() {
                   ) : (
                     <span className="whitespace-pre-line">{tooltip}</span>
                   )}
+                  {rail && version ? (
+                    <div className="text-muted-foreground tabular-nums">{version}</div>
+                  ) : null}
                 </TooltipPopup>
               ) : null}
             </Tooltip>
             {showReleaseNotesPopover && state ? (
               <PopoverPopup
-                align="center"
+                align={rail ? "end" : "center"}
                 aria-label={gt`Update release notes`}
                 initialFocus={false}
                 onKeyDownCapture={(event) => {
@@ -613,13 +634,17 @@ function SidebarUpdateControl() {
                   }
                 }}
                 ref={releaseNotesPopupRef}
-                side="top"
+                side={popupSide}
                 tooltipStyle
               >
+                {rail && version ? (
+                  <div className="mb-1 text-xs text-muted-foreground tabular-nums">{version}</div>
+                ) : null}
                 <SidebarUpdateReleaseNotes shell={window.desktopBridge} state={state} />
               </PopoverPopup>
             ) : null}
           </Popover>
+          {rail && iconStatus === "everything" ? <RailDot className="bg-primary" /> : null}
         </SidebarMenuItem>
       );
     }

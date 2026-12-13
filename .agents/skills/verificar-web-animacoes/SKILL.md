@@ -43,6 +43,10 @@ description: "Verifica as transições e animações da UI web: command palette,
 - `prefers-reduced-motion: reduce` (emular no navegador): spinners e pulses param (`motion-safe:` some), dialogs seguem abrindo sem erro; `message-enter`, `popup-scale-in` e `working-shine` não aparecem como `animationName` (→ `none`).
 - Aba oculta: `document.visibilityState` ≠ `visible` → `--visible-animation-state` = `paused` nos spinners.
 - Palette aberta e fechada em sequência rápida (3× Ctrl+K/Esc) sem elemento órfão no DOM (`querySelectorAll('[data-slot=command-dialog-popup]').length` ≤ 1).
+- Linha "Working for …" com o agente trabalhando: três pontos em `.working-dots` com `animationName` = `working-dot-hop` e `animationTimingFunction` em `steps(3)`; fora da viewport ou com a aba oculta, `animationPlayState` = `paused`. Rótulos que já terminam em reticências ("Working...", "Setting up worktree…", "Compacting…") ficam sem os pontos.
+- Grupo de passos recolhido: o cabeçalho mostra a seta à direita do resumo; ao abrir, a seta gira 90° e a lista entra com `disclosure-enter`; grupo com falha mostra o selo vermelho com X.
+- Troca de texto: quando o título da thread muda (renomear), o `h2` do cabeçalho remonta com `animationName` = `swap-text-in`, uma vez só, com o título novo; cancelar o renomear com Esc não anima. O mesmo vale para o rótulo da linha viva ao trocar de ferramenta.
+- Painel direito vazio ("Open a surface"): ao abrir, o título entra com `write-in` e as linhas sobem em cascata (`stagger-rise`, atraso de 40 ms por linha); ao fechar, nada reanima e o foco que estava numa linha volta para onde veio.
 
 ## Evidência obrigatória
 

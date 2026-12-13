@@ -16,6 +16,7 @@ import {
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2TurnItem,
 } from "@t3tools/contracts";
+import { uiCardAnswerTag } from "@t3tools/shared/uiCard";
 import { summarizeToolGroup } from "./presentation.ts";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -35,6 +36,7 @@ import {
   type ThreadFeedCache,
   type ThreadFeedEntry,
   type ThreadFeedLatestRun,
+  uiCardStates,
 } from "./threadFeed.ts";
 
 const threadId = ThreadId.make("thread-1");
@@ -327,7 +329,7 @@ it("folds a stopped run once a newer run has finished after it", () => {
 
   expect(rows.find((entry) => entry.id === "run-fold:run-1")).toMatchObject({
     type: "run-fold",
-    label: "You stopped after 1s",
+    label: "You stopped after 3s",
   });
   expect(rows.find((entry) => entry.id === "run-fold:run-2")).toMatchObject({
     label: "Worked for 3s",
@@ -2770,6 +2772,38 @@ it("caps live thought previews while preserving reasoning detail", () => {
   expect(activity.detail).toBe(text);
   expect(JSON.parse(activity.getFullDetail()!).item).toMatchObject({ text });
   expect(activity.getCopyText()).toContain(text);
+});
+
+describe("uiCardStates", () => {
+  const card = (id: string) => ({
+    id,
+    type: "sent-message",
+    uiCard: { id, kind: "actions", title: "Go?", actions: [{ label: "Yes" }] } as const,
+  });
+  const user = (id: string, text: string) => ({
+    id,
+    type: "message",
+    message: { role: "user", text },
+  });
+
+  it("keeps an answered card answered, expires a skipped one, and leaves the latest open", () => {
+    const { states, answerEntryIds } = uiCardStates([
+      card("aaaaaa"),
+      user("picked", `Yes · Go? ${uiCardAnswerTag("aaaaaa")}`),
+      card("bbbbbb"),
+      user("typed", "something else"),
+      card("cccccc"),
+      user("edited", `Yes, carefully ${uiCardAnswerTag("cccccc")}`),
+      card("dddddd"),
+    ]);
+    expect([...states.values()].map(({ status }) => status)).toEqual([
+      "answered",
+      "expired",
+      "answered",
+      "open",
+    ]);
+    expect([...answerEntryIds]).toEqual(["picked"]);
+  });
 });
 
 describe("htmlVariantChoices", () => {

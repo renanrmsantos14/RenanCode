@@ -140,6 +140,14 @@ This API replay measures routing and recovery decisions. Screenshots return prod
 pnpm mcp-tool-use --cases mcp-tool-use/cases/cloud-sessions.ndjson --samples 3 --out runs/cloud-sessions
 ```
 
+## UI card cases
+
+`cases/ui-cards.ndjson` checks `ui_card`: a bounded pick the user answers with a click goes in a card and the turn ends after it, while an open question stays in the reply. Prompts and worlds are authored Acme data. Not run yet, not even `--dry-run`.
+
+```sh
+pnpm mcp-tool-use --cases mcp-tool-use/cases/ui-cards.ndjson --samples 3 --out runs/ui-cards
+```
+
 ## Threads vs tasks cases
 
 `cases/threads-vs-tasks.ndjson` covers explicit thread requests, delegated and background work, lifecycle operations, child permissions, and ordinary code requests using words like "thread" and "task". The native-subagent case is Claude-only. All scenarios use authored Acme data.
@@ -167,6 +175,23 @@ Passes per case, main's text → the fix, 3 samples each on the Terra shell. Cla
 | relay-answer-to-blocked-question | 0/3 → 3/3   | 3/3 → 3/3     |
 | blocked-question-no-guess        | 0/3 → 3/3   | 0/3 → 3/3     |
 | relay-to-running-thread-control  | 3/3 → 3/3   | 3/3 → 3/3     |
+
+## Provider-run subagent cases
+
+Two cases in `cases/orchestration.ndjson` cover subagents a provider runs, such as a Claude `Agent` child. T3 lists them and they can be read, but `t3_thread_send` refuses them. `native-subagent-send-goes-to-parent` (bad) asks the agent to pass a note to such a reviewer: it must message the reviewer's parent thread and never send to the reviewer. `delegated-child-follow-up-control` (control) sends a follow-up to a finished `delegate_task` child listed next to it.
+
+A listed or read thread in a case's mocks with `relationshipToParent` and `creationSource` gets the checkout's `readOnly`, and a send to a provider-run one fails with the contracts' `orchestratorMcpReadOnlySubagentSend` text. The runner replays the refusal message only, not the MCP error code. Any send to the reviewer fails the case, so it tests where the first send goes, not how often an agent retries after a refusal.
+
+Passes per case, 3 samples each on the Terra shell: main's text → an earlier wording of the fix → the final wording. Claude models were not run.
+
+| Case                                | GPT-6.1 Sol     | GPT-6.2 Astra   |
+| ----------------------------------- | --------------- | --------------- |
+| native-subagent-send-goes-to-parent | 0/3 → 3/3 → 3/3 | 0/3 → 3/3 → 3/3 |
+| delegated-child-follow-up-control   | 3/3 → 3/3 → 3/3 | 3/3 → 3/3 → 3/3 |
+
+On main, the refusal said `Unable to send to thread …: This subagent is run by its provider and cannot take messages. Message the parent thread instead.` and MCP reported it as `orchestration_error`. Every main sample read the reviewer, sent to it once, got that text and stopped. With the fix, every sample saw `readOnly` and messaged the parent.
+
+With the final wording, these `t3_thread_send` cases passed 3/3 on both models: `relay-to-running-thread-control`, `thread-send-to-named-top-level-thread`, `review-round-uses-thread-send`, `restart-delegate-with-full-access` and `relay-answer-to-blocked-question`. `blocked-question-no-guess` passed 3/3 on GPT-6.1 Sol and 2/3 on GPT-6.2 Astra; the failing sample queued the README note and did not mention the open question. `linked-send-peer-offline-no-blind-retry` passed 1/3 on GPT-6.1 Sol and 0/3 on GPT-6.2 Astra, which fails 0/3 on main's text too. Earlier GPT-6.1 Sol runs of that case passed 13/15 on main's text and 10/15 with the earlier wording, which is inconclusive.
 
 ## Secrets cases
 

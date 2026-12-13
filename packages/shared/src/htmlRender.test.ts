@@ -1,6 +1,7 @@
 import { findHtmlVariantChoice } from "./htmlRender.ts";
 import { htmlVariantChoiceTag } from "./htmlRender.ts";
 import { htmlVariantFollowUpText } from "./htmlRender.ts";
+import { htmlVariantSentText } from "./htmlRender.ts";
 import { htmlVariantsFrameHeight } from "./htmlRender.ts";
 import { matchHtmlVariantOption } from "./htmlRender.ts";
 import { readHtmlRenderContentHeight } from "./htmlRender.ts";
@@ -123,6 +124,10 @@ describe("readHtmlRenderImageRequest", () => {
     );
     expect(boundaryImage?.images[0]?.name.isWellFormed()).toBe(true);
     expect(boundaryImage?.images[0]?.name).toBe("a".repeat(199));
+    const modifiedEmoji = readHtmlRenderImageRequest(
+      image({ src: "https://example.com/a.png", name: "a".repeat(197) + "👍🏽" }),
+    );
+    expect(modifiedEmoji?.images[0]?.name).toBe("a".repeat(197));
     expect(readHtmlRenderImageRequest(image({ src: "javascript:alert(1)" }))).toBeUndefined();
     expect(readHtmlRenderImageRequest(image({ src: "data:text/html,<p>" }))).toBeUndefined();
     expect(readHtmlRenderImageRequest(image({ src: "blob:null/1" }))).toBeUndefined();
@@ -230,6 +235,12 @@ describe("findHtmlVariantChoice", () => {
       index: 2,
       note: "",
     });
+  });
+  it("reads back a choice sent without a note", () => {
+    const text = `Escolhi ${htmlVariantChoiceTag(2, "Bold (v2)")}`;
+    const sent = htmlVariantSentText({ index: 2, label: "Bold (v2)", text });
+    expect(sent).toBe("Escolhi C (Bold (v2)).");
+    expect(findHtmlVariantChoice(variants, [sent])).toEqual({ index: 2, note: "" });
   });
   it("still reads the old English follow-up", () => {
     expect(findHtmlVariantChoice(variants, [htmlVariantFollowUpText(0, "Dense") + "ok"])).toEqual({

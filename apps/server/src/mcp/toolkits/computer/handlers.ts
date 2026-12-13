@@ -8,8 +8,9 @@ import { ComputerScreenshotToolkit, ComputerStandardToolkit, ComputerToolkit } f
 
 const requireComputerAccess = McpInvocationContext.requireThreadMcpCapability("computer").pipe(
   Effect.mapError(
-    () =>
+    (cause) =>
       new ComputerToolUnavailableError({
+        cause,
         reason:
           "Computer use is turned off for this environment. Ask the user to turn on Computer use in Settings > Integrations > Devices; it applies when the agent session next starts, such as in a new thread.",
       }),

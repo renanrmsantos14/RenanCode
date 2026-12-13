@@ -195,6 +195,8 @@ export const ComposerFooterPrimaryActions = memo(function ComposerFooterPrimaryA
   environmentId: EnvironmentId;
   usageDetail: ClaudeUsageDetailControl;
   usageCompact: boolean;
+  speechAction?: React.ReactNode;
+  speechNotice?: React.ReactNode;
   compact: boolean;
   canOperateThread: boolean;
   activeContextWindow: ContextWindowSnapshot | null;
@@ -257,6 +259,8 @@ export const ComposerFooterPrimaryActions = memo(function ComposerFooterPrimaryA
         <ContextWindowMeterPlaceholder />
       ) : null}
       <ComposerPrimaryActions
+        speechAction={props.speechAction}
+        speechNotice={props.speechNotice}
         compact={props.compact}
         canOperateThread={props.canOperateThread}
         pendingAction={props.pendingAction}

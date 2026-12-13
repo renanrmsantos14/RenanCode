@@ -39,6 +39,7 @@ import {
   type PullRequestDetail,
   type PullRequestComment,
   PullRequestOperationError,
+  type PullRequestChecksState,
   type PullRequestWatchUntil,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -4136,6 +4137,37 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
             Effect.map((projection) => projection.thread.group ?? null),
           );
       assert.deepEqual(yield* createdGroup("lifecycle-grouped-create"), group);
+      // A thread that joins a group whose threads all sleep sleeps until the latest wake.
+      const sleepers = { id: "sleepers", name: "Sleeping" };
+      for (const day of ["20", "25", "22"]) {
+        const id = ThreadId.make(`lifecycle-sleeper-${day}`);
+        yield* orchestrator.dispatch({
+          ...create,
+          commandId: CommandId.make(`${id}-c`),
+          threadId: id,
+          group: sleepers,
+        });
+        yield* orchestrator.dispatch({
+          type: "thread.snooze",
+          commandId: CommandId.make(`${id}-s`),
+          threadId: id,
+          snoozedUntil: `2099-07-${day}T09:00:00.000Z`,
+        });
+      }
+      const joinerId = ThreadId.make("lifecycle-joiner");
+      yield* orchestrator.dispatch({
+        ...create,
+        commandId: CommandId.make("lifecycle-joiner-c"),
+        threadId: joinerId,
+      });
+      yield* orchestrator.dispatch({
+        type: "thread.group.set",
+        commandId: CommandId.make("lifecycle-joiner-g"),
+        threadId: joinerId,
+        group: sleepers,
+      });
+      const joiner = (yield* orchestrator.getThreadProjection(joinerId)).thread;
+      assert.equal(DateTime.formatIso(joiner.snoozedUntil!), "2099-07-25T09:00:00.000Z");
       yield* settings.updateSettings({ threadGroupsEnabled: false });
       assert.isNull(yield* createdGroup("lifecycle-ungrouped-create"));
 
@@ -4679,8 +4711,25 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       assert.isTrue((yield* maintenance.rebuild).valid);
       assert.equal((yield* watchOf)?.until, "merged");
 
+      yield* watch("pr-watch-until-published", "published");
+      const following = yield* watchOf;
+      if (following === undefined) return;
+      const { published: _published, ...readBeforePublished } = following;
+      yield* orchestrator.dispatch({
+        type: "thread.pull-request-watch.sync",
+        commandId: CommandId.make("pr-watch-until-record-published"),
+        threadId,
+        ...key,
+        startedAt: following.startedAt,
+        watch: readBeforePublished,
+      });
+      yield* watch("pr-watch-until-published-again");
+      assert.equal((yield* watchOf)?.until, "merged");
+      assert.isTrue((yield* watchOf)?.published);
+
       yield* watch("pr-watch-until-off", "checks");
       assert.isUndefined((yield* watchOf)?.until);
+      assert.isUndefined((yield* watchOf)?.published);
       assert.equal((yield* watchOf)?.headSha, "abc123");
     }),
   );
@@ -5213,9 +5262,139 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
     }),
   );
 
+  it.effect("reports a published watch only once the merge commit's checks finish", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const threadId = ThreadId.make("runtime-pull-request-watch-published");
+      const projectId = ProjectId.make("pr-watch-published-project");
+      yield* seedProject({
+        projectId,
+        title: "Watch published",
+        workspaceRoot: "/workspace/watch-published",
+        defaultModelSelection: null,
+        createdAt: "2026-10-01T00:00:00.000Z",
+      });
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make("pr-watch-published-create"),
+        threadId,
+        projectId,
+        title: "Watch published",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+      });
+      yield* orchestrator.dispatch({
+        type: "thread.pull-request.watch",
+        commandId: CommandId.make("pr-watch-published-start"),
+        threadId,
+        host: "github.com",
+        repository: "pingdotgg/t3code",
+        number: 16,
+        watching: true,
+        until: "published",
+        link: { url: "https://github.com/pingdotgg/t3code/pull/16", source: "agent" },
+      });
+      const reactor = yield* PullRequestWatchReactor.make.pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            NodeServices.layer,
+            NodeCrypto.layer,
+            Layer.mock(PullRequestService.PullRequestService)({
+              detail: () =>
+                Effect.succeed({
+                  ...watchedPullRequestDetail({
+                    projectId,
+                    number: 16,
+                    at: "2026-10-02T12:00:00.000Z",
+                  }),
+                  state: "merged" as const,
+                  mergedAt: "2026-10-02T12:00:00.000Z",
+                  mergeCommitSha: "3b2f958603a51d8c42c4ede02eee7b8cb310b2d9",
+                  mergedBy: { login: "juliusmarminge", name: null, avatarUrl: null },
+                }),
+              activity: () =>
+                Effect.succeed({
+                  comments: [],
+                  commentCount: 0,
+                  commentsTruncated: false,
+                  reviewThreads: [],
+                  commits: [],
+                }),
+            }),
+          ),
+        ),
+      );
+      const mergeChecks = (mergeCommitChecksState: PullRequestChecksState) =>
+        orchestrator.dispatch({
+          type: "thread.pull-request-link.sync",
+          commandId: CommandId.make(`pr-watch-published-${mergeCommitChecksState}`),
+          threadId,
+          host: "github.com",
+          repository: "pingdotgg/t3code",
+          number: 16,
+          snapshot: {
+            state: "merged",
+            title: "Ship it",
+            headBranch: "feature",
+            baseBranch: "main",
+            isDraft: false,
+            updatedAt: "2026-10-02T12:00:00.000Z",
+            closedAt: "2026-10-02T12:00:00.000Z",
+            mergedAt: "2026-10-02T12:00:00.000Z",
+            syncedAt: "2026-10-02T12:00:00.000Z",
+            mergeCommitChecksState,
+          },
+          stack: null,
+        });
+      const watchOf = Effect.map(
+        orchestrator.getThreadShell(threadId),
+        (thread) => thread?.pullRequests?.[0]?.watch,
+      );
+      const wakesOf = Effect.map(orchestrator.getThreadRecords(threadId, ["messages"]), (records) =>
+        records.messages.flatMap((message) => message.notification ?? []),
+      );
+
+      // The merge is read before its snapshot lands.
+      yield* reactor.sweep;
+      assert.isTrue((yield* watchOf)?.published);
+      yield* mergeChecks("pending");
+      yield* reactor.sweep;
+      assert.isTrue((yield* watchOf)?.published);
+      assert.deepEqual(yield* wakesOf, []);
+
+      yield* mergeChecks("failing");
+      yield* reactor.sweep;
+      assert.isUndefined(yield* watchOf);
+      assert.deepEqual(
+        (yield* wakesOf).map(({ outcome, summary }) => ({ outcome, summary })),
+        [{ outcome: "failed", summary: "#16: merged, post-merge checks failed" }],
+      );
+    }),
+  );
+
   it.effect.each([
     // The agent's merge of #19 needs no wake, but its command did not close #20.
     { name: "completed", status: "completed", wakes: ["#20: closed, stopped watching"] },
+    // The same holds for a merge through T3 Code's own merge tool.
+    {
+      name: "tool",
+      status: "completed",
+      tool: true,
+      wakes: ["#20: closed, stopped watching"],
+    },
+    // A tool call that failed merged nothing, though some providers report it as completed.
+    {
+      name: "failed-tool",
+      status: "completed",
+      tool: true,
+      output: { isError: true, content: [{ type: "text", text: "PR #19 is already merged." }] },
+      wakes: ["#19: merged, stopped watching", "#20: closed, stopped watching"],
+    },
     // A merge command that failed ended nothing itself.
     {
       name: "failed",
@@ -5224,7 +5403,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
     },
   ] as const)(
     "ends a watch without a wake when the thread's own agent merged it ($name)",
-    ({ name: key, status: ended, wakes: expected, ...result }) =>
+    ({ name: key, status: ended, wakes: expected, ...row }) =>
       Effect.gen(function* () {
         const orchestrator = yield* Orchestrator.OrchestratorV2;
         const threadId = ThreadId.make(`runtime-pull-request-watch-own-merge-${key}`);
@@ -5345,9 +5524,14 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
               startedAt: at,
               completedAt: status === "completed" ? at : null,
               updatedAt: at,
-              type: "command_execution",
-              input: "gh pr merge 19 --squash",
-              ...(status === "running" ? {} : result),
+              ...("tool" in row
+                ? {
+                    type: "dynamic_tool" as const,
+                    toolName: "mcp__t3-code__pull_request_merge",
+                    input: { number: 19, expectedHeadSha: "abc1234" },
+                    ...("output" in row && status !== "running" ? { output: row.output } : {}),
+                  }
+                : { type: "command_execution" as const, input: "gh pr merge 19 --squash" }),
             },
           }));
         const reactor = yield* PullRequestWatchReactor.make.pipe(Effect.provide(host));
@@ -9875,7 +10059,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       }),
   );
 
-  it.effect.each([false, true])(
+  it.effect.each([false, true, "retry"] as const)(
     "restarts a continuation that failed before its prompt, unless stopped (%s)",
     (stopped) =>
       Effect.gen(function* () {
@@ -9953,19 +10137,21 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
             },
           ],
         });
-        yield* orchestrator.dispatch({
-          type: "message.dispatch",
-          createdBy: "agent",
-          creationSource: "server",
-          commandId: CommandId.make(`${threadId}:message:continuation`),
-          threadId,
-          messageId: messageId("continuation"),
-          text: "Continue where you left off.",
-          attachments: [],
-          modelSelection,
-          dispatchMode: { type: "start_immediately" },
-          restartContinuationOfRunId: cut.id,
-        });
+        const continueRun = (key: string, restartContinuationOfRunId: RunId) =>
+          orchestrator.dispatch({
+            type: "message.dispatch",
+            createdBy: "agent",
+            creationSource: "server",
+            commandId: CommandId.make(`${threadId}:message:${key}`),
+            threadId,
+            messageId: messageId(key),
+            text: "Continue where you left off.",
+            attachments: [],
+            modelSelection,
+            dispatchMode: { type: "start_immediately" },
+            restartContinuationOfRunId,
+          });
+        yield* continueRun("continuation", cut.id);
         yield* orchestrator.dispatch({
           type: "message.dispatch",
           createdBy: "user",
@@ -9981,6 +10167,42 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         const continuation = (yield* runFor("continuation"))!;
         assert.isNotNull(continuation.rootNodeId);
         const queued = (yield* runFor("queued"))!;
+        // The continuation loaded its provider thread, and the provider keeps work for its turn.
+        const { providerThreads } = yield* orchestrator.getThreadProjection(threadId);
+        const providerThread = providerThreads.find(
+          (candidate) => candidate.id === continuation.providerThreadId,
+        )!;
+        yield* eventSink.write({
+          events: [
+            {
+              id: EventId.make(`${threadId}:provider-thread`),
+              type: "provider-thread.updated",
+              threadId,
+              driver: providerThread.driver,
+              providerInstanceId: providerThread.providerInstanceId,
+              occurredAt: yield* DateTime.now,
+              payload: {
+                ...providerThread,
+                providerSessionId: ProviderSessionId.make(`${threadId}:session`),
+              },
+            },
+          ],
+        });
+        const loadEnded = yield* Deferred.make<RunId | undefined>();
+        // The load stays with the failed run until its retry takes it, and only its run ends it.
+        let loadRunId = continuation.id;
+        const sessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
+        const sessionSpy = vi.spyOn(sessions, "get").mockReturnValue(
+          Effect.succeedSome({
+            retryRestartLoad: ({ runId, retryRunId }) =>
+              Effect.sync(() => {
+                if (loadRunId === runId) loadRunId = retryRunId;
+              }),
+            endRestartLoad: ({ runId }) =>
+              Effect.asVoid(Deferred.succeed(loadEnded, runId === loadRunId ? runId : undefined)),
+          } as ProviderAdapter.ProviderAdapterV2SessionRuntime),
+        );
+        yield* Effect.addFinalizer(() => Effect.sync(() => sessionSpy.mockRestore()));
         // The failure holds the queue after the reactor scheduled any retry.
         const held = yield* eventSink
           .stream({ threadId, afterSequence: yield* orchestrator.getThreadEventSequence(threadId) })
@@ -10044,16 +10266,23 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           sourceRunId: continuation.id,
           processLossCount: 2,
         });
+        // regression: a start that failed under load paused the goal that its retry was to continue
+        assert.isFalse(yield* Deferred.isDone(loadEnded), "the retry takes over the load");
+        // regression: a Stop of the retry before its start left the goal active
+        if (stopped === "retry") yield* continueRun("retry", continuation.id);
         if (stopped) {
+          const [retry = continuation] = yield* retriesOf;
           yield* orchestrator.dispatch({
             type: "thread.stop",
             commandId: CommandId.make(`${threadId}:stop`),
             threadId,
           });
+          assert.equal(yield* Deferred.await(loadEnded), retry.id);
         }
+        sessionSpy.mockRestore();
         yield* TestClock.adjust("61 seconds");
         yield* worker.drain();
-        assert.lengthOf(yield* retriesOf, stopped ? 0 : 1);
+        assert.lengthOf(yield* retriesOf, stopped === true ? 0 : 1);
       }),
   );
 

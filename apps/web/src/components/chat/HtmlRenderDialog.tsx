@@ -4,8 +4,8 @@ import {
   htmlRenderFrameHeight,
   type HtmlRenderReference,
 } from "@t3tools/shared/htmlRender";
-import { useGT } from "gt-react";
-import { MinusIcon, PlusIcon, XIcon } from "lucide-react";
+import { T, useGT } from "gt-react";
+import { ExternalLinkIcon, FileCodeIcon, XIcon } from "lucide-react";
 import { use, useRef, useState } from "react";
 
 import { observeResize } from "~/lib/observeResize";
@@ -13,6 +13,7 @@ import { observeResize } from "~/lib/observeResize";
 import { HtmlRenderDocument } from "../files/BrowserDocumentFrame";
 import { Button } from "../ui/button";
 import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
+import { HtmlZoomControls } from "./HtmlZoomControls";
 import { MediaReviewContext } from "./review/useReviewMode";
 
 export function HtmlRenderDialog(props: {
@@ -20,6 +21,7 @@ export function HtmlRenderDialog(props: {
   readonly htmlRender: HtmlRenderReference;
   readonly threadRef?: ScopedThreadRef | undefined;
   readonly onClose: () => void;
+  readonly onOpenInNewTab?: (() => void) | undefined;
 }) {
   const gt = useGT();
   const { title } = props.htmlRender;
@@ -50,17 +52,30 @@ export function HtmlRenderDialog(props: {
       >
         <DialogTitle className="sr-only">{gt`Expanded ${{ title }} preview`}</DialogTitle>
         {/* 1144px is the widest the server measures a page; pages are written for the reply column and stretch badly beyond it. */}
-        <div className="relative w-[min(92vw,1176px)]">
-          <Button
-            aria-label={gt`Close`}
-            size="icon-xs"
-            variant="media-close"
-            className="absolute right-0 -top-10 z-20"
-            onClick={props.onClose}
-          >
-            <XIcon />
-          </Button>
-          <div className="max-h-[min(86vh,calc(100vh-160px))] overflow-y-auto overscroll-contain rounded-lg bg-background p-4 shadow-2xl ring-1 ring-border/70">
+        <div className="flex w-[min(92vw,1176px)] flex-col overflow-hidden rounded-lg bg-background shadow-2xl ring-1 ring-border/70">
+          <div className="flex h-11 shrink-0 items-center gap-2 border-b ps-3 pe-1.5">
+            <FileCodeIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+            <span className="min-w-0 flex-1 truncate font-medium text-sm">{title}</span>
+            <HtmlZoomControls zoom={zoom} onZoomChange={setZoom} />
+            {props.onOpenInNewTab ? (
+              <>
+                <div aria-hidden className="mx-1 h-4 w-px bg-border" />
+                <Button size="xs" variant="ghost-muted" onClick={props.onOpenInNewTab}>
+                  <ExternalLinkIcon />
+                  <T>New tab</T>
+                </Button>
+              </>
+            ) : null}
+            <Button
+              aria-label={gt`Close`}
+              size="icon-xs"
+              variant="ghost-muted"
+              onClick={props.onClose}
+            >
+              <XIcon />
+            </Button>
+          </div>
+          <div className="max-h-[min(86vh,calc(100vh-160px))] overflow-y-auto overscroll-contain p-4">
             <div ref={measureBox}>
               <div style={{ zoom, height }}>
                 <MediaReviewContext
@@ -80,37 +95,6 @@ export function HtmlRenderDialog(props: {
                   />
                 </MediaReviewContext>
               </div>
-            </div>
-          </div>
-          <div className="mt-2 flex min-w-0 items-center justify-center gap-3 text-xs text-white/80">
-            <span className="truncate">{title}</span>
-            <div className="flex shrink-0 items-center gap-1">
-              <Button
-                aria-label={gt`Zoom out`}
-                size="icon-sm"
-                variant="overlay"
-                disabled={zoom === 0.5}
-                onClick={() => setZoom((value) => value - 0.25)}
-              >
-                <MinusIcon />
-              </Button>
-              <Button
-                aria-label={gt`Reset zoom`}
-                size="sm"
-                variant="overlay"
-                onClick={() => setZoom(1)}
-              >
-                {Math.round(zoom * 100)}%
-              </Button>
-              <Button
-                aria-label={gt`Zoom in`}
-                size="icon-sm"
-                variant="overlay"
-                disabled={zoom === 2}
-                onClick={() => setZoom((value) => value + 0.25)}
-              >
-                <PlusIcon />
-              </Button>
             </div>
           </div>
         </div>

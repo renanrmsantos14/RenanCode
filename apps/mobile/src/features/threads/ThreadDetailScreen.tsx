@@ -29,6 +29,7 @@ import type { useMissingWorkspace } from "./useThreadWorkspace";
 import { UsageLimitRecoveryCard } from "./UsageLimitRecoveryCard";
 import { threadHandoffClosesComposer } from "@t3tools/client-runtime/state/peerLinks";
 import { ThreadHandoffCard } from "./ThreadHandoffCard";
+import { ThreadTaskPlan } from "./ThreadTaskPlan";
 import { useFocusEffect, useIsFocused, useNavigation } from "@react-navigation/native";
 import { useAppActive } from "../../lib/appState";
 import {
@@ -38,7 +39,7 @@ import {
   isThreadWokeUnseen,
   snoozeWakeLabel,
 } from "@t3tools/client-runtime/state/thread-settled";
-import type { HtmlVariantChoice } from "@t3tools/shared/htmlRender";
+import { type HtmlVariantChoice, htmlVariantSentText } from "@t3tools/shared/htmlRender";
 import type { WorktreeSetupCardProps } from "./worktree-setup-card";
 import type { ComposerTextPaste } from "../../native/T3ComposerEditor.types";
 import { type EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
@@ -322,6 +323,8 @@ export interface ThreadDetailScreenProps {
   readonly projectWorkspaceRoot: string | null;
   readonly threadCwd: string | null;
   readonly selectedThreadQueueCount: number;
+  /** The provider's predicted next prompt, offered while the composer is empty. */
+  readonly promptSuggestion?: string | null;
   readonly queuedMessages: ReadonlyArray<QueuedThreadMessage>;
   readonly dispatchingMessageId: MessageId | null;
   readonly serverConfig: T3ServerConfig | null;
@@ -1520,8 +1523,24 @@ function ThreadDetailBody(
     });
   };
 
-  const handleFollowHtmlVariant = ({ index, label, text }: HtmlVariantChoice) => {
+  const handleAnswerUiCard =
+    props.canOperateThread && props.activePendingUserInput === null && !isProviderSubagent
+      ? async (text: string) => (await props.onSendCommand(text)) !== null
+      : undefined;
+
+  const htmlVariantSendInFlight = useRef(false);
+  const handleFollowHtmlVariant = (choice: HtmlVariantChoice) => {
+    const { index, label, text } = choice;
     if (props.onChooseHtmlVariant?.(index, label)) return;
+    if (props.activePendingUserInput === null) {
+      if (htmlVariantSendInFlight.current) return;
+      htmlVariantSendInFlight.current = true;
+      void props.onSendCommand(htmlVariantSentText(choice)).finally(() => {
+        htmlVariantSendInFlight.current = false;
+      });
+      return;
+    }
+    // An open question the variant doesn't match takes the choice as its typed answer.
     const draftMessage =
       props.composerDraftKey === null ? "" : getComposerDraftSnapshot(props.composerDraftKey).text;
     const nextDraft = draftMessage ? `${draftMessage.trimEnd()} ${text}` : text;
@@ -1733,6 +1752,8 @@ function ThreadDetailBody(
                         }
                         onUseArtifactTemplate={handleUseArtifactTemplate}
                         onFollowHtmlVariant={handleFollowHtmlVariant}
+                        onAnswerUiCard={handleAnswerUiCard}
+                        onUiCardInputFocusChange={handleOwnedInputFocusChange}
                       />
                     </McpServerIconsProvider>
                   </ColumnWidth>
@@ -1914,6 +1935,12 @@ function ThreadDetailBody(
                           threadId={props.selectedThread.id}
                         />
                       )}
+                      {props.draftMode || composerSlotHidden ? null : (
+                        <ThreadTaskPlan
+                          key={selectedThreadKey}
+                          threadRef={props.selectedThreadDetailRef}
+                        />
+                      )}
                       {props.feedbackSubmissions.map((submission) => (
                         <ComposerFeedback
                           key={submission.id}
@@ -2080,6 +2107,14 @@ function ThreadDetailBody(
                           canOperateThread={props.canOperateThread}
                           reportedModelSelection={reportedModelSelection}
                           editorRef={composerEditorRef}
+                          promptSuggestion={
+                            props.draftMode ||
+                            !props.canOperateThread ||
+                            props.activePendingApproval !== null ||
+                            props.activePendingUserInput !== null
+                              ? null
+                              : (props.promptSuggestion ?? null)
+                          }
                           placeholder={
                             props.activePendingApproval
                               ? props.activePendingApproval.supportsFeedback

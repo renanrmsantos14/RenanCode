@@ -7,11 +7,19 @@ import {
   type HtmlRenderReference,
 } from "@t3tools/shared/htmlRender";
 import { T, useGT, Var } from "gt-react";
-import { Maximize2Icon } from "lucide-react";
+import {
+  ExternalLinkIcon,
+  FileCodeIcon,
+  FileWarningIcon,
+  Maximize2Icon,
+  RotateCwIcon,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { useAssetUrlRefresh } from "~/assets/assetUrls";
 import { useLongLivedAssetUrl } from "~/assets/longLivedAssetUrls";
+import { useOpenInNewTab } from "~/browser/useOpenInNewTab";
+import { cn } from "~/lib/utils";
 
 import { HtmlRenderDocument } from "../files/BrowserDocumentFrame";
 import { Button } from "../ui/button";
@@ -43,6 +51,8 @@ export function HtmlRenderFrame(props: {
   readonly onFullscreenChange?: (fullscreen: boolean) => void;
   /** Opens the render full screen elsewhere (the right panel); unset, it opens in a dialog. */
   readonly onOpenFullscreen?: ((htmlRender: HtmlRenderReference) => void) | undefined;
+  /** False drops the frame's border and caption, for callers that label the page themselves. */
+  readonly caption?: boolean;
 }) {
   const gt = useGT();
   const { attachmentId, title } = props.htmlRender;
@@ -94,8 +104,48 @@ export function HtmlRenderFrame(props: {
     return () => onFullscreenChange?.(false);
   }, [expanded, onFullscreenChange]);
 
-  return (
-    <div ref={observeBox} className="group/html-render relative overflow-hidden" style={{ height }}>
+  const freshUrl = async () =>
+    loaded !== null && loaded.expiresAt - Date.now() > MIN_URL_LIFE_MS
+      ? loaded.src
+      : await refresh().catch(() => null);
+  const openFullscreen = async () => {
+    if (props.onOpenFullscreen) {
+      props.onOpenFullscreen(props.htmlRender);
+      return;
+    }
+    const url = await freshUrl();
+    if (url === null) {
+      toastManager.add({
+        type: "error",
+        title: gt`Page unavailable`,
+        description: gt`Reconnect to the environment and try again.`,
+      });
+      return;
+    }
+    const fullscreenUrl = new URL(url, window.location.href);
+    fullscreenUrl.searchParams.set(HTML_RENDER_FULLSCREEN_PARAM, "");
+    setExpandedSrc(fullscreenUrl.href);
+  };
+  const openUrlInNewTab = useOpenInNewTab(props.environmentId);
+  const openInNewTab = () => openUrlInNewTab(freshUrl);
+  const retry = () => {
+    void refresh()
+      .then((url) => {
+        if (url !== null) setLoaded({ src: url, expiresAt: Date.now() });
+      })
+      .catch(() => undefined);
+  };
+
+  const captioned = props.caption !== false;
+  const frame = (
+    <div
+      ref={observeBox}
+      className={cn(
+        "group/html-render relative overflow-hidden",
+        captioned && "rounded-lg bg-card ring-1 ring-border/70",
+      )}
+      style={{ height }}
+    >
       {src !== null ? (
         <>
           <div
@@ -121,76 +171,113 @@ export function HtmlRenderFrame(props: {
               }}
             />
           </div>
-          <div className="absolute end-2 top-2 flex gap-1 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover/html-render:opacity-100 pointer-coarse:opacity-100">
-            <SharedTooltipTrigger
-              render={
-                <Button
-                  aria-label={gt`Open full screen`}
-                  size="icon-xs"
-                  variant="glass"
-                  onClick={async () => {
-                    if (props.onOpenFullscreen) {
-                      props.onOpenFullscreen(props.htmlRender);
-                      return;
-                    }
-                    const url =
-                      loaded !== null && loaded.expiresAt - Date.now() > MIN_URL_LIFE_MS
-                        ? src
-                        : await refresh().catch(() => null);
-                    if (url !== null) {
-                      const fullscreenUrl = new URL(url, window.location.href);
-                      fullscreenUrl.searchParams.set(HTML_RENDER_FULLSCREEN_PARAM, "");
-                      setExpandedSrc(fullscreenUrl.href);
-                    } else
-                      toastManager.add({
-                        type: "error",
-                        title: gt`Page unavailable`,
-                        description: gt`Reconnect to the environment and try again.`,
-                      });
-                  }}
-                />
-              }
-              label={
-                <>
-                  <T>Open full screen</T>
-                </>
-              }
-              side="left"
-            >
-              <Maximize2Icon className="size-3.5" />
-            </SharedTooltipTrigger>
-          </div>
-          {expandedSrc !== null ? (
-            <HtmlRenderDialog
-              src={expandedSrc}
-              htmlRender={props.htmlRender}
-              threadRef={props.threadRef}
-              onClose={() => setExpandedSrc(null)}
-            />
-          ) : null}
+          {captioned ? null : (
+            <div className="absolute end-2 top-2 flex gap-1 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover/html-render:opacity-100 pointer-coarse:opacity-100">
+              <SharedTooltipTrigger
+                render={
+                  <Button
+                    aria-label={gt`Open full screen`}
+                    size="icon-xs"
+                    variant="glass"
+                    onClick={() => void openFullscreen()}
+                  />
+                }
+                label={
+                  <>
+                    <T>Open full screen</T>
+                  </>
+                }
+                side="left"
+              >
+                <Maximize2Icon className="size-3.5" />
+              </SharedTooltipTrigger>
+            </div>
+          )}
         </>
       ) : failed ? (
-        <div className="flex size-full flex-col items-center justify-center gap-2 text-muted-foreground text-xs">
-          <p>
+        <div className="flex size-full flex-col items-center justify-center gap-2 px-4 text-center text-muted-foreground text-xs">
+          <FileWarningIcon aria-hidden className="size-5 text-muted-foreground/70" />
+          <p className="font-medium text-foreground text-sm">
             <T>
               Unable to load <Var>{title}</Var>
             </T>
           </p>
-          <Button
-            size="xs"
-            variant="outline"
-            onClick={() => {
-              void refresh()
-                .then((url) => {
-                  if (url !== null) setLoaded({ src: url, expiresAt: Date.now() });
-                })
-                .catch(() => undefined);
-            }}
-          >
+          <p>
+            <T>The link may have expired or the environment is offline.</T>
+          </p>
+          <Button size="xs" variant="outline" onClick={retry}>
+            <RotateCwIcon />
             <T>Try again</T>
           </Button>
         </div>
+      ) : (
+        <HtmlRenderSkeleton title={title} />
+      )}
+    </div>
+  );
+
+  return (
+    <>
+      {captioned ? (
+        <figure className="flex min-w-0 flex-col gap-1.5">
+          {frame}
+          <figcaption className="flex min-w-0 items-center gap-1.5 ps-1 text-muted-foreground text-xs">
+            <FileCodeIcon aria-hidden className="size-3.5 shrink-0" />
+            <span className="min-w-0 flex-1 truncate">{title}</span>
+            <Button
+              className="shrink-0"
+              size="xs"
+              variant="ghost-muted"
+              disabled={src === null}
+              onClick={() => void openInNewTab()}
+            >
+              <ExternalLinkIcon />
+              <T>New tab</T>
+            </Button>
+            <Button
+              className="shrink-0"
+              size="xs"
+              variant="ghost-muted"
+              disabled={src === null}
+              onClick={() => void openFullscreen()}
+            >
+              <Maximize2Icon />
+              <T>Full screen</T>
+            </Button>
+          </figcaption>
+        </figure>
+      ) : (
+        frame
+      )}
+      {expandedSrc !== null ? (
+        <HtmlRenderDialog
+          src={expandedSrc}
+          htmlRender={props.htmlRender}
+          threadRef={props.threadRef}
+          onClose={() => setExpandedSrc(null)}
+          onOpenInNewTab={() => void openInNewTab()}
+        />
       ) : null}
+    </>
+  );
+}
+
+/** Static on purpose: a pulsing placeholder repaints every frame for as long as the page loads. */
+function HtmlRenderSkeleton(props: { readonly title: string }) {
+  return (
+    <div className="flex size-full flex-col gap-3 p-4" role="status">
+      <span className="sr-only">
+        <T>
+          Loading <Var>{props.title}</Var>
+        </T>
+      </span>
+      <div className="h-3 w-1/3 rounded-full bg-muted" />
+      <div className="h-2 w-2/3 rounded-full bg-muted/70" />
+      <div className="grid min-h-0 flex-1 grid-cols-3 gap-3">
+        <div className="rounded-md bg-muted/60" />
+        <div className="rounded-md bg-muted/60" />
+        <div className="rounded-md bg-muted/60" />
+      </div>
     </div>
   );
 }

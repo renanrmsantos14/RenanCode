@@ -1,4 +1,5 @@
 import { Button } from "../../components/ui/Button";
+import { ChoiceMark } from "./ChoiceMark";
 import { QuestionAttachments } from "./QuestionAttachments";
 import type { EnvironmentId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
 import type { ThreadUserInputQuestion } from "@t3tools/client-runtime/state/thread-requests";
@@ -23,6 +24,7 @@ import Animated, {
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ControlPill } from "../../components/ui/ControlPill";
+import { PressScale } from "../../components/ui/PressScale";
 import { cn } from "../../lib/cn";
 import { resolveMarkdownLinkPresentation } from "../../lib/markdownLinks";
 import { SelectableMarkdownText } from "../../native/SelectableMarkdownText";
@@ -369,7 +371,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                   option.description !== option.label ? option.description : undefined;
                 return (
                   <View key={optionValue} className="gap-1.5">
-                    <Pressable
+                    <PressScale
                       accessibilityRole={activeQuestion.multiSelect ? "checkbox" : "radio"}
                       accessibilityState={{ checked: selected, disabled: responseDisabled }}
                       disabled={responseDisabled}
@@ -379,26 +381,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                       )}
                       onPress={() => handleSelectOption(activeQuestion, optionValue)}
                     >
-                      <View
-                        className={cn(
-                          "h-5 w-5 items-center justify-center border",
-                          activeQuestion.multiSelect ? "rounded-md" : "rounded-full",
-                          selected ? "border-primary bg-primary" : "border-border",
-                        )}
-                      >
-                        {selected ? (
-                          activeQuestion.multiSelect ? (
-                            <SymbolView
-                              name="checkmark"
-                              size={11}
-                              tintColorClassName="accent-primary-foreground"
-                              type="monochrome"
-                            />
-                          ) : (
-                            <View className="h-2 w-2 rounded-full bg-primary-foreground" />
-                          )
-                        ) : null}
-                      </View>
+                      <ChoiceMark multi={activeQuestion.multiSelect} selected={selected} />
                       <View className="min-w-0 flex-1 gap-0.5">
                         <Text
                           className={cn(
@@ -418,7 +401,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                           </Text>
                         ) : null}
                       </View>
-                    </Pressable>
+                    </PressScale>
                     {option.preview ? (
                       <View className="px-3.5">
                         <QuestionText

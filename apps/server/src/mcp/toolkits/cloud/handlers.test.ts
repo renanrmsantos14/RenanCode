@@ -126,7 +126,7 @@ it.effect("starts the session in the caller's project and returns the mirrored t
           const result = yield* call({ message: "Prove the empty state with screenshots." });
           expect(result).toMatchObject({ threadId: mirroredThreadId });
           expect(result).toHaveProperty("link", expect.stringContaining(mirroredThreadId));
-          expect(result).toHaveProperty("next", expect.stringContaining("t3_thread_wait"));
+          expect(result).toHaveProperty("next", expect.stringContaining("wakes this thread"));
         }),
     );
     const [input] = yield* Ref.get(started);

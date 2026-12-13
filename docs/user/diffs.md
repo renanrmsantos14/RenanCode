@@ -21,6 +21,7 @@ Open files from agent file links, the file picker, or the Diff pane to read or e
 
 - Supports syntax-highlighted code/JSON, rendered and raw views for Markdown, HTML, CSV, and TSV, PDF previews, and ZIP browsing. Large files open automatically when the app and environment run on the same machine. If a remote file exceeds the preview download limit, select **Load anyway**.
 - Files outside the workspace open read-only.
+- On desktop, agent links to HTML, PDF, and image files on the same machine open in your system's default app (usually your browser); `Cmd/Ctrl+Click` opens them here instead. Other files keep `Cmd/Ctrl+Click` for your editor.
 
 ## Inline review comments
 

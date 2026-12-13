@@ -22,7 +22,7 @@ import { workEntryDisplayIndicatesToolFailure } from "../../session-logic";
 import ChatMarkdown from "../ChatMarkdown";
 import { escapeAsterisksOutsideMath } from "~/markdown/wordsHast";
 import { assetMediaActionsSource } from "./ChatMarkdownMedia";
-import { Minimize2Icon, XIcon } from "lucide-react";
+import { ChevronRightIcon, Minimize2Icon, XIcon } from "lucide-react";
 import { Button } from "../ui/button";
 import { getVirtualizedScrollFadeClassName } from "../ui/scroll-area";
 import {
@@ -129,6 +129,7 @@ function WorkingTimer({ createdAt }: { createdAt: string }) {
 
 const compactWorkEntryHeight = 24;
 const workGroupOverflowAllowance = 2 * compactWorkEntryHeight;
+const workGroupOverflowAllowanceVar = "--work-group-overflow-allowance";
 
 // The thumbnail strip below the group is its own virtualized row, so the gallery an expanded
 // entry opens is built from the same entries rather than from the strip's mounted images.
@@ -197,7 +198,6 @@ function ExpandedWorkGroupEntries({
   const [restoringPosition, setRestoringPosition] = useState(initialScrollIndex !== undefined);
   const listRef = useRef<LegendListRef>(null);
   const [expandedContentHeight, setExpandedContentHeight] = useState(0);
-  const [fitsWithAllowance, setFitsWithAllowance] = useState(true);
   const [fades, setFades] = useState({ top: false, bottom: false, viewportHeight: 0 });
   const [appendState, setAppendState] = useState({ entries, follow: false });
   // Capture the pre-change edge once per incoming array, before new layout
@@ -266,13 +266,21 @@ function ExpandedWorkGroupEntries({
   useLayoutEffect(() => {
     const element = listRef.current?.getScrollableNode();
     if (!element) return;
-    const updateLayout = () => {
-      const overflow = element.scrollHeight - element.clientHeight;
-      // Fractional zoom can round scrollHeight 1px above clientHeight on content that fits;
-      // without this slack the allowance toggles on every layout pass.
-      setFitsWithAllowance(
-        (previous) => overflow <= (previous ? 1 : workGroupOverflowAllowance - 1),
+    let hasAllowance = false;
+    const setAllowance = (allowed: boolean) => {
+      hasAllowance = allowed;
+      element.style.setProperty(
+        workGroupOverflowAllowanceVar,
+        `${allowed ? workGroupOverflowAllowance : 0}px`,
       );
+    };
+    const overflow = () => element.scrollHeight - element.clientHeight;
+    const updateLayout = () => {
+      // Fractional zoom can round scrollHeight 1px above clientHeight on content that fits.
+      if (!hasAllowance && overflow() <= workGroupOverflowAllowance - 1) setAllowance(true);
+      // Content can measure taller with the allowance than without it, so it is checked once
+      // applied; otherwise each resize it causes would undo it and the list would never settle.
+      if (hasAllowance && overflow() > 1) setAllowance(false);
       updateScrollFades();
     };
     updateLayout();
@@ -332,12 +340,10 @@ function ExpandedWorkGroupEntries({
           aria-label={gt`Tool calls`}
           data-tool-group-scroll
           style={{
-            maxHeight: `calc(min(18rem, 50dvh) + ${
-              expandedContentHeight + (fitsWithAllowance ? workGroupOverflowAllowance : 0)
-            }px)`,
+            maxHeight: `calc(min(18rem, 50dvh) + ${expandedContentHeight}px + var(${workGroupOverflowAllowanceVar}, 0px))`,
           }}
           className={cn(
-            "scrollbar-gutter-stable scroll-py-6 overflow-x-hidden rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
+            "disclosure-enter scrollbar-gutter-stable scroll-py-6 overflow-x-hidden rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
             getVirtualizedScrollFadeClassName(fades),
           )}
         />
@@ -369,10 +375,12 @@ export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
   );
   return (
     <div className="border-b border-border/60 pb-2 pt-1">
-      <div className="flex h-6 min-w-0 items-baseline gap-2 px-1 text-sm leading-relaxed text-muted-foreground tabular-nums">
+      <div
+        ref={observeVisibleAnimation}
+        className="flex h-6 min-w-0 items-baseline gap-2 px-1 text-sm leading-relaxed text-muted-foreground tabular-nums"
+      >
         <Mascot state={rowMascotState(mascotState)} size={24} className="self-center" />
         <span
-          ref={observeVisibleAnimation}
           className={cn(
             "relative shrink-0 overflow-hidden whitespace-nowrap",
             !shimmer && "working-shine",
@@ -381,6 +389,14 @@ export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
           {label}
           {shimmer ? <ActivityShimmerOverlay>{label}</ActivityShimmerOverlay> : null}
         </span>
+        {/* The labels without a timer already end in an ellipsis. */}
+        {!isPreparingWorktree && row.createdAt ? (
+          <span aria-hidden className="working-dots self-center">
+            <span />
+            <span />
+            <span />
+          </span>
+        ) : null}
         {backgroundWorktreeSetup ? (
           <BackgroundWorktreeSetupChip snapshot={backgroundWorktreeSetup} />
         ) : null}
@@ -480,6 +496,7 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
         }
         active={live}
         shimmer={live}
+        swapKey={providerStartingLabel ?? row.label ?? "thinking"}
       />
     </div>
   );
@@ -505,8 +522,11 @@ function LiveActivityRow({
   failed = false,
   active = false,
   shimmer = false,
+  swapKey,
 }: {
   label: ReactNode;
+  /** Changes when the label is replaced by a different one, so the new text swaps in. */
+  swapKey?: string | undefined;
   iconName?: WorkEntryIconName;
   /** Replaces the named icon. */
   iconNode?: ReactNode;
@@ -530,6 +550,7 @@ function LiveActivityRow({
         failed={failed}
         announceFailure={failed}
         active={animated && !shimmer}
+        swapKey={swapKey}
       />
       {showShimmer ? (
         <ActivityShimmerOverlay>
@@ -539,6 +560,7 @@ function LiveActivityRow({
             iconNode={iconNode}
             toolIcon={toolIcon}
             highlighted
+            swapKey={swapKey}
           />
         </ActivityShimmerOverlay>
       ) : null}
@@ -555,8 +577,10 @@ function LiveActivityContent({
   announceFailure = false,
   active = false,
   highlighted = false,
+  swapKey,
 }: {
   label: ReactNode;
+  swapKey?: string | undefined;
   iconName: WorkEntryIconName | undefined;
   iconNode?: ReactNode;
   toolIcon?: ToolActivityIcon | undefined;
@@ -599,14 +623,20 @@ function LiveActivityContent({
         ) : null
       }
       label={
+        // The swap animation sits on its own element: live-tool-shine also sets `animation`.
         <span
-          className={cn(
-            "block truncate",
-            highlighted && "text-foreground",
-            active && "live-tool-shine",
-          )}
+          key={swapKey}
+          className={cn("block min-w-0", swapKey !== undefined && "swap-text-in")}
         >
-          {label}
+          <span
+            className={cn(
+              "block truncate",
+              highlighted && "text-foreground",
+              active && "live-tool-shine",
+            )}
+          >
+            {label}
+          </span>
         </span>
       }
       trailing={
@@ -718,6 +748,13 @@ export function LiveWorkEntryTimelineRow({
         toolIcon={row.entry.toolIcon ?? row.entry.toolSource?.icon ?? serverIcon}
         failed={failed}
         active={row.active}
+        // Keyed by the visible text: consecutive tools with the same label must not replay it.
+        // Reasoning text streams, so it keeps the entry id.
+        swapKey={
+          thoughtIsStatus || row.entry.itemType === "reasoning"
+            ? row.entry.id
+            : (threadLabel?.text ?? label)
+        }
       />
     </button>
   );
@@ -768,7 +805,23 @@ function WorkGroupHeader(props: {
           muted
         />
       }
-      label={<span className="block truncate">{props.label}</span>}
+      label={
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate">{props.label}</span>
+          {props.failed ? (
+            <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+              <XIcon aria-hidden className="size-3" />
+            </span>
+          ) : null}
+          <ChevronRightIcon
+            aria-hidden
+            className={cn(
+              "size-3 shrink-0 text-icon-muted opacity-70 motion-safe:transition-transform motion-safe:duration-(--duration-fast)",
+              props.expanded && "rotate-90",
+            )}
+          />
+        </span>
+      }
       trailing={
         <TimelineRowTimestamp createdAt={props.createdAt} timestampFormat={props.timestampFormat} />
       }

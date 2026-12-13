@@ -16,6 +16,7 @@ import {
 import {
   ChevronRightIcon,
   DownloadIcon,
+  ExternalLinkIcon,
   FolderOpenIcon,
   MessageSquarePlusIcon,
   Trash2Icon,
@@ -43,6 +44,8 @@ import { toastManager } from "~/components/ui/toast";
 import { namedClipboardTarget, useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useClientSettings } from "~/hooks/useSettings";
 import { useFileContextMenu } from "~/fileContextMenu";
+import { useOpenInNewTab } from "~/browser/useOpenInNewTab";
+import { HtmlZoomControls } from "~/components/chat/HtmlZoomControls";
 import { cn } from "~/lib/utils";
 
 import type { AttachPreviewFile } from "../media/mediaContent";
@@ -269,6 +272,12 @@ export function AttachmentFilePreview(props: {
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Retry must reauthorize the remote file.
   }, [props.file, refresh, revision]);
   const url = props.file ? (localUrl?.file === props.file ? localUrl.url : null) : remoteUrl;
+  const zoomKey = attachmentId ?? hostPath;
+  const [zoomed, setZoomed] = useState({ key: zoomKey, zoom: 1 });
+  const zoom = zoomed.key === zoomKey ? zoomed.zoom : 1;
+  const setZoom = (next: number) => setZoomed({ key: zoomKey, zoom: next });
+  const openUrlInNewTab = useOpenInNewTab(props.asset?.environmentId ?? null);
+  const openInNewTab = () => openUrlInNewTab(async () => (props.file ? url : refresh()));
   const streamsText =
     kind === "text" &&
     (props.sizeBytes > FILE_TEXT_PREVIEW_MAX_BYTES ||
@@ -436,6 +445,7 @@ export function AttachmentFilePreview(props: {
       pdf={kind === "pdf"}
       isLocalFile={isLocalFile}
       htmlRender={props.htmlRender === true}
+      zoom={zoom}
       threadRef={props.threadRef}
       // Each mount signs or creates a new URL, so the URL cannot identify the file across visits.
       // A draft keeps its Blob key after upload, so finishing the upload does not reload the PDF.
@@ -510,8 +520,17 @@ export function AttachmentFilePreview(props: {
       ) : null}
     </div>
   );
+  const showsZoom = props.htmlRender === true && kind === "html" && rendered && url !== null;
   const actions = (
     <>
+      {showsZoom ? (
+        <>
+          <HtmlZoomControls zoom={zoom} onZoomChange={setZoom} />
+          <FileSurfaceAction label={gt`Open in a new tab`} onPress={() => void openInNewTab()}>
+            <ExternalLinkIcon className="size-3.5" />
+          </FileSurfaceAction>
+        </>
+      ) : null}
       {showsRawText ? (
         <FileSurfaceAction
           label={wordWrap ? gt`Disable word wrap` : gt`Enable word wrap`}

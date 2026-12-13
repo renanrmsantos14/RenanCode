@@ -1,3 +1,4 @@
+import * as Haptics from "expo-haptics";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { useNavigation } from "@react-navigation/native";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
@@ -16,7 +17,7 @@ import {
   type HtmlVariantReference,
 } from "@t3tools/shared/htmlRender";
 import { T, useGT, useMessages, Var } from "gt-react-native";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   Platform,
   Pressable,
@@ -29,10 +30,12 @@ import {
 } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 
-import { SymbolView } from "../../components/ui/AppSymbol";
+import { type AppSymbolName, SymbolView } from "../../components/ui/AppSymbol";
 import { FilePreviewModal, type FilePreviewSource } from "../../components/ui/FilePreviewModal";
 import { AppText as Text } from "../../components/ui/AppText";
+import { PressScale } from "../../components/ui/PressScale";
 import { htmlVariantChoiceText } from "../../lib/htmlVariantChoice";
+import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { mobileHtmlRenderTheme } from "../../lib/htmlRenderTheme";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import { useAssetUrlState, useRefreshAssetUrl } from "../../state/assets";
@@ -266,38 +269,35 @@ export function ThreadHtmlRender(props: {
     });
   };
 
+  const ready = uri !== null && !failed;
+  const openFullScreen = () =>
+    navigation.navigate("ThreadAttachment", {
+      environmentId: String(props.environmentId),
+      threadId: String(props.threadId),
+      attachmentId,
+      name: fileName,
+      mimeType: "text/html",
+      sizeBytes: "0",
+      htmlRender: "1",
+    });
+  // The page's URL is signed and expires, so the browser gets a fresh one.
+  const openInBrowser = () =>
+    void refresh().then((next) =>
+      next === null ? false : tryOpenExternalUrl(next, "file-preview"),
+    );
+  const retry = () => {
+    retried.current = false;
+    setFailed(false);
+    if (uri === null) void refresh().then((next) => next !== null && setUri(next));
+  };
+
   return (
     <View style={{ marginBottom: ROW_BOTTOM_MARGIN }}>
-      <View style={{ height: ACTION_ROW_HEIGHT }} className="flex-row items-start justify-end">
-        {uri !== null && !failed ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={gt`Open ${{ title }}`}
-            hitSlop={8}
-            className="h-7 w-7 items-center justify-center rounded-full border border-border/60 bg-card/80"
-            onPress={() =>
-              navigation.navigate("ThreadAttachment", {
-                environmentId: String(props.environmentId),
-                threadId: String(props.threadId),
-                attachmentId,
-                name: fileName,
-                mimeType: "text/html",
-                sizeBytes: "0",
-                htmlRender: "1",
-              })
-            }
-          >
-            <SymbolView
-              name="arrow.up.left.and.arrow.down.right"
-              size={12}
-              tintColor={props.iconColor}
-              type="monochrome"
-            />
-          </Pressable>
-        ) : null}
-      </View>
-      <View style={{ height }}>
-        {uri !== null && !failed ? (
+      <View
+        style={{ height }}
+        className="overflow-hidden rounded-xl border border-border/70 bg-card"
+      >
+        {ready ? (
           <HtmlRenderWebView
             key={`${uri}:${attempt}`}
             uri={uri}
@@ -306,27 +306,104 @@ export function ThreadHtmlRender(props: {
             onLoadError={handleLoadError}
           />
         ) : failed || asset._tag === "Failure" ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={gt`Reload ${{ title }}`}
-            className="flex-1 items-center justify-center"
-            onPress={() => {
-              retried.current = false;
-              setFailed(false);
-              if (uri === null) void refresh().then((next) => next !== null && setUri(next));
-            }}
-          >
-            <Text className="text-sm text-foreground-muted">
-              <T>Page unavailable</T>
+          <View className="flex-1 items-center justify-center gap-2 px-6">
+            <SymbolView
+              name="exclamationmark.triangle"
+              size={18}
+              tintColor={props.iconColor}
+              type="monochrome"
+            />
+            <Text className="text-center text-sm font-medium text-foreground">
+              <T>
+                Unable to load <Var>{title}</Var>
+              </T>
             </Text>
-          </Pressable>
+            <Text className="text-center text-xs text-foreground-muted">
+              <T>The link may have expired or the environment is offline.</T>
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={gt`Reload ${{ title }}`}
+              hitSlop={8}
+              className="mt-1 flex-row items-center gap-1.5 rounded-lg border border-border px-3 py-1.5"
+              onPress={retry}
+            >
+              <SymbolView
+                name="arrow.clockwise"
+                size={12}
+                tintColor={props.iconColor}
+                type="monochrome"
+              />
+              <Text className="text-xs font-medium text-foreground">
+                <T>Try again</T>
+              </Text>
+            </Pressable>
+          </View>
         ) : (
-          <View className="flex-1 items-center justify-center">
-            <AppActivityIndicator />
+          // Static on purpose: a spinner or pulse repaints every frame while the page loads.
+          <View accessibilityLabel={gt`Loading ${{ title }}`} className="flex-1 gap-3 p-4">
+            <View className="h-3 w-1/3 rounded-full bg-subtle" />
+            <View className="h-2 w-2/3 rounded-full bg-subtle" />
+            <View className="flex-1 flex-row gap-3">
+              <View className="flex-1 rounded-lg bg-subtle" />
+              <View className="flex-1 rounded-lg bg-subtle" />
+            </View>
           </View>
         )}
       </View>
+      <View style={{ height: ACTION_ROW_HEIGHT }} className="flex-row items-center gap-1.5 pl-1">
+        <SymbolView
+          name="chevron.left.forwardslash.chevron.right"
+          size={12}
+          tintColor={props.iconColor}
+          type="monochrome"
+        />
+        <Text numberOfLines={1} className="min-w-0 flex-1 text-xs text-foreground-muted">
+          {title}
+        </Text>
+        {ready ? (
+          <>
+            <CaptionButton
+              accessibilityLabel={gt`Open ${{ title }} in the browser`}
+              icon="arrow.up.right"
+              iconColor={props.iconColor}
+              onPress={openInBrowser}
+            >
+              <T>New tab</T>
+            </CaptionButton>
+            <CaptionButton
+              accessibilityLabel={gt`Open ${{ title }}`}
+              icon="arrow.up.left.and.arrow.down.right"
+              iconColor={props.iconColor}
+              onPress={openFullScreen}
+            >
+              <T>Full screen</T>
+            </CaptionButton>
+          </>
+        ) : null}
+      </View>
     </View>
+  );
+}
+
+function CaptionButton(props: {
+  readonly accessibilityLabel: string;
+  readonly icon: AppSymbolName;
+  readonly iconColor: ColorValue;
+  readonly onPress: () => void;
+  readonly children: ReactNode;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={props.accessibilityLabel}
+      hitSlop={6}
+      className="flex-row items-center gap-1 rounded-md px-2 py-1"
+      onPress={props.onPress}
+    >
+      <SymbolView name={props.icon} size={12} tintColor={props.iconColor} type="monochrome" />
+      <Text className="text-xs text-foreground-muted">{props.children}</Text>
+    </Pressable>
   );
 }
 
@@ -350,6 +427,7 @@ export function ThreadHtmlVariants(props: {
   const chosenVariant = chosen === null ? undefined : props.variants[chosen];
   const summarized = props.choice === null ? undefined : props.variants[props.choice.index];
   const select = (index: number) => {
+    void Haptics.selectionAsync().catch(() => undefined);
     setActive(index);
     setChosen(index);
     scroll.current?.scrollTo({ x: index * props.frameWidth, animated: true });
@@ -381,7 +459,7 @@ export function ThreadHtmlVariants(props: {
             </Text>
           )}
         </View>
-        <Pressable
+        <PressScale
           accessibilityRole="button"
           hitSlop={8}
           className="rounded-full border border-border/60 px-3 py-1"
@@ -390,7 +468,7 @@ export function ThreadHtmlVariants(props: {
           <Text className="text-xs font-medium text-foreground">
             <T>Show all</T>
           </Text>
-        </Pressable>
+        </PressScale>
       </View>
     );
   }
@@ -408,7 +486,7 @@ export function ThreadHtmlVariants(props: {
           contentContainerClassName="gap-1.5"
         >
           {props.variants.map((variant, index) => (
-            <Pressable
+            <PressScale
               key={variant.attachmentId}
               accessibilityRole={props.onFollow ? "radio" : "button"}
               accessibilityState={{ selected: index === active, checked: index === chosen }}
@@ -432,11 +510,11 @@ export function ThreadHtmlVariants(props: {
               >
                 {`${htmlVariantLetter(index)} · ${variant.label}`}
               </Text>
-            </Pressable>
+            </PressScale>
           ))}
         </ScrollView>
         {props.onFollow ? (
-          <Pressable
+          <PressScale
             accessibilityRole="button"
             accessibilityState={{ disabled: chosenVariant === undefined }}
             disabled={chosenVariant === undefined}
@@ -444,6 +522,7 @@ export function ThreadHtmlVariants(props: {
             className={`rounded-full bg-foreground px-3 py-1 ${chosenVariant === undefined ? "opacity-40" : ""}`}
             onPress={() => {
               if (chosen === null || chosenVariant === undefined) return;
+              void Haptics.selectionAsync().catch(() => undefined);
               props.onFollow?.({
                 index: chosen,
                 label: chosenVariant.label,
@@ -456,7 +535,7 @@ export function ThreadHtmlVariants(props: {
                 ? gt({ context: "button, picks the selected variant" })`Choose`
                 : gt`Choose ${{ letter: htmlVariantLetter(chosen) }}`}
             </Text>
-          </Pressable>
+          </PressScale>
         ) : null}
       </View>
       <ScrollView
@@ -481,16 +560,18 @@ export function ThreadHtmlVariants(props: {
         ))}
       </ScrollView>
       {props.choice === null ? null : (
-        <Pressable
-          accessibilityRole="button"
-          hitSlop={8}
-          className="mb-2 self-end rounded-full border border-border/60 px-3 py-1"
-          onPress={props.onToggleExpanded}
-        >
-          <Text className="text-xs font-medium text-foreground">
-            <T>Collapse</T>
-          </Text>
-        </Pressable>
+        <View className="mb-2 self-end">
+          <PressScale
+            accessibilityRole="button"
+            hitSlop={8}
+            className="rounded-full border border-border/60 px-3 py-1"
+            onPress={props.onToggleExpanded}
+          >
+            <Text className="text-xs font-medium text-foreground">
+              <T>Collapse</T>
+            </Text>
+          </PressScale>
+        </View>
       )}
     </View>
   );

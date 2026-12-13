@@ -1,5 +1,7 @@
 import { OrchestratorMcpFailure, type ThreadId } from "@t3tools/contracts";
 import { applyTaskPlanUpdate, formatTaskPlan, type TaskPlanItem } from "@t3tools/shared/taskPlan";
+import { readUiCard, uiCardAnswerTag } from "@t3tools/shared/uiCard";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
@@ -17,6 +19,24 @@ const handlers = {
     Effect.succeed({
       sentMessage: input.message,
       message: "Shown to the user. Don't repeat it.",
+    }),
+  ),
+  ui_card: McpToolAccess.actsAsCaller((input) =>
+    Effect.gen(function* () {
+      const random = yield* SecureRandom.SecureRandom;
+      const id = (yield* random.uuidV4()).slice(0, 8);
+      const card = readUiCard({ ...input, id });
+      if (card === undefined) {
+        return yield* new OrchestratorMcpFailure({
+          code: "invalid_request",
+          message:
+            "Invalid card: kind needs its matching list (actions, options, items or fields) within the limits, with non-blank text, distinct labels, and options on every select field.",
+        });
+      }
+      return {
+        t3UiCard: card,
+        message: `Shown to the user as a card. Their answer will arrive as a user message ending with ${uiCardAnswerTag(id)}. Don't repeat the card; end your turn unless other work remains.`,
+      };
     }),
   ),
   update_plan: McpToolAccess.actsAsCaller((input) =>

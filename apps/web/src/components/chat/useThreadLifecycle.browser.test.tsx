@@ -67,8 +67,8 @@ type ThreadInput = ReturnType<typeof threadInput>;
 type Shortcuts = ReturnType<typeof useThreadLifecycle>["shortcuts"];
 
 it.each([
-  { remote: true, approval: false, link: "Open question" },
-  { remote: true, approval: true, link: "Open approval" },
+  { remote: true, approval: false, link: "Answer" },
+  { remote: true, approval: true, link: "Review" },
 ])("opens the child in its environment ($remote, $link)", async ({ remote, approval, link }) => {
   setup();
   const parent = threadInput("parent", "main");
