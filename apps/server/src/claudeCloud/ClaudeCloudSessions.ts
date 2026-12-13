@@ -55,7 +55,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as HttpClientError from "effect/http/HttpClientError";
 import * as Path from "effect/Path";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- the ask uuid is derived synchronously from a hash.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- the ask uuid is derived synchronously from a hash.
 import * as NodeCrypto from "node:crypto";
 
 import {

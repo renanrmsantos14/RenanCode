@@ -273,6 +273,7 @@ const make = Effect.gen(function* () {
       const parent = yield* threads.getThreadRecords(scope.thread.threadId, ["runs"]).pipe(
         Effect.mapError(
           () =>
+            // oxlint-disable-next-line t3code/require-error-cause -- MCP wire failure with no cause field; any failed read is reported as thread not found
             new OrchestratorMcpFailure({
               code: "thread_not_found",
               message: "The calling thread was not found.",
@@ -281,6 +282,9 @@ const make = Effect.gen(function* () {
       );
       const { lineage } = parent.thread;
       const openedByCloud = yield* hasClaudeCloudAncestor(lineage, projections.findThread).pipe(
+        Effect.tapError((cause) =>
+          Effect.logWarning("Could not read the calling thread's parents", { cause }),
+        ),
         Effect.mapError(
           () =>
             new OrchestratorMcpFailure({
