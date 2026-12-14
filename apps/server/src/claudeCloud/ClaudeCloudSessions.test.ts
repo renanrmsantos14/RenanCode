@@ -29,12 +29,14 @@ import {
   cloudLogUnchanged,
   cloudMessages,
   cloudPermissionResponse,
+  cloudQuietKey,
   cloudResponseUuid,
   cloudRevision,
   cloudRuntimeRequestId,
   cloudSessionBranch,
   cloudSessionRepository,
   cloudSessionSources,
+  cloudSessionStillQuiet,
   cloudSubagentEvents,
   cloudSubagentIds,
   cloudSubagentTitle,
@@ -1166,6 +1168,30 @@ describe("cloud permission asks", () => {
     expect(cloudLogUnchanged({ ...idle, sessionRunning: true })).toBe(false);
     expect(cloudLogUnchanged({ ...idle, wasRunning: true })).toBe(false);
     expect(cloudLogUnchanged({ ...idle, syncedEventAt: undefined })).toBe(false);
+  });
+
+  it("skips reading a quiet session's mirror until its listing moves or the recheck is due", () => {
+    const listing = {
+      lastEventAt: "2026-12-03T10:00:00Z",
+      running: false,
+      title: "Fix login",
+      branch: "claude/fix-login",
+    };
+    const key = cloudQuietKey(listing);
+    const quiet = { key, checkedAt: 0 };
+    expect(cloudSessionStillQuiet(quiet, key, 60_000)).toBe(true);
+    expect(cloudSessionStillQuiet(undefined, key, 60_000)).toBe(false);
+    expect(cloudSessionStillQuiet(quiet, key, 5 * 60_000)).toBe(false);
+    for (const moved of [
+      { lastEventAt: "2026-12-03T10:00:05Z" },
+      { running: true },
+      { title: "Fix logout" },
+      { branch: null },
+    ]) {
+      expect(cloudSessionStillQuiet(quiet, cloudQuietKey({ ...listing, ...moved }), 60_000)).toBe(
+        false,
+      );
+    }
   });
 
   it("keeps an allowed call running until its result, even while the worker idles", () => {
