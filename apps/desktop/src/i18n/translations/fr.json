@@ -236,5 +236,9 @@
   ],
   "70e57cbf9f16bb58": "↑ Faites glisser RenanCode dans la liste ci-dessus",
   "efca92fe08402266": "Faites glisser RenanCode vers Réglages Système, ou cliquez pour l’afficher dans le Finder",
-  "95a61408ed8a48fe": ["RenanCode ", ["version"], " est actuellement la version la plus récente."]
+  "95a61408ed8a48fe": ["RenanCode ", ["version"], " est actuellement la version la plus récente."],
+  "1cf3eda3c00343a1": "Si vous avez extrait une AppImage, faites pointer votre raccourci vers le fichier AppImage d’origine ou installez le paquet .deb sous Ubuntu ou Debian. Si vous avez utilisé un gestionnaire de paquets, passez par celui-ci pour les mises à jour.",
+  "c38ec1ad5100c82e": "Mise à jour manuelle requise",
+  "50423d47fe8e463f": "Cette copie ne peut pas installer les mises à jour. Lancez directement l’AppImage ou installez le paquet .deb sous Ubuntu ou Debian.",
+  "9836bb67559ddebc": "Voir les téléchargements"
 }

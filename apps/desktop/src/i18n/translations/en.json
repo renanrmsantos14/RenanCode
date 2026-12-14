@@ -228,5 +228,9 @@
   ],
   "70e57cbf9f16bb58": "↑ Drag RenanCode into the list above",
   "efca92fe08402266": "Drag RenanCode to System Settings, or click to reveal in Finder",
-  "95a61408ed8a48fe": ["RenanCode ", ["version"], " is currently the newest version available."]
+  "95a61408ed8a48fe": ["RenanCode ", ["version"], " is currently the newest version available."],
+  "1cf3eda3c00343a1": "If you extracted an AppImage, point your shortcut to the original AppImage or install the .deb on Ubuntu or Debian. If you used a package manager, update through it.",
+  "c38ec1ad5100c82e": "Manual update required",
+  "50423d47fe8e463f": "This copy can’t install updates. Run the AppImage directly or install the .deb on Ubuntu or Debian.",
+  "9836bb67559ddebc": "Open downloads"
 }

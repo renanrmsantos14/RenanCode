@@ -158,6 +158,9 @@ import Migration0139 from "./Migrations/139_ProjectionProjectAccentColor.ts";
 import Migration0140 from "./Migrations/140_RefreshLinkLabelSearchText.ts";
 import Migration0141 from "./Migrations/141_ScheduledTaskGateScript.ts";
 import Migration0142 from "./Migrations/142_DropUnusedNodeAndTurnItemIndexes.ts";
+import Migration0143 from "./Migrations/143_EffectClaimIndex.ts";
+import Migration0144 from "./Migrations/144_ActiveShellIndexDelegatedFrom.ts";
+import Migration0145 from "./Migrations/145_TurnItemFoldPlanningIndexes.ts";
 
 const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -303,6 +306,9 @@ const migrationEntries = [
   [140, "RefreshLinkLabelSearchText", Migration0140],
   [141, "ScheduledTaskGateScript", Migration0141],
   [142, "DropUnusedNodeAndTurnItemIndexes", Migration0142],
+  [143, "EffectClaimIndex", Migration0143],
+  [144, "ActiveShellIndexDelegatedFrom", Migration0144],
+  [145, "TurnItemFoldPlanningIndexes", Migration0145],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
