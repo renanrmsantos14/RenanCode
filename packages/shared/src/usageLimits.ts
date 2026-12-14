@@ -1446,7 +1446,7 @@ export function exhaustionForecast(
   return { kind: "at", at: now + (advanceBusinessMillis(nowWall, needed) - nowWall) };
 }
 
-export const CLAUDE_WEEKLY_MODEL_LABEL_PREFIX = "Weekly · ";
+const CLAUDE_WEEKLY_MODEL_LABEL_PREFIX = "Weekly · ";
 
 export interface ClaudeAccountUsage {
   readonly instanceId: ProviderInstanceId;
