@@ -7,15 +7,30 @@ import type {
   ThreadId,
 } from "@t3tools/contracts";
 import { useParams } from "@tanstack/react-router";
+import { DateTime } from "effect";
 import { useGT } from "gt-react";
-import { BotIcon, ChevronDownIcon } from "lucide-react";
+import { BotIcon, ChevronDownIcon, LaptopIcon } from "lucide-react";
 import type { MouseEvent as ReactMouseEvent } from "react";
 
 import { cn } from "~/lib/utils";
 import { Spinner } from "../ui/spinner";
 
-/** Depth-first, so each subagent sits right under the one that started it. */
-function orderSubagentTree(rootId: ThreadId, shells: ReadonlyArray<OrchestrationV2ThreadShell>) {
+// Title prefix the server gives a local session a cloud agent asked for.
+const LOCAL_SESSION_TITLE_PREFIX = "Local: ";
+
+function subagentRank(shell: OrchestrationV2ThreadShell, pending: ReadonlySet<ThreadId>) {
+  return isSubagentShellActive(shell) || pending.has(shell.id) ? 1 : 0;
+}
+
+/**
+ * Depth-first, so each subagent sits right under the one that started it. Siblings put running
+ * work first, then the newest, like the thread list.
+ */
+function orderSubagentTree(
+  rootId: ThreadId,
+  shells: ReadonlyArray<OrchestrationV2ThreadShell>,
+  pending: ReadonlySet<ThreadId>,
+) {
   const byParent = new Map<ThreadId, OrchestrationV2ThreadShell[]>();
   for (const shell of shells) {
     const parentId = shell.lineage.parentThreadId;
@@ -23,6 +38,13 @@ function orderSubagentTree(rootId: ThreadId, shells: ReadonlyArray<Orchestration
     const siblings = byParent.get(parentId);
     if (siblings) siblings.push(shell);
     else byParent.set(parentId, [shell]);
+  }
+  for (const siblings of byParent.values()) {
+    siblings.sort(
+      (left, right) =>
+        subagentRank(right, pending) - subagentRank(left, pending) ||
+        DateTime.toEpochMillis(right.createdAt) - DateTime.toEpochMillis(left.createdAt),
+    );
   }
   const ordered: { shell: OrchestrationV2ThreadShell; depth: number }[] = [];
   const visit = (parentId: ThreadId, depth: number) => {
@@ -86,6 +108,7 @@ export function SidebarSubagentList(props: {
     strict: false,
     select: (params) => `${params.environmentId}:${params.threadId}`,
   });
+  const rows = orderSubagentTree(props.rootThreadId, props.shells, pendingChildIds);
   return (
     <ul
       aria-label={gt`Subagents`}
@@ -93,8 +116,11 @@ export function SidebarSubagentList(props: {
       onPointerDown={(event) => event.stopPropagation()}
       className="flex flex-col gap-px pb-1"
     >
-      {orderSubagentTree(props.rootThreadId, props.shells).map(({ shell, depth }) => {
+      {rows.map(({ shell, depth }) => {
         const current = routeThreadKey === `${props.environmentId}:${shell.id}`;
+        const local = shell.title.startsWith(LOCAL_SESSION_TITLE_PREFIX);
+        const title = local ? shell.title.slice(LOCAL_SESSION_TITLE_PREFIX.length) : shell.title;
+        const Icon = local ? LaptopIcon : BotIcon;
         return (
           <li key={shell.id}>
             <button
@@ -102,6 +128,7 @@ export function SidebarSubagentList(props: {
               data-sidebar-row={`${props.rowKey}:subagent:${shell.id}`}
               data-sidebar-parent={props.rowKey}
               aria-current={current ? "page" : undefined}
+              aria-label={shell.title}
               onClick={(event) => {
                 // Selection only covers sidebar rows; a selected subagent would ride along in bulk actions.
                 if (event.metaKey || event.ctrlKey || event.shiftKey) return;
@@ -118,9 +145,9 @@ export function SidebarSubagentList(props: {
               {isSubagentShellActive(shell) || pendingChildIds.has(shell.id) ? (
                 <Spinner size="xs" role={undefined} aria-hidden className="shrink-0" />
               ) : (
-                <BotIcon aria-hidden className="size-3 shrink-0 text-icon-muted" />
+                <Icon aria-hidden className="size-3 shrink-0 text-icon-muted" />
               )}
-              <span className="min-w-0 flex-1 truncate">{shell.title}</span>
+              <span className="min-w-0 flex-1 truncate">{title}</span>
             </button>
           </li>
         );
