@@ -75,7 +75,8 @@ export function HtmlRenderDialog(props: {
               <XIcon />
             </Button>
           </div>
-          <div className="max-h-[min(86vh,calc(100vh-160px))] overflow-y-auto overscroll-contain p-4">
+          {/* Keep the measured width fixed when a page reflows just enough to toggle the scrollbar. */}
+          <div className="max-h-[min(86vh,calc(100vh-160px))] scrollbar-gutter-stable overflow-y-auto overscroll-contain p-4">
             <div ref={measureBox}>
               <div style={{ zoom, height }}>
                 <MediaReviewContext
