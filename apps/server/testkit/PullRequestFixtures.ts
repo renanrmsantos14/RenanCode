@@ -178,6 +178,7 @@ export function backgroundPolicyTestLayer(
     removeRpcClient: () => Effect.void,
     snapshot: Effect.die(new Error("Unexpected call to BackgroundPolicy.snapshot")),
     shouldRunScopeWork: () => Effect.succeed(true),
+    scopeDemand: () => Effect.succeed("foreground"),
     shouldRunOpportunisticWork: Effect.succeed(true),
     shouldRunHostWork: Effect.succeed(true),
     ...overrides,

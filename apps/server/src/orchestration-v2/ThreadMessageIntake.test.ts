@@ -57,7 +57,10 @@ const layerIntakeTest = ServerConfig.layerTest(process.cwd(), {
   Layer.provideMerge(ServerSettings.layerTest()),
 );
 
-function makeIntakeRuntime(captured: Array<OrchestrationV2ServerCommand>) {
+function makeIntakeRuntime(
+  captured: Array<OrchestrationV2ServerCommand>,
+  getThreadRecords?: ThreadManagementService.ThreadManagementServiceShape["getThreadRecords"],
+) {
   const baseRuntime = ProviderReplayHarness.layerWithRegistry(
     { name: "thread-message-intake" },
     ProviderAdapterRegistry.layerFromAdapters([]),
@@ -69,6 +72,7 @@ function makeIntakeRuntime(captured: Array<OrchestrationV2ServerCommand>) {
       const threads = yield* ThreadManagementService.ThreadManagementService;
       return ThreadManagementService.ThreadManagementService.of({
         ...threads,
+        ...(getThreadRecords === undefined ? {} : { getThreadRecords }),
         dispatch: (command) => {
           captured.push(command);
           return Effect.fail(
@@ -153,27 +157,25 @@ it.effect("refuses files in an answer to a Claude cloud session and releases the
       },
     }).pipe(
       Effect.provide(
-        Layer.mock(ThreadManagementService.ThreadManagementService)({
-          dispatch: layerFailingDispatchHandler(captured),
-          getThreadRecords: () =>
-            Effect.succeed({
-              runtimeRequests: [
-                {
-                  id: requestId,
-                  nodeId: null,
-                  providerTurnId: null,
-                  nativeRequestRef: null,
-                  kind: "user_input",
-                  status: "pending",
-                  responseCapability: { type: "claude_cloud" },
-                  createdAt: NOW,
-                  resolvedAt: null,
-                },
-              ],
-            } as unknown as Effect.Success<
-              ReturnType<ThreadManagementService.ThreadManagementServiceShape["getThreadRecords"]>
-            >),
-        }),
+        makeIntakeRuntime(captured, () =>
+          Effect.succeed({
+            runtimeRequests: [
+              {
+                id: requestId,
+                nodeId: null,
+                providerTurnId: null,
+                nativeRequestRef: null,
+                kind: "user_input",
+                status: "pending",
+                responseCapability: { type: "claude_cloud" },
+                createdAt: NOW,
+                resolvedAt: null,
+              },
+            ],
+          } as unknown as Effect.Success<
+            ReturnType<ThreadManagementService.ThreadManagementServiceShape["getThreadRecords"]>
+          >),
+        ),
       ),
       Effect.result,
     );
