@@ -717,7 +717,7 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
     );
   }
   const ciOnly = Object.entries({
-    "full test suites": outputs.test || outputs.test_web || outputs.test_server,
+    "full test suites": outputs.test || outputs.test_web || outputs.test_server || outputs.test_mobile,
     build: outputs.build,
     rust: outputs.rust,
     "mobile native lint": outputs.mobile_native,
