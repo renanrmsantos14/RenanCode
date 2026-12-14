@@ -5,7 +5,7 @@ import * as Schema from "effect/Schema";
 
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
 import { normalizeThreadPullRequestKey } from "../sourceControl/threadPullRequests.ts";
-import { pullRequestSyncKey } from "./pullRequestSyncKey.ts";
+import { ownPullRequestRepositories, pullRequestSyncKey } from "./pullRequestSyncKey.ts";
 
 export interface PullRequestTarget {
   readonly url?: string | undefined;
@@ -93,10 +93,24 @@ function hasKnownForge(host: string, project: OrchestrationProjectShell | undefi
   return projectHost.kind !== "unknown" && projectHost.host?.toLowerCase() === host;
 }
 
-export const resolveTarget = Effect.fn("PullRequestsToolkit.resolveTarget")(function* (
+// A bare PR number means the thread's own project: its primary repository is the one named.
+function withOwnRepository(
   input: PullRequestTarget,
   project: OrchestrationProjectShell | undefined,
+): PullRequestTarget {
+  if (input.url !== undefined || input.repository !== undefined || input.number === undefined) {
+    return input;
+  }
+  const own = ownPullRequestRepositories(project?.repositoryIdentity)[0];
+  if (own === undefined) return input;
+  return { ...input, repository: own.key.repository, host: input.host ?? own.key.host };
+}
+
+export const resolveTarget = Effect.fn("PullRequestsToolkit.resolveTarget")(function* (
+  rawInput: PullRequestTarget,
+  project: OrchestrationProjectShell | undefined,
 ) {
+  const input = withOwnRepository(rawInput, project);
   if (input.url !== undefined) {
     const parsed = sourceControlDefinitions.parseChangeRequestUrl(input.url)?.link;
     if (parsed === undefined) {
