@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,user-scalable=no">
+<style>body{margin:0;background:#000;color:#eee;font-family:sans-serif;text-align:center}
+#s{position:absolute;inset:60px 40px;display:flex;flex-direction:column;justify-content:center;font-size:15px;word-break:break-all}</style>
+<script src="config.local.js"></script></head>
+<body><div id="s">Conectando…</div>
+<script>
+var out=document.getElementById('s');
+var machines=(window.WATCH_CONFIG&&window.WATCH_CONFIG.machines)||[];
+function line(t){out.innerHTML+= '<div>'+t+'</div>';}
+out.innerHTML='';
+if(!machines.length) line('Sem config.local.js');
+machines.forEach(function(m){
+  var x=new XMLHttpRequest();
+  x.open('GET',m.url.replace(/\/$/,'')+'/api/orchestration/shell');
+  x.setRequestHeader('Authorization','Bearer '+m.token);
+  x.setRequestHeader('x-t3-orchestration-protocol','2');
+  x.timeout=10000;
+  x.onload=function(){var n='?';try{var j=JSON.parse(x.responseText);n=(j.threads||j.snapshot&&j.snapshot.threads||[]).length;}catch(e){}
+    line(m.name+': HTTP '+x.status+' · '+n+' threads');};
+  x.onerror=function(){line(m.name+': sem rede');};
+  x.ontimeout=function(){line(m.name+': tempo esgotado');};
+  x.send();
+});
+document.addEventListener('tizenhwkey',function(e){if(e.keyName==='back'){try{tizen.application.getCurrentApplication().exit();}catch(_){}}});
+</script></body></html>
