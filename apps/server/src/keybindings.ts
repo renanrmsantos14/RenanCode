@@ -136,6 +136,24 @@ const LATE_DEFAULT_KEYBINDINGS: ReadonlyArray<{
   },
 ];
 
+// Saved configs keep a default's old command; rewrite only rules still exactly as the old default.
+const REASSIGNED_DEFAULT_KEYBINDINGS: ReadonlyArray<{
+  readonly id: string;
+  readonly from: KeybindingRule;
+  readonly to: KeybindingRule;
+}> = [
+  {
+    id: "chat.newWithoutProject:mod+shift+n",
+    from: { key: "mod+shift+n", command: "chat.newLocal", when: "!terminalFocus" },
+    to: defaultKeybinding("chat.newWithoutProject", "mod+shift+n"),
+  },
+  {
+    id: "chat.newLocal:mod+alt+n",
+    from: { key: "mod+alt+n", command: "chat.newWithoutProject", when: "!terminalFocus" },
+    to: defaultKeybinding("chat.newLocal", "mod+alt+n"),
+  },
+];
+
 function keybindingShortcutContext(rule: KeybindingRule): string | null {
   const parsed = parseKeybindingShortcut(rule.key);
   if (!parsed) return null;
@@ -499,13 +517,17 @@ const make = Effect.gen(function* () {
       const pendingLateDefaults = LATE_DEFAULT_KEYBINDINGS.filter(
         (late) => !appliedMigrationIds.has(late.id),
       );
+      const pendingReassignments = REASSIGNED_DEFAULT_KEYBINDINGS.filter(
+        (reassigned) => !appliedMigrationIds.has(reassigned.id),
+      );
       const configExists = yield* readConfigExists;
       if (!configExists) {
         yield* writeConfigAtomically(DEFAULT_KEYBINDINGS);
-        if (pendingLateDefaults.length > 0) {
+        if (pendingLateDefaults.length > 0 || pendingReassignments.length > 0) {
           yield* recordAppliedMigrations([
             ...appliedMigrationIds,
             ...LATE_DEFAULT_KEYBINDINGS.map((late) => late.id),
+            ...REASSIGNED_DEFAULT_KEYBINDINGS.map((reassigned) => reassigned.id),
           ]);
         }
         yield* Cache.invalidate(resolvedConfigCache, resolvedConfigCacheKey);
@@ -524,7 +546,14 @@ const make = Effect.gen(function* () {
         yield* Cache.invalidate(resolvedConfigCache, resolvedConfigCacheKey);
         return;
       }
-      const customConfig = runtimeConfig.keybindings;
+      const customConfig = runtimeConfig.keybindings.map(
+        (entry) =>
+          pendingReassignments.find((reassigned) => isSameKeybindingRule(entry, reassigned.from))
+            ?.to ?? entry,
+      );
+      const reassignedConfig = customConfig.some(
+        (entry, index) => entry !== runtimeConfig.keybindings[index],
+      );
       const existingCommands = new Set(customConfig.map((entry) => entry.command));
       const missingDefaults: KeybindingRule[] = [];
       const shortcutConflictWarnings: Array<{
@@ -608,14 +637,17 @@ const make = Effect.gen(function* () {
               ?.replaceAlongsideWith ?? entry,
         );
         yield* writeConfigAtomically([...defaultsToAppend, ...updatedConfig]);
+      } else if (reassignedConfig) {
+        yield* writeConfigAtomically(customConfig);
       }
       const settledLateDefaults = pendingLateDefaults.filter(
         (late) => !skippedDefaults.includes(late.rule),
       );
-      if (settledLateDefaults.length > 0) {
+      if (settledLateDefaults.length > 0 || pendingReassignments.length > 0) {
         yield* recordAppliedMigrations([
           ...appliedMigrationIds,
           ...settledLateDefaults.map((late) => late.id),
+          ...pendingReassignments.map((reassigned) => reassigned.id),
         ]);
       }
       yield* Cache.invalidate(resolvedConfigCache, resolvedConfigCacheKey);
