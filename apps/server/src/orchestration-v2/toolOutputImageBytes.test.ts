@@ -119,6 +119,20 @@ describe("stripUnservedToolOutputImageBytes", () => {
     });
   });
 
+  it("keeps served images for a Claude cloud agent, whose viewedImagePath is on its VM", () => {
+    const item = toolItem(
+      {
+        content: [
+          { type: "image", source: { type: "base64", media_type: "image/png", data: PNG_BASE64 } },
+        ],
+      },
+      "Read",
+      "/home/user/repo/shot.png",
+    );
+
+    expect(stripUnservedToolOutputImageBytes(item, { viewedImageOnHost: false })).toBe(item);
+  });
+
   it.each([["a non-image path", "/repo/notes.txt"]])(
     "keeps served images when viewedImagePath is %s",
     (_, viewedImagePath) => {

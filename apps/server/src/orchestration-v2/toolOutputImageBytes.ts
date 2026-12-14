@@ -103,14 +103,19 @@ function strip(
 }
 
 /** Image bytes are stored twice; retain only size-limited toolOutputImageBlocks that are served.
- * A viewedImagePath previews the file itself, so its item serves none; context handoffs skip tools. */
+ * A viewedImagePath previews the file itself, so its item serves none; context handoffs skip tools.
+ * A remote agent (Claude cloud) reads a path that does not exist here, so its bytes stay served. */
 export function stripUnservedToolOutputImageBytes(
   item: OrchestrationV2TurnItem,
+  options: { readonly viewedImageOnHost: boolean } = { viewedImageOnHost: true },
 ): OrchestrationV2TurnItem {
   if (item.type !== "dynamic_tool" || typeof item.output !== "object" || item.output === null) {
     return item;
   }
-  const served = viewedImagePreviewPath(item.viewedImagePath) === undefined ? undefined : [];
+  const served =
+    options.viewedImageOnHost && viewedImagePreviewPath(item.viewedImagePath) !== undefined
+      ? []
+      : undefined;
   const output = strip(item.output, undefined, { output: item.output, served }, 0);
   return output === item.output ? item : { ...item, output };
 }

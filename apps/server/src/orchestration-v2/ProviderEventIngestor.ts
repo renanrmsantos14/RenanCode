@@ -1,6 +1,7 @@
 import {
   NodeId,
   CommandId,
+  isClaudeCloudThreadId,
   isOrchestrationV2WorkActive,
   OrchestrationV2DomainEvent,
   OrchestrationV2StoredEvent,
@@ -738,7 +739,9 @@ export const layer: Layer.Layer<
                   type: "turn-item.updated",
                   threadId: input.event.turnItem.threadId,
                   payload: boundFileChangeForStorage(
-                    stripUnservedToolOutputImageBytes(input.event.turnItem),
+                    stripUnservedToolOutputImageBytes(input.event.turnItem, {
+                      viewedImageOnHost: !isClaudeCloudThreadId(input.threadId),
+                    }),
                   ),
                   runId: input.event.turnItem.runId,
                   nodeId: input.event.turnItem.nodeId,
