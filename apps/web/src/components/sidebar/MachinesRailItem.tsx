@@ -105,7 +105,7 @@ export function MachinesRailItem() {
                   <ConnectionStatusDot dotClassName={machine.dotClassName} />
                 </div>
                 <div className="-mx-1 empty:hidden">
-                  <ThreadDetailsMachineLoad environmentId={machine.environmentId} bare />
+                  <ThreadDetailsMachineLoad environmentId={machine.environmentId} compact />
                 </div>
               </li>
             ))}

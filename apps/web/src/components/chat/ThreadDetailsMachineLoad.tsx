@@ -147,11 +147,11 @@ function DiskTooltip({
 /** CPU, memory and disk on the machine the thread runs on, colored by whether work there stalls. */
 export function ThreadDetailsMachineLoad({
   environmentId,
-  bare = false,
+  compact = false,
 }: {
   readonly environmentId: EnvironmentId;
-  /** Only the gauges, without the thread details section around them. */
-  readonly bare?: boolean;
+  /** Percent cells side by side without the section, with absolute values in the tooltips. */
+  readonly compact?: boolean;
 }) {
   const gt = useGT();
   const hiddenThread = use(HiddenThreadContext);
@@ -187,13 +187,23 @@ export function ThreadDetailsMachineLoad({
     pressure === undefined
       ? null
       : toneOf(worstHostPressureLevel({ ...pressure, memory: "none", disk: "none" }));
+  const memoryPercent =
+    snapshot.totalMemoryBytes > 0 ? percentOf(usedMemory / snapshot.totalMemoryBytes) : null;
+  const memoryAmount = `${formatBytes(usedMemory)} / ${formatBytes(snapshot.totalMemoryBytes)}`;
   const gauges = (
-    <div className="grid grid-cols-[auto_minmax(1.5rem,1fr)_auto] gap-x-3 text-xs">
+    <div
+      className={
+        compact
+          ? "grid grid-cols-3 gap-1 text-xs"
+          : "grid grid-cols-[auto_minmax(1.5rem,1fr)_auto] gap-x-3 text-xs"
+      }
+    >
       <UsageRow
         label={gt({ context: "machine load row label" })`CPU`}
         fill={snapshot.cpuUtilization === null ? null : percentOf(snapshot.cpuUtilization)}
         tone={cpuTone}
         muted
+        stacked={compact}
         value={
           snapshot.cpuUtilization === null
             ? gt`Unavailable`
@@ -215,14 +225,15 @@ export function ThreadDetailsMachineLoad({
       />
       <UsageRow
         label={gt({ context: "machine load row label" })`Memory`}
-        fill={
-          snapshot.totalMemoryBytes > 0 ? percentOf(usedMemory / snapshot.totalMemoryBytes) : null
-        }
+        fill={memoryPercent}
         tone={toneOf(pressure?.memory)}
         muted
-        value={`${formatBytes(usedMemory)} / ${formatBytes(snapshot.totalMemoryBytes)}`}
+        stacked={compact}
+        value={compact && memoryPercent !== null ? `${memoryPercent}%` : memoryAmount}
+        ariaValue={memoryAmount}
         tooltip={
           <span className="text-foreground">
+            {compact ? <span className="block">{memoryAmount}</span> : null}
             {pressure?.memory === undefined || pressure.memory === "none"
               ? gt`${{ available: formatBytes(snapshot.availableMemoryBytes) }} available`
               : gt`Agents keep waiting while the system frees up memory.`}
@@ -235,7 +246,12 @@ export function ThreadDetailsMachineLoad({
           fill={storage.primary.usedPercent}
           tone={toneOf(pressure?.disk)}
           muted
-          value={`${formatBytes(storage.primary.usedBytes)} / ${formatBytes(storage.primary.totalBytes)}`}
+          stacked={compact}
+          value={
+            compact
+              ? `${storage.primary.usedPercent}%`
+              : `${formatBytes(storage.primary.usedBytes)} / ${formatBytes(storage.primary.totalBytes)}`
+          }
           ariaValue={gt`${{ used: formatBytes(storage.primary.usedBytes) }} of ${{ total: formatBytes(storage.primary.totalBytes) }} used, ${{ free: formatBytes(storage.primary.freeBytes) }} free`}
           tooltip={
             <DiskTooltip
@@ -248,7 +264,7 @@ export function ThreadDetailsMachineLoad({
       ) : null}
     </div>
   );
-  if (bare) return gauges;
+  if (compact) return gauges;
   return (
     <ThreadDetailsSection
       headingId="thread-details-machine-load-heading"
