@@ -1,0 +1,4 @@
+# Worktrees novas pulam .repos/ (referências vendorizadas, ~60% dos arquivos).
+# Leia-as com: git show origin/main:.repos/<caminho>
+/*
+!/.repos/
