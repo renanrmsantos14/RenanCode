@@ -26,4 +26,4 @@ description: "Verifica o sparse checkout das worktrees novas (t3.json worktreeSp
 ## Casos de borda
 
 - PR só de servidor: os jobs `Test Mobile` aparecem como pulados e o Check continua verde.
-- `vpr sync:repos` numa worktree sparse: o `git add` não pode falhar com "outside of your sparse-checkout definition".
+- `vpr sync:repos` numa worktree sparse: o `git add` não pode falhar com "outside of your sparse-checkout definition", e arquivo apagado no upstream tem de sair do índice (o `git rm --cached --sparse` antes do `add` cuida disso; sem ele, `add --all` ignora o que está fora do disco).
