@@ -231,5 +231,9 @@
   ],
   "70e57cbf9f16bb58": "↑ RenanCode를 위 목록으로 끌어 놓으세요",
   "efca92fe08402266": "RenanCode를 시스템 설정으로 끌어 놓거나, 클릭하여 Finder에서 보기",
-  "95a61408ed8a48fe": ["RenanCode ", ["version"], "이(가) 현재 사용 가능한 최신 버전입니다."]
+  "95a61408ed8a48fe": ["RenanCode ", ["version"], "이(가) 현재 사용 가능한 최신 버전입니다."],
+  "1cf3eda3c00343a1": "AppImage의 압축을 풀었다면 바로 가기가 원본 AppImage를 열도록 변경하거나 Ubuntu 또는 Debian에서 .deb 패키지를 설치하세요. 패키지 관리자로 설치했다면 해당 관리자로 업데이트하세요.",
+  "c38ec1ad5100c82e": "수동 업데이트 필요",
+  "50423d47fe8e463f": "이 복사본은 업데이트를 설치할 수 없습니다. AppImage를 직접 실행하거나 Ubuntu 또는 Debian에서 .deb 패키지를 설치하세요.",
+  "9836bb67559ddebc": "다운로드 페이지 열기"
 }

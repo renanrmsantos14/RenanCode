@@ -229,5 +229,9 @@
   ],
   "70e57cbf9f16bb58": "↑ Przeciągnij RenanCode na powyższą listę",
   "efca92fe08402266": "Przeciągnij RenanCode do Ustawień systemowych albo kliknij, aby pokazać go w Finderze",
-  "95a61408ed8a48fe": ["RenanCode ", ["version"], " to obecnie najnowsza dostępna wersja."]
+  "95a61408ed8a48fe": ["RenanCode ", ["version"], " to obecnie najnowsza dostępna wersja."],
+  "1cf3eda3c00343a1": "Jeśli plik AppImage został rozpakowany, zmień cel skrótu na oryginalny plik AppImage lub zainstaluj pakiet .deb w Ubuntu lub Debianie. Jeśli do instalacji użyto menedżera pakietów, użyj go też do aktualizacji.",
+  "c38ec1ad5100c82e": "Wymagana ręczna aktualizacja",
+  "50423d47fe8e463f": "Ta kopia nie może instalować aktualizacji. Uruchom plik AppImage bezpośrednio lub zainstaluj pakiet .deb w Ubuntu lub Debianie.",
+  "9836bb67559ddebc": "Otwórz stronę pobierania"
 }

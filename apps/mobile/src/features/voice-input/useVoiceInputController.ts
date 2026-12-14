@@ -14,7 +14,7 @@ import { selectedIssueKeyOf } from "../issues/issueParams";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { useGlobalVoiceInput, voiceInputAvailableAtom } from "./VoiceInputProvider";
 import { prewarmVoiceDestination, voicePrewarmConnectionAtom } from "./voiceDestination";
-import { createVoiceInputTarget } from "./voiceInputSession";
+import { createVoiceInputTarget, type VoiceInputTarget } from "./voiceInputSession";
 
 const IDLE_STATE: VoiceInputState = { phase: "idle", error: null, errorAction: null };
 
@@ -26,6 +26,7 @@ export function useVoiceInputController(input: {
   readonly selection: ComposerEditorSelection;
   readonly disabled?: boolean;
   readonly hidden?: boolean;
+  readonly recordingHandler?: VoiceInputTarget["recordingHandler"];
   readonly onChangeDraftMessage: (value: string) => void;
   readonly onChangeSelection: (selection: ComposerEditorSelection) => void;
 }) {
@@ -56,7 +57,15 @@ export function useVoiceInputController(input: {
   const start = useCallback(() => {
     const captured = latestInput.current;
     const { ownerKey } = captured;
-    if (!ownerKey || captured.disabled) return;
+    if (
+      !mounted.current ||
+      !ownerKey ||
+      ownerKey !== input.ownerKey ||
+      captured.disabled ||
+      captured.hidden ||
+      !session.getSnapshot().focusedOwners.has(ownerKey)
+    )
+      return;
     const ownsDraft = () => mounted.current && latestInput.current.ownerKey === ownerKey;
     void session.start({
       ...createVoiceInputTarget(
@@ -72,6 +81,7 @@ export function useVoiceInputController(input: {
       ),
       label: captured.label,
       environmentId: captured.environmentId ?? null,
+      recordingHandler: captured.recordingHandler ?? null,
       open: () => {
         // The inspector's private stack can still report its thread after the pane closes.
         const root = rootNavigationRef.getRootState();
@@ -108,17 +118,19 @@ export function useVoiceInputController(input: {
         rootNavigationRef.dispatch(StackActions.push(route.name, params));
       },
     });
-  }, [route.key, route.name, route.params, session]);
+  }, [input.ownerKey, route.key, route.name, route.params, session]);
   const owns = global.ownerKey === input.ownerKey;
   const globalNote = !global.ownerFocused && global.state.errorCode === "no-speech";
   const state = owns && !globalNote ? global.state : IDLE_STATE;
   const isBusy = voiceInputBlocksSubmission(state);
   const isAvailable =
     isBusy ||
-    (global.isAvailable &&
-      !global.isBusy &&
-      (!global.requiresEnvironment || input.environmentId !== undefined));
-  const micVisible = isAvailable && !isBusy && input.ownerKey !== null && !input.hidden;
+    (!global.isBusy &&
+      (!!input.recordingHandler ||
+        (global.isAvailable &&
+          (!global.requiresEnvironment || input.environmentId !== undefined))));
+  const micVisible =
+    isAvailable && !isBusy && input.ownerKey !== null && !input.hidden && !input.recordingHandler;
   const prewarmConnection = useAtomValue(voicePrewarmConnectionAtom);
   useFocusEffect(
     useCallback(() => {
@@ -135,6 +147,7 @@ export function useVoiceInputController(input: {
     audioLevels: global.audioLevels,
     elapsedSeconds: global.elapsedSeconds,
     draftHadText: owns && global.draftHadText,
+    rawAudio: owns && global.rawAudio,
     isBusy,
     freezesEditor: isBusy,
     blocksSubmission: isBusy,
