@@ -306,7 +306,19 @@ const applyReferenceRepoSync = Effect.fn("applyReferenceRepoSync")(function* (
     yield* fs.rename(checkout, target);
   }).pipe(mapFsError);
 
-  yield* runGit(plan, rootDir, ["add", "--all", "--", repo.prefix]);
+  // T3 worktrees of this repo leave .repos/ out of the sparse checkout, where a plain add refuses
+  // and `add --all` skips files absent on disk, so upstream deletions are unstaged first.
+  yield* runGit(plan, rootDir, [
+    "rm",
+    "-r",
+    "-q",
+    "--cached",
+    "--sparse",
+    "--ignore-unmatch",
+    "--",
+    repo.prefix,
+  ]);
+  yield* runGit(plan, rootDir, ["add", "--sparse", "--all", "--", repo.prefix]);
   const status = yield* runGit(plan, rootDir, ["status", "--porcelain", "--", repo.prefix]);
   if (status.trim().length === 0) {
     yield* Console.log(`${repo.id} is already at ${plan.ref}.`);
