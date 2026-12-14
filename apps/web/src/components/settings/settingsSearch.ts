@@ -633,6 +633,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("boring sidebar folder row tint color ready merge failed checks deploy")],
   },
   {
+    id: "open-threads-at-last-user-message",
+    title: msg("Open threads at your last message"),
+    to: "/settings/chat",
+    searchTerms: [msg("scroll position anchor jump bottom end last message reply start reading")],
+  },
+  {
     id: "tool-call-visibility",
     title: msg("Tool calls in chat"),
     to: "/settings/chat",

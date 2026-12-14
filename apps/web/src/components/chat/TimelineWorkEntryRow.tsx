@@ -58,7 +58,7 @@ import { Button, InlineButton } from "../ui/button";
 import { useAssetUrlRefresh, useAssetUrls, useAssetUrlState } from "../../assets/assetUrls";
 import { MediaVideoPlayer } from "../media/MediaVideoPlayer";
 import { observeResize } from "../../lib/observeResize";
-import { useThreadShell } from "../../state/entities";
+import { useQuietThreadShell } from "../../state/entities";
 import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { environmentPresentations } from "../../state/presentation";
@@ -118,7 +118,7 @@ export function useThreadReadTarget(
     (environment) => environment?.connection.phase ?? null,
   );
   const connected = connectionPhase === "connected";
-  const shell = useThreadShell(canNavigate ? ref : null);
+  const shell = useQuietThreadShell(canNavigate ? ref : null);
   const titles = useEnvironmentQuerySelector(
     canNavigate && ref && shell === null && (!remote || connected)
       ? orchestrationEnvironment.threadTitles({
@@ -149,7 +149,7 @@ export function useThreadReadTarget(
 function useChildThreadTarget(entry: TimelineWorkEntry, environmentId: EnvironmentId) {
   const rawThreadId = childThreadTargetId(entry);
   const threadId = rawThreadId === null ? null : ThreadId.make(rawThreadId);
-  const shell = useThreadShell(threadId ? scopeThreadRef(environmentId, threadId) : null);
+  const shell = useQuietThreadShell(threadId ? scopeThreadRef(environmentId, threadId) : null);
   const title = threadReadTargetTitle(shell);
   return threadId && title ? { threadId, title } : null;
 }

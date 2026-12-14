@@ -61,7 +61,6 @@ import {
   clampManagedRuntimeMode,
   ProviderDriverKind,
   ProviderInstanceId,
-  PROVIDER_DISPLAY_NAMES,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
@@ -543,7 +542,6 @@ export interface ChatComposerProps {
   onOpenQuestionsPanel?: () => void;
   /** Omitted where there is no side panel to move a question to. */
   onMovePendingUserInput?: (requestId: RuntimeRequestId, placement: QuestionPlacement) => void;
-  questionProvider?: ProviderDriverKind | undefined;
   activePendingIsResponding: boolean;
   respondingRequestIds: RuntimeRequestId[];
 
@@ -775,7 +773,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     pendingUserInputInSidePanel = false,
     onOpenQuestionsPanel,
     onMovePendingUserInput,
-    questionProvider,
     activePendingIsResponding: incomingPendingIsResponding,
     respondingRequestIds,
     runtimeMode,
@@ -4707,11 +4704,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     {...(onMovePendingUserInput
                       ? { moveTo: "side" as const, onMove: onMovePendingUserInput }
                       : {})}
-                    providerLabel={
-                      questionProvider && questionProvider !== "acpRegistry"
-                        ? (PROVIDER_DISPLAY_NAMES[questionProvider] ?? null)
-                        : null
-                    }
                   />
                 ) : questionInSidePanel ? (
                   <ComposerBanner.Row
@@ -5037,7 +5029,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                             type="button"
                             tabIndex={-1}
                             aria-label={gt`Use suggested prompt`}
-                            className="pointer-events-auto relative ms-2 inline-flex cursor-pointer rounded align-[1px] pointer-coarse:after:absolute pointer-coarse:after:left-1/2 pointer-coarse:after:top-1/2 pointer-coarse:after:size-full pointer-coarse:after:min-h-11 pointer-coarse:after:min-w-11 pointer-coarse:after:-translate-x-1/2 pointer-coarse:after:-translate-y-1/2 [&:hover_kbd]:text-foreground"
+                            className="pointer-events-auto relative ms-2 -top-px inline-flex cursor-pointer rounded pointer-coarse:after:absolute pointer-coarse:after:left-1/2 pointer-coarse:after:top-1/2 pointer-coarse:after:size-full pointer-coarse:after:min-h-11 pointer-coarse:after:min-w-11 pointer-coarse:after:-translate-x-1/2 pointer-coarse:after:-translate-y-1/2 [&:hover_kbd]:text-foreground"
                             onPointerDown={(event) => event.preventDefault()}
                             onClick={() => {
                               const accepted = promptSuggestionToAccept(

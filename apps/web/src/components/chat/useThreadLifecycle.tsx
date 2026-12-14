@@ -80,7 +80,7 @@ import {
   useOrchestrationCommand,
 } from "../../state/use-orchestration-command";
 import {
-  backgroundWorkNowItem,
+  backgroundWorkNowItems,
   backgroundWorkOnlyAwaitsUser,
   childInputNowItem,
   goalNowItem,
@@ -130,8 +130,8 @@ interface ThreadLifecycleInput {
   readonly isWorking: boolean;
   /** Also true while the server prepares, starts, or queues a run this client did not send. */
   readonly runIsLive: boolean;
-  readonly pendingBackgroundTasks: Parameters<typeof backgroundWorkNowItem>[0]["tasks"];
-  readonly turnItems: Parameters<typeof backgroundWorkNowItem>[0]["turnItems"];
+  readonly pendingBackgroundTasks: Parameters<typeof backgroundWorkNowItems>[0]["tasks"];
+  readonly turnItems: Parameters<typeof backgroundWorkNowItems>[0]["turnItems"];
   readonly activePendingApproval: PendingThreadRequests["activePendingApproval"];
   readonly activePendingUserInput: PendingThreadRequests["activePendingUserInput"];
   readonly localCheckoutBranchMismatch: {
@@ -679,22 +679,21 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
     },
     messages,
   );
-  const backgroundWorkNow =
-    activeThread && !workOnlyAwaitsUser
-      ? backgroundWorkNowItem(
-          {
-            environmentId,
-            threadId: activeThread.id,
-            tasks: activeBackgroundTasks,
-            turnItems,
-            stopDisabled: stopBackgroundWorkDisabled,
-            stopping: isStoppingBackgroundWork,
-            onStop: handleStopBackgroundWorkStable,
-            onOpenThread: onOpenRelatedThreadStable,
-          },
-          messages,
-        )
-      : null;
+  const backgroundWorkNow = activeThread
+    ? backgroundWorkNowItems(
+        {
+          environmentId,
+          threadId: activeThread.id,
+          tasks: activeBackgroundTasks,
+          turnItems,
+          stopDisabled: stopBackgroundWorkDisabled,
+          stopping: isStoppingBackgroundWork,
+          onStop: handleStopBackgroundWorkStable,
+          onOpenThread: onOpenRelatedThreadStable,
+        },
+        messages,
+      )
+    : null;
   // The relative times read the clock; nowMinute re-renders them on the minute.
   const snoozedUntil = activeThreadShell?.snoozedUntil ?? null;
   const settledAt = activeThreadShell?.settledAt ?? null;
@@ -834,8 +833,16 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
     acknowledgeActiveThreadWoke,
     activeBranchMismatchKey,
     // A Stop that went unanswered needs the user; one in progress is the thread's work.
-    attentionNow: runStop?.state === "unresponsive" ? runStopNow : childInputNow,
-    workNow: runStop?.state === "stopping" ? runStopNow : backgroundWorkNow,
+    attentionNow:
+      runStop?.state === "unresponsive"
+        ? runStopNow
+        : (backgroundWorkNow?.userAction ?? childInputNow),
+    workNow:
+      runStop?.state === "stopping"
+        ? runStopNow
+        : workOnlyAwaitsUser
+          ? null
+          : (backgroundWorkNow?.background ?? null),
     childInputNow,
     goalNow,
     handleSwitchCheckoutToThread,
