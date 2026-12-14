@@ -469,7 +469,9 @@ export default defineConfig(({ command, mode }) => {
       ),
       "import.meta.env.VITE_RELEASE_CHANNEL": JSON.stringify(configuredReleaseChannel),
       "import.meta.env.APP_VERSION": JSON.stringify(configuredAppVersion),
-      "import.meta.env.APP_BUILT_AT": JSON.stringify(new Date().toISOString()),
+      "import.meta.env.APP_BUILT_AT": JSON.stringify(
+        command === "build" && !builtDev ? new Date().toISOString() : "",
+      ),
     },
     resolve: {
       tsconfigPaths: true,

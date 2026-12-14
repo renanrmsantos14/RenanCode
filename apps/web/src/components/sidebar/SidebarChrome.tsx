@@ -256,20 +256,14 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
 });
 
 const builtAt = import.meta.env.APP_BUILT_AT;
-const APP_VERSION_LABEL = [
-  `v${APP_VERSION}`,
-  ...(builtAt
-    ? [
-        new Intl.DateTimeFormat(undefined, {
-          day: "2-digit",
-          month: "2-digit",
-          year: "numeric",
-          hour: "2-digit",
-          minute: "2-digit",
-        }).format(new Date(builtAt)),
-      ]
-    : []),
-].join(" · ");
+const APP_VERSION_LABEL = builtAt
+  ? `v${APP_VERSION} · ${new Intl.DateTimeFormat("pt-BR", {
+      dateStyle: "short",
+      timeStyle: "short",
+    })
+      .format(new Date(builtAt))
+      .replace(",", "")}`
+  : `v${APP_VERSION}`;
 
 export const SidebarChromeFooter = memo(function SidebarChromeFooter({
   isElectron,
