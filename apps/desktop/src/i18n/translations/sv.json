@@ -233,5 +233,9 @@
   ],
   "70e57cbf9f16bb58": "↑ Dra RenanCode till listan ovan",
   "efca92fe08402266": "Dra RenanCode till Systeminställningar eller klicka för att visa i Finder",
-  "95a61408ed8a48fe": ["RenanCode ", ["version"], " är den senaste tillgängliga versionen."]
+  "95a61408ed8a48fe": ["RenanCode ", ["version"], " är den senaste tillgängliga versionen."],
+  "1cf3eda3c00343a1": "Om du har packat upp en AppImage kan du ändra genvägen så att den öppnar den ursprungliga AppImage-filen eller installera .deb-paketet på Ubuntu eller Debian. Om du använde en pakethanterare ska du uppdatera via den.",
+  "c38ec1ad5100c82e": "Manuell uppdatering krävs",
+  "50423d47fe8e463f": "Den här kopian kan inte installera uppdateringar. Kör AppImage-filen direkt eller installera .deb-paketet på Ubuntu eller Debian.",
+  "9836bb67559ddebc": "Öppna nedladdningssidan"
 }

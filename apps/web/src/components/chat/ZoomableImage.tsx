@@ -11,6 +11,7 @@ import { flushSync } from "react-dom";
 
 import { cn } from "~/lib/utils";
 import { AttachmentImage } from "../media/AttachmentImage";
+import { cancelDetachedImage } from "../media/cancelDetachedImage";
 
 const MAX_ZOOM = 8;
 
@@ -42,6 +43,7 @@ export function ZoomableImage({
 }) {
   const gt = useGT();
   const viewportRef = useRef<HTMLDivElement>(null);
+  const [mounted, setMounted] = useState(false);
   const [naturalSize, setNaturalSize] = useState({ width: 0, height: 0 });
   const fitKey = `${bounds.width}x${bounds.height}`;
   const [zoomState, setZoom] = useState(1);
@@ -125,6 +127,7 @@ export function ZoomableImage({
 
   const attachViewport = (viewport: HTMLDivElement) => {
     viewportRef.current = viewport;
+    setMounted(true);
     // Trackpad pinch arrives as a ctrlKey wheel; plain wheels pan through native overflow scrolling.
     // React's onWheel is passive and cannot stop the browser's own page zoom.
     const wheel = (event: WheelEvent) => {
@@ -226,9 +229,11 @@ export function ZoomableImage({
         }}
       >
         <AttachmentImage
+          ref={cancelDetachedImage}
           name={name}
           mimeType={mimeType}
-          src={src}
+          // A discarded render never attaches the ref that cancels the download.
+          src={mounted ? src : undefined}
           alt={name}
           draggable={false}
           className="block max-w-none select-none"
