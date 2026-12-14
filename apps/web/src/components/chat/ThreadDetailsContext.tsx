@@ -94,6 +94,7 @@ export function UsageRow({
   ariaValue = value,
   tooltip,
   muted = false,
+  stacked = false,
 }: {
   readonly label: string;
   /** Bar fill from 0 to 100. Null hides the bar. */
@@ -105,6 +106,8 @@ export function UsageRow({
   readonly ariaValue?: string;
   readonly tooltip: ReactNode;
   readonly muted?: boolean;
+  /** Label and value over the bar, for a narrow cell instead of a full-width row. */
+  readonly stacked?: boolean;
 }) {
   const gt = useGT();
   return (
@@ -114,13 +117,23 @@ export function UsageRow({
           <div
             tabIndex={0}
             aria-label={gt`${{ label }}: ${{ value: ariaValue }}`}
-            className="col-span-3 grid h-6 cursor-default grid-cols-subgrid items-center rounded-lg px-2.5 outline-none hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:data-popup-open:bg-white/[0.08]"
+            className={cn(
+              "cursor-default rounded-lg outline-none hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:data-popup-open:bg-white/[0.08]",
+              stacked
+                ? "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-1 px-1.5 py-1"
+                : "col-span-3 grid h-6 grid-cols-subgrid items-center px-2.5",
+            )}
           />
         }
       >
         <span className="max-w-28 truncate text-muted-foreground">{label}</span>
         {fill !== null ? (
-          <span className="relative h-[3px] rounded-full bg-muted-foreground/30 dark:bg-muted-foreground/20 forced-colors:outline">
+          <span
+            className={cn(
+              "relative h-[3px] rounded-full bg-muted-foreground/30 dark:bg-muted-foreground/20 forced-colors:outline",
+              stacked && "order-last col-span-2",
+            )}
+          >
             {fill > 0 ? (
               <span
                 className={cn(
@@ -150,7 +163,7 @@ export function UsageRow({
           className={cn(
             // Text-only rows span the bar column so they never widen the shared value column.
             "text-end font-medium tabular-nums",
-            fill === null && "col-span-2",
+            fill === null && !stacked && "col-span-2",
             tone === "error"
               ? "text-error-foreground"
               : tone === "warning"
