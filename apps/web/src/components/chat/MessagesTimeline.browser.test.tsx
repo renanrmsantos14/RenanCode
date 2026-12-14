@@ -1617,7 +1617,7 @@ describe("MessagesTimeline child thread link", () => {
     const shell = Atom.make({ title: "Child worker", archivedAt: null, deletedAt: null });
     const missing = Atom.make(null);
     using _threadShell = vi
-      .spyOn(environmentThreadShells, "threadShellAtom")
+      .spyOn(environmentThreadShells, "quietThreadShellAtom")
       .mockImplementation((ref) => (ref.threadId === childThreadId ? shell : missing) as never);
     const onOpenThread = vi.fn();
     await using screen = await renderTimeline(
