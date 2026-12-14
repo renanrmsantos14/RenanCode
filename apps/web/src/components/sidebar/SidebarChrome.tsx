@@ -4,6 +4,7 @@ import { memo } from "react";
 import { useLocation } from "@tanstack/react-router";
 
 import { useAtomValue } from "@effect/atom-react";
+import { APP_VERSION } from "../../branding";
 import { useEnvironmentIdentificationMode } from "../../hooks/useSettings";
 import { shortcutLabelForCommand } from "../../keybindings";
 import {
@@ -254,6 +255,16 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   );
 });
 
+const builtAt = import.meta.env.APP_BUILT_AT;
+const APP_VERSION_LABEL = builtAt
+  ? `v${APP_VERSION} · ${new Intl.DateTimeFormat("pt-BR", {
+      dateStyle: "short",
+      timeStyle: "short",
+    })
+      .format(new Date(builtAt))
+      .replace(",", "")}`
+  : `v${APP_VERSION}`;
+
 export const SidebarChromeFooter = memo(function SidebarChromeFooter({
   isElectron,
 }: {
@@ -268,6 +279,9 @@ export const SidebarChromeFooter = memo(function SidebarChromeFooter({
       </div>
       <div className={cn(isElectron && "drag-region")}>
         <SidebarUtilityMenu />
+      </div>
+      <div className="pointer-events-none truncate px-2 text-[10px] tabular-nums text-muted-foreground/70">
+        {APP_VERSION_LABEL}
       </div>
     </SidebarFooter>
   );
