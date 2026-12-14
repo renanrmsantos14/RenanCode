@@ -276,6 +276,40 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
     }).pipe(Effect.provide(layerKeybindings())),
   );
 
+  it.effect("moves saved Ctrl+Shift+N to new thread without project, keeping custom rules", () =>
+    Effect.gen(function* () {
+      const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;
+      yield* writeKeybindingsConfig(keybindingsConfigPath, [
+        { key: "mod+shift+n", command: "chat.newLocal", when: "!terminalFocus" },
+        { key: "mod+alt+n", command: "chat.newWithoutProject", when: "!terminalFocus" },
+        { key: "mod+shift+p", command: "chat.newLocal" },
+      ]);
+
+      const keybindings = yield* Keybindings.Keybindings;
+      yield* keybindings.syncDefaultKeybindingsOnStartup;
+      const newThreadRules = (yield* readKeybindingsConfig(keybindingsConfigPath)).filter(
+        (entry) => entry.command === "chat.newLocal" || entry.command === "chat.newWithoutProject",
+      );
+      assert.deepEqual(newThreadRules, [
+        { key: "mod+shift+n", command: "chat.newWithoutProject", when: "!terminalFocus" },
+        { key: "mod+alt+n", command: "chat.newLocal", when: "!terminalFocus" },
+        { key: "mod+shift+p", command: "chat.newLocal" },
+      ]);
+
+      // Runs once: a user who rebinds Ctrl+Shift+N back afterwards keeps it.
+      yield* writeKeybindingsConfig(keybindingsConfigPath, [
+        { key: "mod+shift+n", command: "chat.newLocal", when: "!terminalFocus" },
+        { key: "mod+alt+n", command: "chat.newWithoutProject", when: "!terminalFocus" },
+      ]);
+      yield* keybindings.syncDefaultKeybindingsOnStartup;
+      assert.isTrue(
+        (yield* readKeybindingsConfig(keybindingsConfigPath)).some(
+          (entry) => entry.key === "mod+shift+n" && entry.command === "chat.newLocal",
+        ),
+      );
+    }).pipe(Effect.provide(layerKeybindings())),
+  );
+
   it.effect("skips conflicting default keybindings on startup and logs a detailed warning", () => {
     const messages: string[] = [];
     const logger = Logger.make(({ message }) => {
