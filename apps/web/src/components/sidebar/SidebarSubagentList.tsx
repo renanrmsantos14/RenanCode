@@ -128,7 +128,6 @@ export function SidebarSubagentList(props: {
               data-sidebar-row={`${props.rowKey}:subagent:${shell.id}`}
               data-sidebar-parent={props.rowKey}
               aria-current={current ? "page" : undefined}
-              title={shell.title}
               aria-label={shell.title}
               onClick={(event) => {
                 // Selection only covers sidebar rows; a selected subagent would ride along in bulk actions.
