@@ -149,7 +149,7 @@ export function useThreadReadTarget(
 function useChildThreadTarget(entry: TimelineWorkEntry, environmentId: EnvironmentId) {
   const rawThreadId = childThreadTargetId(entry);
   const threadId = rawThreadId === null ? null : ThreadId.make(rawThreadId);
-  const shell = useThreadShell(threadId ? scopeThreadRef(environmentId, threadId) : null);
+  const shell = useQuietThreadShell(threadId ? scopeThreadRef(environmentId, threadId) : null);
   const title = threadReadTargetTitle(shell);
   return threadId && title ? { threadId, title } : null;
 }
