@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 
-import { RuntimeRequestId, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { CommandId, RuntimeRequestId, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 
 const WATCH_REPLY_MAX_CHARS = 2_000;
 
@@ -12,7 +12,7 @@ const WatchPendingRequest = Schema.Struct({
   projectTitle: Schema.String,
   requestId: RuntimeRequestId,
   kind: Schema.Literals(["approval", "question"]),
-  /** The question the options and free text answer; present for `question`. */
+  /** Id of the question the options and free-text answer; present for `question`. */
   questionId: Schema.optionalKey(Schema.String),
   prompt: Schema.String,
   options: Schema.Array(WatchOption),
@@ -49,6 +49,8 @@ export const WatchDigest = Schema.Struct({
 export type WatchDigest = typeof WatchDigest.Type;
 
 export const WatchRespondInput = Schema.Struct({
+  /** Client-chosen so a retry after a dropped response replays instead of answering twice. */
+  commandId: Schema.optionalKey(CommandId),
   threadId: ThreadId,
   requestId: RuntimeRequestId,
   decision: Schema.optionalKey(Schema.Literals(["accept", "decline"])),
@@ -60,6 +62,8 @@ export const WatchRespondInput = Schema.Struct({
 export type WatchRespondInput = typeof WatchRespondInput.Type;
 
 export const WatchReplyInput = Schema.Struct({
+  /** Client-chosen so a retry after a dropped response replays instead of sending twice. */
+  commandId: Schema.optionalKey(CommandId),
   threadId: ThreadId,
   text: TrimmedNonEmptyString.check(Schema.isMaxLength(WATCH_REPLY_MAX_CHARS)),
 });

@@ -7,7 +7,7 @@
 <script>
 var out=document.getElementById('s');
 var machines=(window.WATCH_CONFIG&&window.WATCH_CONFIG.machines)||[];
-function line(t){out.innerHTML+= '<div>'+t+'</div>';}
+function line(t){var d=document.createElement('div');d.textContent=t;out.appendChild(d);}
 out.innerHTML='';
 if(!machines.length) line('Sem config.local.js');
 machines.forEach(function(m){

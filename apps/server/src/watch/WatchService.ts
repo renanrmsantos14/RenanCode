@@ -153,6 +153,9 @@ function pendingEntry(
   item: PendingTurnItem | undefined,
 ): WatchDigest["pending"][number] | null {
   if (isQuestion(request)) {
+    // The wrist answers one question at a time; a multi-question request would get a partial
+    // answer, so leave it for a larger client.
+    if (item?.type === "user_input_request" && item.questions.length > 1) return null;
     const question = item?.type === "user_input_request" ? item.questions[0] : undefined;
     return {
       ...base,
@@ -348,7 +351,7 @@ const make = Effect.gen(function* () {
     }
     return yield* dispatch({
       type: "runtime-request.respond",
-      commandId: CommandId.make(yield* newId("command")),
+      commandId: input.commandId ?? CommandId.make(yield* newId("command")),
       threadId: input.threadId,
       requestId: request.id,
       ...(isQuestion(request)
@@ -364,9 +367,13 @@ const make = Effect.gen(function* () {
     yield* requireThread(input.threadId);
     return yield* dispatch({
       type: "message.dispatch",
-      commandId: CommandId.make(yield* newId("command")),
+      commandId: input.commandId ?? CommandId.make(yield* newId("command")),
       threadId: input.threadId,
-      messageId: MessageId.make(yield* newId("message")),
+      messageId: MessageId.make(
+        input.commandId === undefined
+          ? yield* newId("message")
+          : `message:watch:${input.commandId}`,
+      ),
       text: input.text,
       attachments: [],
       deliveryIntent: "auto",
