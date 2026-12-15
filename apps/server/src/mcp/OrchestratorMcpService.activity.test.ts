@@ -749,6 +749,57 @@ it.layer(layerBase)("OrchestratorMcpService activity", (it) => {
     }),
   );
 
+  it.effect("readThread saves tool output images as files instead of inlining their bytes", () =>
+    Effect.gen(function* () {
+      const shell = makeShell({ threadId: parentThreadId, title: "Parent" });
+      const projection = makeProjection(shell, {
+        runs: [makeRun({ id: activeRunId, ordinal: 1, status: "completed" })],
+      });
+      const png = Buffer.from("not-really-a-png").toString("base64");
+      const row = makeDynamicToolTimelineRow({
+        position: 0,
+        sourceThreadId: parentThreadId,
+        sourceItemId: TurnItemId.make("turn-item-mcp-sent-file"),
+        runId: activeRunId,
+        toolName: "SendUserFile",
+        toolInput: { files: ["/tmp/1-modal.png"] },
+        toolOutput: {
+          content: [
+            { type: "text", text: "1 file delivered to user." },
+            { type: "image", source: { type: "base64", media_type: "image/png", data: png } },
+          ],
+        },
+      });
+      const layer = layerService({
+        getTimelinePage: () =>
+          Effect.succeed({ items: [row], totalItems: 1, hasMore: false, hasEarlier: false }),
+        getThreadRecords: () => Effect.succeed(projection),
+        getProjectThreadRecords: () => Effect.succeed(projection),
+        getRunCount: () => Effect.succeed(projection.runs.length),
+        getThreadShell: () => Effect.succeed(shell),
+      });
+
+      yield* Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+        const read = { threadId: parentThreadId, view: "activity" as const };
+        const [item] = (yield* service.readThread(makeScope(), read)).items;
+
+        expect(item?.text).not.toContain(png);
+        expect(item?.images).toHaveLength(1);
+        const image = item?.images?.[0];
+        expect(image?.mimeType).toBe("image/png");
+        expect(image?.path.endsWith(".png")).toBe(true);
+        if (image !== undefined) {
+          expect(Buffer.from(yield* fileSystem.readFile(image.path)).toString("base64")).toBe(png);
+        }
+        // A second read reuses the same file.
+        const [again] = (yield* service.readThread(makeScope(), read)).items;
+        expect(again?.images).toEqual(item?.images);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
   it.effect("readThread returns the newest items that fit the response budget", () =>
     Effect.gen(function* () {
       const shell = makeShell({ threadId: parentThreadId, title: "Parent" });

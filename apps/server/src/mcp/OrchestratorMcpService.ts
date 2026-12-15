@@ -87,6 +87,16 @@ import { resolveModelFavoriteSlug } from "@t3tools/shared/serverSettings";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import { threadPullRequestUpdatedAtMs } from "@t3tools/shared/threadPullRequests";
 import {
+  MAX_TOOL_OUTPUT_IMAGE_BASE64_LENGTH,
+  omitToolOutputImageData,
+  toolOutputImages,
+} from "@t3tools/shared/toolOutput";
+import * as NodeCrypto from "node:crypto";
+import * as FileSystem from "effect/FileSystem";
+import { resolveAttachmentRelativePath } from "../attachmentPaths.ts";
+import { createDeterministicAttachmentId } from "../attachmentStore.ts";
+import * as ServerConfig from "../config.ts";
+import {
   normalizeThreadPullRequestKey,
   visibleThreadPullRequests,
 } from "../sourceControl/threadPullRequests.ts";
@@ -1414,7 +1424,7 @@ function turnItemText(item: OrchestrationV2TurnItem): string | null {
       return jsonText({
         toolName: item.toolName,
         input: withoutWebhookSigningSecret(item.input),
-        output: item.output,
+        output: omitToolOutputImageData(item.output),
       });
   }
 }
@@ -1440,6 +1450,7 @@ function timelineItem(input: {
   readonly maxChars: number;
   readonly textOffset?: number;
   readonly messagesByThreadId: ReadonlyMap<ThreadId, OrchestrationV2ThreadProjection["messages"]>;
+  readonly images?: ReadonlyArray<ToolOutputImageFile>;
 }): OrchestratorMcpThreadTimelineItem {
   const itemText = turnItemText(input.row.item);
   const text = itemText === null ? null : withoutWebhookUrlToken(itemText);
@@ -1474,6 +1485,9 @@ function timelineItem(input: {
     text: text === null ? null : text.slice(offset, end),
     textTruncated,
     ...(textTruncated ? { nextTextOffset: end } : {}),
+    ...(input.images === undefined || input.images.length === 0
+      ? {}
+      : { images: input.images.map(({ path, mimeType }) => ({ path, mimeType })) }),
     updatedAt: DateTime.formatIso(input.row.item.updatedAt),
   };
 }
@@ -1550,6 +1564,74 @@ function timelineItemsWithinBudget(
     : { items, start: 0 };
 }
 
+const IMAGE_FILE_EXTENSIONS: Readonly<Record<string, string>> = {
+  "image/gif": "gif",
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+};
+
+function withoutImages({
+  images: _images,
+  ...item
+}: OrchestratorMcpThreadTimelineItem): OrchestratorMcpThreadTimelineItem {
+  return item;
+}
+
+interface ToolOutputImageFile {
+  readonly path: string;
+  readonly mimeType: string;
+  readonly data: string;
+}
+
+/** A tool item's output images as attachment paths; the digest keeps a changed image off a stale file. */
+function toolOutputImageFiles(
+  row: OrchestrationV2ThreadProjection["visibleTurnItems"][number],
+  attachmentsDir: string,
+): Array<ToolOutputImageFile> {
+  if (row.item.type !== "dynamic_tool") return [];
+  const files: Array<ToolOutputImageFile> = [];
+  for (const [index, image] of toolOutputImages(row.item.output).entries()) {
+    const extension = IMAGE_FILE_EXTENSIONS[image.mimeType];
+    if (
+      image.data === undefined ||
+      image.data.length > MAX_TOOL_OUTPUT_IMAGE_BASE64_LENGTH ||
+      extension === undefined
+    ) {
+      continue;
+    }
+    const digest = NodeCrypto.createHash("sha256").update(image.data).digest("hex");
+    const id = createDeterministicAttachmentId(
+      row.sourceThreadId,
+      `thread-read-image:${row.sourceItemId}:${index}:${digest}`,
+    );
+    const path =
+      id === null
+        ? null
+        : resolveAttachmentRelativePath({ attachmentsDir, relativePath: `${id}.${extension}` });
+    if (path !== null) files.push({ path, mimeType: image.mimeType, data: image.data });
+  }
+  return files;
+}
+
+/** Writes each image file once; the `.part` name lets the stale-upload sweep remove a crashed write. */
+const writeToolOutputImageFiles = Effect.fn("OrchestratorMcpService.writeToolOutputImageFiles")(
+  function* (
+    files: ReadonlyArray<ToolOutputImageFile>,
+    store: { readonly fileSystem: FileSystem.FileSystem; readonly attachmentsDir: string },
+    partId: Effect.Effect<string>,
+  ) {
+    for (const file of files) {
+      if (yield* store.fileSystem.exists(file.path)) continue;
+      const partialPath = `${file.path}.${yield* partId}.part`;
+      yield* store.fileSystem.makeDirectory(store.attachmentsDir, { recursive: true });
+      const bytes = new Uint8Array(Buffer.from(file.data, "base64"));
+      yield* store.fileSystem.writeFile(partialPath, bytes);
+      yield* store.fileSystem.rename(partialPath, file.path);
+    }
+  },
+);
+
 const make = Effect.gen(function* () {
   const observe = yield* HistoryReads.HistoryReads;
   const random = yield* SecureRandom.SecureRandom;
@@ -1562,6 +1644,12 @@ const make = Effect.gen(function* () {
   const gitDriver = yield* GitVcsDriver.GitVcsDriver;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const remoteDelegation = yield* RemoteDelegation.RemoteDelegation;
+  // Optional so test layers need neither; without them thread reads just omit image files.
+  const imageStore = Option.zipWith(
+    yield* Effect.serviceOption(FileSystem.FileSystem),
+    yield* Effect.serviceOption(ServerConfig.ServerConfig),
+    (fileSystem, config) => ({ fileSystem, attachmentsDir: config.attachmentsDir }),
+  );
 
   const requireProject = (projectId: ProjectId) =>
     projects.getById(projectId).pipe(
@@ -4252,6 +4340,10 @@ const make = Effect.gen(function* () {
               .toSorted((left, right) => right.ordinal - left.ordinal)
               .slice(0, effectiveRunLimit)
               .map((run) => threadRun(target, run));
+      // Paths are counted in the budget before any file is written.
+      const imageFiles = Option.isNone(imageStore)
+        ? []
+        : timeline.items.map((row) => toolOutputImageFiles(row, imageStore.value.attachmentsDir));
       const { items, start } = timelineItemsWithinBudget(
         {
           thread,
@@ -4261,15 +4353,31 @@ const make = Effect.gen(function* () {
           ...(timeline.hasEarlier ? { earlierPosition: 0 } : {}),
           note: THREAD_READ_TRUNCATED_NOTE,
         },
-        timeline.items.map((row) => ({
+        timeline.items.map((row, index) => ({
           row,
           maxChars,
           messagesByThreadId,
+          ...(imageFiles[index] === undefined ? {} : { images: imageFiles[index] }),
           ...(input.itemId === undefined ? {} : { textOffset: input.textOffset ?? 0 }),
         })),
         newestFirst,
       );
       const page = timeline.items.slice(start, start + items.length);
+      const returnedItems = Option.isNone(imageStore)
+        ? items
+        : yield* Effect.forEach(items, (item, index) => {
+            const files = imageFiles[start + index];
+            if (item.images === undefined || files === undefined) return Effect.succeed(item);
+            return writeToolOutputImageFiles(files, imageStore.value, random.uuidV4()).pipe(
+              Effect.as(item),
+              Effect.catch((cause) =>
+                Effect.logWarning("Could not save thread-read tool images.", {
+                  itemId: item.itemId,
+                  cause,
+                }).pipe(Effect.as(withoutImages(item))),
+              ),
+            );
+          });
       const returnedRunIds = new Set(
         page.filter((row) => row.sourceThreadId === target.thread.id).map((row) => row.item.runId),
       );
@@ -4326,7 +4434,7 @@ const make = Effect.gen(function* () {
       return {
         thread,
         recentRuns,
-        items,
+        items: returnedItems,
         nextPosition: items.at(-1)?.position ?? null,
         hasMore: timeline.hasMore || (!newestFirst && items.length < timeline.items.length),
         ...(earlierPosition === null ? {} : { earlierPosition }),
