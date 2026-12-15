@@ -56,3 +56,38 @@ it.effect("reuses an item's position without attempting another allocation inser
     );
   }).pipe(Effect.provide(layerTest)),
 );
+
+it.effect("places run-less items after the thread's latest run when asked", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const positions = yield* TurnItemPositionStore.TurnItemPositionStoreV2;
+    const threadId = ThreadId.make("thread:cloud-mirror");
+    const runless = { threadId, runId: null, afterLatestRun: true };
+
+    assert.equal(
+      yield* positions.allocate({ ...runless, turnItemId: TurnItemId.make("item:before-run") }),
+      1,
+    );
+    yield* sql`
+      INSERT INTO orchestration_v2_projection_runs
+        (run_id, thread_id, ordinal, provider, status, requested_at, payload_json)
+      VALUES ('run:t3', ${threadId}, 3, 'claudeAgent', 'completed', '2026-12-15T00:00:00Z', '{}')
+    `;
+    assert.equal(
+      yield* positions.allocate({
+        threadId,
+        turnItemId: TurnItemId.make("item:t3-reply"),
+        runId: RunId.make("run:t3"),
+      }),
+      3_000_001,
+    );
+    assert.equal(
+      yield* positions.allocate({ ...runless, turnItemId: TurnItemId.make("item:cloud-ask") }),
+      3_000_002,
+    );
+    assert.equal(
+      yield* positions.allocate({ ...runless, turnItemId: TurnItemId.make("item:before-run") }),
+      1,
+    );
+  }).pipe(Effect.provide(layerTest)),
+);

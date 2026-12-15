@@ -131,6 +131,8 @@ export interface EventSinkV2Shape {
     readonly commandId?: CommandId;
     readonly events: ReadonlyArray<OrchestrationV2DomainEvent>;
     readonly moveTurnItemToEnd?: OrchestrationV2TurnItem["id"];
+    /** New items without a run go after the thread's latest run, e.g. a mirrored cloud session. */
+    readonly appendRunlessTurnItems?: boolean;
   }) => Effect.Effect<ReadonlyArray<OrchestrationV2StoredEvent>, EventSinkV2Error>;
   readonly writeWithEffects: (input: {
     /**
@@ -535,6 +537,7 @@ const layerBase: Layer.Layer<
       events: ReadonlyArray<OrchestrationV2DomainEvent>,
       moveTurnItemToEnd?: OrchestrationV2TurnItem["id"],
       keepStoredContextUsage = false,
+      appendRunlessTurnItems = false,
     ) => {
       const runOrdinals = new Map(
         events.flatMap((event) =>
@@ -556,6 +559,7 @@ const layerBase: Layer.Layer<
               event.payload,
               event.payload.runId === null ? undefined : runOrdinals.get(event.payload.runId),
               event.payload.id === moveTurnItemToEnd,
+              appendRunlessTurnItems,
             );
             return { ...event, payload };
           }),
@@ -693,7 +697,10 @@ const layerBase: Layer.Layer<
 
     const writeEffect = Effect.fn("orchestrationV2.EventSink.write")(function* (
       input: Parameters<EventSinkV2Shape["writeWithEffects"]>[0] &
-        Pick<Parameters<EventSinkV2Shape["write"]>[0], "moveTurnItemToEnd" | "skipUnchangedNode">,
+        Pick<
+          Parameters<EventSinkV2Shape["write"]>[0],
+          "moveTurnItemToEnd" | "skipUnchangedNode" | "appendRunlessTurnItems"
+        >,
     ) {
       yield* Effect.annotateCurrentSpan({
         "orchestration_v2.command_id": input.commandId ?? null,
@@ -726,6 +733,7 @@ const layerBase: Layer.Layer<
                 turnItemId: event.payload.id,
                 runId: event.payload.runId,
                 keepExisting: event.payload.status === "pending",
+                afterLatestRun: input.appendRunlessTurnItems === true,
               })
             : undefined;
         // A complete snapshot has no dependent reads, answer merge or outbox work.
@@ -792,6 +800,7 @@ const layerBase: Layer.Layer<
               : events,
             input.moveTurnItemToEnd,
             input.keepStoredContextUsage,
+            input.appendRunlessTurnItems === true,
           );
           const committed = yield* eventStore.append({
             ...(input.commandId === undefined ? {} : { commandId: input.commandId }),
