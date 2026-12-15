@@ -101,6 +101,7 @@ import {
   OrchestrationV2ThreadHistoryPage,
   OrchestrationV2ThreadTranscript,
 } from "./orchestrationV2.ts";
+import { WatchCommandResult, WatchDigest, WatchReplyInput, WatchRespondInput } from "./watch.ts";
 import {
   VoiceTranscriptionError,
   VoiceTranscriptionQuery,
@@ -149,6 +150,8 @@ export const EnvironmentRequestInvalidReason = Schema.Literals([
   "speech_unavailable",
   "speech_busy",
   "session_key_required",
+  "request_not_pending",
+  "request_not_answerable",
 ]);
 export type EnvironmentRequestInvalidReason = typeof EnvironmentRequestInvalidReason.Type;
 
@@ -194,6 +197,8 @@ export const EnvironmentInternalErrorReason = Schema.Literals([
   "orchestration_thread_snapshot_failed",
   "orchestration_thread_bounded_snapshot_failed",
   "orchestration_thread_history_failed",
+  "watch_digest_failed",
+  "watch_command_failed",
   "internal_error",
 ]);
 export type EnvironmentInternalErrorReason = typeof EnvironmentInternalErrorReason.Type;
@@ -458,6 +463,12 @@ const EnvironmentOrchestrationSnapshotErrors = [
   EnvironmentInternalError,
 ] as const;
 const EnvironmentOrchestrationThreadSnapshotErrors = [
+  EnvironmentScopeRequiredError,
+  EnvironmentResourceNotFoundError,
+  EnvironmentInternalError,
+] as const;
+const EnvironmentWatchCommandErrors = [
+  EnvironmentRequestInvalidError,
   EnvironmentScopeRequiredError,
   EnvironmentResourceNotFoundError,
   EnvironmentInternalError,
@@ -870,6 +881,31 @@ class EnvironmentOrchestrationHttpApi extends HttpApiGroup.make("orchestration")
       query: EnvironmentOrchestrationThreadHistoryQuery,
       success: OrchestrationV2ThreadHistoryPage,
       error: EnvironmentOrchestrationThreadHistoryErrors,
+    }).middleware(EnvironmentAuthenticatedAuth),
+  ) {}
+
+class EnvironmentWatchHttpApi extends HttpApiGroup.make("watch")
+  .add(
+    HttpApiEndpoint.get("digest", "/api/watch/digest", {
+      headers: OrchestrationProtocolHeaders,
+      success: WatchDigest,
+      error: EnvironmentOrchestrationSnapshotErrors,
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.post("respond", "/api/watch/respond", {
+      headers: OrchestrationProtocolHeaders,
+      payload: WatchRespondInput,
+      success: WatchCommandResult,
+      error: EnvironmentWatchCommandErrors,
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.post("reply", "/api/watch/reply", {
+      headers: OrchestrationProtocolHeaders,
+      payload: WatchReplyInput,
+      success: WatchCommandResult,
+      error: EnvironmentWatchCommandErrors,
     }).middleware(EnvironmentAuthenticatedAuth),
   ) {}
 
@@ -1289,6 +1325,7 @@ export class EnvironmentHttpApi extends HttpApi.make("environment")
   .add(EnvironmentAuthHttpApi)
   .add(EnvironmentMcpOAuthHttpApi)
   .add(EnvironmentOrchestrationHttpApi)
+  .add(EnvironmentWatchHttpApi)
   .add(EnvironmentPullRequestsHttpApi)
   .add(EnvironmentProjectsHttpApi)
   .add(EnvironmentVoiceHttpApi)
