@@ -610,6 +610,10 @@ export const OrchestratorMcpThreadTimelineItem = Schema.Struct({
   text: Schema.NullOr(Schema.String),
   textTruncated: Schema.Boolean,
   nextTextOffset: Schema.optional(Schema.NullOr(NonNegativeInt)),
+  /** A tool's output images, saved as files on the machine that owns the thread. */
+  images: Schema.optional(
+    Schema.Array(Schema.Struct({ path: Schema.String, mimeType: Schema.String })),
+  ),
   updatedAt: IsoDateTime,
 });
 export type OrchestratorMcpThreadTimelineItem = typeof OrchestratorMcpThreadTimelineItem.Type;
