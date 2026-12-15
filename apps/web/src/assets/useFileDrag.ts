@@ -1,9 +1,8 @@
 import type { AssetResource, EnvironmentId } from "@t3tools/contracts";
-import { msg } from "gt-react";
+import { msg, useMessages } from "gt-react";
 import { useRef, type DragEvent } from "react";
 
 import { toastManager } from "~/components/ui/toast";
-import { m } from "~/i18n/messages";
 
 import { useAssetUrlRefresh } from "./assetUrls";
 
@@ -27,6 +26,7 @@ export function useFileDrag(
   name: string,
   sizeBytes?: number,
 ) {
+  const m = useMessages();
   const prepareUrl = useAssetUrlRefresh(environmentId, resource);
   const prepared = useRef<PreparedDrag | null>(null);
   const bridge = typeof window === "undefined" ? undefined : window.desktopBridge;

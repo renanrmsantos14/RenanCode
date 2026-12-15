@@ -9,6 +9,7 @@ import {
   useEnvironmentMachines,
   useEnvironments,
 } from "../../state/environments";
+import { ThreadDetailsMachineLoad } from "../chat/ThreadDetailsMachineLoad";
 import { ConnectionStatusDot, connectionPhaseDotClassName } from "../ConnectionStatusDot";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { Button } from "../ui/button";
@@ -85,22 +86,27 @@ export function MachinesRailItem() {
             {problems.map((machine) => `, ${machine.label}: ${machine.status}`).join("")}
           </span>
         </SharedTooltipTrigger>
-        <PopoverPopup side="right" align="end" padding="compact" width="sm">
+        <PopoverPopup side="right" align="end" padding="compact" width="md">
           <PopoverTitle>
             <T>Machines</T>
           </PopoverTitle>
-          <ul className="mt-2 flex flex-col gap-2">
+          <ul className="mt-2 flex flex-col gap-3">
             {machines.map((machine) => (
-              <li key={machine.environmentId} className="flex min-w-0 items-center gap-2 text-xs">
-                <EnvironmentMachineIcon
-                  kind={machine.kind}
-                  className="size-4 shrink-0 text-muted-foreground"
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate">{machine.label}</span>
-                  <span className="block text-muted-foreground">{machine.status}</span>
-                </span>
-                <ConnectionStatusDot dotClassName={machine.dotClassName} />
+              <li key={machine.environmentId} className="flex min-w-0 flex-col gap-1.5">
+                <div className="flex min-w-0 items-center gap-2 text-xs">
+                  <EnvironmentMachineIcon
+                    kind={machine.kind}
+                    className="size-4 shrink-0 text-muted-foreground"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{machine.label}</span>
+                    <span className="block text-muted-foreground">{machine.status}</span>
+                  </span>
+                  <ConnectionStatusDot dotClassName={machine.dotClassName} />
+                </div>
+                <div className="-mx-1 empty:hidden">
+                  <ThreadDetailsMachineLoad environmentId={machine.environmentId} compact />
+                </div>
               </li>
             ))}
           </ul>

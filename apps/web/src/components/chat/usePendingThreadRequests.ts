@@ -1,5 +1,5 @@
-import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
+import { useMessages, msg } from "gt-react";
+
 import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
 import {
   AuthOrchestrationOperateScope,
@@ -310,6 +310,7 @@ export function usePendingThreadRequests(input: {
   /** The placement setting; a question moved from its header overrides it. */
   readonly questionPlacement: QuestionPlacement;
 }) {
+  const m = useMessages();
   const {
     environmentId,
     activeThreadId,

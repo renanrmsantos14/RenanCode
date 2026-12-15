@@ -74,7 +74,7 @@ import {
   isClaudeToolResultError,
   providerRequestKindFromClaudeTool,
   summarizeClaudeToolRequest,
-} from "../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
+} from "../orchestration-v2/Adapters/ClaudeAdapter.ts";
 import * as ServerConfig from "../config.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
@@ -122,6 +122,8 @@ const WATCH_WINDOW_MS = 30 * 60 * 1000;
 // Batches an event burst (a tool call and its result) into one sync.
 const WAKE_DEBOUNCE = Duration.millis(400);
 const STREAM_RECONNECT_DELAY = Duration.seconds(5);
+// T3-side edits to an idle mirror (rename, deletion, stale working flag) are fixed within this.
+const QUIET_RECHECK_MS = 5 * 60 * 1000;
 const SESSION_PAGE_LIMIT = 50;
 const EVENT_PAGE_LIMIT = 200;
 const EVENT_ID_PREFIX = "claude-cloud";
@@ -1672,6 +1674,25 @@ export function cloudLogUnchanged(input: {
   return !input.sessionRunning && !input.wasRunning && input.syncedEventAt === input.lastEventAt;
 }
 
+/** The list fields an idle session's mirror is derived from, without reading the mirror. */
+export function cloudQuietKey(input: {
+  readonly lastEventAt: string;
+  readonly running: boolean;
+  readonly title: string;
+  readonly branch: string | null;
+}): string {
+  return JSON.stringify([input.lastEventAt, input.running, input.title, input.branch]);
+}
+
+/** Every poll lists every session; one already found unchanged skips its projection read. */
+export function cloudSessionStillQuiet(
+  quiet: { readonly key: string; readonly checkedAt: number } | undefined,
+  key: string,
+  now: number,
+): boolean {
+  return quiet !== undefined && quiet.key === key && now - quiet.checkedAt < QUIET_RECHECK_MS;
+}
+
 /** One uuid per ask, so a retried or racing answer is the same event to claude.ai. */
 export function cloudResponseUuid(requestId: string): string {
   const hex = NodeCrypto.createHash("sha256").update(`t3-cloud-answer:${requestId}`).digest("hex");
@@ -1745,6 +1766,7 @@ const make = Effect.gen(function* () {
   const syncedEventAt = new Map<string, string>();
   // The last turn end seen per session: rows before it are not revived, nor fetched again for that.
   const turnEnds = new Map<string, number>();
+  const quietSessions = new Map<string, { key: string; checkedAt: number }>();
   const projectBySession = new Map<string, ProjectId>();
   const sessionTasks = new Map<string, ClaudeCloudSessionTask>();
   // The last event each idle session was checked for a pull request at, so a quiet poll skips it.
@@ -1926,6 +1948,18 @@ const make = Effect.gen(function* () {
     projectId: ProjectId,
   ) {
     const threadId = cloudThreadId(session.id);
+    const sessionRunning = isCloudSessionBusy(session);
+    const title = cloudThreadTitle(session);
+    const quietKey = cloudQuietKey({
+      lastEventAt: session.last_event_at ?? session.created_at,
+      running: sessionRunning,
+      title,
+      branch: cloudSessionBranch(session),
+    });
+    const checkedAt = DateTime.toEpochMillis(yield* DateTime.now);
+    if (cloudSessionStillQuiet(quietSessions.get(session.id), quietKey, checkedAt)) return;
+    // A listing that moves and moves back (a worker blip, a title undone) must not match a stale key.
+    quietSessions.delete(session.id);
     const existing = yield* Effect.option(
       orchestrator.getThreadRecords(threadId, ["turnItems", "runs", "runtimeRequests"]),
     );
@@ -1940,7 +1974,6 @@ const make = Effect.gen(function* () {
           : Math.max(latest, DateTime.toEpochMillis(run.completedAt)),
       0,
     );
-    const sessionRunning = isCloudSessionBusy(session);
     const knownItems = new Map(
       Option.isSome(existing)
         ? existing.value.turnItems.map((item) => [String(item.id), item])
@@ -1980,7 +2013,6 @@ const make = Effect.gen(function* () {
             }),
           )
         : 0);
-    const title = cloudThreadTitle(session);
     const unchanged =
       known !== undefined &&
       Option.isSome(existing) &&
@@ -1993,7 +2025,10 @@ const make = Effect.gen(function* () {
         syncedEventAt: syncedEventAt.get(session.id),
         lastEventAt: session.last_event_at ?? session.created_at,
       });
-    if (unchanged) return;
+    if (unchanged) {
+      quietSessions.set(session.id, { key: quietKey, checkedAt });
+      return;
+    }
 
     // The CLI's teleport reads the branch from a single session; the list may leave it out.
     const branch =

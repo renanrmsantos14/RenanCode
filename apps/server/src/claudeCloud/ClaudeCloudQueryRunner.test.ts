@@ -5,7 +5,7 @@ import { SENT_FILES_OUTPUT_KEY, type SentFilesReference } from "@t3tools/shared/
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 
-import type { ClaudeAgentSdkQueryRunnerShape } from "../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
+import type { ClaudeAgentSdkQueryRunnerShape } from "../orchestration-v2/Adapters/ClaudeAdapter.ts";
 import {
   downloadSentFiles,
   forCloudVm,

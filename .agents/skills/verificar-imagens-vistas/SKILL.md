@@ -1,6 +1,6 @@
 ---
 name: verificar-imagens-vistas
-description: Verifica que imagens lidas pelo Read (faixa "viewed images" e detalhe da ferramenta) carregam pelos bytes do resultado, inclusive em sessões Claude cloud, sem "Image unavailable". Use após mudar outputHasImage (WireProjection.ts, orchestrationV2.ts), workEntriesViewedImages/resolveViewedImageAsset (client-runtime work-log/presentation.ts), TimelineWorkEntryRow/TimelineWorkGroupRows (web) ou ThreadFeed/thread-work-log (mobile); também após mudar o download das imagens do SendUserFile (claudeCloud/ClaudeCloudQueryRunner.ts).
+description: Verifica que imagens lidas pelo Read (faixa "viewed images" e detalhe da ferramenta) carregam pelos bytes do resultado, inclusive em sessões Claude cloud, sem "Image unavailable". Use após mudar outputHasImage (WireProjection.ts, orchestrationV2.ts), workEntriesViewedImages/resolveViewedImageAsset (client-runtime work-log/presentation.ts), TimelineWorkEntryRow/TimelineWorkGroupRows (web) ou ThreadFeed/thread-work-log (mobile); também após mudar o download das imagens do SendUserFile (claudeCloud/ClaudeCloudQueryRunner.ts) ou stripUnservedToolOutputImageBytes (orchestration-v2/toolOutputImageBytes.ts, ProviderEventIngestor.ts).
 ---
 
 # Verificar imagens vistas
@@ -17,3 +17,5 @@ Com bytes no resultado, o cliente pede o asset `tool-output-image` {threadId, it
 7. SendUserFile em sessão cloud: peça ao agente que envie 2 prints. O servidor baixa cada arquivo (`/api/oauth/files/{uuid}/content`) e anexa as imagens ao `tool_result`; a faixa mostra um print por arquivo, cada um com seu `index` (0, 1…). Só entra se todos os arquivos forem imagem suportada, até 8 e dentro do limite de bytes; caso contrário, nenhum print (e um aviso no log se o download falhar). Teste rápido sem gastar uso: `vp test run apps/server/src/claudeCloud/ClaudeCloudQueryRunner.test.ts packages/client-runtime/src/work-log/presentation.test.ts`.
 
 Falha típica: miniatura quebrada só em cloud → `outputHasImage` não chegou ao cliente (projeção ou schema do contrato) ou o `itemId` não foi repassado a `resolveViewedImageAsset`.
+
+Outra falha só em cloud: na máquina que roda a sessão pelo adapter (thread `claude-cloud:` com runs, filhas `thread:subagent:...`), o item gravado traz `sizeBytes` no lugar de `data`. Foi a ingestão que apagou os bytes porque `viewedImagePath` existia. Para thread `claude-cloud:`, `ProviderEventIngestor` precisa passar `viewedImageOnHost: false`. Confira com `t3_thread_read` (view `activity`) na máquina dona da sessão: o `output` do Read deve ter `data`.

@@ -1,11 +1,11 @@
 import type { ThreadStructureTurnItem } from "@t3tools/client-runtime/state/models";
 import { resolveT3McpSummaryAction } from "@t3tools/shared/t3McpToolPresentation";
 import * as DateTime from "effect/DateTime";
-import { msg } from "gt-react";
+import { mSource, msg } from "gt-react";
 import { MonitorIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import { Button } from "../ui/button";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
 
@@ -50,7 +50,7 @@ export function useComputerControlActive(lastUseMs: number | null): boolean {
 
 export function computerControlBannerItem(
   input: { readonly onStop: (() => void) | null },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ComposerBannerStackItem {
   return {
     id: "computer-control",

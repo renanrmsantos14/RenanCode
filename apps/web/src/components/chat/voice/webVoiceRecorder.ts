@@ -1,7 +1,5 @@
 import type { VoiceRecorder, VoiceRecorderStatus } from "@t3tools/client-runtime/voice-input";
-import { msg } from "gt-react";
-
-import { m } from "~/i18n/messages";
+import { getMessages, msg } from "gt-react";
 
 export type WebVoiceRecorder = VoiceRecorder & {
   /** Current loudness from 0 to 1. */
@@ -59,6 +57,7 @@ export function createWebVoiceRecorder(
         ? "audio/webm;codecs=opus"
         : "";
       recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      const m = await getMessages();
       recorder.addEventListener("dataavailable", (event) => chunks.push(event.data));
       recorder.addEventListener("error", () =>
         onStatus({

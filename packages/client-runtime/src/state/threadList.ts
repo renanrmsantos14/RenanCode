@@ -56,34 +56,24 @@ export interface FilterVisibleThreadListOptions {
 const EMPTY_KEYS: ReadonlySet<string> = new Set();
 const EMPTY_THREADS: ReadonlyArray<never> = [];
 
-function firstValidTimestampMs(...candidates: ReadonlyArray<string | null | undefined>): number {
-  for (const candidate of candidates) {
-    if (candidate == null) continue;
-    const parsed = Date.parse(candidate);
-    if (!Number.isNaN(parsed)) return parsed;
-  }
-  return 0;
-}
-
 function sortSnoozedThreads<T extends { readonly snoozedUntil?: string | null | undefined }>(
   threads: readonly T[],
 ): T[] {
-  // Hermes lacks Array.prototype.toSorted.
-  return [...threads].sort(
-    (left, right) =>
-      firstValidTimestampMs(left.snoozedUntil ?? null) -
-      firstValidTimestampMs(right.snoozedUntil ?? null),
-  );
+  if (threads.length < 2) return [...threads];
+  return threads
+    .map((thread) => ({ thread, wake: Date.parse(thread.snoozedUntil ?? "") || 0 }))
+    .sort((left, right) => left.wake - right.wake)
+    .map(({ thread }) => thread);
 }
 
 function sortTestingThreads<T extends { readonly testingAt?: string | null | undefined }>(
   threads: readonly T[],
 ): T[] {
-  return [...threads].sort(
-    (left, right) =>
-      firstValidTimestampMs(left.testingAt ?? null) -
-      firstValidTimestampMs(right.testingAt ?? null),
-  );
+  if (threads.length < 2) return [...threads];
+  return threads
+    .map((thread) => ({ thread, at: Date.parse(thread.testingAt ?? "") || 0 }))
+    .sort((left, right) => left.at - right.at)
+    .map(({ thread }) => thread);
 }
 
 /** Reuses the last sorted settled array when input elements are reference-identical. */
@@ -299,14 +289,15 @@ export function partitionThreadList<T extends PartitionableThread>(
 
   placePinnedGroups(pinned, active);
   const pinnedThreads = adjacentGroupMembers(sortPinnedThreadsByOrderKey(pinned));
-  const activeThreads = adjacentGroupMembers(
-    input.sortActiveBySend
-      ? sortWorkingThreadsBySend(active)
-      : workingShelfEnabled
-        ? sortInboxThreadsByReturn(active, input.inboxReturnAt, visibleThreads)
-        : sortActiveThreadsByOrderKey(active, undefined, visibleThreads),
-    true,
-  );
+  // Project folders show flat rows, so hidden groups must not change send order.
+  const activeThreads = input.sortActiveBySend
+    ? sortWorkingThreadsBySend(active)
+    : adjacentGroupMembers(
+        workingShelfEnabled
+          ? sortInboxThreadsByReturn(active, input.inboxReturnAt, visibleThreads)
+          : sortActiveThreadsByOrderKey(active, undefined, visibleThreads),
+        true,
+      );
   const testingThreads = adjacentGroupMembers(sortTestingThreads(testing), true);
   const workingThreads = adjacentGroupMembers(sortWorkingThreadsBySend(working), true);
   const snoozedByWake = sortSnoozedThreads(snoozed);
@@ -541,4 +532,4 @@ export function resolveOlderSettledScopes(input: {
   });
 }
 
-export * from "./threadListV2.ts";
+export * from "./threadListLayout.ts";

@@ -8,10 +8,10 @@ import {
 } from "@t3tools/client-runtime/thread-pull-requests";
 import type { ThreadPullRequestLink, VcsStatusResult } from "@t3tools/contracts";
 import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
-import { msg, part, plural } from "gt-react-native";
+import { mSource, msg, part, plural } from "gt-react-native";
 
 import type { AppSymbolName, SFSymbol } from "../../components/ui/AppSymbol";
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import { pullRequestStatus } from "../pull-requests/pullRequestStatus";
 
 const REGIONAL_INDICATOR = /^\p{RI}$/u;
@@ -69,7 +69,7 @@ export function linkedPullRequestMenuIcon(
 
 export function linkedPullRequestMenuSubtitle(
   link: ThreadPullRequestLink,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (link.snapshot === null) {
     return resolve(msg("Waiting for host state"));
@@ -83,7 +83,7 @@ export function linkedPullRequestMenuSubtitle(
 /** The thread bar's pull request: its label, and the parts a glass bar draws apart. */
 export function threadHeaderPullRequest(
   links: ReadonlyArray<ThreadPullRequestLink>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   const link = resolveThreadCurrentPullRequestLink(links);
   const snapshot = link?.snapshot;
@@ -97,7 +97,7 @@ export function threadHeaderPullRequest(
 /** The thread bar's pull request part: the one its list row names, with its checks while open. */
 export function threadHeaderPullRequestLabel(
   links: ReadonlyArray<ThreadPullRequestLink>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   const link = resolveThreadCurrentPullRequestLink(links);
   if (link === null) return null;
@@ -119,7 +119,7 @@ export function threadHeaderPullRequestLabel(
 
 export function compactMenuStatus(
   gitStatus: VcsStatusResult | null,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (!gitStatus) {
     return resolve(msg("Checking status"));

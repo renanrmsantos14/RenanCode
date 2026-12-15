@@ -1,6 +1,6 @@
-import { msg, useGT } from "gt-react";
+import { useMessages, msg, useGT } from "gt-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { m } from "~/i18n/messages";
+
 import { useLoadBalancedEnvironment } from "../../hooks/useLoadBalancedEnvironment";
 import { useLogicalProjectEnvironments } from "../../hooks/useLogicalProjectEnvironments";
 import { useScratchProject } from "../../hooks/useScratchProject";
@@ -35,12 +35,14 @@ import { useComposerDraftStore, DraftId } from "../../composerDraftStore";
 import { type EnvironmentPresentation, useEnvironmentProviders } from "../../state/environments";
 import { currentClientMetadata } from "../../connection/platform";
 import { readProject, readProjects, subscribeProjects, useProjects } from "../../state/entities";
+import { useLinkedEnvironments } from "../../state/peerLinks";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import type { DraftSessionState } from "../../composerDraftStore";
 import { draftWorktreeBaseBranch, isAutoRoutedDraft } from "./taskRouting";
 import { useTaskCloudPlacement } from "./useTaskCloudPlacement";
 import {
+  environmentsReadingEveryThread,
   keptMachineReason,
   loadBalancingSendWarning,
   machineChoiceReason,
@@ -113,6 +115,7 @@ function changesProject(draft: DraftSessionState, projectRef: ScopedProjectRef) 
  * target machine prepares one, and the playbook link follows.
  */
 export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) {
+  const m = useMessages();
   const gt = useGT();
   const {
     draftId,
@@ -151,7 +154,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
       (!composerHasAttachments &&
         !draftThread?.promotedTo &&
         environmentById.get(balancedId)?.connection.phase !== "connected"));
-  const loadBalancingCandidates = automaticEnvironment
+  const eligibleEnvironmentIds = automaticEnvironment
     ? loadBalancingCandidateEnvironments({
         candidates: logicalProjectEnvironments.toSorted((a, b) => {
           if (a.isPrimary !== b.isPrimary) return a.isPrimary ? -1 : 1;
@@ -167,14 +170,21 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
           );
         },
         weights: loadBalancingSettings.loadBalancingWeights,
-        referencedContextEnvironmentIds: referencedThreadContexts.map(
-          (record) => record.environmentId,
-        ),
+        // Attached threads are checked below, where linked machines can read them too.
+        referencedContextEnvironmentIds: [],
         providersByEnvironment,
         activeProviderInstanceId,
         selectedDriver: selectedProvider,
       })
     : [];
+  const draftEnvironmentId = automaticEnvironment ? (draftThread?.environmentId ?? null) : null;
+  const linkedEnvironments = useLinkedEnvironments(draftEnvironmentId);
+  const loadBalancingCandidates = environmentsReadingEveryThread({
+    threadContexts: referencedThreadContexts,
+    candidateEnvironmentIds: eligibleEnvironmentIds,
+    draftEnvironmentId,
+    linkedEnvironments,
+  });
   const loadBalancing = useLoadBalancedEnvironment(
     needsLoadBalancing ? loadBalancingCandidates : [],
     loadBalancingSettings.loadBalancingWeights,
@@ -276,7 +286,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
     };
     const keepWhenLeft = () =>
       options?.detached && mountedRoutingScope.current !== scope
-        ? { environmentId: originalDraft.environmentId, reason: keptMachineReason() }
+        ? { environmentId: originalDraft.environmentId, reason: keptMachineReason(m) }
         : false;
     return loadBalancing.refreshSelection(loadBalancingCandidates).then(async (choice) => {
       if (options?.signal?.aborted) return false;
@@ -298,11 +308,16 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
       if (!target?.projectId) {
         toastManager.add({
           type: "warning",
-          ...loadBalancingSendWarning({
-            pending: false,
-            threadContexts: referencedThreadContexts,
-            candidateEnvironmentIds: loadBalancingCandidates,
-          }),
+          ...loadBalancingSendWarning(
+            {
+              pending: false,
+              threadContexts: referencedThreadContexts,
+              candidateEnvironmentIds: loadBalancingCandidates,
+              draftEnvironmentId,
+              linkedEnvironments,
+            },
+            m,
+          ),
         });
         return false;
       }
@@ -338,7 +353,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
       );
       return {
         environmentId: target.environmentId,
-        reason: machineChoiceReason({ eligibleCount: picked?.eligibleCount ?? 1 }),
+        reason: machineChoiceReason({ eligibleCount: picked?.eligibleCount ?? 1 }, m),
       };
     });
   };

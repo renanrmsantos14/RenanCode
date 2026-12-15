@@ -3,8 +3,8 @@ import type {
   EnvironmentId,
   ThreadContextRecord,
 } from "@t3tools/contracts";
-import { msg } from "gt-react";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { mSource, msg } from "gt-react";
+import type { MessageResolver } from "../../i18n/messages";
 import { collectInlineContextIds } from "../../lib/composerContextReferences";
 import type {
   ComposerThreadDraftState,
@@ -45,14 +45,38 @@ export function referencedThreadContexts(draft: {
   return draft.threadContexts.filter((record) => referenced.has(record.contextId));
 }
 
+interface ThreadReaders {
+  readonly threadContexts: ReadonlyArray<ThreadContextRecord>;
+  readonly candidateEnvironmentIds: ReadonlyArray<EnvironmentId>;
+  /** The draft's machine and the machines it links to, which the send guard also checks. */
+  readonly draftEnvironmentId: EnvironmentId | null;
+  readonly linkedEnvironments: ReadonlyMap<EnvironmentId, string>;
+}
+
+/**
+ * The candidates whose agent can read every attached thread. A machine holding all of them
+ * comes first; only without one does the draft's machine count through its links.
+ */
+export function environmentsReadingEveryThread(input: ThreadReaders): EnvironmentId[] {
+  const owners = input.candidateEnvironmentIds.filter((environmentId) =>
+    input.threadContexts.every((record) => record.environmentId === environmentId),
+  );
+  if (owners.length > 0) return owners;
+  return input.candidateEnvironmentIds.filter(
+    (environmentId) =>
+      environmentId === input.draftEnvironmentId &&
+      input.threadContexts.every(
+        (record) =>
+          record.environmentId === environmentId ||
+          input.linkedEnvironments.has(record.environmentId),
+      ),
+  );
+}
+
 /** Why a send waits for the user to pick a machine when no machine was chosen automatically. */
 export function loadBalancingSendWarning(
-  input: {
-    readonly pending: boolean;
-    readonly threadContexts: ReadonlyArray<ThreadContextRecord>;
-    readonly candidateEnvironmentIds: ReadonlyArray<EnvironmentId>;
-  },
-  resolve: MessageResolver = m,
+  input: ThreadReaders & { readonly pending: boolean },
+  resolve: MessageResolver = mSource,
 ) {
   if (input.pending) {
     return {
@@ -63,10 +87,7 @@ export function loadBalancingSendWarning(
     };
   }
   const noMachineReadsEveryThread =
-    input.threadContexts.length > 0 &&
-    !input.candidateEnvironmentIds.some((environmentId) =>
-      input.threadContexts.every((record) => record.environmentId === environmentId),
-    );
+    input.threadContexts.length > 0 && environmentsReadingEveryThread(input).length === 0;
   return {
     title: resolve(msg("Choose a machine to continue")),
     description: noMachineReadsEveryThread
@@ -114,7 +135,7 @@ export function approvalRedirectNotice(
     readonly approvalResponding: boolean;
     readonly approvalArrived: boolean;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   if (input.draftChanged) {
     return input.declined
@@ -133,7 +154,7 @@ export function approvalRedirectNotice(
 /** Why the load balancer picked a machine, as a short phrase for the stage card. */
 export function machineChoiceReason(
   choice: { readonly eligibleCount: number },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   return choice.eligibleCount <= 1
     ? resolve(msg("only one machine available"))
@@ -142,14 +163,17 @@ export function machineChoiceReason(
 
 /** The reason when the user left the draft before the machine was chosen. */
 /** Every machine is overloaded and the task needs one, so the send stops instead of stalling it. */
-export function everyMachineOverloadedWarning(reason: string | null, resolve: MessageResolver = m) {
+export function everyMachineOverloadedWarning(
+  reason: string | null,
+  resolve: MessageResolver = mSource,
+) {
   return {
     title: resolve(msg("Every machine is overloaded")),
     ...(reason ? { description: reason } : {}),
   };
 }
 
-export function keptMachineReason(resolve: MessageResolver = m): string {
+export function keptMachineReason(resolve: MessageResolver = mSource): string {
   return resolve(msg("kept the machine picked at send"));
 }
 
@@ -161,7 +185,7 @@ export function machineName(machineLabel: string | null, resolve: MessageResolve
 export function preparingStageLabel(
   preparing: Pick<PreparingDraft, "stage" | "target">,
   machineLabel: string | null,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   switch (preparing.stage) {
     case "machine":
@@ -179,7 +203,7 @@ export function preparingStageLabel(
 export function placementRecordLabel(
   record: Pick<PlacementRecord, "placement" | "cloudFailed">,
   machineLabel: string | null,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (record.placement === "cloud") return resolve(msg("Running in the cloud"));
   const machine = machineName(machineLabel, resolve);
@@ -188,7 +212,7 @@ export function placementRecordLabel(
     : resolve(msg`Running on ${{ machine }}`);
 }
 
-export function preparingActionLabels(resolve: MessageResolver = m) {
+export function preparingActionLabels(resolve: MessageResolver = mSource) {
   return { cancel: resolve(msg("Cancel")), sendToCloud: resolve(msg("Send to cloud")) };
 }
 
@@ -196,7 +220,7 @@ export function preparingActionLabels(resolve: MessageResolver = m) {
 export function startedOnToastTitle(
   placement: "machine" | "cloud",
   machineLabel: string | null,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   return resolve(
     msg`Started on ${{ target: placement === "cloud" ? "Claude cloud" : machineName(machineLabel, resolve) }}`,

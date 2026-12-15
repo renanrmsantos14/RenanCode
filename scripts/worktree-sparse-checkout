@@ -1,0 +1,4 @@
+# New worktrees skip the vendored references in .repos/ (~60% of the files).
+# Read them with: git show origin/main:.repos/<path>
+/*
+!/.repos/
