@@ -74,4 +74,5 @@ Itens que a sessão cloud produz sem turno do T3 (`runId: null`) entram depois d
 
 9. Prova rápida: `vp test run apps/server/src/orchestration-v2/TurnItemPositionStore.test.ts` (caso "places run-less items after the thread's latest run").
 10. No app: numa thread cloud que já teve um turno do T3, deixe a sessão agir sozinha no claude.ai (ex.: uma tarefa agendada que acorda a sessão). Esperado: a mensagem nova e qualquer cartão de aprovação aparecem no fim da timeline, abaixo da última resposta do T3. No banco (`mode=ro`), `orchestration_v2_turn_item_positions.ordinal` desses itens ≥ `ordinal do último run × 1 000 000`.
+
 Itens já espelhados mantêm a posição antiga; só os novos entram no fim.
