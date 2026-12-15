@@ -1,7 +1,7 @@
 import type { AgentAwarenessPhase, AgentAwarenessState } from "@t3tools/shared/agentAwareness";
-import { msg, plural, part, type Msg } from "gt-react-native";
+import { mSource, msg, plural, part, type Msg } from "gt-react-native";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import type { AgentActivityProps, AgentActivityRowProps } from "../../widgets/AgentActivity";
 import { agentActivityText } from "../../widgets/agentActivityWidgetTimeline";
 
@@ -82,7 +82,7 @@ export function localAgentAlertTransitions(
 
 export function localAgentActivityProps(
   states: ReadonlyArray<AgentAwarenessState>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): AgentActivityProps {
   const rows: AgentActivityRowProps[] = [...states]
     .sort((a, b) => rowRank(a.phase) - rowRank(b.phase) || b.updatedAt.localeCompare(a.updatedAt))

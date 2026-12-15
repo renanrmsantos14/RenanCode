@@ -30,7 +30,7 @@ import {
   type ClaudeAgentSdkQueryRunnerShape,
   type ClaudeAgentSdkQuerySession,
   ClaudeAnsweredElsewhere,
-} from "../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
+} from "../orchestration-v2/Adapters/ClaudeAdapter.ts";
 import {
   API_BASE,
   eventsBody,

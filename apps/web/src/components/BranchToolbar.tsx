@@ -6,6 +6,7 @@ import {
   writeTextToClipboard,
 } from "../hooks/useCopyToClipboard";
 import * as Schema from "effect/Schema";
+import { Atom } from "effect/reactivity";
 import { formatFilePathForClipboard } from "@t3tools/client-runtime/media-actions";
 import { readLocalApi } from "../localApi";
 import { useOpenLink } from "../browser/useOpenLink";
@@ -19,8 +20,7 @@ import {
   type ScopedThreadRef,
   type ThreadId,
 } from "@t3tools/contracts";
-import { msg, T, useGT, useMessages } from "gt-react";
-import { m as resolveMessage } from "../i18n/messages";
+import { type M, msg, T, useGT, useMessages } from "gt-react";
 import {
   ExternalLinkIcon,
   FolderGit2Icon,
@@ -53,12 +53,14 @@ import { shortcutLabelForCommand } from "../keybindings";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
 import { ProjectPinButton } from "./ProjectPinButton";
-import { useProject, useThreadShellsForProjectRefs } from "../state/entities";
+import { useProject } from "../state/entities";
+import { environmentThreadShells } from "../state/threads";
 import {
   ADD_TO_MACHINE_LABEL_CLASS,
   type EnvMode,
   type EnvironmentOption,
   resolveAutoChoiceLabel,
+  type PreviousWorktreeSeed,
   resolveContextStripLabelsCompact,
   resolveCurrentWorkspaceLabel,
   resolveEnvModeLabel,
@@ -114,6 +116,33 @@ import { textDirection } from "~/textDirection";
 const isClipboardApiUnavailableError = Schema.is(ClipboardApiUnavailableError);
 const isClipboardWriteError = Schema.is(ClipboardWriteError);
 
+const EMPTY_PREVIOUS_WORKTREE_SEED_ATOM = Atom.make<PreviousWorktreeSeed | null>(null);
+
+const previousWorktreeSeedAtomFamily = Atom.family((key: string) => {
+  const [environmentId, projectId, currentWorktreePath] = JSON.parse(key) as [
+    EnvironmentId,
+    ProjectId,
+    string | null,
+  ];
+  const projectRefs = [scopeProjectRef(environmentId, projectId)];
+  return Atom.make((get) =>
+    resolvePreviousWorktreeSeed({
+      threads: get(environmentThreadShells.threadShellsForProjectRefsAtom(projectRefs)),
+      currentWorktreePath,
+    }),
+  ).pipe(
+    Atom.withEquality(
+      (previous: PreviousWorktreeSeed | null, next: PreviousWorktreeSeed | null) =>
+        previous === next ||
+        (previous !== null &&
+          next !== null &&
+          previous.branch === next.branch &&
+          previous.worktreePath === next.worktreePath),
+    ),
+    Atom.setIdleTTL(5 * 60_000),
+  );
+});
+
 export interface BranchToolbarHandle {
   openBranchPicker: () => void;
   usePreviousWorktree: () => void;
@@ -158,14 +187,14 @@ interface BranchToolbarProps {
   onEnvironmentChange?: (environmentId: EnvironmentId) => void;
 }
 
-function showWorkspaceContextMenu(event: ReactMouseEvent, workspacePath: string) {
+function showWorkspaceContextMenu(event: ReactMouseEvent, workspacePath: string, m: M) {
   const api = readLocalApi();
   if (!api) return;
   event.preventDefault();
   event.stopPropagation();
   void api.contextMenu
     .show(
-      [{ id: "copy-path", label: resolveMessage(msg("Copy full path")), icon: "copy" }],
+      [{ id: "copy-path", label: m(msg("Copy full path")), icon: "copy" }],
       { x: event.clientX, y: event.clientY },
       contextMenuSourceOf(event),
     )
@@ -180,13 +209,12 @@ function showWorkspaceContextMenu(event: ReactMouseEvent, workspacePath: string)
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: resolveMessage(msg("Failed to copy path")),
+            title: m(msg("Failed to copy path")),
             description: isClipboardApiUnavailableError(error)
-              ? resolveMessage(msg("Clipboard API is unavailable while copying workspace path."))
+              ? m(msg("Clipboard API is unavailable while copying workspace path."))
               : isClipboardWriteError(error)
-                ? resolveMessage(msg("Failed to copy workspace path to the clipboard."))
-                : (thrownErrorMessage(error, resolveMessage) ??
-                  resolveMessage(msg("An error occurred."))),
+                ? m(msg("Failed to copy workspace path to the clipboard."))
+                : (thrownErrorMessage(error, m) ?? m(msg("An error occurred."))),
           }),
         );
       });
@@ -289,7 +317,7 @@ const RunContextSelector = memo(function RunContextSelector({
       : (activeWorktreePath ?? workspaceRoot);
   const handleContextMenu = (event: ReactMouseEvent) => {
     if (isPanel && workspacePath) {
-      showWorkspaceContextMenu(event, workspacePath);
+      showWorkspaceContextMenu(event, workspacePath, m);
     }
   };
   const workspaceIcon = (
@@ -730,6 +758,7 @@ function ClaudeCloudSessionLink({
   url: string;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const openLink = useOpenLink(threadRef);
   const open = (event: ReactMouseEvent) => {
     void openLink(url, { event }).catch((error: unknown) => {
@@ -737,9 +766,8 @@ function ClaudeCloudSessionLink({
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: resolveMessage(msg("Unable to open Claude cloud session")),
-          description:
-            thrownErrorMessage(error, resolveMessage) ?? resolveMessage(msg("An error occurred.")),
+          title: m(msg("Unable to open Claude cloud session")),
+          description: thrownErrorMessage(error, m) ?? m(msg("An error occurred.")),
         }),
       );
     });
@@ -819,14 +847,13 @@ export const BranchToolbar = memo(function BranchToolbar({
   const envModeLocked = envLocked || (isServerThread && activeWorktreePath !== null);
 
   const canUsePreviousWorktree = !isServerThread && !envModeLocked && !forceNewWorktree;
-  const projectRefsForWorktreeLookup = canUsePreviousWorktree ? [activeProjectRef] : [];
-  const projectThreads = useThreadShellsForProjectRefs(projectRefsForWorktreeLookup);
-  const previousWorktreeSeed = canUsePreviousWorktree
-    ? resolvePreviousWorktreeSeed({
-        threads: projectThreads,
-        currentWorktreePath: activeWorktreePath,
-      })
-    : null;
+  const previousWorktreeSeed = useAtomValue(
+    canUsePreviousWorktree
+      ? previousWorktreeSeedAtomFamily(
+          JSON.stringify([environmentId, projectId, activeWorktreePath]),
+        )
+      : EMPTY_PREVIOUS_WORKTREE_SEED_ATOM,
+  );
   const previousWorktreeLabel = previousWorktreeSeed
     ? resolvePreviousWorktreeLabel(previousWorktreeSeed, m)
     : null;
@@ -920,6 +947,17 @@ export const BranchToolbar = memo(function BranchToolbar({
       !!autoEnvironmentLabel ||
       showEnvironmentPicker ||
       (!envLocked && addTargets.length > 0);
+    const showMachineRow =
+      !cloudSessionUrl && showMachine && (panelSection === "all" || panelSection === "machine");
+    const showWorkspaceRow =
+      !cloudSessionUrl &&
+      (showGitControls || !showMachine || machineRowHidden) &&
+      (panelSection === "all" || panelSection === "workspace");
+    const showBranchRow = panelSection === "all" || panelSection === "branch";
+    const showCloudRow =
+      cloudSessionUrl !== null && (panelSection === "all" || panelSection === "machine");
+    // Thread details hides a block only when it is `:empty`, so skip the wrapper too.
+    if (!showMachineRow && !showWorkspaceRow && !showBranchRow && !showCloudRow) return null;
     return (
       <div className="flex w-full flex-col" data-thread-panel-run-context>
         {cloudSessionUrl ? (
@@ -932,20 +970,17 @@ export const BranchToolbar = memo(function BranchToolbar({
           ) : null
         ) : (
           <>
-            {showMachine && (panelSection === "all" || panelSection === "machine") ? (
+            {showMachineRow ? (
               <RunContextSelector
                 {...runContextProps}
                 mode="machine"
                 badgeWorkspaceMode={badgeWorkspaceMode && showGitControls}
               />
             ) : null}
-            {(showGitControls || !showMachine || machineRowHidden) &&
-            (panelSection === "all" || panelSection === "workspace") ? (
-              <RunContextSelector {...runContextProps} mode="workspace" />
-            ) : null}
+            {showWorkspaceRow ? <RunContextSelector {...runContextProps} mode="workspace" /> : null}
           </>
         )}
-        {panelSection === "all" || panelSection === "branch" ? (
+        {showBranchRow ? (
           <BranchToolbarBranchSelector
             displayMode="panel"
             forceNewWorktree={forceNewWorktree}

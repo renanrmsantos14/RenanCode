@@ -2,7 +2,7 @@
 // live runner.
 import type { OrchestrationV2RuntimeRequest } from "@t3tools/contracts";
 
-import { classifyClaudeNativeTool } from "../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
+import { classifyClaudeNativeTool } from "../orchestration-v2/Adapters/ClaudeAdapter.ts";
 
 export interface CloudLogEvent {
   readonly sequence_num: string | number;

@@ -1,7 +1,7 @@
 import type { ContextMenuItem, ProjectIconColor } from "@t3tools/contracts";
 import { PROJECT_ICON_COLOR_HEX } from "@t3tools/shared/projectAccentColor";
 
-import { m } from "./i18n/messages";
+import type { MessageResolver } from "./i18n/messages";
 import { PROJECT_ICON_COLORS } from "./projectIconColors";
 
 const PROJECT_COLOR_ACTION_PREFIX = "project-color:";
@@ -31,6 +31,7 @@ function swatchDataUrl(color: ProjectIconColor): string | undefined {
 export function buildProjectColorMenuItems(input: {
   readonly current: ProjectIconColor | null | undefined;
   readonly automaticLabel: string;
+  readonly resolve: MessageResolver;
 }): ContextMenuItem[] {
   return [
     {
@@ -42,7 +43,7 @@ export function buildProjectColorMenuItems(input: {
       const iconImage = swatchDataUrl(option.value);
       return {
         id: `${PROJECT_COLOR_ACTION_PREFIX}${option.value}`,
-        label: m(option.label),
+        label: input.resolve(option.label),
         checked: input.current === option.value,
         ...(iconImage === undefined ? {} : { iconImage }),
       };

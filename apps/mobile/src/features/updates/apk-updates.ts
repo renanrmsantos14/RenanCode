@@ -3,11 +3,10 @@ import Constants from "expo-constants";
 import { File, Paths } from "expo-file-system";
 import { getContentUriAsync } from "expo-file-system/legacy";
 import * as IntentLauncher from "expo-intent-launcher";
-import { msg } from "gt-react-native";
+import { getMessages, msg } from "gt-react-native";
 import { AppState, Platform } from "react-native";
 
 import * as Dialog from "../../components/ui/Dialog";
-import { m } from "../../i18n/messages";
 import { type ApkRelease, pickNewerApkRelease } from "./apk-release";
 import type { AppUpdateCheckState } from "./app-updates";
 
@@ -48,6 +47,7 @@ export async function runApkUpdateCheck({
       return;
     }
     onStateChange?.("ready");
+    const m = await getMessages();
     Dialog.confirm({
       title: m(msg("Update available")),
       message: m(msg`Version ${{ version: release.version }} is ready to install.`),
@@ -61,7 +61,10 @@ export async function runApkUpdateCheck({
     });
   } catch (error) {
     onStateChange?.("idle");
-    if (interactive) Dialog.alert(m(msg("Update failed")), errorMessage(error));
+    if (interactive) {
+      const m = await getMessages();
+      Dialog.alert(m(msg("Update failed")), errorMessage(error));
+    }
   } finally {
     checkInFlight = false;
   }
@@ -86,6 +89,7 @@ async function installApk(
     onStateChange?.("idle");
   } catch (error) {
     onStateChange?.("idle");
+    const m = await getMessages();
     Dialog.alert(m(msg("Update failed")), errorMessage(error));
   }
 }
