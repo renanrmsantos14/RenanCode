@@ -74,7 +74,7 @@ import {
   isClaudeToolResultError,
   providerRequestKindFromClaudeTool,
   summarizeClaudeToolRequest,
-} from "../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
+} from "../orchestration-v2/Adapters/ClaudeAdapter.ts";
 import * as ServerConfig from "../config.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";

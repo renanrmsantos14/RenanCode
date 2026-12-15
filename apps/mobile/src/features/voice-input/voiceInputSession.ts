@@ -10,7 +10,6 @@ import {
   type VoiceTranscriber,
 } from "@t3tools/client-runtime/voice-input";
 
-import { m } from "../../i18n/messages";
 import { normalizeVoiceInputDecibels, VOICE_WAVEFORM_SAMPLE_COUNT } from "./voiceInputMetering";
 import { resolvePendingDictationSend } from "./voiceInputPresentation";
 
@@ -116,7 +115,6 @@ export class VoiceInputSession {
   constructor(dependencies: VoiceInputSessionDependencies) {
     this.dependencies = dependencies;
     this.controller = new VoiceInputController({
-      resolve: m,
       ...dependencies,
       canStart: () => dependencies.canStart(this.snapshot.rawAudio),
       getRecordingHandler: () => this.target?.recordingHandler ?? null,

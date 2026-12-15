@@ -14,8 +14,8 @@ import {
 } from "@t3tools/client-runtime/pull-request-selection";
 import type { PullRequestLabelCandidate } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
-import { T, useGT } from "gt-react-native";
-import { useEffect, useState } from "react";
+import { useMessages, T, useGT } from "gt-react-native";
+import { useEffectEvent, useEffect, useState } from "react";
 import { Platform, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { MOTION_ENTER } from "../../lib/motion";
@@ -33,9 +33,10 @@ import { pullRequestLabelColor } from "./pullRequestList";
 import { PullRequestSearchSheet } from "./PullRequestSearchSheet";
 import { usePullRequestConnected } from "./usePullRequestConnected";
 import { pullRequestTarget, type PullRequestParams } from "./usePullRequestDiff";
-import { m } from "../../i18n/messages";
 
 export function PullRequestLabelsScreen({ route }: StaticScreenProps<PullRequestParams>) {
+  const m = useMessages();
+  const readMessages = useEffectEvent(() => m);
   const navigation = useNavigation();
   const gt = useGT();
   const target = pullRequestTarget(route.params);
@@ -93,7 +94,7 @@ export function PullRequestLabelsScreen({ route }: StaticScreenProps<PullRequest
               ? gt`Couldn't add ${{ labels: names.join(", ") }}`
               : gt`Couldn't remove ${{ labels: names.join(", ") }}`,
             cause instanceof Error
-              ? (errorDisplayMessage(cause, m) ?? cause.message)
+              ? (errorDisplayMessage(cause, readMessages()) ?? cause.message)
               : gt`The provider refused the change.`,
           );
         };

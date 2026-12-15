@@ -3,7 +3,7 @@ import {
   type OrchestrationV2ProviderMcpServer,
   type OrchestrationV2TurnItem,
 } from "@t3tools/contracts";
-import { mFallback, msg, type M, type Msg } from "gt-i18n";
+import { mSource, msg, type M, type Msg } from "gt-i18n";
 
 export type McpServerRequestItem = Extract<
   OrchestrationV2TurnItem,
@@ -28,7 +28,7 @@ const OUTCOME_LABELS = {
 export function mcpServerRequestDisplay(
   item: Pick<McpServerRequestItem, "mcpServerStatus">,
   visibility: "local" | "inherited" | "synthetic",
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): McpServerRequestDisplay {
   if (item.mcpServerStatus !== "pending") {
     return {
@@ -55,7 +55,7 @@ const STATUS_NOTES: Partial<Record<OrchestrationV2ProviderMcpServer["status"], s
 export function mcpServerNote(
   server: OrchestrationV2ProviderMcpServer,
   on: boolean,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | undefined {
   if (server.alwaysOn) return resolve(msg("Always on in settings"));
   if (on !== (server.status !== "disabled")) return resolve(msg("Applies on next message"));

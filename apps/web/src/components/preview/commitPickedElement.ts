@@ -1,4 +1,4 @@
-import { msg } from "gt-react";
+import { getMessages, msg } from "gt-react";
 import type {
   PreviewAnnotationPayload,
   PreviewAnnotationSubmissionResult,
@@ -8,7 +8,6 @@ import type {
 import { type ComposerImageAttachment, useComposerDraftStore } from "~/composerDraftStore";
 import { capturePreviewAnnotationScreenshot } from "~/lib/previewAnnotation";
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
-import { m } from "~/i18n/messages";
 
 import { readComposerImageBytes } from "../chat/composerAttachmentFiles";
 
@@ -46,6 +45,7 @@ export async function commitPickedElement(input: {
     draft.addPreviewAnnotation(threadRef, annotation);
   }
   if (cropDropped) {
+    const m = await getMessages();
     toastManager.add(
       stackedThreadToast({
         type: "error",

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import { mSource } from "gt-react";
 
 import {
   actionsDurationMs,
@@ -10,7 +11,6 @@ import {
   parseRepositoryKey,
   repositoryKey,
 } from "./actionsRun.logic";
-import { m } from "~/i18n/messages";
 
 describe("actions run logic", () => {
   it("measures a finished run to its end and a running one to now", () => {
@@ -61,7 +61,7 @@ describe("actions run logic", () => {
     const ref = { host: "github.com", repository: "acme/app" };
     expect(parseRepositoryKey(repositoryKey(ref))).toEqual(ref);
     expect(parseRepositoryKey("nonsense")).toBeNull();
-    expect(actionsStatusLabel("failure", m)).toBe("Failed");
+    expect(actionsStatusLabel("failure", mSource)).toBe("Failed");
   });
 });
 
@@ -73,11 +73,11 @@ describe("actionsRunSubtitle", () => {
     actor: "renan",
   } as const;
   it("describes a push and a pull request like GitHub", () => {
-    expect(actionsRunSubtitle({ ...base, event: "push" } as never, m)).toBe(
+    expect(actionsRunSubtitle({ ...base, event: "push" } as never, mSource)).toBe(
       "CI #42: Commit 0123456 pushed by renan",
     );
-    expect(actionsRunSubtitle({ ...base, event: "pull_request", actor: null } as never, m)).toBe(
-      "CI #42: Pull request updated by GitHub (0123456)",
-    );
+    expect(
+      actionsRunSubtitle({ ...base, event: "pull_request", actor: null } as never, mSource),
+    ).toBe("CI #42: Pull request updated by GitHub (0123456)");
   });
 });
