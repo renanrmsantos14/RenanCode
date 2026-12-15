@@ -27,11 +27,14 @@ export interface TurnItemPositionStoreV2Shape {
     // Keep an existing position even when it lies outside the run's range.
     readonly keepExisting?: boolean;
     readonly moveToEnd?: boolean;
+    // A run-less item lands after the thread's latest run instead of ahead of every run.
+    readonly afterLatestRun?: boolean;
   }) => Effect.Effect<number, TurnItemPositionStoreError>;
   readonly normalize: (
     item: OrchestrationV2TurnItem,
     runOrdinal?: number,
     moveToEnd?: boolean,
+    afterLatestRun?: boolean,
   ) => Effect.Effect<OrchestrationV2TurnItem, TurnItemPositionStoreError>;
 }
 
@@ -52,12 +55,15 @@ export function preparePosition(
     placement,
     keepExisting,
     moveToEnd,
+    afterLatestRun,
   }: Parameters<TurnItemPositionStoreV2Shape["allocate"]>[0],
 ) {
   const run =
     runOrdinal !== undefined
       ? sql`${runOrdinal}`
-      : sql`(SELECT ordinal FROM orchestration_v2_projection_runs
+      : runId === null && afterLatestRun
+        ? sql`(SELECT MAX(ordinal) FROM orchestration_v2_projection_runs WHERE thread_id = ${threadId})`
+        : sql`(SELECT ordinal FROM orchestration_v2_projection_runs
     WHERE thread_id = ${threadId} AND run_id = ${runId})`;
   const bounds = sql`WITH bounds AS (SELECT ${run} * 1000000 AS base)`;
   const position = sql<{
@@ -124,7 +130,12 @@ export const layer: Layer.Layer<TurnItemPositionStoreV2, never, SqlClient.SqlCli
     return TurnItemPositionStoreV2.of({
       allocate,
       // Per-event normalization shares the enclosing orchestration span.
-      normalize: Effect.fnUntraced(function* (item, runOrdinal, moveToEnd = false) {
+      normalize: Effect.fnUntraced(function* (
+        item,
+        runOrdinal,
+        moveToEnd = false,
+        afterLatestRun = false,
+      ) {
         return yield* allocate({
           threadId: item.threadId,
           turnItemId: item.id,
@@ -132,6 +143,7 @@ export const layer: Layer.Layer<TurnItemPositionStoreV2, never, SqlClient.SqlCli
           // Queued steers keep their submission order until their run starts (see Orchestrator).
           keepExisting: item.status === "pending",
           moveToEnd,
+          afterLatestRun,
           ...(runOrdinal === undefined ? {} : { runOrdinal }),
         }).pipe(Effect.map((ordinal) => (item.ordinal === ordinal ? item : { ...item, ordinal })));
       }),
