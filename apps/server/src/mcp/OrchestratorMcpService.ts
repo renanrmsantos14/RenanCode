@@ -91,7 +91,6 @@ import {
   omitToolOutputImageData,
   toolOutputImages,
 } from "@t3tools/shared/toolOutput";
-import * as NodeCrypto from "node:crypto";
 import * as FileSystem from "effect/FileSystem";
 import { resolveAttachmentRelativePath } from "../attachmentPaths.ts";
 import { createDeterministicAttachmentId } from "../attachmentStore.ts";
@@ -1584,7 +1583,7 @@ interface ToolOutputImageFile {
   readonly data: string;
 }
 
-/** A tool item's output images as attachment paths; the digest keeps a changed image off a stale file. */
+/** A tool item's output images as attachment paths; keying on the bytes keeps a changed image off a stale file. */
 function toolOutputImageFiles(
   row: OrchestrationV2ThreadProjection["visibleTurnItems"][number],
   attachmentsDir: string,
@@ -1600,10 +1599,9 @@ function toolOutputImageFiles(
     ) {
       continue;
     }
-    const digest = NodeCrypto.createHash("sha256").update(image.data).digest("hex");
     const id = createDeterministicAttachmentId(
       row.sourceThreadId,
-      `thread-read-image:${row.sourceItemId}:${index}:${digest}`,
+      `thread-read-image:${row.sourceItemId}:${index}:${image.data}`,
     );
     const path =
       id === null
