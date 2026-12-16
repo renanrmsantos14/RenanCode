@@ -267,19 +267,25 @@ function audioBody(
   return HttpClientRequest.bodyFormData(form);
 }
 
+const GROQ_PROMPT_CHARACTERS = 600;
+
 function groqAudioBody(audio: ArrayBuffer, language: string, options: SpeechTranscriptionOptions) {
   const form = new FormData();
   form.set("model", endpoints.groq.model);
   if (language !== "auto") form.set("language", language);
   form.set("temperature", "0");
   form.set("response_format", "json");
-  // Whisper takes vocabulary as a free-text prompt limited to 224 tokens.
-  const prompt = speechRecognitionWords(
+  // Whisper takes vocabulary as a free-text prompt limited to 224 tokens; identifiers run near
+  // three characters a token, so whole terms stop well short of that.
+  let prompt = "";
+  for (const term of speechRecognitionWords(
     options.speechHints,
     options.speechCustomWords.map(({ term }) => term),
-  )
-    .join(", ")
-    .slice(0, 850);
+  )) {
+    const next = prompt ? `${prompt}, ${term}` : term;
+    if (next.length > GROQ_PROMPT_CHARACTERS) break;
+    prompt = next;
+  }
   if (prompt) form.set("prompt", prompt);
   form.set("file", new Blob([audio], { type: "audio/wav" }), "dictation.wav");
   return HttpClientRequest.bodyFormData(form);

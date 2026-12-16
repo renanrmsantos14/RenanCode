@@ -108,9 +108,11 @@ it.effect.each(["openai", "xai", "elevenlabs", "groq"] as const)(
         }[provider],
       );
       const terms = ["Server", "RenanCode", ...words.slice(0, 98)];
-      if (provider === "groq")
-        expect(form.get("prompt")).toBe(terms.join(", ").slice(0, 850));
-      else expect(form.getAll(fields.keyterms)).toEqual(terms);
+      if (provider === "groq") {
+        const prompt = String(form.get("prompt"));
+        expect(prompt.length).toBeLessThanOrEqual(600);
+        expect(terms.join(", ").startsWith(`${prompt}, `)).toBe(true);
+      } else expect(form.getAll(fields.keyterms)).toEqual(terms);
       expect(form.get(fields.language)).toBe("en");
       expect([...form.keys()].at(-1)).toBe("file");
       const wav = new DataView(
