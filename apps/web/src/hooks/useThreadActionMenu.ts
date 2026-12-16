@@ -22,7 +22,6 @@ import {
 import { canSnooze, effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import {
   AuthOrchestrationOperateScope,
-  isSubsessionLineage,
   type ScopedThreadRef,
   type ThreadId,
   type ContextMenuSource,
@@ -55,6 +54,7 @@ import { readEnvironmentScope } from "../state/session";
 import {
   readEnvironmentServerConfigLoaded,
   readEnvironmentSupportsAutoSettleOptOut,
+  readIsNestedSubsession,
   readThreadShell,
   useProjects,
 } from "../state/entities";
@@ -210,8 +210,7 @@ export function useThreadActionMenu(input: {
         canContinueElsewhere:
           threadCanStartHandoff(thread.handoff) && readCanMoveThreads(threadRef.environmentId),
         canTurnIntoProject: canTurnThreadIntoProject(threadRef),
-        canDetachSubsession:
-          thread.lineage.parentThreadId !== null && isSubsessionLineage(thread.lineage),
+        canDetachSubsession: readIsNestedSubsession(threadRef),
         ...(shortcutLabel ? { shortcutLabel } : {}),
       },
       m,
@@ -403,7 +402,7 @@ export function useThreadActionMenu(input: {
           return;
         }
         case "detach-subsession": {
-          const result = await detachSubsession(threadRef, thread.lineage.parentThreadId);
+          const result = await detachSubsession(threadRef, thread.lineage);
           if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
             failureToast(
               m(msg("Could not detach the thread from its parent")),

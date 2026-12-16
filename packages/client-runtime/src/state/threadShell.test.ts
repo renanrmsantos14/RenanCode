@@ -4,6 +4,7 @@ import {
   RunId,
   RuntimeRequestId,
   ThreadId,
+  type OrchestrationV2AppThreadLineage,
   type OrchestrationV2ShellSnapshot,
   type OrchestrationV2ThreadFamily,
   type OrchestrationV2ThreadShell,
@@ -1316,7 +1317,11 @@ describe("filterVisibleThreadListThreads", () => {
 
 describe("subsessions under their parent", () => {
   const parent = v2ThreadShell;
-  const child = (id: string, lineage: Record<string, unknown> = {}, rest = {}) => ({
+  const child = (
+    id: string,
+    lineage: Partial<OrchestrationV2AppThreadLineage> = {},
+    rest: Partial<OrchestrationV2ThreadShell> = {},
+  ): OrchestrationV2ThreadShell => ({
     ...v2ThreadShell,
     id: ThreadId.make(id),
     lineage: {

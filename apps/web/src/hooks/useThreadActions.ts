@@ -17,6 +17,7 @@ import {
   AuthSourceControlWriteScope,
   EnvironmentAuthorizationError,
   EnvironmentId,
+  type OrchestrationV2ThreadShell,
   type ScopedThreadRef,
   ThreadId,
   sessionGrantsScope,
@@ -513,14 +514,19 @@ export function useThreadActions() {
       );
     }
 
-    // The server archives subsessions with their parent, and a running one blocks that.
+    // The server archives subsessions with their parent but skips live ones, so those stop first.
     const runningSubsessions = readRunningSubsessionRefs(threadRef);
+    let keptActiveSubsessions = false;
     if (runningSubsessions.length > 0) {
       if (!(await confirmStopSubsessionsAndArchive(runningSubsessions.length))) {
         return AsyncResult.success(undefined);
       }
+      // A background subagent alone has no run to interrupt.
+      const runs = runningSubsessions.filter(
+        (child) => !threadRuntimeCanArchive(readThreadShell(child)?.runtime),
+      );
       const stops = await Promise.all(
-        runningSubsessions.map((child) =>
+        runs.map((child) =>
           interruptSubsessionTurn({
             environmentId: child.environmentId,
             input: { threadId: child.threadId },
@@ -529,7 +535,7 @@ export function useThreadActions() {
       );
       const failedStop = stops.find((result) => result._tag === "Failure");
       if (failedStop) return failedStop;
-      const settled = await Promise.all(runningSubsessions.map((child) => waitForThreadIdle(child)));
+      const settled = await Promise.all(runs.map((child) => waitForThreadIdle(child)));
       if (!settled.every(Boolean)) {
         return AsyncResult.failure(
           Cause.fail(
@@ -540,6 +546,7 @@ export function useThreadActions() {
           ),
         );
       }
+      keptActiveSubsessions = readRunningSubsessionRefs(threadRef).length > 0;
     }
 
     const currentRouteThreadRef = getCurrentRouteThreadRef();
@@ -568,6 +575,17 @@ export function useThreadActions() {
     }
     refreshArchivedThreadsForEnvironment(threadRef.environmentId);
     opts.onArchived?.();
+    if (keptActiveSubsessions) {
+      toastManager.add(
+        stackedThreadToast({
+          type: "warning",
+          title: m(msg("Some subsessions are still working")),
+          description: m(
+            msg("They stay unarchived as their own threads until their background work ends."),
+          ),
+        }),
+      );
+    }
     showThreadUndoNotice({
       action: "Archived",
       claim: action,
@@ -1002,11 +1020,21 @@ export function useThreadActions() {
       input: { threadId: target.threadId, testing },
     });
 
-  /** Makes a nested subsession a root thread; it keeps its parent link and its subsession flag goes off. */
-  const detachSubsession = (target: ScopedThreadRef, parentThreadId: ThreadId | null) =>
+  /**
+   * Makes a nested subsession a root thread. A fork keeps its parent, which merging back needs;
+   * any other subsession leaves it. `subsession: false` also stops the server promoting it again.
+   */
+  const detachSubsession = (
+    target: ScopedThreadRef,
+    lineage: Pick<OrchestrationV2ThreadShell["lineage"], "parentThreadId" | "relationshipToParent">,
+  ) =>
     setThreadLineageMutation({
       environmentId: target.environmentId,
-      input: { threadId: target.threadId, parentThreadId, subsession: false },
+      input: {
+        threadId: target.threadId,
+        parentThreadId: lineage.relationshipToParent === "fork" ? lineage.parentThreadId : null,
+        subsession: false,
+      },
     });
 
   const sendPin = async (target: ScopedThreadRef, opts: { orderKey?: string | null } = {}) => {

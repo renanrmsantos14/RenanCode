@@ -17,6 +17,7 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
   canSnooze,
+  effectiveSnoozed,
   hasQueuedTurnStart,
   QUEUED_TURN_START_GRACE_MS,
 } from "@t3tools/client-runtime/state/thread-settled";
@@ -33,7 +34,7 @@ import {
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { SubsessionRow } from "@t3tools/client-runtime/state/threads";
 import { useParams } from "@tanstack/react-router";
-import { secondTick, toServerClock } from "@t3tools/client-runtime/clock";
+import { minuteTick, secondTick, toServerClock } from "@t3tools/client-runtime/clock";
 import {
   AuthOrchestrationOperateScope,
   isClaudeCloudThreadId,
@@ -153,8 +154,11 @@ import {
 } from "../ThreadStatusIndicators";
 import { pickSnoozePreset, resolveSnoozePresets, type SnoozePreset } from "../Sidebar.snooze";
 import {
+  setSubsessionsExpandedChoice,
+  subsessionsOpenThemselves,
   useDescendantSubagentShells,
   useSubsessionRows,
+  useSubsessionsExpandedChoice,
   useThreadShell,
 } from "../../state/entities";
 import {
@@ -1074,7 +1078,18 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   );
   const hasSubsessions = subsessionRows.length > 0;
   const showsToggle = hasSubsessions || subagentShells.length > 0;
-  const [expanded, setExpanded] = useState(false);
+  // Null unless this row stands in for an open descendant, so navigation skips the other rows.
+  const standInForThreadId = useParams({
+    strict: false,
+    select: (params) =>
+      props.isActive && !props.isRouteThread ? (params.threadId ?? null) : null,
+  });
+  // Subsessions stay as the user left them; untouched, they open for the route or a pending request.
+  const subsessionsChoice = useSubsessionsExpandedChoice(hasSubsessions ? threadRef : null);
+  const [subagentsExpanded, setSubagentsExpanded] = useState(false);
+  const expanded = hasSubsessions
+    ? (subsessionsChoice ?? subsessionsOpenThemselves(subsessionRows, standInForThreadId))
+    : subagentsExpanded;
   const [subagentGroupExpanded, setSubagentGroupExpanded] = useState(false);
   // Under subsessions, subagents sit in their own folded group; alone, the arrow shows them.
   const subagentsShown =
@@ -1085,15 +1100,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     setWasActive(props.isActive);
     if (!props.isActive) {
       setSubagentGroupExpanded(false);
-      if (!hasSubsessions) setExpanded(false);
+      setSubagentsExpanded(false);
     }
   }
-  // Null unless this row stands in for an open descendant, so navigation skips the other rows.
-  const standInForThreadId = useParams({
-    strict: false,
-    select: (params) =>
-      props.isActive && !props.isRouteThread ? (params.threadId ?? null) : null,
-  });
   const threadKey = scopedThreadKey(threadRef);
   const canOperateThread = useEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
   const canTriageThread = !useEnvironmentScopeDenied(
@@ -1449,7 +1458,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         rowKey={threadKey}
         expanded={expanded}
         withSubsessions={hasSubsessions}
-        onToggle={() => setExpanded((open) => !open)}
+        onToggle={() =>
+          hasSubsessions
+            ? setSubsessionsExpandedChoice(threadRef, !expanded)
+            : setSubagentsExpanded(!expanded)
+        }
         className={className}
         style={
           nestedIndent === null
@@ -2616,6 +2629,11 @@ function SidebarSubsessionRow(props: { parent: SidebarThreadRowProps; row: Subse
             ? "descendant"
             : null,
   });
+  const snoozed = useSyncExternalStore(
+    minuteTick.subscribe,
+    () =>
+      thread !== null && effectiveSnoozed(thread, { now: `${minuteTick.getSnapshot()}:00.000Z` }),
+  );
   if (thread === null) return null;
   const renaming = parent.renamingSubsessionKey === threadKey;
   return (
@@ -2632,7 +2650,9 @@ function SidebarSubsessionRow(props: { parent: SidebarThreadRowProps; row: Subse
       groupTint={undefined}
       navigationParent={scopedThreadKey(scopeThreadRef(environmentId, parent.thread.id))}
       section={undefined}
-      variantAction="settle"
+      variantAction={
+        snoozed ? "unsnooze" : thread.settledOverride === "settled" ? "unsettle" : "settle"
+      }
       isPinned={thread.pinnedAt != null}
       sortable={undefined}
       dropVerb={null}

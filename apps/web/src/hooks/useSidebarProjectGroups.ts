@@ -16,7 +16,7 @@ import { useMessages } from "gt-react";
 import { orderItemsByPreferredIds } from "../components/Sidebar.logic";
 import { buildSidebarProjectSnapshots } from "../sidebarProjectGrouping";
 import { useEnvironmentIdentities, usePrimaryEnvironmentId } from "../state/environments";
-import { useProjects } from "../state/entities";
+import { listedUnderParentAtom, useProjects } from "../state/entities";
 import { environmentProjects } from "../state/projects";
 import { environmentThreadShells } from "../state/threads";
 import { legacyProjectCwdPreferenceKey, useUiStateStore } from "../uiStateStore";
@@ -75,7 +75,7 @@ const projectSortRanksAtomFamily = Atom.family(
       const threads =
         scope === "visible"
           ? filterVisibleThreadListThreads(rawThreads, {
-              delegatedUnderParent: get(environmentThreadShells.rootUnderParentAtom),
+              delegatedUnderParent: get(listedUnderParentAtom),
             })
           : rawThreads;
 
