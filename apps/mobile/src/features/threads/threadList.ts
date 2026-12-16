@@ -763,20 +763,32 @@ export function buildThreadListRowItems(input: {
           ];
           if (block.expanded) {
             for (const row of block.rows) {
+              const snoozed =
+                input.snoozeLabelNow !== undefined &&
+                (input.snoozeEnvironmentIds?.has(row.thread.environmentId) ?? true) &&
+                effectiveSnoozed(row.thread, { now: input.snoozeLabelNow });
               const rowItem: ThreadListItem = {
                 thread: row.thread,
                 variant: "card",
-                snoozed: false,
-                pinned: false,
+                snoozed,
+                pinned: row.thread.pinnedAt != null,
                 wokeAt: null,
                 isLast: false,
               };
+              const snoozeWakeLabelText =
+                snoozed && row.thread.snoozedUntil != null && input.snoozeLabelNow !== undefined
+                  ? snoozeWakeLabel(row.thread.snoozedUntil, { now: input.snoozeLabelNow }, resolve)
+                  : undefined;
               nested.push({
                 type: "list-thread",
                 key: `list-thread:${row.thread.environmentId}:${row.thread.id}`,
                 item: rowItem,
-                snoozeWakeLabelText: undefined,
-                timeLabel: resolveThreadListItemTimeLabel(rowItem, false, resolve),
+                snoozeWakeLabelText,
+                timeLabel: resolveThreadListItemTimeLabel(
+                  rowItem,
+                  snoozeWakeLabelText !== undefined,
+                  resolve,
+                ),
                 snoozePresetMinute: undefined,
                 showTrailingDivider: false,
                 hasQueuedMessages:

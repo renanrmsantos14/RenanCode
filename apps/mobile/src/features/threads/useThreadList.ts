@@ -518,7 +518,6 @@ export function useThreadList(input: ThreadListInput) {
   const contentOnlyThreadKeys = useKeySet([...layout.contentOnlyThreadKeys].sort().join("\n"));
   return { layout, items, contentOnlyThreadKeys, olderSettledShelf, olderSettledFailed };
 }
-}
 
 const EMPTY_PROJECT_SCOPES: ReadonlyMap<string, HomeProjectScope> = new Map();
 

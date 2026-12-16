@@ -104,9 +104,10 @@ const subsessionParentsAtom = Atom.make((get): ReadonlyMap<string, SubsessionPar
     if (!nested.has(key)) continue;
     parentKeys.add(threadKey({ environmentId: shell.environmentId, threadId: parentId }));
   }
+  // A nested parent's own state is read only when its root ancestor does not render and the list
+  // gives it a root row; otherwise its children would have no row at all.
   const next = new Map<string, SubsessionParentState>();
   for (const key of parentKeys) {
-    if (nested.has(key)) continue;
     const ref = parseThreadKey(key);
     const rows = get(subsessionAtoms.subsessionRowsAtom(ref));
     if (rows.length === 0) continue;

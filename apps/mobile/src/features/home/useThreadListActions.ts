@@ -259,19 +259,19 @@ function useThreadActionExecutor(
         );
         return false;
       }
+      if (action === "archive" && !threadCanArchive(thread.runtime)) {
+        Dialog.alert(
+          actionFailureTitle(m, action),
+          m(msg("This thread is working. Interrupt it first, then try again.")),
+        );
+        return false;
+      }
       if (
         action === "archive" &&
         !(await stopSubsessions(
           readRunningSubsessionRefs({ environmentId: thread.environmentId, threadId: thread.id }),
         ))
       ) {
-        return false;
-      }
-      if (action === "archive" && !threadCanArchive(thread.runtime)) {
-        Dialog.alert(
-          actionFailureTitle(m, action),
-          m(msg("This thread is working. Interrupt it first, then try again.")),
-        );
         return false;
       }
       if (action === "unsettle") ThreadUndo.invalidate("settle", key);
