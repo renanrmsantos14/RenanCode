@@ -1792,14 +1792,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     if (isMobile) setOpenMobile(false);
     void router.navigate({ to: "/" });
   };
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hands the current tab switch to shortcuts and the palette
-  useEffect(
-    () =>
-      registerSidebarTabSwitch((tab) => {
-        if (tab === "chat" && !chatTabUsable) return;
-        selectSidebarTab(tab);
-      }),
-  );
+  const switchSidebarTab = useStableCallback((tab: SidebarTab) => {
+    if (tab === "chat" && !chatTabUsable) return;
+    selectSidebarTab(tab);
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hands the tab switch to shortcuts and the palette, which live outside this tree
+  useEffect(() => registerSidebarTabSwitch(switchSidebarTab), [switchSidebarTab]);
   const selectThreadSearchResult = (thread: EnvironmentThreadShell) => {
     useSearchQueryHistoryStore.getState().remember(threadSearchQuery);
     const ref = scopeThreadRef(thread.environmentId, thread.id);
