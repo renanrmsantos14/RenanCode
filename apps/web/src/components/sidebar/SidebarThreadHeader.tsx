@@ -151,7 +151,7 @@ export function SidebarThreadHeader({
               ? `sidebar-thread-search-result-${activeSearchResultIndex}`
               : undefined
           }
-          className={searchExpanded ? "min-w-0 flex-1" : "w-0"}
+          className={searchExpanded ? "min-w-0 flex-1" : "w-px"}
         />
         {searchExpanded && history.queries.length > 0 ? (
           <Menu>
