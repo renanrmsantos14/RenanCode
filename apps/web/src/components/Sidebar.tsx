@@ -4213,12 +4213,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         section === "testing" ||
                         section === "working";
                       const outline = outlines.get(threadKey);
-                      const rowVariant = outline
-                        ? "outline"
-                        : folderRow
-                          ? folderRowsMultiline
-                            ? "folder-multiline"
-                            : "folder"
+                      // Folder rows keep their configured look inside a group.
+                      const rowVariant = folderRow
+                        ? folderRowsMultiline
+                          ? "folder-multiline"
+                          : "folder"
+                        : outline
+                          ? "outline"
                           : isCard
                             ? "card"
                             : "slim";
