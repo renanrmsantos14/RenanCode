@@ -103,7 +103,9 @@ function withOwnRepository(
   }
   const own = ownPullRequestRepositories(project?.repositoryIdentity)[0];
   if (own === undefined) return input;
-  return { ...input, repository: own.key.repository, host: input.host ?? own.key.host };
+  // A number on another host still needs its own repository.
+  if (input.host !== undefined && input.host.toLowerCase() !== own.key.host) return input;
+  return { ...input, repository: own.key.repository, host: own.key.host };
 }
 
 export const resolveTarget = Effect.fn("PullRequestsToolkit.resolveTarget")(function* (
