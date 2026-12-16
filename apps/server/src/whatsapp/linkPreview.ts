@@ -43,7 +43,7 @@ const ENTITIES: Record<string, string> = {
   apos: "'",
   nbsp: " ",
   ndash: "–",
-  mdash: "\u2014",
+  mdash: String.fromCodePoint(0x2014),
   lsquo: "‘",
   rsquo: "’",
   ldquo: "“",
