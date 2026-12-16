@@ -40,6 +40,7 @@ import { readEnvironmentScope } from "../state/session";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { useThreadSelectionStore } from "../threadSelectionStore";
 import { resolveThreadRouteTarget } from "../threadRoutes";
+import { requestSidebarTab } from "../sidebarTabBus";
 import { useUiStateStore } from "../uiStateStore";
 import { type CommandHandler, registerCommands } from "./dispatcher";
 
@@ -155,6 +156,14 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
       "cache.keepWarmToggle": cacheCommand("keep-warm-toggle"),
       "cache.compact": cacheCommand("compact"),
       "cache.handoff": cacheCommand("handoff"),
+      "sidebar.tabChat": (event) => {
+        if (!requestSidebarTab("chat")) return false;
+        claim(event);
+      },
+      "sidebar.tabCode": (event) => {
+        if (!requestSidebarTab("code")) return false;
+        claim(event);
+      },
       "chat.newLocal": startNewLocal,
       "chat.newWithoutProject": (event) => {
         const { activeThread, activeDraftThread } = readThreadContext();

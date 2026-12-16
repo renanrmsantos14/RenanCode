@@ -130,6 +130,13 @@ export function BecomeAgentMenu(props: { readonly threadRef: ScopedThreadRef }) 
         {gt`Become agent`}
       </MenuTrigger>
       <MenuPopup align="end">
+        <div className="px-2 pt-1.5 pb-1">
+          <p className="font-medium text-sm">{gt`Continue as an agent`}</p>
+          <p className="mt-0.5 max-w-64 text-muted-foreground text-xs">
+            {gt`Pick the project where the agent will work. This chat stays in Chat.`}
+          </p>
+        </div>
+        <MenuSeparator />
         {candidates.map((project) => (
           <MenuItem key={project.id} onClick={() => void become(project.id)}>
             <MenuItemLabel>{project.title}</MenuItemLabel>

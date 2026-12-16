@@ -32,6 +32,8 @@ import { type NewThreadHandler, useNewThreadHandler } from "./useHandleNewThread
 
 /** New chats start on Sonnet; the composer can still switch the model. */
 const CHAT_DEFAULT_MODEL = "claude-sonnet-5-5";
+/** Chats answer quickly: Low effort, as claude.ai does. */
+const CHAT_DEFAULT_OPTIONS = [{ id: "effort", value: "low" }];
 
 async function reportChatFailure(error: unknown) {
   const m = await getMessages();
@@ -103,7 +105,11 @@ function createChatProjectActions(input: {
     if (opened) {
       useComposerDraftStore
         .getState()
-        .setModelSelection(opened.draftId, selection, { explicit: true, replaceOptions: true });
+        .setModelSelection(
+          opened.draftId,
+          { ...selection, options: CHAT_DEFAULT_OPTIONS },
+          { explicit: true, replaceOptions: true },
+        );
     }
   };
 

@@ -71,12 +71,14 @@ function identityKey(value: string) {
 }
 
 interface DraftHeroHeadlineProps {
+  readonly isChat: boolean;
   readonly draftId: DraftId | null;
   readonly activeProjectRef: ScopedProjectRef | null;
   readonly activeProjectTitle: string | null;
 }
 
 export function DraftHeroHeadline({
+  isChat,
   draftId,
   activeProjectRef,
   activeProjectTitle,
@@ -235,6 +237,19 @@ export function DraftHeroHeadline({
         {noProjectShortcut ? <TooltipPopup side="bottom">{noProjectShortcut}</TooltipPopup> : null}
       </Tooltip>
     ) : null;
+
+  if (isChat) {
+    return (
+      <div className="mx-auto flex w-full max-w-5xl flex-col items-center">
+        <h1 className="w-full text-center font-normal text-2xl text-foreground tracking-tight sm:text-3xl">
+          {gt`What's on your mind?`}
+        </h1>
+        <p className="mt-2 text-center text-muted-foreground text-sm">
+          {gt`Quick answers, no file access.`}
+        </p>
+      </div>
+    );
+  }
 
   if (isScratchDraft && isTriageDraftPrompt) {
     const environment = environments.find(

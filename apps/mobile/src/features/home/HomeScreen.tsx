@@ -91,14 +91,13 @@ import { showMoreOlderSettled } from "../../state/olderSettledShelf";
 import { useThreadRowLayout, useThreadSwipes } from "../threads/thread-row-layout";
 import {
   chatProjectKeys,
-  isChatThread,
   useChatStartEnvironment,
+  useChatTabSupported,
   useStartChat,
 } from "../threads/chatMode";
 import { useServerConfigs } from "../../state/entities";
 import {
   renderThreadListProjectFolderRow,
-  ThreadListChatsHeader,
   ThreadListGroupHeader,
   ThreadListPendingRow,
   ThreadListRow,
@@ -144,6 +143,9 @@ import {
   useWorkspaceTabsSelector,
 } from "../layout/workspace/WorkspaceTabsContext";
 import { ThreadListFilters } from "./ThreadListFilters";
+import type { HomeTab } from "../../persistence/mobile-preferences";
+import { HomeTabSwitch } from "./HomeTabSwitch";
+import { threadsForHomeTab } from "./home-tab";
 import { deriveHomeEmptyState } from "./home-empty-state";
 import type { OpenThread } from "./HostPressurePill";
 import { ThreadUndoNotice } from "./ThreadUndoNotice";
@@ -177,6 +179,8 @@ interface HomeScreenProps {
   readonly onSearchQueryChange: (query: string) => void;
   readonly onEnvironmentChange: (environmentId: EnvironmentId | null) => void;
   readonly onProjectChange: (projectKey: string | null) => void;
+  readonly homeTab: HomeTab;
+  readonly onHomeTabChange: (tab: HomeTab) => void;
   readonly onAddConnection: () => void;
   readonly onOpenSettings: () => void;
   readonly onStartNewTask: () => void;
@@ -214,21 +218,14 @@ interface HomeScreenProps {
 
 const ESTIMATED_THREAD_LIST_ROW_HEIGHT = 72;
 
-interface ChatsHeaderItem {
-  readonly type: "list-chats-header";
-  readonly key: "list-chats-header";
-  readonly canStart: boolean;
-}
-
 interface ChatsMoreItem {
   readonly type: "list-show-more";
   readonly key: "list-chats-more";
   readonly hiddenCount: number;
 }
 
-type HomeListItem = ThreadListRowItem | ThreadListShelfSpacerItem | ChatsHeaderItem | ChatsMoreItem;
+type HomeListItem = ThreadListRowItem | ThreadListShelfSpacerItem | ChatsMoreItem;
 
-const CHATS_SECTION_LIMIT = 5;
 // Rows away from the viewport skip their swipe actions (see
 // swipe-row-activation), so render further ahead: a fast fling then reaches
 // rows that are already built instead of rows still being rebuilt.
@@ -525,19 +522,23 @@ export function HomeScreen(props: HomeScreenProps) {
   } = useThreadListShelfPreferences();
   const serverConfigs = useServerConfigs();
   const chatKeys = chatProjectKeys(props.projects, serverConfigs);
-  // Chats sit in their own section at the top; a search still looks through them.
-  const splitChats = chatKeys.size > 0 && !hasSearchQuery;
-  const [chatVisibleCount, setChatVisibleCount] = useState(CHATS_SECTION_LIMIT);
-  const allChatThreads = splitChats
-    ? props.threads
-        .filter((thread) => thread.archivedAt === null && isChatThread(thread, chatKeys))
+  // Chats live on their own tab; the Code tab never lists them, searching included.
+  const chatTabSupported = useChatTabSupported();
+  const chatTab = chatTabSupported && props.homeTab === "chat";
+  const [chatVisibleCount, setChatVisibleCount] = useState(THREAD_LIST_SETTLED_INITIAL_COUNT);
+  const chatQuery = props.searchQuery.trim().toLocaleLowerCase();
+  const allChatThreads = chatTab
+    ? threadsForHomeTab(props.threads, chatKeys, true)
+        .filter(
+          (thread) =>
+            thread.archivedAt === null &&
+            (chatQuery === "" || thread.title.toLocaleLowerCase().includes(chatQuery)),
+        )
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     : [];
   const chatThreads = allChatThreads.slice(0, chatVisibleCount);
   const hiddenChatCount = allChatThreads.length - chatThreads.length;
-  const listThreads = splitChats
-    ? props.threads.filter((thread) => !isChatThread(thread, chatKeys))
-    : props.threads;
+  const listThreads = threadsForHomeTab(props.threads, chatKeys, false);
   const chatStartEnvironment = useChatStartEnvironment(props.selectedEnvironmentId);
   const startChat = useStartChat();
   const [readListedThreadGroups] = useState(createListedThreadGroupsCache);
@@ -667,26 +668,16 @@ export function HomeScreen(props: HomeScreenProps) {
           pendingTasks: [],
         })
       : [];
-  const chatsHeader: ReadonlyArray<ChatsHeaderItem> =
-    chatRows.length > 0 || chatStartEnvironment !== null
-      ? [
-          {
-            type: "list-chats-header",
-            key: "list-chats-header",
-            canStart: chatStartEnvironment !== null,
-          },
-        ]
-      : [];
   const chatsMore: ReadonlyArray<ChatsMoreItem> =
     hiddenChatCount > 0
       ? [{ type: "list-show-more", key: "list-chats-more", hiddenCount: hiddenChatCount }]
       : [];
   const listItemsWithSpacer = insertThreadListShelfSpacer(threadListItems);
   const homeListItems: ReadonlyArray<HomeListItem> = [
-    ...(splitChats ? [...chatsHeader, ...chatRows, ...chatsMore] : []),
-    ...listItemsWithSpacer,
+    ...(chatTab ? [...chatRows, ...chatsMore] : listItemsWithSpacer),
   ];
   const hasAnyThreads =
+    chatTab ||
     props.threads.some((thread) => thread.archivedAt === null) ||
     props.pendingTasks.length > 0 ||
     threadListLayout.settledCount > 0 ||
@@ -745,18 +736,10 @@ export function HomeScreen(props: HomeScreenProps) {
     if (previous.type === "list-shelf-spacer" && item.type === "list-shelf-spacer") {
       return true;
     }
-    if (previous.type === "list-chats-header" && item.type === "list-chats-header") {
-      return previous.canStart === item.canStart;
-    }
     if (previous.type === "list-show-more" && item.type === "list-show-more") {
       return previous.hiddenCount === item.hiddenCount;
     }
-    if (
-      previous.type === "list-chats-header" ||
-      item.type === "list-chats-header" ||
-      previous.type === "list-show-more" ||
-      item.type === "list-show-more"
-    ) {
+    if (previous.type === "list-show-more" || item.type === "list-show-more") {
       return false;
     }
     if (isThreadListRowItem(previous) && isThreadListRowItem(item)) {
@@ -775,18 +758,6 @@ export function HomeScreen(props: HomeScreenProps) {
           pane={sidebarSurface ? "sidebar" : "screen"}
           hiddenCount={item.hiddenCount}
           onPress={() => setChatVisibleCount((count) => count + THREAD_LIST_SETTLED_PAGE_COUNT)}
-        />
-      );
-    }
-    if (item.type === "list-chats-header") {
-      return (
-        <ThreadListChatsHeader
-          pane={sidebarSurface ? "sidebar" : "screen"}
-          onNewChat={
-            item.canStart && chatStartEnvironment !== null
-              ? () => void startChat(chatStartEnvironment)
-              : null
-          }
         />
       );
     }
@@ -1045,10 +1016,21 @@ export function HomeScreen(props: HomeScreenProps) {
     />
   );
 
+  const homeTabSwitch = chatTabSupported ? (
+    <HomeTabSwitch
+      className={cn("pb-2 pt-1", sidebarSurface ? "px-3" : "px-5")}
+      selected={chatTab ? "chat" : "code"}
+      onSelect={props.onHomeTabChange}
+    />
+  ) : null;
+
   if (!hasAnyThreads) {
     return (
       <View className={containerClassName}>
         <ScreenContent surface={sidebarSurface ? "drawer" : "screen"}>
+          {homeTabSwitch === null ? null : (
+            <View style={{ paddingTop: emptyTopInset }}>{homeTabSwitch}</View>
+          )}
           <View
             className={cn(
               "flex-1 items-center justify-center px-8",
@@ -1104,7 +1086,8 @@ export function HomeScreen(props: HomeScreenProps) {
   const listHeader = (
     <>
       {topSpacer}
-      {Platform.OS === "ios" && workspace ? (
+      {homeTabSwitch}
+      {Platform.OS === "ios" && workspace && !chatTab ? (
         <ThreadListFilters
           gutter={sidebarSurface ? 8 : 0}
           environments={props.environments}
@@ -1134,49 +1117,76 @@ export function HomeScreen(props: HomeScreenProps) {
     </>
   );
 
-  const listEmpty =
-    hasSearchQuery && threadSearch.isPending ? (
-      <EmptyState
-        title={gt`Searching thread messages…`}
-        detail={gt`Looking for "${{ query: props.searchQuery }}" in messages.`}
-        variant={Platform.OS === "android" ? "plain" : undefined}
-      />
-    ) : hasSearchQuery && threadSearch.failed ? (
-      <EmptyState
-        title={gt`Search failed`}
-        detail={gt`Couldn't search messages for "${{ query: props.searchQuery }}". Change the search to try again.`}
-        variant={Platform.OS === "android" ? "plain" : undefined}
-      />
-    ) : hasSearchQuery ? (
+  const listEmpty = chatTab ? (
+    hasSearchQuery ? (
       <EmptyState
         title={gt`No results`}
-        detail={gt`No threads matching "${{ query: props.searchQuery }}".`}
+        detail={gt`No chats matching "${{ query: props.searchQuery }}".`}
         variant={Platform.OS === "android" ? "plain" : undefined}
       />
-    ) : scopedProjectGroup !== null ? (
+    ) : chatStartEnvironment !== null ? (
       <EmptyState
-        title={gt`No threads in ${{ name: scopedProjectGroup.title }}`}
-        detail={gt`Choose another project or create a new task.`}
-        variant={Platform.OS === "android" ? "plain" : undefined}
-      />
-    ) : selectedEnvironmentLabel ? (
-      <EmptyState
-        title={gt`No threads in ${{ name: selectedEnvironmentLabel }}`}
-        detail={gt`Choose another environment or create a new task.`}
+        title={gt`No chats yet`}
+        detail={gt`Start a conversation with Claude.`}
+        actionLabel={gt({ context: "button that starts a lightweight chat" })`New chat`}
+        onAction={() => void startChat(chatStartEnvironment)}
         variant={Platform.OS === "android" ? "plain" : undefined}
       />
     ) : (
       <EmptyState
-        title={gt`No threads yet`}
-        detail={gt`Create a task to start a new coding session.`}
+        title={gt`Chats need Claude`}
+        detail={gt`Claude is not available on this machine, so chats cannot start.`}
         variant={Platform.OS === "android" ? "plain" : undefined}
       />
-    );
+    )
+  ) : hasSearchQuery && threadSearch.isPending ? (
+    <EmptyState
+      title={gt`Searching thread messages…`}
+      detail={gt`Looking for "${{ query: props.searchQuery }}" in messages.`}
+      variant={Platform.OS === "android" ? "plain" : undefined}
+    />
+  ) : hasSearchQuery && threadSearch.failed ? (
+    <EmptyState
+      title={gt`Search failed`}
+      detail={gt`Couldn't search messages for "${{ query: props.searchQuery }}". Change the search to try again.`}
+      variant={Platform.OS === "android" ? "plain" : undefined}
+    />
+  ) : hasSearchQuery ? (
+    <EmptyState
+      title={gt`No results`}
+      detail={gt`No threads matching "${{ query: props.searchQuery }}".`}
+      variant={Platform.OS === "android" ? "plain" : undefined}
+    />
+  ) : scopedProjectGroup !== null ? (
+    <EmptyState
+      title={gt`No threads in ${{ name: scopedProjectGroup.title }}`}
+      detail={gt`Choose another project or create a new task.`}
+      variant={Platform.OS === "android" ? "plain" : undefined}
+    />
+  ) : selectedEnvironmentLabel ? (
+    <EmptyState
+      title={gt`No threads in ${{ name: selectedEnvironmentLabel }}`}
+      detail={gt`Choose another environment or create a new task.`}
+      variant={Platform.OS === "android" ? "plain" : undefined}
+    />
+  ) : (
+    <EmptyState
+      title={gt`No threads yet`}
+      detail={gt`Create a task to start a new coding session.`}
+      variant={Platform.OS === "android" ? "plain" : undefined}
+    />
+  );
 
-  if (Platform.OS === "android" && threadListItems.length === 0) {
+  if (Platform.OS === "android" && homeListItems.length === 0) {
     return (
       <View className={containerClassName}>
         <ScreenContent surface="screen">
+          {homeTabSwitch === null ? null : (
+            <View>
+              {topSpacer}
+              {homeTabSwitch}
+            </View>
+          )}
           <View
             className="flex-1 items-center justify-center px-4"
             style={{ paddingBottom: insets.bottom }}

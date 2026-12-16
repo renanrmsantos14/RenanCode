@@ -3376,3 +3376,11 @@ code {
 .messages-timeline-scroll:focus-visible {
   outline: none;
 }
+
+/* Sidebar header controls drawn over the stage backdrop image stay legible on any photo. */
+@utility sidebar-on-backdrop {
+  --color-sidebar-foreground: white;
+  --color-sidebar-muted-foreground: rgb(255 255 255 / 0.78);
+  --color-sidebar-row-hover: rgb(255 255 255 / 0.2);
+  --sidebar-icon-color: rgb(255 255 255 / 0.85);
+}

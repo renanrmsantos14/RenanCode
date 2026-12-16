@@ -64,9 +64,14 @@ export type IssueSavedView = typeof IssueSavedView.Type;
 const isIssueSavedView = Schema.is(IssueSavedView);
 const isHostPressureDismissal = Schema.is(HostPressureDismissal);
 
+const HomeTab = Schema.Literals(["chat", "code"]);
+export type HomeTab = typeof HomeTab.Type;
+
 const ThreadListFilters = Schema.Struct({
   environmentId: Schema.NullOr(EnvironmentId),
   projectKey: Schema.NullOr(Schema.String),
+  /** Which list Home shows; unset means Code. */
+  homeTab: Schema.optionalKey(HomeTab),
 });
 export type ThreadListFilters = typeof ThreadListFilters.Type;
 

@@ -1204,7 +1204,11 @@ export default function ChatView(props: ChatViewProps) {
       ? null
       : {
           title: continuation.title,
-          environmentLabel: continuationEnvironment?.label ?? continuation.environmentId,
+          ...(activeThread !== undefined &&
+          activeThread !== null &&
+          continuation.environmentId === activeThread.environmentId
+            ? {}
+            : { environmentLabel: continuationEnvironment?.label ?? continuation.environmentId }),
           ...(activeThread === undefined ||
           activeThread === null ||
           !isServerThread ||
@@ -1279,8 +1283,16 @@ export default function ChatView(props: ChatViewProps) {
     }
     if (continuedFromRef !== null) {
       return {
-        title: continuedFromThread?.title ?? activeThread?.title ?? gt`Thread`,
-        environmentLabel: continuedFromEnvironment?.label ?? continuedFromRef.environmentId,
+        // A continuation starts with its source's title, so the divider repeats it only when it differs.
+        title:
+          continuedFromThread === null || continuedFromThread.title === activeThread?.title
+            ? ""
+            : continuedFromThread.title,
+        ...(continuedFromRef.environmentId === environmentId
+          ? {}
+          : {
+              environmentLabel: continuedFromEnvironment?.label ?? continuedFromRef.environmentId,
+            }),
         relation: {
           label: gt`Continued from`,
           actionLabel: gt`Open original thread`,
@@ -4803,6 +4815,7 @@ export default function ChatView(props: ChatViewProps) {
                         }
                       >
                         <DraftHeroHeadline
+                          isChat={activeProjectIsChat}
                           draftId={draftId}
                           activeProjectRef={activeProjectRef}
                           activeProjectTitle={activeProject?.title ?? null}
@@ -4853,6 +4866,7 @@ export default function ChatView(props: ChatViewProps) {
                             ) : null}
                             {!composerMounted ? null : (
                               <ChatComposer
+                                isChat={activeProjectIsChat}
                                 canOperateThread={canOperateThread}
                                 reportedModelSelection={reportedModelSelection}
                                 multipleModelSelections={multipleModelSelections}
@@ -5110,7 +5124,7 @@ export default function ChatView(props: ChatViewProps) {
                                       : undefined
                                   }
                                   availableEnvironments={logicalProjectEnvironments}
-                                  {...(isServerThread
+                                  {...(isServerThread || activeProjectIsChat
                                     ? {}
                                     : {
                                         trailing: (
