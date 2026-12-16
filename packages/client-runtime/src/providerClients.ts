@@ -33,6 +33,19 @@ export const elevenLabsIcon: ProviderIcon = {
   paths: [{ d: "M7 3h3.5v18H7zM13.5 3H17v18h-3.5z" }],
 };
 
+// A "g" in Groq orange; stands in for Groq's mark in voice settings.
+export const groqIcon: ProviderIcon = {
+  viewBox: "0 0 24 24",
+  fill: { light: "#F55036", dark: "#F55036" },
+  paths: [
+    {
+      d: "M11.5 3a6.5 6.5 0 1 0 0 13 6.5 6.5 0 1 0 0-13Zm0 3a3.5 3.5 0 1 1 0 7 3.5 3.5 0 1 1 0-7Z",
+      fillRule: "evenodd",
+    },
+    { d: "M15 3h3v13.5a5.5 5.5 0 0 1-5.5 5.5H8v-3h4.5a2.5 2.5 0 0 0 2.5-2.5Z" },
+  ],
+};
+
 // xAI's mark, used by its speech APIs.
 export const xaiIcon: ProviderIcon = {
   viewBox: "0 0 24 24",
