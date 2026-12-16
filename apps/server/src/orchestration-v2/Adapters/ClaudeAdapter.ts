@@ -233,6 +233,7 @@ import {
   type CompiledClaudeModelSelection,
 } from "../../claudeModelOptions.ts";
 import * as ServerConfig from "../../config.ts";
+import { chatFolderRoot } from "../../project/ManagedProjectFolders.ts";
 import { NativeTelemetryClient } from "../../resourceTelemetry/NativeTelemetryClient.ts";
 import * as PortScanner from "../../preview/PortScanner.ts";
 import * as ProcessRunner from "../../processRunner.ts";
@@ -3386,6 +3387,76 @@ export const CLAUDE_READ_ONLY_T3_MCP_ALLOWED_TOOLS: ReadonlyArray<string> = [
 
 // The name this adapter registers T3's MCP server under, and so the one Claude gives for it.
 const CLAUDE_T3_MCP_SERVER = "t3-code";
+
+export const CLAUDE_CHAT_BUILTIN_TOOLS: ReadonlyArray<string> = ["WebSearch", "WebFetch"];
+export const CLAUDE_CHAT_T3_MCP_TOOLS: ReadonlyArray<string> = [
+  "html_render",
+  "html_preview",
+  "html_variants",
+  "ui_card",
+  "send_to_user",
+];
+
+const CLAUDE_CHAT_SYSTEM_PROMPT = `You are Claude, a helpful assistant in a T3 Code chat.
+Answer in the language the user writes in. Be concise and direct; use Markdown when it helps.
+You can search and read the web; cite the sources you used.
+To show a chart, table, diagram or other visual, render it with html_render (html_preview or html_variants for alternatives).
+To ask the user to pick between a few options, use ui_card.
+You have no access to the user's files, terminal or projects in this chat.`;
+
+/**
+ * The Chats project's profile: a short prompt, web tools, and only T3's chat tools.
+ * Every other option (model, identity, resume, permissions) passes through.
+ */
+export function leanChatQueryOptions(
+  options: ClaudeAgentSdkQueryOptions,
+): ClaudeAgentSdkQueryOptions {
+  const {
+    hooks: _hooks,
+    plugins: _plugins,
+    mcpServers,
+    allowedTools: _allowedTools,
+    disallowedTools: _disallowedTools,
+    extraArgs,
+    env,
+    ...rest
+  } = options;
+  const t3Server = mcpServers?.[CLAUDE_T3_MCP_SERVER];
+  const chatExtraArgs = Object.fromEntries(
+    Object.entries(extraArgs ?? {}).filter(([flag]) => flag !== "mcp-config"),
+  );
+  // Claude in Chrome brings its own browser tools.
+  const chatEnv = Object.fromEntries(
+    Object.entries(env ?? {}).filter(([name]) => name !== "CLAUDE_CODE_ENABLE_CFC"),
+  );
+  return {
+    ...rest,
+    systemPrompt: CLAUDE_CHAT_SYSTEM_PROMPT,
+    settingSources: [],
+    tools: [...CLAUDE_CHAT_BUILTIN_TOOLS],
+    strictMcpConfig: true,
+    allowedTools: [
+      ...CLAUDE_CHAT_BUILTIN_TOOLS,
+      ...(t3Server === undefined
+        ? []
+        : CLAUDE_CHAT_T3_MCP_TOOLS.map((name) => `mcp__${CLAUDE_T3_MCP_SERVER}__${name}`)),
+    ],
+    mcpServers:
+      t3Server?.type === "http"
+        ? {
+            [CLAUDE_T3_MCP_SERVER]: {
+              ...t3Server,
+              headers: {
+                ...t3Server.headers,
+                [McpProviderSession.MCP_LISTED_TOOLS_HEADER]: CLAUDE_CHAT_T3_MCP_TOOLS.join(","),
+              },
+            },
+          }
+        : {},
+    ...(Object.keys(chatExtraArgs).length === 0 ? {} : { extraArgs: chatExtraArgs }),
+    ...(env === undefined ? {} : { env: chatEnv }),
+  };
+}
 
 // request_secret can wait an hour; exceed Claude's default 60 s timeout.
 export const CLAUDE_T3_MCP_TOOL_TIMEOUT_MS = 65 * 60 * 1_000;
@@ -7131,6 +7202,8 @@ export interface ClaudeAdapterOptions {
   readonly modelCatalog?: Effect.Effect<ClaudeModelCatalog>;
   readonly environment: NodeJS.ProcessEnv;
   readonly attachmentsDir: string;
+  /** The Chats project's folder; threads running there get `leanChatQueryOptions`. */
+  readonly chatFolder?: string;
   readonly fileSystem: FileSystem.FileSystem;
   readonly path: Path.Path;
   readonly random: SecureRandom.SecureRandom["Service"];
@@ -7182,6 +7255,14 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const serverSettings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
   const { attachmentsDir, fileSystem, path, random, idAllocator, queryRunner } = adapterOptions;
+  // The Chats project's workspaceRoot is this folder (realpath'd like ManagedProjectFolders does).
+  const isChatCwd = Effect.fn("ClaudeAdapter.isChatCwd")(function* (cwd: string | null) {
+    const chatFolder = adapterOptions.chatFolder;
+    if (cwd === null || chatFolder === undefined) return false;
+    const real = (folder: string) =>
+      fileSystem.realPath(folder).pipe(Effect.orElseSucceed(() => path.resolve(folder)));
+    return (yield* real(cwd)) === (yield* real(chatFolder));
+  });
   const loadModelCatalog = (
     adapterOptions.modelCatalog ?? Effect.succeed(BUNDLED_CLAUDE_MODEL_CATALOG)
   ).pipe(
@@ -16138,7 +16219,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               : claudeSdkLaunchArgSettings(launchArgSettings),
             mcpOverrides.sdkSettings,
           );
-          const queryOptions = makeClaudeQueryOptions({
+          const agentQueryOptions = makeClaudeQueryOptions({
             agentFeedback: turnInput.agentFeedback ?? "off",
             modelSelection: turnInput.modelSelection,
             modelCatalog: catalog,
@@ -16194,6 +16275,9 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             ...(toolSearchOverride === undefined ? {} : { toolSearchOverride }),
             claudeInChrome,
           });
+          const queryOptions = (yield* isChatCwd(turnInput.runtimePolicy.cwd))
+            ? leanChatQueryOptions(agentQueryOptions)
+            : agentQueryOptions;
           if (shouldResume) {
             yield* adoptClaudeSessionTaskList({
               environment: adapterOptions.environment,
@@ -18679,6 +18763,7 @@ export const createClaudeAdapter = Effect.fn("ClaudeAdapterDriver.create")(
       settings: { ...config, enabled, binaryPath },
       environment: claudeEnvironment,
       attachmentsDir: serverConfig.attachmentsDir,
+      chatFolder: chatFolderRoot(serverConfig.baseDir, path),
       fileSystem,
       path,
       random,

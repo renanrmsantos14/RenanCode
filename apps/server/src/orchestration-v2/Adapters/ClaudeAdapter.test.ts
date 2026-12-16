@@ -926,6 +926,59 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
     assert.notInclude(encodeJsonString(logged), "secret-settings-key");
   });
 
+  it("gives Chats threads the lean profile and leaves agent options untouched", () => {
+    const overrides = ClaudeAdapter.claudeMcpQueryOverrides({
+      mcpSession: makeMcpSession(ThreadId.make("thread-claude-chat")),
+      readOnlySandbox: false,
+    });
+    const agent = ClaudeAdapter.makeClaudeQueryOptions({
+      modelSelection: CLAUDE_TEST_MODEL_SELECTION,
+      nativeThreadId: "native-thread-claude-chat",
+      resume: true,
+      cwd: "/chats",
+      allowedTools: overrides.allowedTools ?? [],
+      mcpServers: {
+        ...overrides.mcpServers,
+        user: { type: "stdio", command: "user-server" },
+      },
+      environment: { CLAUDE_CODE_ENABLE_CFC: "1", PATH: "/bin" },
+      onStop: () => Promise.resolve({}),
+    });
+    const chat = ClaudeAdapter.leanChatQueryOptions(agent);
+
+    assert.isUndefined(agent.settingSources);
+    assert.isUndefined(agent.strictMcpConfig);
+    assert.deepEqual(agent.tools, { type: "preset", preset: "claude_code" });
+    assert.include(agent.allowedTools ?? [], ClaudeAdapter.CLAUDE_T3_MCP_TOOL_WILDCARD);
+    assert.deepEqual(Object.keys(agent.mcpServers ?? {}), ["t3-code", "user"]);
+    assert.equal(agent.env?.CLAUDE_CODE_ENABLE_CFC, "1");
+    assert.isDefined(agent.hooks?.Stop);
+    assert.include(encodeJsonString(agent.systemPrompt), '"preset":"claude_code"');
+
+    assert.isString(chat.systemPrompt);
+    assert.deepEqual(chat.settingSources, []);
+    assert.isTrue(chat.strictMcpConfig);
+    assert.deepEqual(chat.tools, ["WebSearch", "WebFetch"]);
+    assert.deepEqual(chat.allowedTools, [
+      "WebSearch",
+      "WebFetch",
+      "mcp__t3-code__html_render",
+      "mcp__t3-code__html_preview",
+      "mcp__t3-code__html_variants",
+      "mcp__t3-code__ui_card",
+      "mcp__t3-code__send_to_user",
+    ]);
+    assert.deepEqual(Object.keys(chat.mcpServers ?? {}), ["t3-code"]);
+    assert.include(
+      encodeJsonString(chat.mcpServers),
+      '"t3-listed-tools":"html_render,html_preview,',
+    );
+    assert.isUndefined(chat.hooks);
+    assert.isUndefined(chat.plugins);
+    assert.deepEqual(chat.env, { PATH: "/bin" });
+    assert.equal(chat.resume, "native-thread-claude-chat");
+  });
+
   it("gives native subagents browser and device blocks only with the corresponding access", async () => {
     const NOT_INSTALLED_BROWSER_RULE =
       "A browser tool that project docs name but that is not installed is no reason to switch: use preview, and do not install it.";
