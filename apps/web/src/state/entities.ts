@@ -1,6 +1,10 @@
 import type * as DateTime from "effect/DateTime";
 import { msg } from "gt-react";
-import { delegatedChildIsWorking } from "@t3tools/client-runtime/state/models";
+import {
+  delegatedChildIsWorking,
+  threadRuntimeCanArchive,
+} from "@t3tools/client-runtime/state/models";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { useAtomValue } from "@effect/atom-react";
 import type {
   EnvironmentProject,
@@ -366,6 +370,16 @@ export function waitForProject(
   });
 }
 
+/** Waits for the thread's runtime to settle, or for the thread to leave the live store. */
+export function waitForThreadIdle(ref: ScopedThreadRef, timeoutMs = 15_000): Promise<boolean> {
+  return waitForAtomValue({
+    registry: appAtomRegistry,
+    atom: environmentThreadShells.threadShellAtom(ref),
+    predicate: (thread) => thread === null || threadRuntimeCanArchive(thread.runtime),
+    timeoutMs,
+  });
+}
+
 /** Waits for removal from the live store; delete replies arrive before the shell stream. */
 export function waitForProjectRemoval(ref: ScopedProjectRef, timeoutMs = 5_000): Promise<boolean> {
   return waitForAtomValue({
@@ -566,6 +580,17 @@ export function useSubsessionRows(ref: ScopedThreadRef | null): ReadonlyArray<Su
   return useAtomValue(
     ref === null ? EMPTY_SUBSESSION_ROWS_ATOM : environmentThreadShells.subsessionsOfAtom(ref),
   );
+}
+
+/** Subsessions under `ref`, nested ones included, that have a run in flight. */
+export function readRunningSubsessionRefs(ref: ScopedThreadRef): ScopedThreadRef[] {
+  return appAtomRegistry
+    .get(environmentThreadShells.subsessionsOfAtom(ref))
+    .map(({ thread }) => scopeThreadRef(ref.environmentId, thread.id))
+    .filter((child) => {
+      const shell = readThreadShell(child);
+      return shell !== null && !threadRuntimeCanArchive(shell.runtime);
+    });
 }
 
 const EMPTY_NODE_ID_SET: ReadonlySet<NodeId> = new Set();

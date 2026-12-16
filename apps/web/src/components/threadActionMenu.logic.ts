@@ -9,6 +9,7 @@ export type ThreadActionMenuId =
   | "popout"
   | "new-thread-on-branch"
   | "turn-into-project"
+  | "detach-subsession"
   | "project-settings"
   | "pin"
   | "unpin"
@@ -151,6 +152,8 @@ export interface ThreadActionMenuState {
   readonly canMoveWorkspace?: boolean;
   /** A No project thread with its own folder, on a server that can promote it. */
   readonly canTurnIntoProject?: boolean;
+  /** The thread is a subsession nested under its parent. */
+  readonly canDetachSubsession?: boolean;
   /** Only for the open thread's menu: elsewhere these shortcuts would act on another thread. */
   readonly shortcutLabel?: (command: KeybindingCommand) => string | null;
 }
@@ -456,6 +459,9 @@ export function buildSidebarThreadMenuItems(
           },
         ]
       : []),
+    ...(state.canDetachSubsession
+      ? [{ id: "detach-subsession" as const, label: resolve(msg("Detach from parent")) }]
+      : []),
   ];
   const handOff: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> = [
     ...(state.canContinueElsewhere
@@ -711,6 +717,11 @@ export function buildThreadActionMenuItems(
             icon: "folder-plus",
             disabled: state.isRunning,
           },
+        ]
+      : []),
+    ...(state.canDetachSubsession
+      ? [
+          { id: "detach-subsession" as const, label: resolve(msg("Detach from parent")) },
         ]
       : []),
     ...(state.supports.autoSettleOptOut

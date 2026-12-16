@@ -203,6 +203,11 @@ export interface SetThreadGroupInput extends ThreadCommandInput {
   readonly expectedGroup?: ThreadGroup | null;
 }
 
+export interface SetThreadLineageInput extends ThreadCommandInput {
+  readonly parentThreadId: ThreadId | null;
+  readonly subsession: boolean;
+}
+
 interface StartThreadBootstrap {
   readonly createThread?: {
     readonly projectId: ProjectId;
@@ -939,6 +944,18 @@ export const setThreadGroup = Effect.fn("EnvironmentCommands.setThreadGroup")(fu
     threadId: input.threadId,
     group: input.group,
     ...(input.expectedGroup === undefined ? {} : { expectedGroup: input.expectedGroup }),
+  });
+});
+
+export const setThreadLineage = Effect.fn("EnvironmentCommands.setThreadLineage")(function* (
+  input: SetThreadLineageInput,
+) {
+  return yield* dispatch({
+    type: "thread.lineage.set",
+    commandId: yield* allocateCommandId(input),
+    threadId: input.threadId,
+    parentThreadId: input.parentThreadId,
+    subsession: input.subsession,
   });
 });
 

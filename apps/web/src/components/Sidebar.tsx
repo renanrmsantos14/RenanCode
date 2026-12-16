@@ -70,6 +70,7 @@ import {
 } from "@t3tools/client-runtime/environment";
 import {
   AuthOrchestrationOperateScope,
+  isSubsessionLineage,
   type ContextMenuSource,
   type ScopedThreadRef,
   type ThreadGroup,
@@ -1025,6 +1026,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     confirmAndUnpinThread,
     requestThreadGroupUnpinConfirmation,
     setThreadTesting,
+    detachSubsession,
     turnThreadIntoProject,
     reorderPinnedThread,
     reorderActiveThread,
@@ -3441,6 +3443,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   threadCanStartHandoff(thread.handoff) &&
                   readCanMoveThreads(threadRef.environmentId),
                 canTurnIntoProject: canTurnThreadIntoProject(threadRef),
+                canDetachSubsession:
+                  thread.lineage.parentThreadId !== null && isSubsessionLineage(thread.lineage),
                 canRename: !fromSearch,
                 // With Labs off, an open window still offers its way back.
                 canPopout: threadPopoutsSupported && (threadPopoutWindowsEnabled || wasPoppedOut),
@@ -3523,6 +3527,20 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 stackedThreadToast({
                   type: "error",
                   title: gt`Could not turn thread into a project`,
+                  description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
+                }),
+              );
+            }
+            return;
+          }
+          case "detach-subsession": {
+            const result = await detachSubsession(threadRef, thread.lineage.parentThreadId);
+            if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+              const error = squashAtomCommandFailure(result);
+              toastManager.add(
+                stackedThreadToast({
+                  type: "error",
+                  title: gt`Could not detach the thread from its parent`,
                   description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
                 }),
               );

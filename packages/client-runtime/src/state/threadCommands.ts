@@ -65,6 +65,7 @@ import {
   answerThreadMcpServerRequest,
   setThreadRuntimeMode,
   setThreadGroup,
+  setThreadLineage,
   setThreadToolOverrides,
   pinThread,
   reorderPinnedThread,
@@ -480,6 +481,12 @@ export function createThreadEnvironmentAtoms<R, E, StateError>(
     setGroup: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:set-group",
       execute: setThreadGroup,
+      scheduler,
+      concurrency,
+    }),
+    setLineage: createEnvironmentCommand(runtime, {
+      label: "environment-data:commands:thread:set-lineage",
+      execute: setThreadLineage,
       scheduler,
       concurrency,
     }),

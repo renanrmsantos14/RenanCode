@@ -38,6 +38,7 @@ import { orchestrationEnvironment } from "../state/orchestration";
 import { projectEnvironment } from "../state/projects";
 import { threadEnvironment } from "../state/threads";
 import { vcsEnvironment } from "../state/vcs";
+import { confirmStopSubsessionsAndArchive } from "../components/SubsessionArchiveDialog";
 import { useNewThreadHandler } from "./useHandleNewThread";
 import {
   readArchivedProject,
@@ -58,6 +59,8 @@ import {
   readProjects,
   readThreadShell,
   readThreadShells,
+  readRunningSubsessionRefs,
+  waitForThreadIdle,
   waitForThreadShell,
 } from "../state/entities";
 import { useUiStateStore } from "../uiStateStore";
@@ -90,6 +93,22 @@ export class ThreadArchiveBlockedError extends Schema.TaggedError<ThreadArchiveB
 
   get i18nMessage(): MarkedText {
     return [msg("Cannot archive while the provider is active.")];
+  }
+}
+
+export class ThreadSubsessionsStillRunningError extends Schema.TaggedError<ThreadSubsessionsStillRunningError>()(
+  "ThreadSubsessionsStillRunningError",
+  {
+    environmentId: EnvironmentId,
+    threadId: ThreadId,
+  },
+) {
+  override get message(): string {
+    return markedTextEnglish(this.i18nMessage);
+  }
+
+  get i18nMessage(): MarkedText {
+    return [msg("Subsessions did not stop in time. Try archiving again.")];
   }
 }
 
@@ -376,6 +395,9 @@ export function useThreadActions() {
   const setThreadTestingMutation = useOrchestrationCommand(threadEnvironment.setTesting, {
     reportFailure: false,
   });
+  const setThreadLineageMutation = useOrchestrationCommand(threadEnvironment.setLineage, {
+    reportFailure: false,
+  });
   const reorderPinnedThreadMutation = useOrchestrationCommand(threadEnvironment.reorderPin, {
     reportFailure: false,
   });
@@ -397,6 +419,9 @@ export function useThreadActions() {
     reportFailure: false,
   });
   const stopThreadSession = useOrchestrationCommand(threadEnvironment.stopSession);
+  const interruptSubsessionTurn = useOrchestrationCommand(threadEnvironment.interruptTurn, {
+    reportFailure: false,
+  });
   const removeWorktree = useAtomCommand(vcsEnvironment.removeWorktree, {
     reportFailure: false,
   });
@@ -486,6 +511,35 @@ export function useThreadActions() {
           }),
         ),
       );
+    }
+
+    // The server archives subsessions with their parent, and a running one blocks that.
+    const runningSubsessions = readRunningSubsessionRefs(threadRef);
+    if (runningSubsessions.length > 0) {
+      if (!(await confirmStopSubsessionsAndArchive(runningSubsessions.length))) {
+        return AsyncResult.success(undefined);
+      }
+      const stops = await Promise.all(
+        runningSubsessions.map((child) =>
+          interruptSubsessionTurn({
+            environmentId: child.environmentId,
+            input: { threadId: child.threadId },
+          }),
+        ),
+      );
+      const failedStop = stops.find((result) => result._tag === "Failure");
+      if (failedStop) return failedStop;
+      const settled = await Promise.all(runningSubsessions.map((child) => waitForThreadIdle(child)));
+      if (!settled.every(Boolean)) {
+        return AsyncResult.failure(
+          Cause.fail(
+            new ThreadSubsessionsStillRunningError({
+              environmentId: threadRef.environmentId,
+              threadId: threadRef.threadId,
+            }),
+          ),
+        );
+      }
     }
 
     const currentRouteThreadRef = getCurrentRouteThreadRef();
@@ -948,6 +1002,13 @@ export function useThreadActions() {
       input: { threadId: target.threadId, testing },
     });
 
+  /** Makes a nested subsession a root thread; it keeps its parent link and its subsession flag goes off. */
+  const detachSubsession = (target: ScopedThreadRef, parentThreadId: ThreadId | null) =>
+    setThreadLineageMutation({
+      environmentId: target.environmentId,
+      input: { threadId: target.threadId, parentThreadId, subsession: false },
+    });
+
   const sendPin = async (target: ScopedThreadRef, opts: { orderKey?: string | null } = {}) => {
     if (!readEnvironmentServerConfigLoaded(target.environmentId)) {
       return AsyncResult.failure(
@@ -1271,6 +1332,7 @@ export function useThreadActions() {
     markThreadUnread,
     setThreadAutoSettle,
     setThreadTesting,
+    detachSubsession,
     turnThreadIntoProject: (target: ScopedThreadRef) =>
       createProjectFromThread({
         environmentId: target.environmentId,

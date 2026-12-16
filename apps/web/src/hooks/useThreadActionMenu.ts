@@ -22,6 +22,7 @@ import {
 import { canSnooze, effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import {
   AuthOrchestrationOperateScope,
+  isSubsessionLineage,
   type ScopedThreadRef,
   type ThreadId,
   type ContextMenuSource,
@@ -131,6 +132,7 @@ export function useThreadActionMenu(input: {
     deleteThread,
     markThreadUnread,
     turnThreadIntoProject,
+    detachSubsession,
   } = useThreadActions();
   const setThreadGroups = useSetThreadGroups();
   const regenerateThreadTitle = useOrchestrationCommand(threadEnvironment.regenerateTitle, {
@@ -208,6 +210,8 @@ export function useThreadActionMenu(input: {
         canContinueElsewhere:
           threadCanStartHandoff(thread.handoff) && readCanMoveThreads(threadRef.environmentId),
         canTurnIntoProject: canTurnThreadIntoProject(threadRef),
+        canDetachSubsession:
+          thread.lineage.parentThreadId !== null && isSubsessionLineage(thread.lineage),
         ...(shortcutLabel ? { shortcutLabel } : {}),
       },
       m,
@@ -392,6 +396,17 @@ export function useThreadActionMenu(input: {
           } else if (!isAtomCommandInterrupted(result)) {
             failureToast(
               m(msg("Could not turn thread into a project")),
+              squashAtomCommandFailure(result),
+              m,
+            );
+          }
+          return;
+        }
+        case "detach-subsession": {
+          const result = await detachSubsession(threadRef, thread.lineage.parentThreadId);
+          if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+            failureToast(
+              m(msg("Could not detach the thread from its parent")),
               squashAtomCommandFailure(result),
               m,
             );
