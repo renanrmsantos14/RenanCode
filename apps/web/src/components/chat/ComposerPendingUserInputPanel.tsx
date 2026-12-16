@@ -7,7 +7,16 @@ import {
 import { PanelBottomIcon, PanelRightIcon } from "lucide-react";
 import { markdownProseDirection, textDirection } from "~/textDirection";
 import { useGT } from "gt-react";
-import { memo, use, useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
+import {
+  memo,
+  use,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { BackgroundThreadContext } from "./backgroundThread";
 import { type PendingUserInput } from "../../session-logic";
 import {
@@ -109,6 +118,8 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   // Message-mode requests remain answerable after their provider turn ends.
   const canRespond = prompt.responseCapability !== "not_resumable";
   const responseDisabled = disabled || isResponding || !canRespond;
+  const optionsRef = useRef<HTMLDivElement>(null);
+  const questionTextId = useId();
   const [optimisticSingleSelect, setOptimisticSingleSelect] = useState<{
     questionId: string;
     optionValue: string;
@@ -136,6 +147,9 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
     setOptimisticSingleSelect(null);
   }
 
+  // The panel's own window: a thread pop-out has its own keys and focus.
+  const ownerDocument = useOwnerWindow().document;
+
   const handleOptionSelection = (questionId: string, optionValue: string) => {
     if (disabled || isResponding) return;
     if (activeQuestion?.multiSelect) {
@@ -155,8 +169,6 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
     activeQuestion && !responseDisabled && !isCollapsed && !backgroundThread
       ? Math.min(activeQuestion.options.length, 9)
       : 0;
-  // The panel's own window: a thread pop-out has its own keys and focus.
-  const ownerDocument = useOwnerWindow().document;
   const answerBoxFocused = useSyncExternalStore(
     (onChange) => subscribeToDocumentFocus(ownerDocument, onChange),
     () => isComposerEditorElement(ownerDocument.activeElement),
@@ -196,7 +208,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
             target instanceof HTMLElement &&
             target.closest("[data-pending-user-input-option]")?.getAttribute("aria-pressed") ===
               "true";
-          if (!onSelectedOption && target !== document.body) return;
+          if (!onSelectedOption && target !== ownerDocument.body) return;
           event.preventDefault();
           advanceFromShortcut();
           return;
@@ -334,15 +346,23 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
       <CollapsiblePanel>
         <ComposerBanner.Scroll>
           <ComposerBanner.Body className="ps-11 pe-4 pb-1 wrap-anywhere sm:ps-10.5">
-            <ChatMarkdown
-              text={activeQuestion.question}
-              cwd={cwd}
-              threadRef={threadRef}
-              lineBreaks
-              className={cn("pt-0.5 text-foreground/85", questionTextAlign)}
-            />
+            <div id={questionTextId}>
+              <ChatMarkdown
+                text={activeQuestion.question}
+                cwd={cwd}
+                threadRef={threadRef}
+                lineBreaks
+                className={cn("pt-0.5 text-foreground/85", questionTextAlign)}
+              />
+            </div>
             {/* Rows span the header row's width so the radios align with the question text and the shortcut column sits under the dismiss button. */}
-            <div className="-ms-2 mt-1.5 sm:-ms-1.5">
+            <div
+              key={activeQuestion.id}
+              ref={optionsRef}
+              role="group"
+              aria-labelledby={questionTextId}
+              className="-ms-2 mt-1.5 sm:-ms-1.5"
+            >
               {activeQuestion.options.map((option, index) => {
                 const optionValue = option.value ?? option.label;
                 const isOptimisticallySelected =

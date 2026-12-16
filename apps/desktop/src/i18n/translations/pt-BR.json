@@ -23,6 +23,8 @@
   "0d4569fb5cff90e0": "Verificando se há uma versão mais recente…",
   "be924a534cb8ecc5": ["A versão ", ["version"], " está disponível. Ela pode conter uma correção."],
   "72dea87608e4858d": ["Atualizar para ", ["version"]],
+  "6c20f0e321c37953": ["Baixando ", ["version"], "."],
+  "c94fd55a1205c79a": ["Baixando ", ["version"], " (", ["percent"], "%)."],
   "542df728e6d87def": "Confira se há atualizações na página de versões.",
   "c53bda742e62e95f": "Abrir versões",
   "1b72f23fba113a64": "Esta versão do T3 Code não é compatível com o histórico de migrações do banco de dados. Use a versão que gravou dados nele pela última vez ou instale uma atualização compatível.",
@@ -32,6 +34,31 @@
   "4b99117c06a10209": ["Versão ", ["version"], ". Logs: ", ["logDir"]],
   "4f12f349194f1c68": "O backend do WSL continua indisponível",
   "1d2cdba7f33a334f": "O backend do WSL não pôde iniciar",
+  "f0c0472d40ded9c8": [
+    "Outro servidor do T3 Code, como o serviço em segundo plano, está usando este diretório de dados, ou um serviço em segundo plano mais antigo está configurado para ele. Pare esse servidor ou tente `t3 update`. Se o inicializador mais antigo não conseguir atualizar, execute `t3 service uninstall` e, se quiser, reinstale com `t3 service install` a partir de uma CLI atual. Use `npx t3@latest` se o `t3` estiver ausente ou desatualizado e passe `",
+    ["flag"],
+    "` em cada comando. Depois, reabra o T3 Code. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
+  ],
+  "f04e0695e575d9fb": [
+    "O serviço em segundo plano do RenanCode está usando este T3 home (PID ",
+    ["pid"],
+    ", porta ",
+    ["port"],
+    ", versão ",
+    ["version"],
+    "). Pare-o com `",
+    ["command"],
+    "` e reabra o RenanCode. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
+  ],
+  "e0f0daf8ef6737be": [
+    "O serviço em segundo plano do RenanCode está usando este T3 home (PID ",
+    ["pid"],
+    ", porta ",
+    ["port"],
+    "). Pare-o com `",
+    ["command"],
+    "` e reabra o RenanCode. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
+  ],
   "8d0e24a49eef1cd1": "Verifique o servidor de desenvolvimento e tente novamente.",
   "84da4a267b180590": "Compile o app web nesta pasta. A janela recarrega quando o index.html aparecer.",
   "248cca9d2ff58753": "Frontend personalizado indisponível",
@@ -175,18 +202,6 @@
   "a99041bf11de0677": "Configuração do desktop",
   "4188ef53a7b02ef1": "Imagens",
   "013744f178d99e87": "O RenanCode não conseguiu iniciar",
-  "d9b1c5f54ea8cbfd": [
-    "Baixando ",
-    ["version"],
-    ". O RenanCode reinicia quando o download terminar."
-  ],
-  "68b6ac8fb59b042e": [
-    "Baixando ",
-    ["version"],
-    " (",
-    ["percent"],
-    "%). O RenanCode reinicia quando o download terminar."
-  ],
   "992a77a9538e74e6": "A política gerenciada da sua organização impediu o RenanCode de iniciar. Envie os detalhes abaixo para o administrador de TI.",
   "f0165108540da32f": "O RenanCode não pôde iniciar",
   "6616cc147febdff8": [
@@ -198,22 +213,6 @@
   "807407d1521d2ae8": "O RenanCode vai usar o backend do Windows nesta execução e tentar o WSL de novo na próxima vez que o app iniciar.",
   "71828fa2965dd9f6": "Usando o backend do Windows para que o RenanCode possa abrir. Reative o backend do WSL em Configurações > Compartilhamento e acesso quando a distro do WSL for corrigida.",
   "2340a45f38312069": "Outro servidor do RenanCode, como o serviço em segundo plano, está usando este diretório de dados, ou um serviço em segundo plano mais antigo está configurado para ele. Pare esse servidor ou tente `t3 update`. Se o inicializador mais antigo não conseguir atualizar, execute `t3 service uninstall` e, se quiser, reinstale com `t3 service install` a partir de uma CLI atual. Use `npx t3@latest` se o `t3` estiver ausente ou desatualizado e passe `--base-dir` com o T3 home do serviço em cada comando. Depois, reabra o RenanCode. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução.",
-  "b454425a1c4c84f6": [
-    "O serviço em segundo plano do RenanCode está usando este T3 home (PID ",
-    ["pid"],
-    ", porta ",
-    ["port"],
-    ", versão ",
-    ["version"],
-    "). Pare-o com `t3 service uninstall`, passando `--base-dir` com este T3 home, e reabra o RenanCode. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
-  ],
-  "c7c6ec3015004d33": [
-    "O serviço em segundo plano do RenanCode está usando este T3 home (PID ",
-    ["pid"],
-    ", porta ",
-    ["port"],
-    "). Pare-o com `t3 service uninstall`, passando `--base-dir` com este T3 home, e reabra o RenanCode. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
-  ],
   "1fae9c00b86aac2c": [
     "Outro servidor do RenanCode (por exemplo, `t3 serve` ou um iniciado por SSH) está usando este T3 home (PID ",
     ["pid"],
