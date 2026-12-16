@@ -1,3 +1,5 @@
+import { ThreadListSubagentGroupRow, ThreadListSubsessionsToggleRow } from "./thread-subsession-items";
+import { useSubsessionListHandlers } from "./useSubsessionListHandlers";
 import { createListedThreadGroupsCache } from "@t3tools/client-runtime/state/thread-groups";
 import { useGT, useMessages } from "gt-react-native";
 import { useActiveNewTask } from "../../state/active-new-task";
@@ -525,6 +527,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     onSelectThread(thread);
     openSwipeableRef.current?.close();
   };
+  const subsessionHandlers = useSubsessionListHandlers(handleSelectThread);
   const handleOpenThreadPullRequests = (
     thread: EnvironmentThreadShell,
     pr: ThreadPrPresentation,
@@ -620,6 +623,23 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
           />
         );
       }
+      case "list-subsessions-toggle":
+        return (
+          <ThreadListSubsessionsToggleRow
+            item={item}
+            pane="sidebar"
+            onToggle={subsessionHandlers.onToggleSubsessions}
+          />
+        );
+      case "list-subagent-group":
+        return (
+          <ThreadListSubagentGroupRow
+            item={item}
+            pane="sidebar"
+            onToggle={subsessionHandlers.onToggleSubagents}
+            onOpenSubagent={subsessionHandlers.onOpenSubagent}
+          />
+        );
       case "list-thread": {
         const thread = item.item.thread;
         const threadKey = scopedThreadKey(thread.environmentId, thread.id);
@@ -688,6 +708,10 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             onOpenThreadPullRequests={handleOpenThreadPullRequests}
             onDeleteThread={confirmDeleteThread}
             onArchiveThread={archiveThread}
+            subsessionDepth={item.subsessionDepth}
+            onDetachSubsession={
+              item.subsessionDepth === undefined ? undefined : subsessionHandlers.onDetachSubsession
+            }
             onRenameThread={renameThread}
             onRegenerateThreadTitle={regenerateThreadTitle}
             titleRegenerationSupported={titleRegenerationEnvironmentIds.has(thread.environmentId)}

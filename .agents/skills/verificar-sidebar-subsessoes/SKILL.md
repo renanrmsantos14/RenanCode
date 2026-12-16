@@ -18,4 +18,14 @@ description: "Verifica subsessões aninhadas sob a thread mãe na sidebar web: s
 ## Limites
 
 - Lançar com `forParent` exige um agente real ou o comando `thread.lineage.set` direto no Scenario.
-- O diálogo só renderiza na janela principal. Mobile não aninha (fora do escopo).
+- O diálogo só renderiza na janela principal.
+
+## Mobile (React Native, `apps/mobile`)
+
+Só prova em aparelho (POCO); a nuvem não roda mobile. O `apps/mobile-nitro` tem verificação própria.
+
+1. Lista da home e sidebar do tablet: sob a mãe aparece a linha "Subsessões" com seta (`Mostrar/Ocultar subsessões`), contagem e ponto de trabalho se alguma roda. Aberta, as filhas vêm recuadas, com status, toque abre e o menu é o mesmo. Depois delas, o grupo "Subagentes · N" (e "· M em execução").
+2. A escolha de abrir/fechar fica em memória por thread (sai ao reiniciar o app); sem escolha, segue `subsessionsOpenThemselves`.
+3. Menu nativo (segurar) de uma subsessão › "Soltar da mãe": a thread vira raiz e não aninha de novo.
+4. Arquivar a mãe com filha rodando: alerta "N subsessões em execução" com "Cancelar" / "Parar e arquivar"; confirmar interrompe, espera ficar ociosa e arquiva. Arquivar em lote não passa pelo alerta.
+5. Servidor sem `capabilities.subsessions`, ou busca ativa: lista plana, sem linha de subsessões e sem "Soltar da mãe".

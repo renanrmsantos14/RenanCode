@@ -1,3 +1,5 @@
+import { ThreadListSubagentGroupRow, ThreadListSubsessionsToggleRow } from "../threads/thread-subsession-items";
+import { useSubsessionListHandlers } from "../threads/useSubsessionListHandlers";
 import { createListedThreadGroupsCache } from "@t3tools/client-runtime/state/thread-groups";
 import { useGT, useMessages } from "gt-react-native";
 
@@ -625,6 +627,7 @@ export function HomeScreen(props: HomeScreenProps) {
     }
     onSelectThread(thread);
   };
+  const subsessionHandlers = useSubsessionListHandlers(selectThread);
   const visibleThreads = threadListItems.flatMap((item) =>
     item.type === "list-thread" ? [item.item.thread] : [],
   );
@@ -858,6 +861,25 @@ export function HomeScreen(props: HomeScreenProps) {
         />
       );
     }
+    if (item.type === "list-subsessions-toggle") {
+      return (
+        <ThreadListSubsessionsToggleRow
+          item={item}
+          pane={sidebarSurface ? "sidebar" : "screen"}
+          onToggle={subsessionHandlers.onToggleSubsessions}
+        />
+      );
+    }
+    if (item.type === "list-subagent-group") {
+      return (
+        <ThreadListSubagentGroupRow
+          item={item}
+          pane={sidebarSurface ? "sidebar" : "screen"}
+          onToggle={subsessionHandlers.onToggleSubagents}
+          onOpenSubagent={subsessionHandlers.onOpenSubagent}
+        />
+      );
+    }
     const thread = item.item.thread;
     const threadKey = scopedThreadKey(thread.environmentId, thread.id);
     const rowPermissions =
@@ -921,6 +943,10 @@ export function HomeScreen(props: HomeScreenProps) {
         onOpenThreadPullRequests={handleOpenThreadPullRequests}
         onDeleteThread={handleDeleteThread}
         onArchiveThread={props.onArchiveThread}
+        subsessionDepth={item.subsessionDepth}
+        onDetachSubsession={
+          item.subsessionDepth === undefined ? undefined : subsessionHandlers.onDetachSubsession
+        }
         onRenameThread={handleRenameThread}
         onRegenerateThreadTitle={handleRegenerateThreadTitle}
         titleRegenerationSupported={titleRegenerationEnvironmentIds.has(thread.environmentId)}

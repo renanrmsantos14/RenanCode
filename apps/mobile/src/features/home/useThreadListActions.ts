@@ -18,6 +18,11 @@ import { pinOrderKeyBetween } from "@t3tools/client-runtime/state/thread-sort";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentServerConfigsAtom } from "../../state/server";
 import { connectedEnvironmentIdsAtom } from "../../state/presentation";
+import {
+  readInterruptibleSubsessionRefs,
+  readRunningSubsessionRefs,
+  waitForThreadIdle,
+} from "../../state/subsessions";
 import { readEnvironmentScope, readEnvironmentScopeDenied } from "../../state/session";
 import { clearComposerDraft } from "../../state/use-composer-drafts";
 import {
@@ -117,6 +122,32 @@ function causeErrorText(cause: Cause.Cause<unknown>, fallback: string, m: M): st
     : fallback;
 }
 
+// Archiving a parent archives its subsessions, so the running ones must stop first.
+const SUBSESSION_STOP_TIMEOUT_MS = 15_000;
+
+function confirmStopSubsessions(m: M, count: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    void Dialog.confirm({
+      title: m(
+        msg`${plural(
+          { count },
+          {
+            one: part`${{ count }} subsession running`,
+            other: part`${{ count }} subsessions running`,
+          },
+        )}`,
+      ),
+      message: m(
+        msg("Archiving this thread also archives its subsessions. The running ones are stopped first."),
+      ),
+      confirmText: m(msg("Stop and archive")),
+      destructive: true,
+      onConfirm: () => resolve(true),
+      onCancel: () => resolve(false),
+    });
+  });
+}
+
 function deduplicateLiveThreads(
   threads: ReadonlyArray<EnvironmentThreadShell>,
 ): EnvironmentThreadShell[] {
@@ -151,6 +182,9 @@ function useThreadActionExecutor(
   const m = useMessages();
   const archiveMutation = useAtomCommand(threadEnvironment.archive, { reportFailure: false });
   const unarchiveMutation = useAtomCommand(threadEnvironment.unarchive, { reportFailure: false });
+  const interruptMutation = useAtomCommand(threadEnvironment.interruptTurn, {
+    reportFailure: false,
+  });
   const deleteMutation = useAtomCommand(threadEnvironment.delete, { reportFailure: false });
   const settleMutation = useAtomCommand(threadEnvironment.settle, { reportFailure: false });
   const unsettleMutation = useAtomCommand(threadEnvironment.unsettle, { reportFailure: false });
@@ -167,6 +201,33 @@ function useThreadActionExecutor(
     if (!checkThreadOperationPermission(m, thread, actionFailureTitle(m, action), triage))
       return false;
     const key = scopedThreadKey(thread.environmentId, thread.id);
+    if (action === "archive") {
+      const running = readRunningSubsessionRefs({
+        environmentId: thread.environmentId,
+        threadId: thread.id,
+      });
+      if (running.length > 0) {
+        if (!(await confirmStopSubsessions(m, running.length))) return false;
+        const runs = readInterruptibleSubsessionRefs(running);
+        const stops = await Promise.all(
+          runs.map((ref) =>
+            interruptMutation({ environmentId: ref.environmentId, input: { threadId: ref.threadId } }),
+          ),
+        );
+        const settled =
+          stops.every((result) => result._tag !== "Failure") &&
+          (
+            await Promise.all(runs.map((ref) => waitForThreadIdle(ref, SUBSESSION_STOP_TIMEOUT_MS)))
+          ).every(Boolean);
+        if (!settled) {
+          Dialog.alert(
+            actionFailureTitle(m, action),
+            m(msg("The running subsessions could not be stopped.")),
+          );
+          return false;
+        }
+      }
+    }
     // Drop only a repeat of the latest pending action; Settle → Un-settle → Settle must all send.
     if (latestPendingActions.current.get(key)?.action === action) {
       return false;
