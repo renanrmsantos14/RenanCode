@@ -51,13 +51,11 @@ const CHAT_DEFAULT_MODEL = "claude-sonnet-5-5";
 function chatModelSelection(
   config: Pick<ServerConfig, "providers"> | undefined,
 ): ModelSelection | null {
-  return (
-    withLowEffort(
-      resolvePromptLinkModelSelection(config?.providers ?? [], {
-        provider: "claude",
-        model: CHAT_DEFAULT_MODEL,
-      })?.selection ?? null,
-    )
+  return withLowEffort(
+    resolvePromptLinkModelSelection(config?.providers ?? [], {
+      provider: "claude",
+      model: CHAT_DEFAULT_MODEL,
+    })?.selection ?? null,
   );
 }
 

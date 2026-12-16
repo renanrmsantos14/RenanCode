@@ -1787,8 +1787,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     useUiStateStore.getState().setSidebarTab(tab);
     const lastKey = tab === "chat" ? lastChatThreadKey : lastCodeThreadKey;
     const target =
-      shellThreads.find((thread) => thread.archivedAt === null && threadShellKey(thread) === lastKey) ??
-      (tab === "chat" ? chatThreads[0] : undefined);
+      shellThreads.find(
+        (thread) => thread.archivedAt === null && threadShellKey(thread) === lastKey,
+      ) ?? (tab === "chat" ? chatThreads[0] : undefined);
     if (target) {
       void navigateToThread(scopeThreadRef(target.environmentId, target.id));
       return;
@@ -4002,7 +4003,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               </p>
             )
           ) : null}
-          {chatsTabActive && !isSearchingThreads && chatThreads.length === 0 && draftIds.length === 0 ? (
+          {chatsTabActive &&
+          !isSearchingThreads &&
+          chatThreads.length === 0 &&
+          draftIds.length === 0 ? (
             <div className="flex flex-col items-center gap-2 px-2 py-6 text-center text-xs text-muted-foreground/60">
               <span>
                 <T>No chats yet</T>

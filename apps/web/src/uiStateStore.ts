@@ -61,12 +61,7 @@ export interface UiSidebarTabState {
 }
 
 export interface UiState
-  extends
-    UiProjectState,
-    UiThreadState,
-    UiEndpointState,
-    UiPullRequestState,
-    UiSidebarTabState {}
+  extends UiProjectState, UiThreadState, UiEndpointState, UiPullRequestState, UiSidebarTabState {}
 
 const initialState: UiState = {
   projectExpandedById: {},
@@ -309,11 +304,7 @@ function setSidebarProjectScopeKeys(state: UiState, projectKeys: readonly string
   };
 }
 
-function recordSidebarRoute(
-  state: UiState,
-  tab: SidebarTab,
-  threadKey: string | null,
-): UiState {
+function recordSidebarRoute(state: UiState, tab: SidebarTab, threadKey: string | null): UiState {
   const keyField = tab === "chat" ? "lastChatThreadKey" : "lastCodeThreadKey";
   const nextKey = threadKey ?? state[keyField];
   if (state.sidebarTab === tab && state[keyField] === nextKey) return state;
@@ -458,8 +449,7 @@ export const useUiStateStore = create<UiStateStore>((set) => ({
     set((state) => setSidebarProjectScopeKeys(state, projectKeys)),
   setPullRequestMergeMethod: (method) => set((state) => setPullRequestMergeMethod(state, method)),
   setSidebarTab: (tab) => set((state) => recordSidebarRoute(state, tab, null)),
-  recordSidebarRoute: (tab, threadKey) =>
-    set((state) => recordSidebarRoute(state, tab, threadKey)),
+  recordSidebarRoute: (tab, threadKey) => set((state) => recordSidebarRoute(state, tab, threadKey)),
   setProjectExpanded: (projectIds, expanded) =>
     set((state) => setProjectExpanded(state, projectIds, expanded)),
   reorderProjects: (groups, from, to) => set((state) => reorderProjects(state, groups, from, to)),

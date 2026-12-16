@@ -246,7 +246,8 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
       chatKeys.size === 0 && !chatTab
         ? allPendingTasks
         : allPendingTasks.filter(
-            (task) => chatKeys.has(scopedProjectKey(task.environmentId, task.projectId)) === chatTab,
+            (task) =>
+              chatKeys.has(scopedProjectKey(task.environmentId, task.projectId)) === chatTab,
           ),
     [allPendingTasks, chatKeys, chatTab],
   );

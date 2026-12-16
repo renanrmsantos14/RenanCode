@@ -1611,8 +1611,9 @@ function OpenCommandPaletteDialog(props: {
       activeProject !== undefined &&
       isChatProject(
         activeProject,
-        environments.find((environment) => environment.environmentId === activeProject.environmentId)
-          ?.serverConfig?.chatWorkspaceRoot,
+        environments.find(
+          (environment) => environment.environmentId === activeProject.environmentId,
+        )?.serverConfig?.chatWorkspaceRoot,
       );
     const activeProjectTitle = activeProjectIsChat
       ? null

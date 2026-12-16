@@ -1140,42 +1140,42 @@ export function HomeScreen(props: HomeScreenProps) {
       />
     )
   ) : hasSearchQuery && threadSearch.isPending ? (
-      <EmptyState
-        title={gt`Searching thread messages…`}
-        detail={gt`Looking for "${{ query: props.searchQuery }}" in messages.`}
-        variant={Platform.OS === "android" ? "plain" : undefined}
-      />
-    ) : hasSearchQuery && threadSearch.failed ? (
-      <EmptyState
-        title={gt`Search failed`}
-        detail={gt`Couldn't search messages for "${{ query: props.searchQuery }}". Change the search to try again.`}
-        variant={Platform.OS === "android" ? "plain" : undefined}
-      />
-    ) : hasSearchQuery ? (
-      <EmptyState
-        title={gt`No results`}
-        detail={gt`No threads matching "${{ query: props.searchQuery }}".`}
-        variant={Platform.OS === "android" ? "plain" : undefined}
-      />
-    ) : scopedProjectGroup !== null ? (
-      <EmptyState
-        title={gt`No threads in ${{ name: scopedProjectGroup.title }}`}
-        detail={gt`Choose another project or create a new task.`}
-        variant={Platform.OS === "android" ? "plain" : undefined}
-      />
-    ) : selectedEnvironmentLabel ? (
-      <EmptyState
-        title={gt`No threads in ${{ name: selectedEnvironmentLabel }}`}
-        detail={gt`Choose another environment or create a new task.`}
-        variant={Platform.OS === "android" ? "plain" : undefined}
-      />
-    ) : (
-      <EmptyState
-        title={gt`No threads yet`}
-        detail={gt`Create a task to start a new coding session.`}
-        variant={Platform.OS === "android" ? "plain" : undefined}
-      />
-    );
+    <EmptyState
+      title={gt`Searching thread messages…`}
+      detail={gt`Looking for "${{ query: props.searchQuery }}" in messages.`}
+      variant={Platform.OS === "android" ? "plain" : undefined}
+    />
+  ) : hasSearchQuery && threadSearch.failed ? (
+    <EmptyState
+      title={gt`Search failed`}
+      detail={gt`Couldn't search messages for "${{ query: props.searchQuery }}". Change the search to try again.`}
+      variant={Platform.OS === "android" ? "plain" : undefined}
+    />
+  ) : hasSearchQuery ? (
+    <EmptyState
+      title={gt`No results`}
+      detail={gt`No threads matching "${{ query: props.searchQuery }}".`}
+      variant={Platform.OS === "android" ? "plain" : undefined}
+    />
+  ) : scopedProjectGroup !== null ? (
+    <EmptyState
+      title={gt`No threads in ${{ name: scopedProjectGroup.title }}`}
+      detail={gt`Choose another project or create a new task.`}
+      variant={Platform.OS === "android" ? "plain" : undefined}
+    />
+  ) : selectedEnvironmentLabel ? (
+    <EmptyState
+      title={gt`No threads in ${{ name: selectedEnvironmentLabel }}`}
+      detail={gt`Choose another environment or create a new task.`}
+      variant={Platform.OS === "android" ? "plain" : undefined}
+    />
+  ) : (
+    <EmptyState
+      title={gt`No threads yet`}
+      detail={gt`Create a task to start a new coding session.`}
+      variant={Platform.OS === "android" ? "plain" : undefined}
+    />
+  );
 
   if (Platform.OS === "android" && homeListItems.length === 0) {
     return (
