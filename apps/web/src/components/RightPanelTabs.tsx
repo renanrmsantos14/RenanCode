@@ -1453,9 +1453,13 @@ function SimplePanelHeader(props: {
             props.ownsDesktopTitleBar && NO_DRAG_CLASS,
           )}
         >
-          <span className="min-w-0 truncate" title={props.open.title}>
+          <SharedTooltipTrigger
+            render={<span className="min-w-0 truncate" />}
+            label={props.open.title}
+            side="bottom"
+          >
             {props.open.title}
-          </span>
+          </SharedTooltipTrigger>
           <SharedTooltipTrigger
             render={
               <Button
