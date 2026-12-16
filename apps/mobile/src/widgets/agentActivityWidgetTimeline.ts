@@ -84,6 +84,10 @@ export function agentActivityText(
   };
 }
 
+export function hasInFlightAgentRows(rows: ReadonlyArray<{ readonly phase: string }>) {
+  return rows.some((row) => row.phase !== "completed" && row.phase !== "failed");
+}
+
 export function agentActivityWidgetTimeline(
   source: AgentActivityWidgetSource,
   now: number,
@@ -118,10 +122,7 @@ export function agentActivityWidgetTimeline(
     updatedAt: aggregate.updatedAt,
     activities: aggregate.activities,
   };
-  const hasInFlightRows = props.activities.some(
-    (row) => row.phase !== "completed" && row.phase !== "failed",
-  );
-  if (!hasInFlightRows) {
+  if (!hasInFlightAgentRows(props.activities)) {
     return [{ date: new Date(now), props }];
   }
   const staleProps: AgentActivityProps = {
