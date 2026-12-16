@@ -71,6 +71,10 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.claudeCloudSuggestPlacement]: AuthOrchestrationOperateScope,
   // Approving opens a billed local session for the cloud session's task.
   [WS_METHODS.claudeCloudAnswerLocalSessionRequest]: AuthOrchestrationOperateScope,
+  // Reads linked machines for the card's owner, who may also answer it.
+  [WS_METHODS.claudeCloudDiagnoseLocalSessionRequest]: AuthOrchestrationOperateScope,
+  // Clones and registers the repository on a linked machine.
+  [WS_METHODS.claudeCloudAddLocalSessionProject]: AuthOrchestrationOperateScope,
   [WS_METHODS.threadsMoveWorkspace]: AuthOrchestrationOperateScope,
   [WS_METHODS.sourceControlCloneRepository]: AuthSourceControlWriteScope,
   [WS_METHODS.sourceControlPublishRepository]: AuthSourceControlWriteScope,

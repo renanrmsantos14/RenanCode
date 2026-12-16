@@ -1,10 +1,23 @@
 import {
   ClaudeCloudLocalSessionRequestError,
   CommandId,
+  ExecutionEnvironmentPlatform,
   isClaudeCloudThreadId,
+  IsoDateTime,
   MessageId,
+  NonNegativeInt,
+  ProjectId,
+  ProviderDriverKind,
+  RepositoryIdentity,
+  TrimmedNonEmptyString,
+  type ClaudeCloudAddLocalSessionProjectInput,
+  type ClaudeCloudAddLocalSessionProjectResult,
   type ClaudeCloudAnswerLocalSessionRequestInput,
   type ClaudeCloudAnswerLocalSessionRequestResult,
+  type ClaudeCloudDiagnoseLocalSessionRequestInput,
+  type ClaudeCloudDiagnoseLocalSessionRequestResult,
+  type ClaudeCloudLocalSessionMachineState,
+  type EnvironmentId,
   type OrchestrationV2AppThread,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2LocalSessionPlatform,
@@ -20,6 +33,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FiberSet from "effect/FiberSet";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -28,10 +42,15 @@ import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
+import * as PeerLinks from "../peer/PeerLinks.ts";
+import * as PeerMcpClient from "../peer/PeerMcpClient.ts";
+import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
+import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as HostResources from "../resourceTelemetry/HostResources.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as ClaudeCloudSessions from "./ClaudeCloudSessions.ts";
+import { gitHubRepository, projectForRepository } from "./ClaudeCloudSessions.ts";
 import {
   firstLocalSessionAnswer,
   holdsLocalSessionResult,
@@ -97,6 +116,36 @@ const cloudSequenceOf = (item: OrchestrationV2TurnItem) => {
   return Number.isFinite(sequence) ? Math.max(0, sequence - 1) : 0;
 };
 
+const PEER_PROBE_TIMEOUT = Duration.seconds(8);
+// A clone can take minutes on a large repository.
+const PEER_CLONE_TIMEOUT = Duration.minutes(10);
+const PROJECT_LIST_MAX_PAGES = 20;
+// The RPC is guarded for whoever may answer the request, so its reads and writes carry full access.
+const PEER_LIMITS = { runtimeMode: "full-access", interactionMode: "default" } as const;
+const CLAUDE_DRIVER = ProviderDriverKind.make("claudeAgent");
+
+const PeerEnvironmentRead = Schema.Struct({ platform: ExecutionEnvironmentPlatform });
+const PeerProjectList = Schema.Struct({
+  projects: Schema.Array(
+    Schema.Struct({
+      id: ProjectId,
+      repositoryIdentity: Schema.optional(Schema.NullOr(RepositoryIdentity)),
+      archivedAt: Schema.optional(Schema.NullOr(IsoDateTime)),
+    }),
+  ),
+  nextCursor: Schema.NullOr(NonNegativeInt),
+});
+const PeerCapabilities = Schema.Struct({
+  providers: Schema.Array(
+    Schema.Struct({
+      driverKind: ProviderDriverKind,
+      constraints: Schema.Array(Schema.String),
+    }),
+  ),
+});
+const PeerCloneResult = Schema.Struct({ cwd: TrimmedNonEmptyString });
+const PeerProjectCreated = Schema.Struct({ id: ProjectId });
+
 const localSessionPrompt = (request: LocalSessionRequestItem) =>
   [
     "A Claude cloud session asked for this local session because its cloud VM cannot do this work.",
@@ -115,6 +164,18 @@ export class CloudLocalSessionRequests extends Context.Service<
       ClaudeCloudAnswerLocalSessionRequestResult,
       ClaudeCloudLocalSessionRequestError
     >;
+    readonly diagnose: (
+      input: ClaudeCloudDiagnoseLocalSessionRequestInput,
+    ) => Effect.Effect<
+      ClaudeCloudDiagnoseLocalSessionRequestResult,
+      ClaudeCloudLocalSessionRequestError
+    >;
+    readonly addProjectOnPeer: (
+      input: ClaudeCloudAddLocalSessionProjectInput,
+    ) => Effect.Effect<
+      ClaudeCloudAddLocalSessionProjectResult,
+      ClaudeCloudLocalSessionRequestError
+    >;
     readonly handle: (event: OrchestrationV2DomainEvent) => Effect.Effect<void>;
   }
 >()("t3/claudeCloud/CloudLocalSessionRequests") {}
@@ -127,6 +188,10 @@ const make = Effect.gen(function* () {
   const cloudSessions = yield* ClaudeCloudSessions.ClaudeCloudSessions;
   const hostResources = yield* HostResources.HostResources;
   const serverEnvironment = yield* ServerEnvironment.ServerEnvironment;
+  const peers = yield* PeerMcpClient.PeerMcpClient;
+  const peerLinks = yield* PeerLinks.PeerLinks;
+  const projects = yield* ProjectService.ProjectService;
+  const repositoryIdentities = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
   // Requests this machine has claimed and is waiting for the cloud to order; its own claim
   // message must not mark the card superseded.
   const claiming = new Set<string>();
@@ -352,6 +417,178 @@ const make = Effect.gen(function* () {
             ),
         ),
       ),
+  );
+
+  const unavailable = (detail: string) =>
+    new ClaudeCloudLocalSessionRequestError({ reason: "unavailable", detail });
+
+  const unexpectedAsUnavailable =
+    (operation: string, threadId: ThreadId) =>
+    <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+      effect.pipe(
+        Effect.catchIf(
+          (cause) => !isLocalSessionRequestError(cause),
+          (cause) =>
+            Effect.logWarning(`${operation} failed`, { threadId, cause }).pipe(
+              Effect.andThen(Effect.fail(unavailable("The local session request failed."))),
+            ),
+        ),
+      );
+
+  /** The platform of a request still waiting for a machine; one with no system has no machine to look for. */
+  const pendingPlatformRequest = Effect.fnUntraced(function* (
+    input: ClaudeCloudDiagnoseLocalSessionRequestInput,
+  ) {
+    const card = (yield* requestItems(input.threadId)).find((item) => item.id === input.turnItemId);
+    if (card === undefined) {
+      return yield* new ClaudeCloudLocalSessionRequestError({
+        reason: "not-found",
+        detail: "This local session request no longer exists.",
+      });
+    }
+    if (card.localSessionStatus !== "pending") {
+      return yield* new ClaudeCloudLocalSessionRequestError({
+        reason: "answered",
+        detail: "This local session request was already answered.",
+      });
+    }
+    if (card.platform === undefined) {
+      return yield* unavailable("This request does not name a system.");
+    }
+    return card.platform;
+  });
+
+  /** The GitHub repository of the cloud session, from the project this machine mirrors it into. */
+  const sessionRepository = Effect.fnUntraced(function* (threadId: ThreadId) {
+    const cloud = yield* projections.getThread(threadId);
+    const project = yield* projects.getById(cloud.projectId).pipe(
+      Effect.map(Option.getOrUndefined),
+      Effect.orElseSucceed(() => undefined),
+    );
+    if (project === undefined) return null;
+    const identity =
+      project.repositoryIdentity ?? (yield* repositoryIdentities.resolve(project.workspaceRoot));
+    return gitHubRepository(identity?.origin?.remoteUrl ?? identity?.locator.remoteUrl);
+  });
+
+  const callPeer = <S extends Schema.Decoder<unknown>>(
+    environmentId: EnvironmentId,
+    tool: string,
+    args: Record<string, unknown>,
+    success: S,
+  ) => peers.call({ environmentId, tool, arguments: args, limits: PEER_LIMITS, success });
+
+  const peerHasProject = Effect.fnUntraced(function* (
+    environmentId: EnvironmentId,
+    repository: ClaudeCloudSessions.CloudRepository,
+  ) {
+    let cursor: number | null = 0;
+    for (let page = 0; cursor !== null && page < PROJECT_LIST_MAX_PAGES; page += 1) {
+      const listed: typeof PeerProjectList.Type = yield* callPeer(
+        environmentId,
+        "t3_project_list",
+        { cursor, limit: 100 },
+        PeerProjectList,
+      );
+      if (projectForRepository(listed.projects, repository) !== undefined) return true;
+      cursor = listed.nextCursor;
+    }
+    return false;
+  });
+
+  /** None when the machine runs another system. */
+  const probePeer = Effect.fnUntraced(function* (
+    link: PeerLinks.PeerLinkName,
+    platform: OrchestrationV2LocalSessionPlatform,
+    repository: ClaudeCloudSessions.CloudRepository | null,
+  ) {
+    const state = yield* Effect.gen(function* () {
+      const { environmentId } = link;
+      const remote = yield* callPeer(environmentId, "t3_environment_read", {}, PeerEnvironmentRead);
+      if (remote.platform.os !== platform) return Option.none<ClaudeCloudLocalSessionMachineState>();
+      if (repository !== null && !(yield* peerHasProject(environmentId, repository))) {
+        return Option.some<ClaudeCloudLocalSessionMachineState>("missing_project");
+      }
+      const { providers } = yield* callPeer(
+        environmentId,
+        "orchestrator_capabilities",
+        {},
+        PeerCapabilities,
+      );
+      // A Claude provider with a constraint is signed out, disabled or missing; none can start the session.
+      const usable = providers.some(
+        (provider) => provider.driverKind === CLAUDE_DRIVER && provider.constraints.length === 0,
+      );
+      return Option.some<ClaudeCloudLocalSessionMachineState>(
+        usable ? "ready" : "provider_signed_out",
+      );
+    }).pipe(
+      Effect.timeout(PEER_PROBE_TIMEOUT),
+      // A machine that cannot answer is offline, and its system is unknown, so it is listed.
+      Effect.orElseSucceed(() => Option.some<ClaudeCloudLocalSessionMachineState>("offline")),
+    );
+    return Option.map(state, (value) => ({
+      environmentId: link.environmentId,
+      label: link.label,
+      state: value,
+    }));
+  });
+
+  const diagnose: CloudLocalSessionRequests["Service"]["diagnose"] = Effect.fn(
+    "CloudLocalSessionRequests.diagnose",
+  )(
+    function* (input) {
+      const platform = yield* pendingPlatformRequest(input);
+      const repository = yield* sessionRepository(input.threadId);
+      const names = yield* peerLinks.names.pipe(
+        Effect.mapError((error) => unavailable(error.message)),
+      );
+      const probed = yield* Effect.forEach(
+        names,
+        (link) => probePeer(link, platform, repository),
+        { concurrency: "unbounded" },
+      );
+      return {
+        machines: probed.flatMap((machine) => (Option.isSome(machine) ? [machine.value] : [])),
+        repository: repository === null ? null : `${repository.owner}/${repository.name}`,
+      };
+    },
+    (effect, input) =>
+      effect.pipe(unexpectedAsUnavailable("diagnosing a local session request", input.threadId)),
+  );
+
+  const peerFailure = (cause: { readonly _tag: string; readonly message: string }) =>
+    unavailable(
+      cause._tag === "TimeoutError"
+        ? "The other machine took too long to clone the repository."
+        : cause.message.trim() || "The other machine refused the call.",
+    );
+
+  const addProjectOnPeer: CloudLocalSessionRequests["Service"]["addProjectOnPeer"] = Effect.fn(
+    "CloudLocalSessionRequests.addProjectOnPeer",
+  )(
+    function* (input) {
+      yield* pendingPlatformRequest(input);
+      const repository = yield* sessionRepository(input.threadId);
+      if (repository === null) {
+        return yield* unavailable("The cloud session's project has no GitHub repository.");
+      }
+      const cloned = yield* callPeer(
+        input.environmentId,
+        "t3_project_clone",
+        { repository: `${repository.owner}/${repository.name}`, provider: "github" },
+        PeerCloneResult,
+      ).pipe(Effect.timeout(PEER_CLONE_TIMEOUT), Effect.mapError(peerFailure));
+      const created = yield* callPeer(
+        input.environmentId,
+        "t3_project_create",
+        { title: repository.name, workspaceRoot: cloned.cwd },
+        PeerProjectCreated,
+      ).pipe(Effect.mapError(peerFailure));
+      return { projectId: created.id };
+    },
+    (effect, input) =>
+      effect.pipe(unexpectedAsUnavailable("adding a local session project", input.threadId)),
   );
 
   const pendingCard = (threadId: ThreadId, requestId: string) =>
@@ -669,7 +906,7 @@ const make = Effect.gen(function* () {
     ),
   );
 
-  return { answer, handle } satisfies CloudLocalSessionRequests["Service"];
+  return { answer, diagnose, addProjectOnPeer, handle } satisfies CloudLocalSessionRequests["Service"];
 });
 
 export const layer = Layer.effect(CloudLocalSessionRequests, make);

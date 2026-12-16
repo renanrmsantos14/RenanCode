@@ -123,14 +123,16 @@ const ProjectDeleteTool = Tool.make("t3_project_delete", {
 const ProjectCloneTool = Tool.make("t3_project_clone", {
   ...shared,
   description:
-    "Clone a repository (`destinationPath` new or empty). Register after with `t3_project_create`, with the same `environmentId`.",
+    "Clone a repository. `destinationPath` new or empty; omit to use this server's projects folder. Returns the final path as `cwd`. Register after with `t3_project_create`, with the same `environmentId`.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     ...SourceControlCloneRepositoryInput.fields,
+    destinationPath: Schema.optional(SourceControlCloneRepositoryInput.fields.destinationPath),
   }),
   success: SourceControlCloneRepositoryResult,
   dependencies: [
     ...shared.dependencies,
+    ManagedProjectFolders.ManagedProjectFolders,
     SourceControlRepositoryService.SourceControlRepositoryService,
   ],
 })

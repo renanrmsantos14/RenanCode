@@ -32,6 +32,24 @@ export function createClaudeCloudEnvironmentAtoms<R, E>(
           JSON.stringify([environmentId, input.threadId, input.turnItemId]),
       },
     }),
+    diagnoseLocalSessionRequest: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:claude-cloud:diagnose-local-session-request",
+      tag: WS_METHODS.claudeCloudDiagnoseLocalSessionRequest,
+      concurrency: {
+        mode: "singleFlight",
+        key: ({ environmentId, input }) =>
+          JSON.stringify([environmentId, input.threadId, input.turnItemId]),
+      },
+    }),
+    addLocalSessionProject: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:claude-cloud:add-local-session-project",
+      tag: WS_METHODS.claudeCloudAddLocalSessionProject,
+      concurrency: {
+        mode: "singleFlight",
+        key: ({ environmentId, input }) =>
+          JSON.stringify([environmentId, input.threadId, input.turnItemId, input.environmentId]),
+      },
+    }),
   };
 }
 

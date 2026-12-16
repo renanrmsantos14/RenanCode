@@ -4611,6 +4611,24 @@ const layerWsRpc = (
                     detail: "Claude cloud sessions are not available on this server.",
                   }),
                 ),
+          [WS_METHODS.claudeCloudDiagnoseLocalSessionRequest]: (input) =>
+            Option.isSome(cloudLocalSessionRequests)
+              ? cloudLocalSessionRequests.value.diagnose(input)
+              : Effect.fail(
+                  new ClaudeCloudLocalSessionRequestError({
+                    reason: "unavailable",
+                    detail: "Claude cloud sessions are not available on this server.",
+                  }),
+                ),
+          [WS_METHODS.claudeCloudAddLocalSessionProject]: (input) =>
+            Option.isSome(cloudLocalSessionRequests)
+              ? cloudLocalSessionRequests.value.addProjectOnPeer(input)
+              : Effect.fail(
+                  new ClaudeCloudLocalSessionRequestError({
+                    reason: "unavailable",
+                    detail: "Claude cloud sessions are not available on this server.",
+                  }),
+                ),
           [WS_METHODS.projectCloneCancel]: (input) =>
             projectCloneTracker
               .cancel(input.projectId)
