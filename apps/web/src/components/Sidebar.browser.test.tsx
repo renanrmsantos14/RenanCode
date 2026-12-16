@@ -1378,11 +1378,15 @@ describe("sidebar thread card layout", () => {
       ({ ...shell, pendingRuntimeRequest: null }) as unknown as OrchestrationV2ThreadShell;
     vi.mocked(useProjects).mockReturnValue([proj]);
     vi.mocked(useQuietThreadShells).mockReturnValue([parent]);
+    // Stable arrays, as the real atoms return: a fresh one each render re-renders forever.
+    const subsessionRows = [{ thread: asV2Shell(subsession), depth: 1 }];
+    const subagentShells = [asV2Shell(subagent)];
+    const none: never[] = [];
     vi.mocked(useSubsessionRows).mockImplementation((ref) =>
-      ref?.threadId === parent.id ? [{ thread: asV2Shell(subsession), depth: 1 }] : [],
+      ref?.threadId === parent.id ? subsessionRows : none,
     );
     vi.mocked(useDescendantSubagentShells).mockImplementation((ref) =>
-      ref?.threadId === parent.id ? [asV2Shell(subagent)] : [],
+      ref?.threadId === parent.id ? subagentShells : none,
     );
     vi.mocked(useThreadShell).mockImplementation((ref) =>
       ref?.threadId === subsession.id ? subsession : null,
