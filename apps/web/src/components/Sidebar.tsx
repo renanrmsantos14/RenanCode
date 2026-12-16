@@ -1246,19 +1246,21 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       : null;
   const routeSidebarTab: SidebarTab | null =
     routeProject === null ? null : chatProjectKeys.has(routeProject) ? "chat" : "code";
-  const sidebarTab: SidebarTab =
-    chatAvailability.status === "hidden"
-      ? "code"
-      : (routeSidebarTab ?? (chatAvailability.status === "ready" ? storedSidebarTab : "code"));
+  // Existing chats stay reachable even when new ones cannot start.
+  const chatTabHidden = chatAvailability.status === "hidden" && chatThreads.length === 0;
+  const chatTabUsable = chatAvailability.status === "ready" || chatThreads.length > 0;
+  const sidebarTab: SidebarTab = chatTabHidden
+    ? "code"
+    : (routeSidebarTab ?? (chatTabUsable ? storedSidebarTab : "code"));
   const chatsTabActive = sidebarTab === "chat";
   const recordedThreadKey =
     routeShellThread && routeThreadRef ? scopedThreadKey(routeThreadRef) : null;
   // The persisted tab and its last thread follow the route, which only this component can classify.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- writes the open route's tab and last thread to the persisted UI store
   useEffect(() => {
-    if (routeSidebarTab === null || chatAvailability.status === "hidden") return;
+    if (routeSidebarTab === null || chatTabHidden) return;
     useUiStateStore.getState().recordSidebarRoute(routeSidebarTab, recordedThreadKey);
-  }, [chatAvailability.status, recordedThreadKey, routeSidebarTab]);
+  }, [chatTabHidden, recordedThreadKey, routeSidebarTab]);
   const startNewChat =
     chatAvailability.status === "hidden"
       ? undefined
@@ -1794,8 +1796,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   useEffect(
     () =>
       registerSidebarTabSwitch((tab) => {
-        if (chatAvailability.status === "hidden") return;
-        if (tab === "chat" && chatAvailability.status !== "ready") return;
+        if (tab === "chat" && !chatTabUsable) return;
         selectSidebarTab(tab);
       }),
   );
@@ -2539,6 +2540,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       !Object.entries(store.draftThreadsByThreadKey).some(
         ([draftKey, session]) =>
           session.promotedTo == null &&
+          !chatProjectKeys.has(`${session.environmentId}:${session.projectId}`) &&
           (scopedProjectKeys === null ||
             scopedProjectKeys.has(`${session.environmentId}:${session.projectId}`)) &&
           (draftTerminalLabel(session, draftTerminalLabels) !== null ||
@@ -3838,9 +3840,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           <SidebarThreadHeader
             onBackdrop={onBackdrop}
             tab={sidebarTab}
-            onSelectTab={chatAvailability.status === "hidden" ? undefined : selectSidebarTab}
+            onSelectTab={chatTabHidden ? undefined : selectSidebarTab}
             chatTabDisabledReason={
-              chatAvailability.status === "disabled" ? chatAvailability.reason : null
+              !chatTabUsable && chatAvailability.status === "disabled"
+                ? chatAvailability.reason
+                : null
             }
             hasProjects={projectGroups.length > 0}
             projectScope={
