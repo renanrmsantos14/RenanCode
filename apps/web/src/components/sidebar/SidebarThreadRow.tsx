@@ -911,6 +911,8 @@ type SidebarThreadRowProps = {
   activeGroup?: boolean | undefined;
   /** Outline rows: the group's color, drawn behind the row. */
   groupTint?: ProjectIconColor | undefined;
+  /** Outline rows: the group sits inside a boring sidebar project folder, one step in. */
+  inProjectFolder?: boolean | undefined;
   layout: SidebarRowLayout;
   navigationParent?: string | undefined;
   /** Read by the list motion, which fades a row that moves into or out of Working. */
@@ -2080,7 +2082,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           sortable?.isDragging && "relative z-20",
           props.followsGroupDrag && "z-20 bg-sidebar",
           // A dragged row sits at the depth the drop gives it.
-          (props.dragInGroup ?? outline) && "ps-5",
+          (props.dragInGroup ?? outline) && (props.inProjectFolder ? "ps-12" : "ps-5"),
           (outline || showsToggle) && "relative",
           // A thread dragged on its own can land in another group, so it drops its tint.
           outline &&
@@ -2095,14 +2097,15 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       >
         {/* Folder rows have an empty gutter left of the title, where the disclosure fits; the
             others make room for it. */}
-        {toggle(outline ? "start-7" : undefined)}
+        {toggle(outline ? (props.inProjectFolder ? "start-14" : "start-7") : undefined)}
         {outline && props.dragInGroup !== false ? (
           // One opacity group: the rail and the branch share pixels where they meet, and two
           // translucent lines add up there. It ends at the row surface.
           <span
             aria-hidden
             className={cn(
-              "pointer-events-none absolute start-3 -top-px bottom-0 w-2",
+              "pointer-events-none absolute -top-px bottom-0 w-2",
+              props.inProjectFolder ? "start-10" : "start-3",
               "text-sidebar-foreground",
               props.activeGroup ? "opacity-40" : "opacity-20",
             )}
