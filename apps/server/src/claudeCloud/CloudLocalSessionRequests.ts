@@ -573,6 +573,9 @@ const make = Effect.gen(function* () {
       if (repository === null) {
         return yield* unavailable("The cloud session's project has no GitHub repository.");
       }
+      if (yield* peerHasProject(input.environmentId, repository).pipe(Effect.mapError(peerFailure))) {
+        return yield* unavailable("That machine already has this project. Check again.");
+      }
       const cloned = yield* callPeer(
         input.environmentId,
         "t3_project_clone",
