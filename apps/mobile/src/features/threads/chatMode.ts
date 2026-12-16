@@ -20,12 +20,16 @@ import {
 } from "@t3tools/contracts";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { useAtomValue } from "@effect/atom-react";
 import { useGT, useMessages } from "gt-react-native";
+import { AsyncResult } from "effect/reactivity";
 
 import * as Dialog from "../../components/ui/Dialog";
 import { uuidv4 } from "../../lib/uuid";
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import { appAtomRegistry } from "../../state/atom-registry";
+import { mobilePreferencesAtom } from "../../state/preferences";
+import { useAdaptiveWorkspaceLayout } from "../layout/adaptive-workspace-context";
 import { useEnvironmentServerConfig, useProjects, useServerConfigs } from "../../state/entities";
 import { projectEnvironment } from "../../state/projects";
 import { useEnvironmentScope } from "../../state/session";
@@ -40,19 +44,23 @@ import {
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { waitForThreadShell } from "./threadForkNavigation";
 
-/** New chats start on Sonnet; the composer can still switch the model. */
+/** New chats start on Sonnet with low effort, as fast as claude.ai; the composer can still switch. */
 const CHAT_DEFAULT_MODEL = "claude-sonnet-5-5";
 
 /** The Claude model a new chat starts with on this machine; null when Claude is unusable. */
 function chatModelSelection(
   config: Pick<ServerConfig, "providers"> | undefined,
 ): ModelSelection | null {
-  return (
+  return withLowEffort(
     resolvePromptLinkModelSelection(config?.providers ?? [], {
       provider: "claude",
       model: CHAT_DEFAULT_MODEL,
-    })?.selection ?? null
+    })?.selection ?? null,
   );
+}
+
+function withLowEffort(selection: ModelSelection | null): ModelSelection | null {
+  return selection === null ? null : { ...selection, options: [{ id: "effort", value: "low" }] };
 }
 
 /** Scoped keys of the Chats projects, so a list can tell chat threads from the rest. */
@@ -120,6 +128,32 @@ export function useChatStartEnvironment(preferred: EnvironmentId | null): Enviro
       : ([...configs.keys()].find(capable) ?? null);
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   return canOperate ? environmentId : null;
+}
+
+/** Whether any machine offers chats; false hides the Chat · Code switch. */
+export function useChatTabSupported(): boolean {
+  const configs = useServerConfigs();
+  return [...configs.values()].some(
+    (config) =>
+      config.environment.capabilities.chatThreads === true && config.chatWorkspaceRoot != null,
+  );
+}
+
+/**
+ * The new-thread action of the workspace buttons: starts a chat while Home shows the Chat tab and
+ * a machine can, else a normal thread.
+ */
+export function useStartNewTask() {
+  const { startNewTask } = useAdaptiveWorkspaceLayout();
+  const preferences = useAtomValue(mobilePreferencesAtom);
+  const chatEnvironmentId = useChatStartEnvironment(null);
+  const startChat = useStartChat();
+  const chatTab =
+    AsyncResult.isSuccess(preferences) && preferences.value.threadListFilters?.homeTab === "chat";
+  return () => {
+    if (chatTab && chatEnvironmentId !== null) void startChat(chatEnvironmentId);
+    else startNewTask();
+  };
 }
 
 /** Opens a Chats draft, with the chat model, on `environmentId`. */

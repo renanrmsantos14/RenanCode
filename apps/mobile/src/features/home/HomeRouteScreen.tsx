@@ -51,12 +51,14 @@ import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspace
 import { WorkspaceListEmptyDetail } from "../layout/workspace/WorkspaceListEmptyDetail";
 import { WorkspaceListHeader } from "../layout/workspace/WorkspaceListHeader";
 import { buildHomeListFilterMenuItems, homeListFilterEnvironments } from "./home-list-filter-menu";
+import { useStartNewTask } from "../threads/chatMode";
 
 export function HomeRouteScreen() {
   const gt = useGT();
   const m = useMessages();
   const nativePrimaryColumn = use(NativePrimaryColumnContext);
-  const { layout, setPrimarySidebarSearchQuery, startNewTask } = useAdaptiveWorkspaceLayout();
+  const { layout, setPrimarySidebarSearchQuery } = useAdaptiveWorkspaceLayout();
+  const startNewTask = useStartNewTask();
   const { primarySidebarSearchQuery } = useWorkspacePaneState();
   const selectDetail = useSelectWorkspaceDetail();
   const projects = useProjects();
@@ -145,6 +147,7 @@ export function HomeRouteScreen() {
     options: listOptions,
     setSelectedEnvironmentId,
     setSelectedProjectKey,
+    setHomeTab,
   } = useHomeListOptions(availableEnvironmentIds);
   const selectedEnvironmentId = listOptions.selectedEnvironmentId;
   const projectScopes = useMemo(
@@ -248,6 +251,8 @@ export function HomeRouteScreen() {
         onRegenerateThreadTitle={regenerateThreadTitle}
         onEnvironmentChange={setSelectedEnvironmentId}
         onProjectChange={setSelectedProjectKey}
+        homeTab={listOptions.homeTab}
+        onHomeTabChange={setHomeTab}
         onOpenSettings={() => selectTab("settings")}
         onOpenThread={selectThreadRoute}
         onSearchQueryChange={setSearchQuery}

@@ -13936,7 +13936,13 @@
   "91b8ecf47dec0db5": "Chat",
   "231ec628ab3f4847": "Could not become an agent",
   "c718c72f8748b2a8": "There is no conversation to continue yet.",
-  "9526b0fb275ff856": "Chats",
   "b21cbcb7160c1f17": "New chat",
-  "c45458479459e3f9": "Chat"
+  "c45458479459e3f9": "Chat",
+  "5ca42ea19960616d": ["\"", ["query"], "\"와(과) 일치하는 채팅이 없습니다."],
+  "e2e94c7ac24d6da6": "아직 채팅이 없습니다",
+  "ac2f00da88d2b934": "Claude와 대화를 시작하세요.",
+  "98d17df42b6a9ad0": "채팅에는 Claude가 필요합니다",
+  "242036b5957e0593": "이 기기에서 Claude를 사용할 수 없어 채팅을 시작할 수 없습니다.",
+  "cf9e2409e1d4ca3a": "채팅",
+  "173d4ea9b73a3687": "코드"
 }

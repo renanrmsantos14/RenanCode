@@ -1,5 +1,13 @@
 import { useGT } from "gt-react";
-import { HistoryIcon, MessageSquareIcon, SearchIcon, SquarePenIcon, XIcon } from "lucide-react";
+import {
+  CodeIcon,
+  HistoryIcon,
+  MessageSquareIcon,
+  MessageSquarePlusIcon,
+  SearchIcon,
+  SquarePenIcon,
+  XIcon,
+} from "lucide-react";
 import {
   type ComponentProps,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -15,8 +23,14 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Menu, MenuTrigger, MenuPopup, MenuItem, MenuItemLabel, MenuSeparator } from "../ui/menu";
 import { textDirection } from "~/textDirection";
 import { useSearchQueryHistoryStore } from "../../searchQueryHistoryStore";
+import type { SidebarTab } from "../../uiStateStore";
 
 export interface SidebarThreadHeaderProps {
+  onBackdrop: boolean;
+  tab: SidebarTab;
+  /** Absent when the server offers no chats: no switch, the sidebar is the Code list. */
+  onSelectTab?: ((tab: SidebarTab) => void) | undefined;
+  chatTabDisabledReason?: string | null | undefined;
   hasProjects: boolean;
   projectScope: ReactNode;
   onNewThread: (event: ReactMouseEvent) => void;
@@ -41,6 +55,10 @@ export interface SidebarThreadHeaderProps {
 }
 
 export function SidebarThreadHeader({
+  onBackdrop,
+  tab,
+  onSelectTab,
+  chatTabDisabledReason,
   hasProjects,
   projectScope,
   onNewThread,
@@ -68,9 +86,24 @@ export function SidebarThreadHeader({
     ? gt`New thread (${{ shortcut: newThreadShortcutLabel }})`
     : gt`New thread`;
 
+  const searchLabel = tab === "chat" ? gt`Search chats` : gt`Search threads`;
+
   return (
-    <div className="isolate flex items-center gap-1">
-      <div className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-within:bg-sidebar-row-hover focus-within:text-sidebar-foreground focus-within:ring-1 focus-within:ring-inset focus-within:ring-ring/70">
+    <div
+      className={cn(
+        "@container isolate flex min-w-0 flex-1 items-center gap-1.5 [-webkit-app-region:no-drag] md:ml-[var(--workspace-titlebar-content-left)]",
+        onBackdrop && "sidebar-on-backdrop",
+      )}
+    >
+      {onSelectTab ? (
+        <SidebarTabSwitch
+          tab={tab}
+          onBackdrop={onBackdrop}
+          onSelect={onSelectTab}
+          chatDisabledReason={chatTabDisabledReason ?? null}
+        />
+      ) : null}
+      <div className="flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-md bg-sidebar-row-hover/60 px-2 py-1.5 text-sm font-medium text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-within:bg-sidebar-row-hover focus-within:text-sidebar-foreground focus-within:ring-1 focus-within:ring-inset focus-within:ring-ring/70">
         <SearchIcon className="size-4 shrink-0 text-(--sidebar-icon-color)" />
         <SidebarInput
           ref={searchInputRef}
@@ -81,7 +114,7 @@ export function SidebarThreadHeader({
           onChange={(event) => onSearchQueryChange(event.currentTarget.value)}
           onKeyDown={onSearchKeyDown}
           placeholder={gt({ context: "search field placeholder" })`Search`}
-          aria-label={gt`Search threads`}
+          aria-label={searchLabel}
           role="combobox"
           aria-autocomplete="list"
           aria-expanded={resultsVisible}
@@ -126,7 +159,7 @@ export function SidebarThreadHeader({
             size="icon-micro"
             variant="ghost-muted"
             className="shrink-0"
-            aria-label={gt`Clear thread search`}
+            aria-label={tab === "chat" ? gt`Clear chat search` : gt`Clear thread search`}
             onClick={() => {
               onClearSearch();
               searchInputRef.current?.focus();
@@ -137,39 +170,107 @@ export function SidebarThreadHeader({
         ) : null}
       </div>
       <div className="flex shrink-0 items-center">
-        {hasProjects ? projectScope : null}
-        <SidebarHeaderIconButton
-          label={gt`New thread`}
-          tooltip={
-            showNewThreadInProjectHint ? (
-              <span className="flex flex-col gap-0.5">
-                <span>{newThreadLabel}</span>
-                <span className="text-muted-foreground">
-                  {newThreadInProjectShortcutLabel
-                    ? gt`New thread in current project: Shift+click (${{ shortcut: newThreadInProjectShortcutLabel }})`
-                    : gt`New thread in current project: Shift+click`}
-                </span>
-              </span>
-            ) : (
-              newThreadLabel
-            )
-          }
-          disabled={newThreadDisabled}
-          onClick={onNewThread}
-        >
-          <SquarePenIcon />
-        </SidebarHeaderIconButton>
-        {onNewChat ? (
-          <SidebarHeaderIconButton
-            label={gt`New chat`}
-            tooltip={newChatDisabledReason ?? gt`New chat`}
-            disabled={newChatDisabledReason != null}
-            onClick={onNewChat}
-          >
-            <MessageSquareIcon />
-          </SidebarHeaderIconButton>
-        ) : null}
+        {tab === "chat" ? (
+          onNewChat ? (
+            <SidebarHeaderIconButton
+              label={gt`New chat`}
+              tooltip={newChatDisabledReason ?? gt`New chat`}
+              disabled={newChatDisabledReason != null}
+              onClick={onNewChat}
+            >
+              <MessageSquarePlusIcon />
+            </SidebarHeaderIconButton>
+          ) : null
+        ) : (
+          <>
+            {hasProjects ? projectScope : null}
+            <SidebarHeaderIconButton
+              label={gt`New thread`}
+              tooltip={
+                showNewThreadInProjectHint ? (
+                  <span className="flex flex-col gap-0.5">
+                    <span>{newThreadLabel}</span>
+                    <span className="text-muted-foreground">
+                      {newThreadInProjectShortcutLabel
+                        ? gt`New thread in current project: Shift+click (${{ shortcut: newThreadInProjectShortcutLabel }})`
+                        : gt`New thread in current project: Shift+click`}
+                    </span>
+                  </span>
+                ) : (
+                  newThreadLabel
+                )
+              }
+              disabled={newThreadDisabled}
+              onClick={onNewThread}
+            >
+              <SquarePenIcon />
+            </SidebarHeaderIconButton>
+          </>
+        )}
       </div>
+    </div>
+  );
+}
+
+function SidebarTabSwitch({
+  tab,
+  onBackdrop,
+  onSelect,
+  chatDisabledReason,
+}: {
+  tab: SidebarTab;
+  onBackdrop: boolean;
+  onSelect: (tab: SidebarTab) => void;
+  chatDisabledReason: string | null;
+}) {
+  const gt = useGT();
+  const segments = [
+    { id: "chat", label: gt`Chat`, Icon: MessageSquareIcon },
+    { id: "code", label: gt`Code`, Icon: CodeIcon },
+  ] as const;
+  return (
+    <div
+      role="tablist"
+      aria-label={gt`Sidebar view`}
+      className={cn(
+        "flex h-8 shrink-0 items-center gap-0.5 rounded-lg p-0.5",
+        onBackdrop ? "bg-white/20" : "bg-sidebar-row-hover",
+      )}
+    >
+      {segments.map(({ id, label, Icon }) => {
+        const selected = tab === id;
+        const disabledReason = id === "chat" ? chatDisabledReason : null;
+        return (
+          <SharedTooltipTrigger
+            key={id}
+            render={
+              <button
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                aria-disabled={disabledReason !== null ? true : undefined}
+                onClick={() => {
+                  if (disabledReason === null) onSelect(id);
+                }}
+                className={cn(
+                  "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                  selected
+                    ? cn("text-primary shadow-xs", onBackdrop ? "bg-white" : "bg-background")
+                    : onBackdrop
+                      ? "text-white/85 hover:bg-white/15 hover:text-white"
+                      : "text-sidebar-muted-foreground hover:text-sidebar-foreground",
+                  disabledReason !== null && "cursor-not-allowed opacity-50",
+                )}
+              />
+            }
+            label={disabledReason ?? label}
+            side="bottom"
+          >
+            <Icon className="size-3.5 shrink-0" />
+            <span className="@max-[15rem]:hidden">{label}</span>
+          </SharedTooltipTrigger>
+        );
+      })}
     </div>
   );
 }

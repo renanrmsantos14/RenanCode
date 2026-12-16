@@ -23797,8 +23797,6 @@
   "9648647691fbd9e4": "Zmień skrót",
   "5d79960ab601b701": "Wybierz skrót",
   "a5bc2cfec96b5b4a": "Nowy wątek RenanCode",
-  "2fbd421139ce3c29": "Wstecz",
-  "c4828c33d09ed09c": "Do przodu",
   "aba2fe3ecdb4e1ed": [
     [
       "count",
@@ -26294,7 +26292,6 @@
   "1954c89f2fced52c": "Nie udało się sprawdzić maszyn.",
   "611258b3cf1f976f": "Nie udało się dodać projektu.",
   "a959d634705a5dc5": "New chat",
-  "102b9b80aea4d98b": "Chats",
   "c45e7e0ebee1005f": "Become agent",
   "231ec628ab3f4847": "Could not become an agent",
   "d79555ce7d4a58a4": "No saved copy of this chat on this device.",
@@ -26328,5 +26325,19 @@
   "cbc7f8f7f510030d": "No contacts found.",
   "5db3ae1d78d3ae95": ["WhatsApp group ", ["group"]],
   "e47619d6e1f17c30": ["WhatsApp · ", ["group"]],
-  "c692c133fd042255": "Disconnect"
+  "c692c133fd042255": "Disconnect",
+  "c36c23be384f23a0": "Zapytaj o cokolwiek",
+  "99890f143826286c": "Brak czatów",
+  "da9ea5b042584463": "Nowy czat",
+  "7e49e4852ef9f4f9": "O czym myślisz?",
+  "7a79432cc2fef2ad": "Szybkie odpowiedzi, bez dostępu do plików.",
+  "85d1e138d6740fe8": "Pasek boczny: przejdź do Chat",
+  "0d95563be92daa67": "Pasek boczny: przejdź do Code",
+  "30c41e21bd8c338b": "Szukaj czatów",
+  "144d73af25abf48b": "Wyczyść wyszukiwanie czatów",
+  "c8da952a1d13590c": "Widok paska bocznego",
+  "113ddb3730d4a8ee": "Przejdź do Chat",
+  "234686f74ecaca16": "Przejdź do Code",
+  "a93bb79eb7a48276": "Kontynuuj jako agent",
+  "d16fc285455463ae": "Wybierz projekt, w którym agent będzie pracować. Ten czat zostaje w Chat."
 }

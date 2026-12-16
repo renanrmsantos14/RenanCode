@@ -25,6 +25,7 @@ import {
 import { WorkspaceTabPanes } from "./WorkspaceTabPanes";
 import { WorkspaceThreadSidebar } from "./WorkspaceThreadSidebar";
 import { WorkspaceAppBarScope } from "../../../components/ui/WorkspaceAppBar.android";
+import { useStartNewTask } from "../../threads/chatMode";
 
 /** The Home route in the sidebar column: the selected tab's list. */
 export function AndroidWorkspaceSidebar() {
@@ -34,7 +35,8 @@ export function AndroidWorkspaceSidebar() {
   const enabled = useEnabledNavigationTabs();
   const insets = useSafeAreaInsets();
   const { fabSize } = useAndroidControlSizing();
-  const { revealPrimarySidebar, startNewTask } = useAdaptiveWorkspaceLayout();
+  const { revealPrimarySidebar } = useAdaptiveWorkspaceLayout();
+  const startNewTask = useStartNewTask();
   const selectedPullRequest = useNavigationState(selectedPullRequestKey);
   const selectedIssue = useNavigationState(selectedIssueKey);
   // Settings and the one-page tabs cover the sidebar.

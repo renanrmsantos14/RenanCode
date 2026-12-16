@@ -143,6 +143,7 @@ import { useAtomCommand } from "../state/use-atom-command";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useAtomQueryRunner } from "../state/use-atom-query-runner";
 import { useChatProject } from "../hooks/useChatProject";
+import { requestSidebarTab } from "../sidebarTabBus";
 import { useScratchProject } from "../hooks/useScratchProject";
 import { useWorkflowEnvironmentIds } from "./workflows/useWorkflowEnvironmentIds";
 import { useStartTriage } from "../hooks/useStartTriage";
@@ -1603,10 +1604,20 @@ function OpenCommandPaletteDialog(props: {
   const actionItems: Array<CommandPaletteActionItem | CommandPaletteSubmenuItem> = [];
 
   if (projects.length > 0) {
-    const activeProjectTitle =
-      projectPickerEntries.find((entry) => entry.isPreferred)?.group.displayName ??
-      currentProject?.title ??
-      null;
+    const preferredEntry = projectPickerEntries.find((entry) => entry.isPreferred);
+    const activeProject = preferredEntry?.targetProject ?? currentProject;
+    const activeProjectIsChat =
+      activeProject !== null &&
+      activeProject !== undefined &&
+      isChatProject(
+        activeProject,
+        environments.find(
+          (environment) => environment.environmentId === activeProject.environmentId,
+        )?.serverConfig?.chatWorkspaceRoot,
+      );
+    const activeProjectTitle = activeProjectIsChat
+      ? null
+      : (preferredEntry?.group.displayName ?? currentProject?.title ?? null);
 
     if (activeProjectTitle) {
       actionItems.push({
@@ -1667,6 +1678,31 @@ function OpenCommandPaletteDialog(props: {
       title: gt`New chat`,
       icon: <MessageSquareIcon className={ITEM_ICON_CLASS} />,
       run: () => startChatThread(chatEnvironmentId),
+    });
+  }
+
+  if (chatAvailability.status !== "hidden") {
+    actionItems.push({
+      kind: "action",
+      value: "action:go-to-chat",
+      searchTerms: ["chat", "tab", "conversations", "claude", "switch"],
+      title: gt`Go to Chat`,
+      icon: <MessageSquareIcon className={ITEM_ICON_CLASS} />,
+      shortcutCommand: "sidebar.tabChat",
+      run: async () => {
+        requestSidebarTab("chat");
+      },
+    });
+    actionItems.push({
+      kind: "action",
+      value: "action:go-to-code",
+      searchTerms: ["code", "tab", "threads", "agent", "switch"],
+      title: gt`Go to Code`,
+      icon: <SquarePenIcon className={ITEM_ICON_CLASS} />,
+      shortcutCommand: "sidebar.tabCode",
+      run: async () => {
+        requestSidebarTab("code");
+      },
     });
   }
 
@@ -3313,7 +3349,9 @@ function OpenCommandPaletteDialog(props: {
       event.keyCode !== 229 &&
       (command === "chat.new" ||
         command === "chat.newLocal" ||
-        command === "chat.newWithoutProject");
+        command === "chat.newWithoutProject" ||
+        command === "sidebar.tabChat" ||
+        command === "sidebar.tabCode");
     const matchingItem =
       isJump || isNewThread
         ? displayedGroups
