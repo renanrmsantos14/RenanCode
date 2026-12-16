@@ -149,7 +149,7 @@ async function stopRunningSubsessions(threads: ReadonlyArray<Thread>): Promise<b
       environmentId: thread.environmentId,
       threadId: thread.id,
     })) {
-      byKey.set(threadKey(ref), ref);
+      byKey.set(threadKey({ environmentId: ref.environmentId, id: ref.threadId }), ref);
     }
   }
   const running = [...byKey.values()];
