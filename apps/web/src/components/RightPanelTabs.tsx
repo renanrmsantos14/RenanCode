@@ -1339,14 +1339,6 @@ const SIMPLE_PANEL_PRUNABLE_KINDS: ReadonlySet<RightPanelSurface["kind"]> = new 
   "issue",
 ]);
 
-// The pressed view button already names these, so the header skips their title.
-const SIMPLE_PANEL_BUTTON_KINDS: ReadonlySet<RightPanelSurface["kind"]> = new Set([
-  "pull-request",
-  "pull-requests",
-  "terminal",
-  "subagents",
-]);
-
 const SIMPLE_PANEL_EXTRA_KINDS: readonly RightPanelSurface["kind"][] = [
   "diff",
   "files",
@@ -1420,11 +1412,9 @@ function SimplePanelHeader(props: {
   menu: ReactNode;
   primary: readonly SimplePanelView[];
   extras: readonly SimplePanelView[];
-  title: string | null;
-  onCloseTitle: (() => void) | null;
+  open: { title: string; onClose: () => void } | null;
 }) {
   const gt = useGT();
-  const title = props.title;
   return (
     <>
       <div
@@ -1435,15 +1425,13 @@ function SimplePanelHeader(props: {
         role="group"
         aria-label={gt`Panel views`}
       >
-        {props.primary
-          .filter((view) => view.enabled || view.active)
-          .map((view, index) => (
-            <SimplePanelViewButton
-              key={view.key}
-              view={view}
-              labelClass={view.compact ? undefined : SIMPLE_PANEL_LABEL_REVEAL_CLASSES[index]}
-            />
-          ))}
+        {props.primary.map((view, index) => (
+          <SimplePanelViewButton
+            key={view.key}
+            view={view}
+            labelClass={view.compact ? undefined : SIMPLE_PANEL_LABEL_REVEAL_CLASSES[index]}
+          />
+        ))}
         {props.extras.map((view, index) => (
           <SimplePanelViewButton
             key={view.key}
@@ -1457,23 +1445,23 @@ function SimplePanelHeader(props: {
         ))}
         {props.menu}
       </div>
-      {title && props.onCloseTitle ? (
+      {props.open ? (
         <span
           className={cn(
             "ml-1 flex h-6 min-w-0 items-center gap-0.5 rounded-md bg-accent pr-0.5 pl-2 text-xs text-foreground",
             props.ownsDesktopTitleBar && NO_DRAG_CLASS,
           )}
         >
-          <span className="min-w-0 truncate" title={title}>
-            {title}
+          <span className="min-w-0 truncate" title={props.open.title}>
+            {props.open.title}
           </span>
           <SharedTooltipTrigger
             render={
               <Button
                 size="icon-xs"
                 variant="ghost-muted"
-                aria-label={gt`Close ${{ title }}`}
-                onClick={props.onCloseTitle}
+                aria-label={gt`Close ${{ title: props.open.title }}`}
+                onClick={props.open.onClose}
               >
                 <XIcon className="size-3.5" />
               </Button>
@@ -2117,7 +2105,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
           },
         ]
       : []),
-  ];
+  ].filter((view) => view.enabled || view.active);
   const simplePanelExtraViews: SimplePanelView[] = SIMPLE_PANEL_EXTRA_KINDS.flatMap((kind) => {
     const action = addSurfaceActions.find((candidate) => candidate.kind === kind);
     const existing = latestSurfaceOfKind(kind);
@@ -2192,19 +2180,17 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
               menu={addSurfaceMenu}
               primary={simplePanelPrimaryViews}
               extras={simplePanelExtraViews}
-              title={
-                focusedSurface
-                  ? surfaceTitle(
-                      focusedSurface,
-                      props.previewSessions,
-                      props.terminalLabelsById,
-                      messages,
-                    )
-                  : null
-              }
-              onCloseTitle={
-                focusedSurface && !SIMPLE_PANEL_BUTTON_KINDS.has(focusedSurface.kind)
-                  ? () => props.onCloseSurface(focusedSurface)
+              open={
+                focusedSurface && !simplePanelPrimaryViews.some((view) => view.active)
+                  ? {
+                      title: surfaceTitle(
+                        focusedSurface,
+                        props.previewSessions,
+                        props.terminalLabelsById,
+                        messages,
+                      ),
+                      onClose: () => props.onCloseSurface(focusedSurface),
+                    }
                   : null
               }
             />

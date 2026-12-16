@@ -984,9 +984,11 @@ it("toggles a Mermaid attachment between diagram and source through the lazy pre
   });
   await page.getByRole("button", { name: "Close media review" }).click();
   await expect.element(review).not.toBeInTheDocument();
-  await screen.getByRole("button", { name: "Show Mermaid source" }).click();
+  await screen.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Show Mermaid source" }).click();
   await vi.waitFor(() => expect(screen.container.querySelector("pre")?.textContent).toBe(text));
-  await screen.getByRole("button", { name: "Show rendered diagram" }).click();
+  await screen.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Show rendered diagram" }).click();
   await vi.waitFor(() =>
     expect(screen.container.querySelector("[data-markdown-mermaid] svg path")).not.toBeNull(),
   );
@@ -1010,7 +1012,7 @@ it("finds text in a rendered Markdown attachment while focus is on the panel hea
   );
   await expect.element(screen.getByText("A second quartermaster waits.")).toBeVisible();
   // Where focus is after "Show rendered markdown": on the header, outside the rendered text.
-  (screen.getByRole("button", { name: "Show markdown source" }).element() as HTMLElement).focus();
+  (screen.getByRole("button", { name: "More" }).element() as HTMLElement).focus();
   await userEvent.keyboard("{ControlOrMeta>}f{/ControlOrMeta}");
   const find = screen.getByRole("searchbox", { name: "Find in file" });
   await expect.element(find).toHaveFocus();
@@ -1029,7 +1031,7 @@ it("finds text in a rendered Markdown attachment while focus is on the panel hea
   await userEvent.keyboard("{Escape}");
   await expect.element(find).not.toBeInTheDocument();
   expect(marked()).toBeNull();
-  await expect.element(screen.getByRole("button", { name: "Show markdown source" })).toHaveFocus();
+  await expect.element(screen.getByRole("button", { name: "More" })).toHaveFocus();
 });
 
 it("pages a rendered Markdown attachment with Space and Shift+Space instead of typing into the composer", async () => {

@@ -549,63 +549,10 @@ export function AttachmentFilePreview(props: {
     </div>
   );
   const showsZoom = props.htmlRender === true && kind === "html" && rendered && url !== null;
-  const attachToChat =
-    props.onAttachFile && url
-      ? () => {
-          setAttaching(true);
-          void props
-            .onAttachFile?.(async () => {
-              const blob = await readFile();
-              return new File([blob], props.name, { type: props.mimeType });
-            })
-            .finally(() => setAttaching(false));
-        }
-      : null;
-  const moreActions = [
-    ...(renderedMode
-      ? [
-          {
-            key: "rendered",
-            label: renderedToggleLabel(renderedMode, rendered, messages),
-            icon: rendered ? Code2Icon : renderedMode === "table" ? Table2Icon : EyeIcon,
-            onSelect: () => setRendered((value) => !value),
-          },
-        ]
-      : []),
-    ...(showsRawText
-      ? [
-          {
-            key: "wrap",
-            label: wordWrap ? gt`Disable word wrap` : gt`Enable word wrap`,
-            icon: WrapTextIcon,
-            onSelect: () => setWordWrapOverride(!wordWrap),
-          },
-        ]
-      : []),
-    ...(showsZoom
-      ? [
-          {
-            key: "new-tab",
-            label: gt`Open in a new tab`,
-            icon: ExternalLinkIcon,
-            onSelect: () => void openInNewTab(),
-          },
-        ]
-      : []),
-    ...(revealLabel && !embedded
-      ? [{ key: "reveal", label: revealLabel, icon: FolderOpenIcon, onSelect: reveal }]
-      : []),
-    ...(attachToChat && !attaching
-      ? [
-          {
-            key: "attach",
-            label: gt`Add to chat`,
-            icon: MessageSquarePlusIcon,
-            onSelect: attachToChat,
-          },
-        ]
-      : []),
-  ];
+  const showsReveal = Boolean(revealLabel) && !embedded;
+  const canAttach = props.onAttachFile !== undefined && url !== null;
+  const hasMoreActions =
+    renderedMode !== null || showsRawText || showsZoom || showsReveal || canAttach;
   const actions = (
     <>
       {showsZoom ? <HtmlZoomControls zoom={zoom} onZoomChange={setZoom} /> : null}
@@ -655,7 +602,7 @@ export function AttachmentFilePreview(props: {
           <DownloadIcon className="size-3.5" />
         </FileSurfaceAction>
       ) : null}
-      {moreActions.length > 0 ? (
+      {hasMoreActions ? (
         <Menu>
           <MenuTrigger
             render={
@@ -671,15 +618,47 @@ export function AttachmentFilePreview(props: {
             <EllipsisIcon className="size-3.5" />
           </MenuTrigger>
           <MenuPopup align="end" side="bottom" sideOffset={6}>
-            {moreActions.map((action) => {
-              const Icon = action.icon;
-              return (
-                <MenuItem key={action.key} onClick={action.onSelect}>
-                  <Icon />
-                  {action.label}
-                </MenuItem>
-              );
-            })}
+            {renderedMode ? (
+              <MenuItem onClick={() => setRendered((value) => !value)}>
+                {rendered ? <Code2Icon /> : renderedMode === "table" ? <Table2Icon /> : <EyeIcon />}
+                {renderedToggleLabel(renderedMode, rendered, messages)}
+              </MenuItem>
+            ) : null}
+            {showsRawText ? (
+              <MenuItem onClick={() => setWordWrapOverride(!wordWrap)}>
+                <WrapTextIcon />
+                {wordWrap ? gt`Disable word wrap` : gt`Enable word wrap`}
+              </MenuItem>
+            ) : null}
+            {showsZoom ? (
+              <MenuItem onClick={() => void openInNewTab()}>
+                <ExternalLinkIcon />
+                {gt`Open in a new tab`}
+              </MenuItem>
+            ) : null}
+            {showsReveal ? (
+              <MenuItem onClick={reveal}>
+                <FolderOpenIcon />
+                {revealLabel}
+              </MenuItem>
+            ) : null}
+            {canAttach ? (
+              <MenuItem
+                disabled={attaching}
+                onClick={() => {
+                  setAttaching(true);
+                  void props
+                    .onAttachFile?.(async () => {
+                      const blob = await readFile();
+                      return new File([blob], props.name, { type: props.mimeType });
+                    })
+                    .finally(() => setAttaching(false));
+                }}
+              >
+                <MessageSquarePlusIcon />
+                {gt`Add to chat`}
+              </MenuItem>
+            ) : null}
           </MenuPopup>
         </Menu>
       ) : null}
