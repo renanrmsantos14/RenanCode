@@ -17,6 +17,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { flushSync } from "react-dom";
 import { BackgroundThreadContext } from "./backgroundThread";
 import { type PendingUserInput } from "../../session-logic";
 import {
@@ -162,7 +163,16 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
 
   const selectOptionFromShortcut = useEffectEvent(handleOptionSelection);
   const advanceFromShortcut = useEffectEvent(() => {
-    if (progress.canAdvance) onAdvance();
+    if (!progress.canAdvance) return;
+    const hadFocus = optionsRef.current?.contains(ownerDocument.activeElement) ?? false;
+    flushSync(onAdvance);
+    // The next question's options replace the focused one, so focus would fall to <body>.
+    const options = optionsRef.current;
+    if (!hadFocus || !options || options.contains(ownerDocument.activeElement)) return;
+    (
+      options.querySelector<HTMLElement>('[aria-pressed="true"]') ??
+      options.querySelector<HTMLElement>("button")
+    )?.focus();
   });
   const backgroundThread = use(BackgroundThreadContext);
   const shortcutOptionCount =

@@ -315,6 +315,11 @@ it("keeps keyboard focus on the options when an answer moves to the next questio
   using _timers = fakeTimers();
   const option = screen.getByRole("button", { name: /Incremental/ });
   option.element().focus();
+  // RenanCode: the first Enter selects the option and a second Enter on it confirms.
+  await userEvent.keyboard("{Enter}");
+  await act(() => vi.advanceTimersByTime(200));
+  await expect.element(option).toHaveAttribute("aria-pressed", "true");
+  await expect.element(screen.getByText("Choose for question 1")).toBeVisible();
   await userEvent.keyboard("{Enter}");
   await act(() => vi.advanceTimersByTime(200));
   await expect.element(screen.getByText("Choose for question 2")).toBeVisible();
@@ -323,11 +328,13 @@ it("keeps keyboard focus on the options when an answer moves to the next questio
     .element(screen.getByRole("group", { name: "Choose for question 2" }))
     .toContainElement(option.element() as HTMLElement);
 
+  // A digit from another control selects without advancing or taking focus.
   const elsewhere = screen.getByRole("button", { name: "Elsewhere" });
   elsewhere.element().focus();
   await userEvent.keyboard("1");
   await act(() => vi.advanceTimersByTime(200));
-  await expect.element(screen.getByText("Choose for question 3")).toBeVisible();
+  await expect.element(option).toHaveAttribute("aria-pressed", "true");
+  await expect.element(screen.getByText("Choose for question 2")).toBeVisible();
   await expect.element(elsewhere).toHaveFocus();
 });
 
