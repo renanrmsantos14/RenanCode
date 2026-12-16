@@ -78,7 +78,7 @@ import {
 import { resolveListedAncestorThreadRef } from "@t3tools/client-runtime/state/threads";
 import { isChatProject } from "@t3tools/client-runtime/state/projects";
 
-import { ChevronDownIcon, PlusIcon } from "lucide-react";
+import { ChevronDownIcon, PlusIcon, SquarePenIcon } from "lucide-react";
 import {
   memo,
   useEffect,
@@ -4088,26 +4088,33 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               </p>
             )
           ) : null}
-          {chatsTabActive &&
-          !isSearchingThreads &&
-          chatThreads.length === 0 &&
-          draftIds.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 px-2 py-6 text-center text-xs text-muted-foreground/60">
-              <span>
-                <T>No chats yet</T>
-              </span>
+          {chatsTabActive && !isSearchingThreads ? (
+            <div className="flex flex-col gap-px pb-2">
               {startNewChat ? (
                 <button
                   type="button"
                   disabled={chatAvailability.status !== "ready"}
                   onClick={startNewChat}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-sidebar-border px-2.5 py-1 text-2xs font-medium text-sidebar-muted-foreground transition-colors hover:bg-sidebar-row-hover hover:text-sidebar-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-start text-sm font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-row-hover disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <PlusIcon className="-mx-0.5 size-3" />
+                  <SquarePenIcon className="size-4 shrink-0 text-(--sidebar-icon-color)" />
                   <T>New chat</T>
                 </button>
               ) : null}
+              {chatThreads.length > 0 ? (
+                <h2 className="px-2 pt-3 pb-1 text-xs font-medium text-sidebar-muted-foreground">
+                  <T>Chats</T>
+                </h2>
+              ) : null}
             </div>
+          ) : null}
+          {chatsTabActive &&
+          !isSearchingThreads &&
+          chatThreads.length === 0 &&
+          draftIds.length === 0 ? (
+            <p className="px-2 py-6 text-center text-xs text-muted-foreground/60">
+              <T>No chats yet</T>
+            </p>
           ) : null}
           {/* A scope can hide every active thread; say so even when its project still has settled ones. */}
           {showEmptyState ? (
@@ -4219,7 +4226,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           ? folderRowsMultiline
                             ? "folder-multiline"
                             : "folder"
-                          : isCard
+                          : isCard && !chatsTabActive
                             ? "card"
                             : "slim";
                       return (

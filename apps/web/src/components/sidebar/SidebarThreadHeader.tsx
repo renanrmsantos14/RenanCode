@@ -90,19 +90,26 @@ export function SidebarThreadHeader({
   const searchLabel = tab === "chat" ? gt`Search chats` : gt`Search threads`;
   const [searchOpen, setSearchOpen] = useState(false);
   const searchExpanded = searchOpen || isSearching;
-  // Wide headers keep the field inline; below 18rem it folds into the magnifier until opened.
+  // Wide Code headers keep the field inline; below 18rem, and always on the Chat tab, it folds
+  // into the magnifier until opened.
+  const chatTab = tab === "chat";
   const collapsedWhenNarrow = !searchExpanded;
+  const folded = (narrowClassName: string, chatClassName: string) =>
+    collapsedWhenNarrow ? (chatTab ? chatClassName : narrowClassName) : undefined;
 
   return (
     <div
       className={cn(
-        "@container isolate flex min-w-0 flex-1 items-center gap-1.5 [-webkit-app-region:no-drag] md:ml-[var(--workspace-titlebar-content-left)]",
+        "@container isolate flex min-w-0 flex-1 items-center gap-1 [-webkit-app-region:no-drag] md:ml-[var(--workspace-titlebar-content-left)]",
         onBackdrop && "sidebar-on-backdrop",
       )}
     >
       {onSelectTab ? (
         <SidebarTabSwitch
-          className={searchExpanded ? "@max-[18rem]:hidden" : undefined}
+          className={
+            searchExpanded ? (chatTab ? "hidden" : "@max-[18rem]:hidden") : chatTab && "flex-1"
+          }
+          stretch={chatTab}
           tab={tab}
           onBackdrop={onBackdrop}
           onSelect={onSelectTab}
@@ -116,9 +123,11 @@ export function SidebarThreadHeader({
           onBackdrop
             ? "sidebar-off-backdrop bg-background text-sidebar-muted-foreground shadow-xs focus-within:text-sidebar-foreground"
             : "bg-sidebar-row-hover/60 text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-within:bg-sidebar-row-hover focus-within:text-sidebar-foreground focus-within:ring-1 focus-within:ring-inset focus-within:ring-ring/70",
-          collapsedWhenNarrow &&
-            "@max-[18rem]:ms-auto @max-[18rem]:size-7 @max-[18rem]:flex-none @max-[18rem]:cursor-pointer @max-[18rem]:justify-center @max-[18rem]:bg-transparent @max-[18rem]:p-0 @max-[18rem]:shadow-none @max-[18rem]:hover:bg-transparent",
-          collapsedWhenNarrow && onBackdrop && "@max-[18rem]:sidebar-on-backdrop",
+          folded(
+            "@max-[18rem]:ms-auto @max-[18rem]:size-8 @max-[18rem]:flex-none @max-[18rem]:cursor-pointer @max-[18rem]:justify-center @max-[18rem]:bg-transparent @max-[18rem]:p-0 @max-[18rem]:shadow-none @max-[18rem]:hover:bg-transparent",
+            "size-8 flex-none cursor-pointer justify-center gap-0 bg-transparent p-0 shadow-none hover:bg-sidebar-row-hover",
+          ),
+          onBackdrop && folded("@max-[18rem]:sidebar-on-backdrop", "sidebar-on-backdrop"),
         )}
         onClick={() => searchInputRef.current?.focus()}
         onBlur={(event) => {
@@ -159,7 +168,7 @@ export function SidebarThreadHeader({
           }
           className={cn(
             "min-w-0 flex-1",
-            collapsedWhenNarrow && "@max-[18rem]:w-px @max-[18rem]:flex-none",
+            folded("@max-[18rem]:w-px @max-[18rem]:flex-none", "w-px flex-none"),
           )}
         />
         {history.queries.length > 0 ? (
@@ -170,7 +179,7 @@ export function SidebarThreadHeader({
                   size="icon-micro"
                   variant="ghost-muted"
                   aria-label={gt`Recent searches`}
-                  className={cn(collapsedWhenNarrow && "@max-[18rem]:hidden")}
+                  className={folded("@max-[18rem]:hidden", "hidden")}
                 />
               }
             >
@@ -211,7 +220,7 @@ export function SidebarThreadHeader({
           </Button>
         ) : null}
       </div>
-      <div className="flex shrink-0 items-center gap-0.5">
+      <div className="flex shrink-0 items-center gap-1">
         {tab === "chat" ? (
           onNewChat ? (
             <SidebarHeaderIconButton
@@ -256,12 +265,15 @@ export function SidebarThreadHeader({
 
 function SidebarTabSwitch({
   className,
+  stretch,
   tab,
   onBackdrop,
   onSelect,
   chatDisabledReason,
 }: {
-  className?: string | undefined;
+  className?: string | false | undefined;
+  /** The Chat header gives the switch the row's free width, split evenly between its tabs. */
+  stretch: boolean;
   tab: SidebarTab;
   onBackdrop: boolean;
   onSelect: (tab: SidebarTab) => void;
@@ -299,6 +311,7 @@ function SidebarTabSwitch({
                 }}
                 className={cn(
                   "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                  stretch && "flex-1 justify-center",
                   selected
                     ? cn("text-primary shadow-xs", onBackdrop ? "bg-white" : "bg-background")
                     : onBackdrop
@@ -343,7 +356,7 @@ export function SidebarHeaderIconButton({
           type="button"
           aria-label={label}
           {...rest}
-          className={cn("relative size-7 shrink-0 not-pointer-fine:overflow-visible", className)}
+          className={cn("relative size-8 shrink-0 not-pointer-fine:overflow-visible", className)}
         />
       }
       label={tooltip}
