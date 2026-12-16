@@ -55,7 +55,6 @@ import {
 } from "../../lib/layout";
 import { Mascot } from "../../components/mascot/Mascot";
 import { EmptyState } from "../../components/ui/EmptyState";
-import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { FloatingActionButton } from "../../components/ui/FloatingActionButton";
 import type { WorkspaceEnvironment, WorkspaceState } from "../../state/workspaceModel";
 import { useSavedEnvironmentLabels } from "../../state/use-remote-environment-registry";
@@ -92,7 +91,6 @@ import { showMoreOlderSettled } from "../../state/olderSettledShelf";
 import { useThreadRowLayout, useThreadSwipes } from "../threads/thread-row-layout";
 import {
   chatProjectKeys,
-  isChatThread,
   useChatStartEnvironment,
   useChatTabSupported,
   useStartChat,
@@ -146,6 +144,8 @@ import {
 } from "../layout/workspace/WorkspaceTabsContext";
 import { ThreadListFilters } from "./ThreadListFilters";
 import type { HomeTab } from "../../persistence/mobile-preferences";
+import { HomeTabSwitch } from "./HomeTabSwitch";
+import { threadsForHomeTab } from "./home-tab";
 import { deriveHomeEmptyState } from "./home-empty-state";
 import type { OpenThread } from "./HostPressurePill";
 import { ThreadUndoNotice } from "./ThreadUndoNotice";
@@ -528,11 +528,10 @@ export function HomeScreen(props: HomeScreenProps) {
   const [chatVisibleCount, setChatVisibleCount] = useState(THREAD_LIST_SETTLED_INITIAL_COUNT);
   const chatQuery = props.searchQuery.trim().toLocaleLowerCase();
   const allChatThreads = chatTab
-    ? props.threads
+    ? threadsForHomeTab(props.threads, chatKeys, true)
         .filter(
           (thread) =>
             thread.archivedAt === null &&
-            isChatThread(thread, chatKeys) &&
             (props.selectedEnvironmentId === null ||
               thread.environmentId === props.selectedEnvironmentId) &&
             (chatQuery === "" || thread.title.toLocaleLowerCase().includes(chatQuery)),
@@ -541,10 +540,7 @@ export function HomeScreen(props: HomeScreenProps) {
     : [];
   const chatThreads = allChatThreads.slice(0, chatVisibleCount);
   const hiddenChatCount = allChatThreads.length - chatThreads.length;
-  const listThreads =
-    chatKeys.size > 0
-      ? props.threads.filter((thread) => !isChatThread(thread, chatKeys))
-      : props.threads;
+  const listThreads = threadsForHomeTab(props.threads, chatKeys, false);
   const chatStartEnvironment = useChatStartEnvironment(props.selectedEnvironmentId);
   const startChat = useStartChat();
   const [readListedThreadGroups] = useState(createListedThreadGroupsCache);
@@ -1022,10 +1018,21 @@ export function HomeScreen(props: HomeScreenProps) {
     />
   );
 
+  const homeTabSwitch = chatTabSupported ? (
+    <HomeTabSwitch
+      className={cn("pb-2 pt-1", sidebarSurface ? "px-3" : "px-5")}
+      selected={chatTab ? "chat" : "code"}
+      onSelect={props.onHomeTabChange}
+    />
+  ) : null;
+
   if (!hasAnyThreads) {
     return (
       <View className={containerClassName}>
         <ScreenContent surface={sidebarSurface ? "drawer" : "screen"}>
+          {homeTabSwitch === null ? null : (
+            <View style={{ paddingTop: emptyTopInset }}>{homeTabSwitch}</View>
+          )}
           <View
             className={cn(
               "flex-1 items-center justify-center px-8",
@@ -1077,21 +1084,6 @@ export function HomeScreen(props: HomeScreenProps) {
   }
 
   const topSpacer = Platform.OS === "ios" ? undefined : <HomeTopContentSpacer />;
-
-  const homeTabSwitch = chatTabSupported ? (
-    <View className={cn("pb-2 pt-1", sidebarSurface ? "px-3" : "px-5")}>
-      <SegmentedControl
-        size="compact"
-        role="tab"
-        options={[
-          { value: "chat", label: gt({ context: "home tab, lightweight conversations" })`Chat` },
-          { value: "code", label: gt({ context: "home tab, coding threads" })`Code` },
-        ]}
-        selected={chatTab ? "chat" : "code"}
-        onSelect={props.onHomeTabChange}
-      />
-    </View>
-  ) : null;
 
   const listHeader = (
     <>
