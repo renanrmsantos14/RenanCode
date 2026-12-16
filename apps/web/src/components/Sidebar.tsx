@@ -13,7 +13,6 @@ import {
 import { discardComposerDraft } from "../lib/discardComposerDraft";
 import { requestCustomSnooze } from "./customSnoozeDialogStore";
 import { useAtomValue } from "@effect/atom-react";
-import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import {
   DndContext,
@@ -1227,9 +1226,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               thread.archivedAt === null &&
               !delegatedUnderParent.has(threadShellKey(thread)),
           )
-          .toSorted(
-            (a, b) => DateTime.toEpochMillis(b.updatedAt) - DateTime.toEpochMillis(a.updatedAt),
-          );
+          .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   const [chatsExpanded, setChatsExpanded] = useLocalStorage(
     CHATS_SECTION_EXPANDED_KEY,
     true,

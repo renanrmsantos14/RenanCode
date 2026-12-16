@@ -4870,7 +4870,7 @@ const layerScratchPromotionTest = ThreadWorkspaceService.layer.pipe(
       ensureScratchProject: Effect.succeed({ projectId: SCRATCH_PROJECT_ID }),
       isScratchProject: (projectId) => Effect.succeed(projectId === SCRATCH_PROJECT_ID),
       chatRoot: Effect.succeedNone,
-      ensureChatProject: Effect.die("unused ensureChatProject"),
+      ensureChatProject: Effect.succeed({ projectId: ProjectId.make("runtime-layer-chats") }),
       isChatProject: () => Effect.succeed(false),
       folderForThread: () => Effect.succeedNone,
       namedProjectsRoot: "/projects",

@@ -1,6 +1,5 @@
 import { createListedThreadGroupsCache } from "@t3tools/client-runtime/state/thread-groups";
 import { useGT, useMessages } from "gt-react-native";
-import { DateTime } from "effect";
 
 import { useContentTopInset } from "../../components/ui/useBarInset";
 import { usePaneRole } from "../../components/ui/Pane";
@@ -532,7 +531,7 @@ export function HomeScreen(props: HomeScreenProps) {
   const allChatThreads = splitChats
     ? props.threads
         .filter((thread) => thread.archivedAt === null && isChatThread(thread, chatKeys))
-        .sort((a, b) => DateTime.toEpochMillis(b.updatedAt) - DateTime.toEpochMillis(a.updatedAt))
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     : [];
   const chatThreads = allChatThreads.slice(0, chatVisibleCount);
   const hiddenChatCount = allChatThreads.length - chatThreads.length;

@@ -331,13 +331,13 @@ const make = Effect.gen(function* () {
       .makeDirectory(folder, { recursive: true })
       .pipe(Effect.mapError((cause) => new ScratchFolderError({ folder, cause })));
 
-  const ensureManagedProject = (managed: {
-    readonly probedRoot: Effect.Effect<string, ScratchError>;
-    readonly commandPrefix: string;
-    readonly title: string;
-    readonly icon: string;
-  }) =>
-    Effect.gen(function* () {
+  const ensureManagedProject = Effect.fn("ManagedProjectFolders.ensureManagedProject")(
+    function* (managed: {
+      readonly probedRoot: Effect.Effect<string, ScratchError>;
+      readonly commandPrefix: string;
+      readonly title: string;
+      readonly icon: string;
+    }) {
       const probedRoot = yield* managed.probedRoot;
       yield* makeScratchFolder(probedRoot);
       const workspaceRoot = yield* scratchProjectRoot(probedRoot);
@@ -373,7 +373,8 @@ const make = Effect.gen(function* () {
           .pipe(Effect.mapError((cause) => new ScratchProjectError({ workspaceRoot, cause })));
       }
       return { projectId: bootstrapped.project.id };
-    });
+    },
+  );
 
   const ensureScratchProject: ManagedProjectFolders["Service"]["ensureScratchProject"] =
     ensureManagedProject({
@@ -386,15 +387,13 @@ const make = Effect.gen(function* () {
   // Chats follow the scratch gate: a T3 home inside a checkout would hand the folder
   // that checkout's Git state.
   const chatProbe = scratchProbe.pipe(
-    Effect.map(Result.map(() => chatFolderRoot(config.baseDir, path))),
-  );
-  const chatRoot = chatProbe.pipe(
-    Effect.flatMap((probed) =>
+    Effect.map((probed): Result.Result<string, ScratchUnavailableError> =>
       Result.isSuccess(probed)
-        ? scratchProjectRoot(probed.success).pipe(Effect.asSome)
-        : Effect.succeedNone,
+        ? Result.succeed(chatFolderRoot(config.baseDir, path))
+        : Result.fail(probed.failure),
     ),
   );
+  const chatRoot = chatProbe.pipe(Effect.flatMap(rootFromProbe));
   const ensureChatProject: ManagedProjectFolders["Service"]["ensureChatProject"] =
     ensureManagedProject({
       probedRoot: chatProbe.pipe(Effect.flatMap(Effect.fromResult)),
