@@ -1,5 +1,3 @@
-import { ThreadListSubagentGroupRow, ThreadListSubsessionsToggleRow } from "./thread-subsession-items";
-import { useSubsessionListHandlers } from "./useSubsessionListHandlers";
 import { createListedThreadGroupsCache } from "@t3tools/client-runtime/state/thread-groups";
 import { useGT, useMessages } from "gt-react-native";
 import { useActiveNewTask } from "../../state/active-new-task";
@@ -98,6 +96,11 @@ import {
   ThreadListSnoozedShelfHeader,
   ThreadListWorkingShelfHeader,
 } from "./thread-list-items";
+import {
+  ThreadListSubagentGroupRow,
+  ThreadListSubsessionsToggleRow,
+} from "./thread-subsession-items";
+import { useSubsessionListHandlers } from "./useSubsessionListHandlers";
 import { useThreadRowProviderInstanceResolver } from "./thread-provider-instance";
 import type { ThreadPrPresentation } from "../../state/thread-pr-presentation";
 import { ThreadPrDemandProvider } from "../../state/thread-pr-demand";

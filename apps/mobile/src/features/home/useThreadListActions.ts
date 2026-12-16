@@ -4,7 +4,7 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell
 import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
 import { showThreadUndoNotice } from "./thread-undo-notice";
 import { canSnooze } from "@t3tools/client-runtime/state/thread-settled";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import * as Haptics from "expo-haptics";
 import { type M, useMessages, msg, part, plural } from "gt-react-native";
@@ -18,12 +18,12 @@ import { pinOrderKeyBetween } from "@t3tools/client-runtime/state/thread-sort";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentServerConfigsAtom } from "../../state/server";
 import { connectedEnvironmentIdsAtom } from "../../state/presentation";
+import { readEnvironmentScope, readEnvironmentScopeDenied } from "../../state/session";
 import {
   readInterruptibleSubsessionRefs,
   readRunningSubsessionRefs,
   waitForThreadIdle,
 } from "../../state/subsessions";
-import { readEnvironmentScope, readEnvironmentScopeDenied } from "../../state/session";
 import { clearComposerDraft } from "../../state/use-composer-drafts";
 import {
   environmentThreadShells,
@@ -138,7 +138,9 @@ function confirmStopSubsessions(m: M, count: number): Promise<boolean> {
         )}`,
       ),
       message: m(
-        msg("Archiving this thread also archives its subsessions. The running ones are stopped first."),
+        msg(
+          "Archiving this thread also archives its subsessions. The running ones are stopped first.",
+        ),
       ),
       confirmText: m(msg("Stop and archive")),
       destructive: true,
@@ -146,6 +148,41 @@ function confirmStopSubsessions(m: M, count: number): Promise<boolean> {
       onCancel: () => resolve(false),
     });
   });
+}
+
+/** Confirms, then interrupts and waits for the running subsessions an archive would cascade to. */
+function useStopSubsessions() {
+  const m = useMessages();
+  const interruptMutation = useAtomCommand(threadEnvironment.interruptTurn, {
+    reportFailure: false,
+  });
+  return async (running: ReadonlyArray<ScopedThreadRef>): Promise<boolean> => {
+    const unique = [
+      ...new Map(
+        running.map((ref) => [scopedThreadKey(ref.environmentId, ref.threadId), ref] as const),
+      ).values(),
+    ];
+    if (unique.length === 0) return true;
+    if (!(await confirmStopSubsessions(m, unique.length))) return false;
+    const runs = readInterruptibleSubsessionRefs(unique);
+    const stops = await Promise.all(
+      runs.map((ref) =>
+        interruptMutation({ environmentId: ref.environmentId, input: { threadId: ref.threadId } }),
+      ),
+    );
+    const idle =
+      stops.every((result) => result._tag !== "Failure") &&
+      (
+        await Promise.all(runs.map((ref) => waitForThreadIdle(ref, SUBSESSION_STOP_TIMEOUT_MS)))
+      ).every(Boolean);
+    if (!idle) {
+      Dialog.alert(
+        actionFailureTitle(m, "archive"),
+        m(msg("The running subsessions could not be stopped.")),
+      );
+    }
+    return idle;
+  };
 }
 
 function deduplicateLiveThreads(
@@ -182,9 +219,7 @@ function useThreadActionExecutor(
   const m = useMessages();
   const archiveMutation = useAtomCommand(threadEnvironment.archive, { reportFailure: false });
   const unarchiveMutation = useAtomCommand(threadEnvironment.unarchive, { reportFailure: false });
-  const interruptMutation = useAtomCommand(threadEnvironment.interruptTurn, {
-    reportFailure: false,
-  });
+  const stopSubsessions = useStopSubsessions();
   const deleteMutation = useAtomCommand(threadEnvironment.delete, { reportFailure: false });
   const settleMutation = useAtomCommand(threadEnvironment.settle, { reportFailure: false });
   const unsettleMutation = useAtomCommand(threadEnvironment.unsettle, { reportFailure: false });
@@ -201,33 +236,6 @@ function useThreadActionExecutor(
     if (!checkThreadOperationPermission(m, thread, actionFailureTitle(m, action), triage))
       return false;
     const key = scopedThreadKey(thread.environmentId, thread.id);
-    if (action === "archive") {
-      const running = readRunningSubsessionRefs({
-        environmentId: thread.environmentId,
-        threadId: thread.id,
-      });
-      if (running.length > 0) {
-        if (!(await confirmStopSubsessions(m, running.length))) return false;
-        const runs = readInterruptibleSubsessionRefs(running);
-        const stops = await Promise.all(
-          runs.map((ref) =>
-            interruptMutation({ environmentId: ref.environmentId, input: { threadId: ref.threadId } }),
-          ),
-        );
-        const settled =
-          stops.every((result) => result._tag !== "Failure") &&
-          (
-            await Promise.all(runs.map((ref) => waitForThreadIdle(ref, SUBSESSION_STOP_TIMEOUT_MS)))
-          ).every(Boolean);
-        if (!settled) {
-          Dialog.alert(
-            actionFailureTitle(m, action),
-            m(msg("The running subsessions could not be stopped.")),
-          );
-          return false;
-        }
-      }
-    }
     // Drop only a repeat of the latest pending action; Settle → Un-settle → Settle must all send.
     if (latestPendingActions.current.get(key)?.action === action) {
       return false;
@@ -249,6 +257,14 @@ function useThreadActionExecutor(
             ),
           ),
         );
+        return false;
+      }
+      if (
+        action === "archive" &&
+        !(await stopSubsessions(
+          readRunningSubsessionRefs({ environmentId: thread.environmentId, threadId: thread.id }),
+        ))
+      ) {
         return false;
       }
       if (action === "archive" && !threadCanArchive(thread.runtime)) {
@@ -399,6 +415,8 @@ export function useThreadListActions(): {
   const snoozeInFlightThreadKeys = useRef(new Set<string>());
   const titleRegenerationInFlightThreadKeys = useRef(new Set<string>());
   const bulkDeleteInFlight = useRef(false);
+  const bulkArchiveInFlight = useRef(false);
+  const stopSubsessions = useStopSubsessions();
 
   const archiveThread = (thread: EnvironmentThreadShell) => executeAction("archive", thread);
   const runUndoPlan = async (
@@ -1644,8 +1662,18 @@ export function useThreadListActions(): {
   };
 
   const archiveThreads = async (inputThreads: ReadonlyArray<EnvironmentThreadShell>) => {
+    if (bulkArchiveInFlight.current) return 0;
     const threads = deduplicateLiveThreads(inputThreads);
     if (threads.length === 0) return 0;
+    bulkArchiveInFlight.current = true;
+    try {
+      return await archiveEligibleThreads(threads);
+    } finally {
+      bulkArchiveInFlight.current = false;
+    }
+  };
+
+  const archiveEligibleThreads = async (threads: ReadonlyArray<EnvironmentThreadShell>) => {
     const failures: string[] = [];
     const eligible: EnvironmentThreadShell[] = [];
     for (const thread of threads) {
@@ -1658,6 +1686,15 @@ export function useThreadListActions(): {
         continue;
       }
       eligible.push(thread);
+    }
+    if (
+      !(await stopSubsessions(
+        eligible.flatMap((thread) =>
+          readRunningSubsessionRefs({ environmentId: thread.environmentId, threadId: thread.id }),
+        ),
+      ))
+    ) {
+      return 0;
     }
     if (eligible.length > 0) selectionHaptic();
     let succeededCount = 0;

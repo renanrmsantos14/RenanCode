@@ -47,7 +47,10 @@ export function useSubsessionListHandlers(
       },
     });
     if (result._tag === "Failure") {
-      Dialog.alert(gt`Could not detach thread`, gt`The thread could not be detached from its parent.`);
+      Dialog.alert(
+        gt`Could not detach thread`,
+        gt`The thread could not be detached from its parent.`,
+      );
     }
   });
   return { onToggleSubsessions, onToggleSubagents, onOpenSubagent, onDetachSubsession };

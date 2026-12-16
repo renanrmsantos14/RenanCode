@@ -6,8 +6,12 @@ import {
   runningSubsessionRefs,
 } from "@t3tools/client-runtime/state/subsessions";
 import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
-import type { EnvironmentId, OrchestrationV2ThreadShell, ThreadId } from "@t3tools/contracts";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type {
+  EnvironmentId,
+  OrchestrationV2ThreadShell,
+  ScopedThreadRef,
+  ThreadId,
+} from "@t3tools/contracts";
 import { Atom, type AtomRegistry } from "effect/reactivity";
 
 import { appAtomRegistry } from "./atom-registry";
@@ -20,22 +24,13 @@ const subsessionAtoms = createSubsessionAtoms({
   labelPrefix: "mobile",
 });
 
-/** What root lists hide: tasks delegated under a listed parent plus nested subsessions. */
-export const listedUnderParentAtom = subsessionAtoms.listedUnderParentAtom;
-
-export function readSubsessionRows(ref: ScopedThreadRef): ReadonlyArray<SubsessionRow> {
-  return appAtomRegistry.get(subsessionAtoms.subsessionRowsAtom(ref));
-}
+const { listedUnderParentAtom, nestedSubsessionsAtom } = subsessionAtoms;
 
 /** Subsessions under `ref`, nested ones included, with a run or a background subagent in flight. */
 export function readRunningSubsessionRefs(ref: ScopedThreadRef): ScopedThreadRef[] {
-  return runningSubsessionRefs(ref.environmentId, readSubsessionRows(ref));
-}
-
-export function readNestedSubsession(ref: ScopedThreadRef): boolean {
-  return (
-    appAtomRegistry.get(listedUnderParentAtom).has(threadKey(ref)) &&
-    !appAtomRegistry.get(environmentThreadShells.delegatedUnderParentAtom).has(threadKey(ref))
+  return runningSubsessionRefs(
+    ref.environmentId,
+    appAtomRegistry.get(subsessionAtoms.subsessionRowsAtom(ref)),
   );
 }
 
@@ -57,7 +52,7 @@ export function setSubagentsExpandedChoice(ref: ScopedThreadRef, expanded: boole
   appAtomRegistry.set(subagentsExpandedChoiceAtomFamily(threadKey(ref)), expanded);
 }
 
-export interface SubsessionParentState {
+interface SubsessionParentState {
   readonly rows: ReadonlyArray<SubsessionRow>;
   readonly subagents: ReadonlyArray<OrchestrationV2ThreadShell>;
   readonly subsessionsChoice: boolean | null;
@@ -65,7 +60,6 @@ export interface SubsessionParentState {
 }
 
 const EMPTY_PARENTS: ReadonlyMap<string, SubsessionParentState> = new Map();
-const EMPTY_PARENTS_ATOM = Atom.make(EMPTY_PARENTS);
 
 function sameShells(
   left: ReadonlyArray<OrchestrationV2ThreadShell>,
@@ -98,42 +92,45 @@ function sameParents(
   return true;
 }
 
-/**
- * One atom for every parent a list shows subsessions under, keyed by their thread keys joined by
- * a newline. Rows subscribe to nothing; only parents that own subsessions are read here.
- */
-const subsessionParentsAtomFamily = Atom.family((joinedKeys: string) =>
-  Atom.make((get): ReadonlyMap<string, SubsessionParentState> => {
-    const next = new Map<string, SubsessionParentState>();
-    for (const key of joinedKeys.split("\n")) {
-      const ref = parseThreadKey(key);
-      const rows = get(subsessionAtoms.subsessionRowsAtom(ref));
-      if (rows.length === 0) continue;
-      next.set(key, {
-        rows,
-        subagents: get(environmentThreadShells.descendantSubagentsAtom(ref)),
-        subsessionsChoice: get(subsessionsExpandedChoiceAtomFamily(key)),
-        subagentsChoice: get(subagentsExpandedChoiceAtomFamily(key)),
-      });
-    }
-    return next;
-  }).pipe(
-    Atom.withEquality(sameParents),
-    Atom.withLabel("mobile-subsession-parents"),
-  ),
-);
+/** Every parent that owns a nested subsession, so rows subscribe to nothing themselves. */
+const subsessionParentsAtom = Atom.make((get): ReadonlyMap<string, SubsessionParentState> => {
+  const nested = get(nestedSubsessionsAtom);
+  if (nested.size === 0) return EMPTY_PARENTS;
+  const parentKeys = new Set<string>();
+  for (const shell of get(environmentThreadShells.threadShellsAtom)) {
+    const parentId = shell.lineage.parentThreadId;
+    if (parentId === null) continue;
+    const key = threadKey({ environmentId: shell.environmentId, threadId: shell.id });
+    if (!nested.has(key)) continue;
+    parentKeys.add(threadKey({ environmentId: shell.environmentId, threadId: parentId }));
+  }
+  const next = new Map<string, SubsessionParentState>();
+  for (const key of parentKeys) {
+    if (nested.has(key)) continue;
+    const ref = parseThreadKey(key);
+    const rows = get(subsessionAtoms.subsessionRowsAtom(ref));
+    if (rows.length === 0) continue;
+    next.set(key, {
+      rows,
+      subagents: get(environmentThreadShells.descendantSubagentsAtom(ref)),
+      subsessionsChoice: get(subsessionsExpandedChoiceAtomFamily(key)),
+      subagentsChoice: get(subagentsExpandedChoiceAtomFamily(key)),
+    });
+  }
+  return next;
+}).pipe(Atom.withEquality(sameParents), Atom.withLabel("mobile-subsession-parents"));
 
 /** State per parent key (client-runtime `threadKey`) for the parents that own subsessions. */
-export function useSubsessionParents(
-  joinedParentKeys: string,
-): ReadonlyMap<string, SubsessionParentState> {
-  return useAtomValue(
-    joinedParentKeys.length === 0 ? EMPTY_PARENTS_ATOM : subsessionParentsAtomFamily(joinedParentKeys),
-  );
+export function useSubsessionParents(): ReadonlyMap<string, SubsessionParentState> {
+  return useAtomValue(subsessionParentsAtom);
 }
 
 export function useListedUnderParent(): ReadonlySet<string> {
   return useAtomValue(listedUnderParentAtom);
+}
+
+export function useNestedSubsessions(): ReadonlySet<string> {
+  return useAtomValue(nestedSubsessionsAtom);
 }
 
 export function readThreadShell(environmentId: EnvironmentId, threadId: ThreadId) {

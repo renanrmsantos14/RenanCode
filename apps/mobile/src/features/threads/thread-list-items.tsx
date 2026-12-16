@@ -2778,11 +2778,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   return (
     <View
       collapsable={false}
-      style={
-        subsessionDepth === undefined
-          ? undefined
-          : { marginLeft: 8 + subsessionDepth * 12 }
-      }
+      style={subsessionDepth === undefined ? undefined : { marginLeft: 8 + subsessionDepth * 12 }}
     >
       {customSnoozeOpen && (
         <CustomSnoozeSheet onClose={() => setCustomSnoozeOpen(false)} onSnooze={handleSnooze} />

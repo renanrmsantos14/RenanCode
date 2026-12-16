@@ -41,7 +41,10 @@ export const ThreadListSubsessionsToggleRow = memo(function ThreadListSubsession
       accessibilityLabel={item.expanded ? gt`Hide subsessions` : gt`Show subsessions`}
       accessibilityRole="button"
       accessibilityState={{ expanded: item.expanded }}
-      className={cn("min-h-8 flex-row items-center gap-2", pane === "sidebar" ? "pl-6 pr-3" : "pl-8 pr-5")}
+      className={cn(
+        "min-h-8 flex-row items-center gap-2",
+        pane === "sidebar" ? "pl-6 pr-3" : "pl-8 pr-5",
+      )}
       onPress={() => props.onToggle(item)}
       style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
     >
@@ -91,7 +94,10 @@ export const ThreadListSubagentGroupRow = memo(function ThreadListSubagentGroupR
         accessibilityLabel={label}
         accessibilityRole="button"
         accessibilityState={{ expanded: item.expanded }}
-        className={cn("min-h-8 flex-row items-center gap-2", pane === "sidebar" ? "pl-6 pr-3" : "pl-8 pr-5")}
+        className={cn(
+        "min-h-8 flex-row items-center gap-2",
+        pane === "sidebar" ? "pl-6 pr-3" : "pl-8 pr-5",
+      )}
         onPress={() => props.onToggle(item)}
         style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
       >

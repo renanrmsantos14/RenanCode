@@ -11,6 +11,10 @@ import { scopeThreadRef } from "../environment/scoped.ts";
 import { parseThreadKey, setsEqual, threadKey } from "./entities.ts";
 import type { SubsessionRow } from "./threadShell.ts";
 
+type SubsessionThread = Pick<OrchestrationV2ThreadShell, "id" | "lineage"> & {
+  readonly environmentId: EnvironmentId;
+};
+
 export interface SubsessionServerConfig {
   readonly environment: { readonly capabilities: { readonly subsessions?: boolean | undefined } };
 }
@@ -84,6 +88,7 @@ export function createSubsessionAtoms(input: {
   });
 
   return {
+    nestedSubsessionsAtom,
     listedUnderParentAtom,
     subsessionRowsAtom: (ref: ScopedThreadRef) => subsessionRowsAtomFamily(threadKey(ref)),
   };
@@ -147,4 +152,32 @@ export function pendingSubagentIds(
     }
   }
   return pending;
+}
+
+/**
+ * Root lists hide a nested subsession only while its parent's row renders. Under a parent the
+ * list does not render (a folded shelf, past the settled page, a closed folder) the subsession
+ * keeps its own root row. Deeper subsessions follow the subsession that draws them.
+ */
+export function keepSubsessionsOfUnrenderedParents(input: {
+  readonly underParent: ReadonlySet<string>;
+  readonly nestedSubsessions: ReadonlySet<string>;
+  readonly threads: ReadonlyArray<SubsessionThread>;
+  /** Thread keys of the rows the list renders. */
+  readonly renderedKeys: ReadonlySet<string>;
+}): ReadonlySet<string> {
+  const { underParent, nestedSubsessions, threads, renderedKeys } = input;
+  if (nestedSubsessions.size === 0) return underParent;
+  let next: Set<string> | null = null;
+  for (const thread of threads) {
+    const parentId = thread.lineage.parentThreadId;
+    if (parentId === null) continue;
+    const key = threadKey({ environmentId: thread.environmentId, threadId: thread.id });
+    if (!nestedSubsessions.has(key)) continue;
+    const parentKey = threadKey({ environmentId: thread.environmentId, threadId: parentId });
+    if (nestedSubsessions.has(parentKey) || renderedKeys.has(parentKey)) continue;
+    next ??= new Set(underParent);
+    next.delete(key);
+  }
+  return next ?? underParent;
 }

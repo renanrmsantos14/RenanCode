@@ -9,11 +9,28 @@ import { isSubagentShellActive } from "@t3tools/client-runtime/state/thread-suba
 import { useMemo } from "react";
 
 import { scopedThreadKey } from "../../lib/scopedEntities";
-import { useListedUnderParent, useSubsessionParents } from "../../state/subsessions";
+import {
+  useListedUnderParent,
+  useNestedSubsessions,
+  useSubsessionParents,
+} from "../../state/subsessions";
 import type { ThreadListSubsessionBlock } from "./threadList";
 
 const NO_THREAD_KEYS: ReadonlySet<string> = new Set();
 const NO_BLOCKS: ReadonlyMap<string, ThreadListSubsessionBlock> = new Map();
+
+export function shellThreadKey(thread: Pick<EnvironmentThreadShell, "environmentId" | "id">) {
+  return threadKey({ environmentId: thread.environmentId, threadId: thread.id });
+}
+
+export function withoutListedUnderParent(
+  threads: ReadonlyArray<EnvironmentThreadShell>,
+  underParent: ReadonlySet<string>,
+) {
+  return underParent.size === 0
+    ? threads
+    : threads.filter((thread) => !underParent.has(shellThreadKey(thread)));
+}
 
 /**
  * Takes nested subsessions out of the root list and describes what each parent shows under its
@@ -27,37 +44,25 @@ export function useSubsessionBlocks(input: {
 }) {
   const { threads, nestingEnabled, selectedThreadKey } = input;
   const listedUnderParent = useListedUnderParent();
+  const nestedSubsessions = useNestedSubsessions();
   const underParent = nestingEnabled ? listedUnderParent : NO_THREAD_KEYS;
+  const nested = nestingEnabled ? nestedSubsessions : NO_THREAD_KEYS;
+  const parents = useSubsessionParents();
   const rootThreads = useMemo(
-    () =>
-      underParent.size === 0
-        ? threads
-        : threads.filter(
-            (thread) =>
-              !underParent.has(threadKey({ environmentId: thread.environmentId, threadId: thread.id })),
-          ),
+    () => withoutListedUnderParent(threads, underParent),
     [threads, underParent],
   );
-  // Only the parents that own a nested subsession are read, so ordinary rows subscribe to nothing.
-  const joinedParentKeys = useMemo(() => {
-    if (underParent.size === 0) return "";
-    const parents = new Set<string>();
-    for (const thread of threads) {
-      const parentId = thread.lineage.parentThreadId;
-      if (parentId === null) continue;
-      const key = threadKey({ environmentId: thread.environmentId, threadId: thread.id });
-      if (!underParent.has(key)) continue;
-      const parentKey = threadKey({ environmentId: thread.environmentId, threadId: parentId });
-      if (!underParent.has(parentKey)) parents.add(parentKey);
-    }
-    return [...parents].sort().join("\n");
-  }, [threads, underParent]);
-  const parents = useSubsessionParents(joinedParentKeys);
+  const byKey = useMemo(
+    () =>
+      new Map(
+        threads.map(
+          (thread) => [scopedThreadKey(thread.environmentId, thread.id), thread] as const,
+        ),
+      ),
+    [threads],
+  );
   const subsessions = useMemo(() => {
-    if (parents.size === 0) return NO_BLOCKS;
-    const byKey = new Map(
-      threads.map((thread) => [scopedThreadKey(thread.environmentId, thread.id), thread] as const),
-    );
+    if (nested.size === 0 || parents.size === 0) return NO_BLOCKS;
     const openThreadId =
       selectedThreadKey === null ? null : (byKey.get(selectedThreadKey)?.id ?? null);
     const blocks = new Map<string, ThreadListSubsessionBlock>();
@@ -84,6 +89,6 @@ export function useSubsessionBlocks(input: {
       });
     }
     return blocks;
-  }, [parents, threads, selectedThreadKey]);
-  return { rootThreads, subsessions };
+  }, [nested, parents, byKey, selectedThreadKey]);
+  return { rootThreads, underParent, nested, subsessions };
 }
