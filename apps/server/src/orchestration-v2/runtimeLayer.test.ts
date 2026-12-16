@@ -3442,7 +3442,8 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           created(
             id("archived-before"),
             nested(parentId, id("archived-before")),
-            DateTime.makeUnsafe("2020-01-01T00:00:00.000Z"),
+            // Earlier than the parent's archive; the test clock starts at the epoch.
+            DateTime.makeUnsafe(DateTime.toEpochMillis(now) - 86_400_000),
           ),
         ],
       });
