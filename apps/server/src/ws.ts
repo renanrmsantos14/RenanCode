@@ -176,6 +176,7 @@ import * as WorkflowRuntime from "./workflows/WorkflowRuntime.ts";
 import * as SecretRequests from "./secrets/SecretRequests.ts";
 import * as FeedbackStore from "./feedback/FeedbackStore.ts";
 import * as GuestShareService from "./guest/GuestShareService.ts";
+import * as WhatsAppInbox from "./whatsapp/WhatsAppInbox.ts";
 import {
   SHELL_EVENT_BATCH_SIZE,
   applyShellStreamWireOptions,
@@ -3387,6 +3388,7 @@ const layerWsRpc = (
         const secretRequests = yield* SecretRequests.SecretRequests;
         const feedbackStore = yield* FeedbackStore.FeedbackStore;
         const guestShares = yield* GuestShareService.GuestShareService;
+        const whatsapp = yield* WhatsAppInbox.WhatsAppInbox;
         const pullRequests = yield* PullRequestService.PullRequestService;
         const actions = yield* ActionsService.ActionsService;
         const issues = yield* IssueService.IssueService;
@@ -3997,6 +3999,16 @@ const layerWsRpc = (
           [WS_METHODS.guestShareCreate]: (input) =>
             Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
               Effect.andThen(guestShares.create(input)),
+            ),
+          [WS_METHODS.whatsappListAccounts]: () => whatsapp.listAccounts(),
+          [WS_METHODS.whatsappListContacts]: (input) => whatsapp.listContacts(input),
+          [WS_METHODS.whatsappLink]: (input) =>
+            Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
+              Effect.andThen(whatsapp.link(input)),
+            ),
+          [WS_METHODS.whatsappUnlink]: (input) =>
+            Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
+              Effect.andThen(whatsapp.unlink(input)),
             ),
           [WS_METHODS.secretsAnswerRequest]: (input) =>
             Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
@@ -5211,6 +5223,7 @@ export const layer = Layer.unwrap(
     const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
     const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
     const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
+    const whatsappInbox = yield* WhatsAppInbox.WhatsAppInbox;
     const sql = yield* SqlClient.SqlClient;
     return makeWsRoute((connection) =>
       RpcServer.make(ServerWsRpcGroup, WS_RPC_SERVER_OPTIONS).pipe(
@@ -5262,6 +5275,7 @@ export const layer = Layer.unwrap(
               Layer.provide(Layer.succeed(PeerThreadRelay.PeerThreadRelay, peerThreadRelay)),
               Layer.provide(Layer.succeed(PeerClientPairing.PeerClientPairing, peerClientPairing)),
               Layer.provide(Layer.succeed(ThreadHandoff.ThreadHandoff, threadHandoff)),
+              Layer.provide(Layer.succeed(WhatsAppInbox.WhatsAppInbox, whatsappInbox)),
               Layer.provide(
                 SourceControlDiscovery.layer.pipe(
                   Layer.provide(

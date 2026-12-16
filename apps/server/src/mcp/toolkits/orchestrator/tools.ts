@@ -43,6 +43,7 @@ import {
   ThreadMetadataMcpUpdateInput,
   ThreadMetadataMcpUpdateResult,
   TrimmedNonEmptyString,
+  WHATSAPP_MESSAGE_MAX_LENGTH,
 } from "@t3tools/contracts";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
 import * as Schema from "effect/Schema";
@@ -369,6 +370,22 @@ const ThreadHandoffTool = Tool.make("t3_thread_handoff", {
   .annotate(Tool.OpenWorld, true)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWhileLinksOff);
 
+const WhatsAppSendTool = Tool.make("t3_whatsapp_send", {
+  description:
+    "Send `text` to the WhatsApp group linked to THIS thread, as the owner's account. Fails if this thread has no active WhatsApp link.",
+  parameters: Schema.Struct({
+    text: TrimmedNonEmptyString.check(Schema.isMaxLength(WHATSAPP_MESSAGE_MAX_LENGTH)),
+  }),
+  success: Schema.Struct({}),
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies,
+})
+  .annotate(Tool.Title, "Send to the linked WhatsApp group")
+  .annotate(Tool.Destructive, true)
+  .annotate(Tool.OpenWorld, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClientsAndSubagents);
+
 const EnvironmentLinksTool = Tool.make("t3_environment_links", {
   description:
     "List linked environments (the user's other machines) and whether each answers now. Pass one's `environmentId` to a tool to act there; `delegate_task` takes `target.environmentId`. Expired: link it again with `t3_environment_link`.",
@@ -435,4 +452,5 @@ export const OrchestratorToolkit = Toolkit.make(
   EnvironmentLinkTool,
   EnvironmentUnlinkTool,
   ThreadHandoffTool,
+  WhatsAppSendTool,
 );

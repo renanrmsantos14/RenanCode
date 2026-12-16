@@ -2697,6 +2697,22 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "environment-data:server:guest-share:create",
       tag: WS_METHODS.guestShareCreate,
     }),
+    listWhatsAppAccounts: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:whatsapp:list-accounts",
+      tag: WS_METHODS.whatsappListAccounts,
+    }),
+    listWhatsAppContacts: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:whatsapp:list-contacts",
+      tag: WS_METHODS.whatsappListContacts,
+    }),
+    linkWhatsApp: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:whatsapp:link",
+      tag: WS_METHODS.whatsappLink,
+    }),
+    unlinkWhatsApp: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:whatsapp:unlink",
+      tag: WS_METHODS.whatsappUnlink,
+    }),
     // Off the config lane: answering a card must not queue behind settings
     // edits. One answer per card at a time.
     answerSecretRequest: createEnvironmentRpcCommand(runtime, {

@@ -118,6 +118,11 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [ORCHESTRATION_V2_WS_METHODS.forceStopThread]: AuthOrchestrationOperateScope,
   // A guest link hands thread access to someone outside, like a pairing link.
   [WS_METHODS.guestShareCreate]: AuthAccessWriteScope,
+  // A WhatsApp link lets people outside talk to the thread's agent, and lists the owner's contacts.
+  [WS_METHODS.whatsappListAccounts]: AuthAccessWriteScope,
+  [WS_METHODS.whatsappListContacts]: AuthAccessWriteScope,
+  [WS_METHODS.whatsappLink]: AuthAccessWriteScope,
+  [WS_METHODS.whatsappUnlink]: AuthOrchestrationOperateScope,
   [WS_METHODS.peerLinksLink]: AuthAccessWriteScope,
   [WS_METHODS.peerLinksUnlink]: AuthAccessWriteScope,
   // A link lets every agent here reach the other environment: Settings' bar.
@@ -161,6 +166,10 @@ export function clientRpcRequiredScopes(
   }
   if (method === WS_METHODS.guestShareCreate) {
     return [AuthAccessWriteScope, AuthOrchestrationReadScope];
+  }
+  // Linking also sends the thread's agent its first message.
+  if (method === WS_METHODS.whatsappLink) {
+    return [AuthAccessWriteScope, AuthOrchestrationOperateScope];
   }
   // Checking a secret source resolves a caller-named reference and applies it to providers.
   if (method === WS_METHODS.serverCheckSecretSource) {
