@@ -11,7 +11,7 @@ export const whatsAppLinkDialog = createThreadDialog("whatsapp-link:dialog-threa
 export const openWhatsAppLinkDialog = whatsAppLinkDialog.open;
 
 /** The user may link threads on this environment. The Inbox itself is checked when the dialog opens. */
-export const canAskViaWhatsAppAtom = Atom.family((environmentId: EnvironmentId) =>
+const canAskViaWhatsAppAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.make((get) => get(serverEnvironment.linkWhatsApp.permissionAtom(environmentId))).pipe(
     Atom.withLabel(`whatsapp-link:available:${environmentId}`),
   ),

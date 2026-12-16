@@ -105,7 +105,7 @@ type InboxMessage = InboxMessageEvent["message"];
 const decodeInboxMessageEvent = Schema.decodeUnknownOption(Schema.fromJsonString(InboxMessageEvent));
 
 /** Where the Inbox writes `mcp.json`, most specific first; the first that exists wins. */
-export const inboxFileCandidates = (host: {
+const inboxFileCandidates = (host: {
   readonly platform: NodeJS.Platform;
   readonly home: string;
   readonly environment: NodeJS.ProcessEnv;
@@ -161,7 +161,7 @@ const singleLine = (value: string, max: number) => {
 };
 
 /** Whether a group event is one the linked thread should receive. */
-export const isInboundForLink = (
+const isInboundForLink = (
   message: InboxMessageEvent["message"],
   link: ThreadWhatsAppLink | null | undefined,
 ): link is ThreadWhatsAppLink =>

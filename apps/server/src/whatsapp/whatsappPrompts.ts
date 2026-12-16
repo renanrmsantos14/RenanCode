@@ -11,7 +11,7 @@ const singleLine = (value: string, max: number) => {
 };
 
 /** Removes every fence tag, repeating so pieces that join into a new tag are removed too. */
-export const withoutFence = (value: string): string => {
+const withoutFence = (value: string): string => {
   let previous: string;
   let current = value;
   do {
