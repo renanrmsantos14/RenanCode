@@ -3388,8 +3388,8 @@ export const CLAUDE_READ_ONLY_T3_MCP_ALLOWED_TOOLS: ReadonlyArray<string> = [
 // The name this adapter registers T3's MCP server under, and so the one Claude gives for it.
 const CLAUDE_T3_MCP_SERVER = "t3-code";
 
-export const CLAUDE_CHAT_BUILTIN_TOOLS: ReadonlyArray<string> = ["WebSearch", "WebFetch"];
-export const CLAUDE_CHAT_T3_MCP_TOOLS: ReadonlyArray<string> = [
+const CLAUDE_CHAT_BUILTIN_TOOLS: ReadonlyArray<string> = ["WebSearch", "WebFetch"];
+const CLAUDE_CHAT_T3_MCP_TOOLS: ReadonlyArray<string> = [
   "html_render",
   "html_preview",
   "html_variants",

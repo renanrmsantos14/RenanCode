@@ -31,7 +31,7 @@ import { useEnvironmentScope } from "~/state/session";
 import { type NewThreadHandler, useNewThreadHandler } from "./useHandleNewThread";
 
 /** New chats start on Sonnet; the composer can still switch the model. */
-export const CHAT_DEFAULT_MODEL = "claude-sonnet-5-5";
+const CHAT_DEFAULT_MODEL = "claude-sonnet-5-5";
 
 async function reportChatFailure(error: unknown) {
   const m = await getMessages();
@@ -48,7 +48,7 @@ type ChatEnvironment = Pick<EnvironmentPresentation, "connection" | "serverConfi
   readonly environmentId: EnvironmentId;
 };
 
-export function createChatProjectActions(input: {
+function createChatProjectActions(input: {
   readonly environments: () => Iterable<ChatEnvironment>;
   readonly primaryEnvironmentId: () => EnvironmentId | null;
   readonly providers: (environmentId: EnvironmentId) => ReadonlyArray<ServerProvider>;
