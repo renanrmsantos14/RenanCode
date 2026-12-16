@@ -383,7 +383,8 @@ const make = Effect.gen(function* () {
       icon: "message-square-dashed",
     });
 
-  // Chats follow the scratch gate: a T3 home inside a checkout would hand the folder that checkout's Git state.
+  // Chats follow the scratch gate: a T3 home inside a checkout would hand the folder
+  // that checkout's Git state.
   const chatProbe = scratchProbe.pipe(
     Effect.map(Result.map(() => chatFolderRoot(config.baseDir, path))),
   );
