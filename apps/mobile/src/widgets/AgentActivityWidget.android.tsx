@@ -37,7 +37,6 @@ export function AgentActivityWidget(
   const muted = colors.onSurfaceVariant;
   // The app only publishes while open; an expiry alarm re-renders this at staleAt.
   const stale = props.staleAt !== undefined && Date.now() >= props.staleAt;
-  // oxlint-disable-next-line t3code/no-untranslated-copy -- widget fallback until the app publishes translated text
   const outOfDate = props.text?.outOfDate ?? "Out of date";
   const published = props.activities ?? [];
   // Mirrors hasInFlightAgentRows; widget functions cannot import.
