@@ -118,9 +118,12 @@ export function SidebarThreadHeader({
       <div
         className={cn(
           "flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium",
-          onBackdrop
-            ? "sidebar-off-backdrop bg-background text-sidebar-muted-foreground shadow-xs focus-within:text-sidebar-foreground"
-            : "bg-sidebar-row-hover/60 text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-within:bg-sidebar-row-hover focus-within:text-sidebar-foreground focus-within:ring-1 focus-within:ring-inset focus-within:ring-ring/70",
+          // Folded on the Chat tab, the magnifier is a plain header icon like its neighbours.
+          chatTab && collapsedWhenNarrow
+            ? "text-sidebar-muted-foreground"
+            : onBackdrop
+              ? "sidebar-off-backdrop bg-background text-sidebar-muted-foreground shadow-xs focus-within:text-sidebar-foreground"
+              : "bg-sidebar-row-hover/60 text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-within:bg-sidebar-row-hover focus-within:text-sidebar-foreground focus-within:ring-1 focus-within:ring-inset focus-within:ring-ring/70",
           folded(
             "@max-[18rem]:ms-auto @max-[18rem]:size-8 @max-[18rem]:flex-none @max-[18rem]:cursor-pointer @max-[18rem]:justify-center @max-[18rem]:bg-transparent @max-[18rem]:p-0 @max-[18rem]:shadow-none @max-[18rem]:hover:bg-transparent",
             "size-8 flex-none cursor-pointer justify-center gap-0 bg-transparent p-0 shadow-none hover:bg-sidebar-row-hover",
