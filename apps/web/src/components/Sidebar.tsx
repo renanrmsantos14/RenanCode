@@ -1258,6 +1258,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       : scopedThreadKey(
           resolveListedAncestorThreadRef(routeThreadRef, threads, delegatedUnderParent),
         );
+  // A nested subsession is drawn by its parent's row, which also holds its rename field.
+  const renamingParentKey =
+    renamingThreadRef === null ||
+    renamingThreadKey === null ||
+    !delegatedUnderParent.has(renamingThreadKey)
+      ? null
+      : scopedThreadKey(
+          resolveListedAncestorThreadRef(renamingThreadRef, threads, delegatedUnderParent),
+        );
   // The open draft's first send names its thread in place; a finalized draft reached by
   // navigation resolves through its redirect instead, and still reveals.
   const routeKeyInPlace = routeDraftThread?.promotedTo != null;
@@ -3374,9 +3383,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           return;
         }
         // Search results also reach threads in collapsed shelves, which are not rendered rows.
+        // Subsessions nested under their parent's row are in neither list.
         const thread =
           threadByKeyRef.current.get(threadKey) ??
-          searchableThreads.find((candidate) => threadShellKey(candidate) === threadKey);
+          searchableThreads.find((candidate) => threadShellKey(candidate) === threadKey) ??
+          threads.find((candidate) => threadShellKey(candidate) === threadKey);
         if (!thread) return;
         const threadWorkspacePath =
           thread.worktreePath ??
@@ -4051,6 +4062,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           contextDrag={isContextDrag}
                           sortableDisabled={
                             renamingThreadKey === threadKey ||
+                            renamingParentKey === threadKey ||
                             !draggableThreadKeys.has(threadKey) ||
                             optimisticDrop !== null
                           }
@@ -4148,7 +4160,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           onCommitRename={commitThreadRename}
                           onCancelRename={cancelThreadRename}
                           isRenaming={renamingThreadKey === threadKey}
-                          renamingTitle={renamingThreadKey === threadKey ? renamingTitle : ""}
+                          renamingTitle={
+                            renamingThreadKey === threadKey || renamingParentKey === threadKey
+                              ? renamingTitle
+                              : ""
+                          }
+                          renamingSubsessionKey={
+                            renamingParentKey === threadKey ? renamingThreadKey : null
+                          }
                           onContextMenu={handleThreadContextMenu}
                           onSettle={attemptSettleStable}
                           onTesting={attemptTestingStable}

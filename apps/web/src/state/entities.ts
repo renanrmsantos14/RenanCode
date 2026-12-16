@@ -13,6 +13,7 @@ import type {
 import {
   EMPTY_THREAD_HISTORY_META,
   type EnvironmentThreadStatus,
+  type SubsessionRow,
   type ThreadHistoryMeta,
 } from "@t3tools/client-runtime/state/threads";
 import {
@@ -554,6 +555,16 @@ export function useDescendantSubagentShells(
     ref === null
       ? EMPTY_SUBAGENT_SHELLS_ATOM
       : environmentThreadShells.descendantSubagentsAtom(ref),
+  );
+}
+
+const EMPTY_SUBSESSION_ROWS: ReadonlyArray<SubsessionRow> = [];
+const EMPTY_SUBSESSION_ROWS_ATOM = Atom.make(EMPTY_SUBSESSION_ROWS);
+
+/** Subsessions web lists nest under this thread, working first, with their depth. */
+export function useSubsessionRows(ref: ScopedThreadRef | null): ReadonlyArray<SubsessionRow> {
+  return useAtomValue(
+    ref === null ? EMPTY_SUBSESSION_ROWS_ATOM : environmentThreadShells.subsessionsOfAtom(ref),
   );
 }
 
