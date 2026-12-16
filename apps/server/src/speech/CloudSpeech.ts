@@ -140,6 +140,7 @@ const endpoints = {
   xai: { url: "https://api.x.ai/v1/stt", model: "grok-voice-transcribe-2.0" },
   openrouter: { url: "https://openrouter.ai/api/v1/audio/transcriptions" },
   elevenlabs: { url: "https://api.elevenlabs.io/v1/speech-to-text", model: "scribe_v3" },
+  groq: { url: "https://api.groq.com/openai/v1/audio/transcriptions", model: "whisper-large-v3" },
 };
 const ELEVENLABS_API = "https://api.elevenlabs.io";
 const ELEVENLABS_DEFAULT_MODEL = "eleven_multilingual_v2";
@@ -266,6 +267,30 @@ function audioBody(
   return HttpClientRequest.bodyFormData(form);
 }
 
+const GROQ_PROMPT_CHARACTERS = 600;
+
+function groqAudioBody(audio: ArrayBuffer, language: string, options: SpeechTranscriptionOptions) {
+  const form = new FormData();
+  form.set("model", endpoints.groq.model);
+  if (language !== "auto") form.set("language", language);
+  form.set("temperature", "0");
+  form.set("response_format", "json");
+  // Whisper takes vocabulary as a free-text prompt limited to 224 tokens; identifiers run near
+  // three characters a token, so whole terms stop well short of that.
+  let prompt = "";
+  for (const term of speechRecognitionWords(
+    options.speechHints,
+    options.speechCustomWords.map(({ term }) => term),
+  )) {
+    const next = prompt ? `${prompt}, ${term}` : term;
+    if (next.length > GROQ_PROMPT_CHARACTERS) break;
+    prompt = next;
+  }
+  if (prompt) form.set("prompt", prompt);
+  form.set("file", new Blob([audio], { type: "audio/wav" }), "dictation.wav");
+  return HttpClientRequest.bodyFormData(form);
+}
+
 function openRouterBody(model: string, audio: ArrayBuffer, language: string) {
   return HttpClientRequest.bodyJsonUnsafe({
     model,
@@ -325,11 +350,12 @@ export const layer = Layer.effect(
       return key;
     });
     const configured = credentials.pipe(
-      Effect.map(({ openai, xai, openrouter, elevenlabs }) => ({
+      Effect.map(({ openai, xai, openrouter, elevenlabs, groq }) => ({
         openai: Boolean(openai),
         xai: Boolean(xai),
         openrouter: Boolean(openrouter),
         elevenlabs: Boolean(elevenlabs),
+        groq: Boolean(groq),
       })),
     );
     const execute = (request: HttpClientRequest.HttpClientRequest) =>
@@ -822,7 +848,9 @@ export const layer = Layer.effect(
             ? openRouterBody(model!, audio, language)
             : provider === "elevenlabs"
               ? elevenLabsAudioBody(audio, language, options)
-              : audioBody(provider, audio, language, options),
+              : provider === "groq"
+                ? groqAudioBody(audio, language, options)
+                : audioBody(provider, audio, language, options),
         );
         const unavailable = (cause: unknown) =>
           new CloudSpeechError({ provider, reason: "unavailable", cause });

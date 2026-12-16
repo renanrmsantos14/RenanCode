@@ -501,8 +501,11 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
       assert.isTrue(whileOff.some((tool) => tool.name === "t3_thread_organize"));
       assert.deepEqual(
         whileOff
-          .filter((tool) =>
-            /group/i.test(JSON.stringify([tool.name, tool.description, tool.inputSchema])),
+          .filter(
+            (tool) =>
+              // A WhatsApp group is not a thread group.
+              !tool.name.startsWith("t3_whatsapp_") &&
+              /group/i.test(JSON.stringify([tool.name, tool.description, tool.inputSchema])),
           )
           .map((tool) => tool.name),
         [],

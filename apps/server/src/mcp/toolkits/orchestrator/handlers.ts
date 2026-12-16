@@ -1,4 +1,4 @@
-import { OrchestratorMcpFailure } from "@t3tools/contracts";
+import { OrchestratorMcpFailure, type WhatsAppInboxError } from "@t3tools/contracts";
 import { OrchestratorToolkit } from "./tools.ts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -337,7 +337,10 @@ const handlers = {
         return yield* service.forceStopThread(scope, input);
       }),
   ),
-} satisfies Omit<McpToolAccess.Handlers<typeof OrchestratorToolkit.tools>, "t3_whatsapp_send">;
+} satisfies Omit<
+  McpToolAccess.Handlers<typeof OrchestratorToolkit.tools>,
+  "t3_whatsapp_send" | "t3_whatsapp_link"
+>;
 
 const whatsappUnavailable = new OrchestratorMcpFailure({
   code: "orchestration_error",
@@ -348,6 +351,18 @@ const whatsappSubagentDenied = new OrchestratorMcpFailure({
   code: "capability_denied",
   message: "Only the linked thread itself can send to its WhatsApp group, not a subagent.",
 });
+
+const toWhatsAppFailure = (
+  error: WhatsAppInbox.WhatsAppAgentLinkRefusal | WhatsAppInboxError,
+): OrchestratorMcpFailure =>
+  new OrchestratorMcpFailure({
+    code:
+      error._tag === "WhatsAppInboxError" &&
+      (error.reason === "request_failed" || error.reason === "inbox_closed")
+        ? "orchestration_error"
+        : "invalid_request",
+    message: error.message,
+  });
 
 export const layer = McpToolAccess.toLayer(
   OrchestratorToolkit,
@@ -363,19 +378,30 @@ export const layer = McpToolAccess.toLayer(
           const caller = yield* McpInvocationContext.requireThreadScope(scope, "t3_whatsapp_send");
           // Discovery hides the tool from subagents; a direct call is refused here too.
           if (caller.thread.subagent === true) return yield* whatsappSubagentDenied;
-          yield* whatsapp.value.send({ threadId: caller.thread.threadId, text }).pipe(
-            Effect.mapError(
-              (error) =>
-                new OrchestratorMcpFailure({
-                  code:
-                    error.reason === "request_failed" || error.reason === "inbox_closed"
-                      ? "orchestration_error"
-                      : "invalid_request",
-                  message: error.message,
-                }),
-            ),
-          );
+          yield* whatsapp.value
+            .send({ threadId: caller.thread.threadId, text })
+            .pipe(Effect.mapError(toWhatsAppFailure));
           return {};
+        }),
+      ),
+      t3_whatsapp_link: McpToolAccess.actsAsCaller(({ groupName, contacts }) =>
+        Effect.gen(function* () {
+          if (Option.isNone(whatsapp)) return yield* whatsappUnavailable;
+          const scope = yield* McpInvocationContext.McpInvocationContext;
+          const caller = yield* McpInvocationContext.requireThreadScope(scope, "t3_whatsapp_link");
+          if (caller.thread.subagent === true) return yield* whatsappSubagentDenied;
+          const result = yield* whatsapp.value
+            .agentLink({
+              threadId: caller.thread.threadId,
+              groupName,
+              contactNames: contacts ?? [],
+            })
+            .pipe(Effect.mapError(toWhatsAppFailure));
+          return {
+            groupName: result.link.groupName,
+            created: result.created,
+            instructions: result.instructions,
+          };
         }),
       ),
     } satisfies McpToolAccess.Handlers<typeof OrchestratorToolkit.tools>;
