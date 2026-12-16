@@ -11140,9 +11140,9 @@
     }
   ],
   "5c8196f0929039c5": "¿Ejecutar una sesión local?",
-  "97d3ac831b3b29ee": "Esperando un equipo con Windows",
-  "c6c3e79951b6eaa0": "Esperando un Mac",
-  "d5839568d766cd61": "Esperando un equipo con Linux",
+  "b17ab831c42ef1fa": "Esperando un equipo con Windows que tenga este proyecto. Añade el proyecto allí y empezará solo.",
+  "0b5475a31705e47f": "Esperando un Mac que tenga este proyecto. Añade el proyecto allí y empezará solo.",
+  "a6109b58af6987fb": "Esperando un equipo con Linux que tenga este proyecto. Añade el proyecto allí y empezará solo.",
   "b18e3e588eda37c4": "Aprobado",
   "0945f0aa3d4fb4b1": "Respondido en otra máquina",
   "e4353c9df1c13f66": ["En ejecución en ", ["label"]],
@@ -24562,5 +24562,15 @@
   ],
   "1d39176684bf17b3": "No se pudieron insertar las instrucciones de la habilidad. Elige un archivo de habilidad local completo y legible.",
   "215ec8bfe5df602c": "Aún se están insertando las instrucciones de la habilidad en este mensaje.",
-  "3f03e263cdc77407": "Vuelve a enviar cuando aparezcan en el borrador."
+  "3f03e263cdc77407": "Vuelve a enviar cuando aparezcan en el borrador.",
+  "cdcdbb270f7001a9": "Sin conexión, sistema sin comprobar",
+  "d2b41815fec1beea": "Falta este proyecto",
+  "a9040b9c218bf5e7": "Añadir proyecto allí",
+  "2f835921b93e17a9": "Claude no ha iniciado sesión allí",
+  "40b5d65dc54be79f": "Lista, empezará sola",
+  "8fbefe2f3adc4d5d": "No hay ninguna máquina Windows vinculada. Vincula una en Ajustes.",
+  "5ae360bfa4cf822f": "No hay ningún Mac vinculado. Vincula uno en Ajustes.",
+  "a011953c5b4aaa5a": "No hay ninguna máquina Linux vinculada. Vincula una en Ajustes.",
+  "1954c89f2fced52c": "No se pudieron comprobar las máquinas.",
+  "611258b3cf1f976f": "No se pudo añadir el proyecto."
 }

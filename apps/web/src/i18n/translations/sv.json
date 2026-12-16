@@ -11109,9 +11109,9 @@
     }
   ],
   "5c8196f0929039c5": "Köra en lokal session?",
-  "97d3ac831b3b29ee": "Väntar på en Windows-dator",
-  "c6c3e79951b6eaa0": "Väntar på en Mac",
-  "d5839568d766cd61": "Väntar på en Linux-dator",
+  "b17ab831c42ef1fa": "Väntar på en Windows-dator med det här projektet. Lägg till projektet där så startar det av sig självt.",
+  "0b5475a31705e47f": "Väntar på en Mac med det här projektet. Lägg till projektet där så startar det av sig självt.",
+  "a6109b58af6987fb": "Väntar på en Linux-dator med det här projektet. Lägg till projektet där så startar det av sig självt.",
   "b18e3e588eda37c4": "Godkänd",
   "0945f0aa3d4fb4b1": "Besvarad på en annan dator",
   "e4353c9df1c13f66": ["Körs på ", ["label"]],
@@ -24395,5 +24395,15 @@
   ],
   "1d39176684bf17b3": "Det gick inte att infoga färdighetens instruktioner. Välj en fullständig, läsbar lokal färdighetsfil.",
   "215ec8bfe5df602c": "Infogar fortfarande färdighetens instruktioner i det här meddelandet.",
-  "3f03e263cdc77407": "Skicka igen när de visas i utkastet."
+  "3f03e263cdc77407": "Skicka igen när de visas i utkastet.",
+  "cdcdbb270f7001a9": "Offline, systemet inte kontrollerat",
+  "d2b41815fec1beea": "Det här projektet saknas",
+  "a9040b9c218bf5e7": "Lägg till projektet där",
+  "2f835921b93e17a9": "Claude är inte inloggad där",
+  "40b5d65dc54be79f": "Redo, startar av sig själv",
+  "8fbefe2f3adc4d5d": "Ingen länkad Windows-maskin. Länka en i Inställningar.",
+  "5ae360bfa4cf822f": "Ingen länkad Mac. Länka en i Inställningar.",
+  "a011953c5b4aaa5a": "Ingen länkad Linux-maskin. Länka en i Inställningar.",
+  "1954c89f2fced52c": "Maskinerna kunde inte kontrolleras.",
+  "611258b3cf1f976f": "Projektet kunde inte läggas till."
 }
