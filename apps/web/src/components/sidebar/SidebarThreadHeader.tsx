@@ -109,10 +109,12 @@ export function SidebarThreadHeader({
       {/* Collapsed to the magnifier until opened; the input stays mounted so the search shortcut can focus it. */}
       <div
         className={cn(
-          "flex h-8 min-w-0 items-center gap-1.5 rounded-md text-sm font-medium text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
-          searchExpanded
-            ? "flex-1 bg-sidebar-row-hover/60 px-2 py-1.5 focus-within:bg-sidebar-row-hover focus-within:text-sidebar-foreground focus-within:ring-1 focus-within:ring-inset focus-within:ring-ring/70"
-            : "ms-auto size-7 shrink-0 cursor-pointer justify-center",
+          "flex h-8 min-w-0 items-center gap-1.5 rounded-md text-sm font-medium",
+          !searchExpanded && "ms-auto size-7 shrink-0 cursor-pointer justify-center",
+          searchExpanded &&
+            (onBackdrop
+              ? "sidebar-off-backdrop flex-1 bg-background px-2 py-1.5 text-sidebar-muted-foreground shadow-xs focus-within:text-sidebar-foreground"
+              : "flex-1 bg-sidebar-row-hover/60 px-2 py-1.5 text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-within:bg-sidebar-row-hover focus-within:text-sidebar-foreground focus-within:ring-1 focus-within:ring-inset focus-within:ring-ring/70"),
         )}
         onClick={() => searchInputRef.current?.focus()}
         onBlur={(event) => {

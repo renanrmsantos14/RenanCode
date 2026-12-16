@@ -3384,3 +3384,10 @@ code {
   --color-sidebar-row-hover: rgb(255 255 255 / 0.2);
   --sidebar-icon-color: rgb(255 255 255 / 0.85);
 }
+
+/* The opened search field over the backdrop is a solid surface, so it restores the normal sidebar colors. */
+@utility sidebar-off-backdrop {
+  --color-sidebar-foreground: var(--contrast-sidebar-foreground);
+  --color-sidebar-muted-foreground: var(--contrast-sidebar-muted-foreground);
+  --sidebar-icon-color: var(--contrast-sidebar-muted-foreground);
+}
