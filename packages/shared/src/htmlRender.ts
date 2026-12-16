@@ -399,8 +399,7 @@ export const HTML_RENDER_LAYOUT_GUIDE = [
   "T3 adds an overridable 8px html gutter for selection rings and shadows. Use fluid widths; wrap wide tables in overflow-x:auto divs.",
   "A box that needs its own background gets 16px padding and var(--radius) corners. Give charts fixed pixel heights.",
   "Let content set height; vh or height:100% on html/body is rejected or loops.",
-  "Summaries, timelines, and status look quiet like the app: 13-14px body, 12px muted labels, 15px weight-600 headings, no italic paragraphs;",
-  "rows, hairline var(--border) dividers, or a thin dot timeline instead of boxed cards; tags are inline pills sized to their text; color only for status.",
+  "Summaries and timelines stay quiet: 14px text, hairline rows or a dot timeline over boxed cards, pills sized to text, color only for status.",
 ].join(" ");
 
 const HOST_CONTEXT_CHANGED_METHOD = "ui/notifications/host-context-changed";
