@@ -63,61 +63,61 @@ export function BecomeAgentMenu(props: { readonly threadRef: ScopedThreadRef }) 
   const fail = (description: string) =>
     toastManager.add({ type: "error", title: gt`Could not become an agent`, description });
 
-  const become = async (target: ProjectId | "scratch") => {
+  const continueAsAgent = async (target: ProjectId | "scratch") => {
+    // Read at press time: subscribing would re-render the header on every streamed token.
+    const liveMessages = continuationMessagesFromItems(
+      registry.get(environmentThreadDetails.visibleTurnItemsAtom(threadRef)),
+    );
+    const cached = liveMessages.length > 0 ? null : await readCachedThread(threadRef);
+    const messages =
+      cached === null
+        ? liveMessages
+        : cached._tag === "Success" && cached.value !== null
+          ? buildContinuationMessages(cached.value)
+          : [];
+    if (messages.length === 0) {
+      fail(gt`No saved copy of this chat on this device.`);
+      return;
+    }
+    let projectId: ProjectId;
+    if (target === "scratch") {
+      const scratch = await openScratchProject(threadRef.environmentId);
+      if (scratch === null) return;
+      projectId = scratch.id;
+    } else {
+      projectId = target;
+    }
+    const newId = newThreadId();
+    const result = await continueThread({
+      environmentId: threadRef.environmentId,
+      input: {
+        threadId: newId,
+        projectId,
+        source: { environmentId: threadRef.environmentId, threadId: threadRef.threadId },
+        title: thread.title,
+        modelSelection: thread.modelSelection,
+        runtimeMode: thread.runtimeMode,
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+        messages,
+      },
+    });
+    if (result._tag !== "Success") {
+      const error = squashAtomCommandFailure(result);
+      fail(error instanceof Error ? error.message : gt`Could not continue the thread.`);
+      return;
+    }
+    void navigate({
+      to: "/$environmentId/$threadId",
+      params: buildThreadRouteParams(scopeThreadRef(threadRef.environmentId, newId)),
+    });
+  };
+
+  const become = (target: ProjectId | "scratch") => {
     if (running) return;
     setRunning(true);
-    try {
-      // Read at press time: subscribing would re-render the header on every streamed token.
-      const liveMessages = continuationMessagesFromItems(
-        registry.get(environmentThreadDetails.visibleTurnItemsAtom(threadRef)),
-      );
-      const cached = liveMessages.length > 0 ? null : await readCachedThread(threadRef);
-      const messages =
-        cached === null
-          ? liveMessages
-          : cached._tag === "Success" && cached.value !== null
-            ? buildContinuationMessages(cached.value)
-            : [];
-      if (messages.length === 0) {
-        fail(gt`No saved copy of this chat on this device.`);
-        return;
-      }
-      let projectId: ProjectId;
-      if (target === "scratch") {
-        const scratch = await openScratchProject(threadRef.environmentId);
-        if (scratch === null) return;
-        projectId = scratch.id;
-      } else {
-        projectId = target;
-      }
-      const newId = newThreadId();
-      const result = await continueThread({
-        environmentId: threadRef.environmentId,
-        input: {
-          threadId: newId,
-          projectId,
-          source: { environmentId: threadRef.environmentId, threadId: threadRef.threadId },
-          title: thread.title,
-          modelSelection: thread.modelSelection,
-          runtimeMode: thread.runtimeMode,
-          interactionMode: "default",
-          branch: null,
-          worktreePath: null,
-          messages,
-        },
-      });
-      if (result._tag !== "Success") {
-        const error = squashAtomCommandFailure(result);
-        fail(error instanceof Error ? error.message : gt`Could not continue the thread.`);
-        return;
-      }
-      void navigate({
-        to: "/$environmentId/$threadId",
-        params: buildThreadRouteParams(scopeThreadRef(threadRef.environmentId, newId)),
-      });
-    } finally {
-      setRunning(false);
-    }
+    void continueAsAgent(target).finally(() => setRunning(false));
   };
 
   return (
