@@ -1758,7 +1758,7 @@ export default function ChatView(props: ChatViewProps) {
   const canChangeEnvironment =
     hasMultipleEnvironments && !envLocked && draftId !== null && !draftThread?.promotedTo;
 
-  // The side panel already has its own Terminal button, so the drawer toggle only applies at the bottom.
+  // The side panel has its own Terminal button; the drawer toggle only applies at the bottom.
   const terminalPlacement = useClientSettings((settings) => settings.terminalPlacement);
   const loadBalancingSettings = useClientSettings((settings) => ({
     loadBalancingEnabled: settings.loadBalancingEnabled,
@@ -4406,7 +4406,9 @@ export default function ChatView(props: ChatViewProps) {
     <PanelLayoutControls
       {...panelToggleControlProps}
       // The popover needs its trigger as an anchor; the inline panel stays on its shortcut.
-      showThreadPanelControl={!inlineRightPanelOwnsTitleBar && threadPanelPresentation === "popover"}
+      showThreadPanelControl={
+        !inlineRightPanelOwnsTitleBar && threadPanelPresentation === "popover"
+      }
       showTerminalControl={terminalPlacement !== "side"}
     />
   );
