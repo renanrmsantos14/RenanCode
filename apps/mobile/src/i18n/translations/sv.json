@@ -14659,5 +14659,15 @@
     "”."
   ],
   "1d39176684bf17b3": "Det gick inte att infoga färdighetens instruktioner. Välj en fullständig, läsbar lokal färdighetsfil.",
-  "184a922d82984a2b": "Färdighetens instruktioner skulle göra meddelandet för långt att skicka. Korta ner utkastet eller välj en kortare färdighet."
+  "184a922d82984a2b": "Färdighetens instruktioner skulle göra meddelandet för långt att skicka. Korta ner utkastet eller välj en kortare färdighet.",
+  "cdcdbb270f7001a9": "Offline, systemet inte kontrollerat",
+  "d2b41815fec1beea": "Det här projektet saknas",
+  "a9040b9c218bf5e7": "Lägg till projektet där",
+  "2f835921b93e17a9": "Claude är inte inloggad där",
+  "40b5d65dc54be79f": "Redo, startar av sig själv",
+  "8fbefe2f3adc4d5d": "Ingen länkad Windows-maskin. Länka en i Inställningar.",
+  "5ae360bfa4cf822f": "Ingen länkad Mac. Länka en i Inställningar.",
+  "a011953c5b4aaa5a": "Ingen länkad Linux-maskin. Länka en i Inställningar.",
+  "1954c89f2fced52c": "Maskinerna kunde inte kontrolleras.",
+  "611258b3cf1f976f": "Projektet kunde inte läggas till."
 }

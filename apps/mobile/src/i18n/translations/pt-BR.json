@@ -14790,5 +14790,15 @@
     "”."
   ],
   "1d39176684bf17b3": "Não foi possível inserir as instruções da habilidade. Escolha um arquivo de habilidade local completo e legível.",
-  "184a922d82984a2b": "Essas instruções da habilidade deixariam a mensagem longa demais para enviar. Encurte o rascunho ou escolha uma habilidade mais curta."
+  "184a922d82984a2b": "Essas instruções da habilidade deixariam a mensagem longa demais para enviar. Encurte o rascunho ou escolha uma habilidade mais curta.",
+  "cdcdbb270f7001a9": "Offline, sistema não verificado",
+  "d2b41815fec1beea": "Falta este projeto",
+  "a9040b9c218bf5e7": "Adicionar projeto lá",
+  "2f835921b93e17a9": "O Claude não está conectado lá",
+  "40b5d65dc54be79f": "Pronta, começa sozinha",
+  "8fbefe2f3adc4d5d": "Nenhuma máquina Windows vinculada. Vincule uma em Configurações.",
+  "5ae360bfa4cf822f": "Nenhum Mac vinculado. Vincule um em Configurações.",
+  "a011953c5b4aaa5a": "Nenhuma máquina Linux vinculada. Vincule uma em Configurações.",
+  "1954c89f2fced52c": "Não foi possível verificar as máquinas.",
+  "611258b3cf1f976f": "Não foi possível adicionar o projeto."
 }

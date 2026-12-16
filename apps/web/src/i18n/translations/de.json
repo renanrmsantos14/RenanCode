@@ -24626,5 +24626,15 @@
   ],
   "1d39176684bf17b3": "Die Skill-Anweisungen konnten nicht eingefügt werden. Wähle eine vollständige, lesbare lokale Skill-Datei.",
   "215ec8bfe5df602c": "Die Skill-Anweisungen werden noch in diese Nachricht eingefügt.",
-  "3f03e263cdc77407": "Sende erneut, sobald sie im Entwurf erscheinen."
+  "3f03e263cdc77407": "Sende erneut, sobald sie im Entwurf erscheinen.",
+  "cdcdbb270f7001a9": "Offline, System nicht geprüft",
+  "d2b41815fec1beea": "Dieses Projekt fehlt",
+  "a9040b9c218bf5e7": "Projekt dort hinzufügen",
+  "2f835921b93e17a9": "Claude ist dort nicht angemeldet",
+  "40b5d65dc54be79f": "Bereit, startet von selbst",
+  "8fbefe2f3adc4d5d": "Keine verknüpfte Windows-Maschine. Verknüpfe in den Einstellungen eine.",
+  "5ae360bfa4cf822f": "Kein verknüpfter Mac. Verknüpfe in den Einstellungen einen.",
+  "a011953c5b4aaa5a": "Keine verknüpfte Linux-Maschine. Verknüpfe in den Einstellungen eine.",
+  "1954c89f2fced52c": "Die Maschinen konnten nicht geprüft werden.",
+  "611258b3cf1f976f": "Das Projekt konnte nicht hinzugefügt werden."
 }
