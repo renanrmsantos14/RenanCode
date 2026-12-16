@@ -1,5 +1,6 @@
 import { deriveMascotState, isMascotLiveRunStatus } from "@t3tools/client-runtime/mascot";
 import { useJustCompleted } from "./mascot/useJustCompleted";
+import { createPortal } from "react-dom";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, useGT, useMessages, plural, part as gtPart } from "gt-react";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
@@ -4001,8 +4002,10 @@ export default function ChatView(props: ChatViewProps) {
   });
   const openHtmlVariantsStable = useStableCallback(mockupViewer.open);
   // Image review and the mockup viewer share one layout: a viewer on the left, the chat beside it.
-  const viewerActive = review.active || mockupViewer.active;
-  const viewerChat = review.active ? review : mockupViewer;
+  // A side panel is too narrow to split with the chat, so its review covers the whole window.
+  const reviewInline = review.active && !embedded;
+  const viewerActive = reviewInline || mockupViewer.active;
+  const viewerChat = reviewInline ? review : mockupViewer;
   // Both viewers take the right panel's place without changing what the panel store remembers.
   const rightPanelShown = rightPanelOpen && !viewerActive;
   const htmlFullscreenChat = useHtmlFullscreenChat(
@@ -4440,6 +4443,16 @@ export default function ChatView(props: ChatViewProps) {
   } = activeThread;
   const detailsTaskList = embedded ? null : findLatestTaskList(serverProjection);
 
+  const reviewViewer = review.active ? (
+    <ReviewViewer
+      review={review}
+      scope={routeThreadKey}
+      entries={timelineEntries}
+      source={{ ...reviewSource, threadRef: activeThreadRef }}
+      onFocusLost={focusComposerStable}
+      standalone={embedded}
+    />
+  ) : null;
   const content = (
     <div
       ref={setWorkspaceLayoutElement}
@@ -4448,15 +4461,13 @@ export default function ChatView(props: ChatViewProps) {
       {embedded ? null : (
         <DeviceSetupDialogHost threadKey={activeThreadKey} threadRef={activeThreadRef} />
       )}
-      {review.active ? (
-        <ReviewViewer
-          review={review}
-          scope={routeThreadKey}
-          entries={timelineEntries}
-          source={{ ...reviewSource, threadRef: activeThreadRef }}
-          onFocusLost={focusComposerStable}
-        />
-      ) : null}
+      {reviewInline ? reviewViewer : null}
+      {review.active && embedded
+        ? createPortal(
+            <div className="fixed inset-0 z-50 flex bg-black">{reviewViewer}</div>,
+            view.document.body,
+          )
+        : null}
       {mockupViewer.active ? (
         <MediaReviewContext value={openMediaOverMockup}>
           <MockupViewer
