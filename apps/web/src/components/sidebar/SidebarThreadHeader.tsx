@@ -267,7 +267,7 @@ function SidebarTabSwitch({
             side="bottom"
           >
             <Icon className="size-3.5 shrink-0" />
-            <span className={cn(!selected && "@max-[19rem]:hidden", "@max-[15rem]:hidden")}>
+            <span className={cn(!selected && "@max-[19rem]:hidden", "@max-[17rem]:hidden")}>
               {label}
             </span>
           </SharedTooltipTrigger>
