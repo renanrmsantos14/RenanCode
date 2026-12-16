@@ -5144,12 +5144,26 @@ describe("OrchestratorMcpService subsession promotion", () => {
     "a thread that reads or waits on a root thread it launched nests it, once and only for itself",
     () =>
       Effect.gen(function* () {
+        const parentId = ThreadId.make("thread:subsession-parent");
+        const strangerId = ThreadId.make("thread:subsession-stranger");
+        // Callers whose shell shows a live run; the others hold only stale credentials.
+        const live = new Set<ThreadId>([strangerId]);
         const layerTest = layerIsolatedMcpEnvironment({
           name: "mcp-subsession-promotion",
           adapters: [makeStubAdapter(instanceId)],
           wrapThreads: (real) =>
             ThreadManagementService.ThreadManagementService.of({
               ...real,
+              getThreadShell: (threadId) =>
+                real
+                  .getThreadShell(threadId)
+                  .pipe(
+                    Effect.map((shell) =>
+                      shell !== null && live.has(threadId)
+                        ? { ...shell, activeRunId: RunId.make(`run:${threadId}`) }
+                        : shell,
+                    ),
+                  ),
               waitForThread: (input) =>
                 Effect.succeed({ threadId: input.threadId, run: null, timedOut: true }),
             }),
@@ -5157,8 +5171,6 @@ describe("OrchestratorMcpService subsession promotion", () => {
         yield* Effect.gen(function* () {
           const orchestrator = yield* Orchestrator.OrchestratorV2;
           const service = yield* OrchestratorMcpService.OrchestratorMcpService;
-          const parentId = ThreadId.make("thread:subsession-parent");
-          const strangerId = ThreadId.make("thread:subsession-stranger");
           const create = (threadId: ThreadId, sender?: ThreadId) =>
             orchestrator.dispatch({
               type: "thread.create",
@@ -5207,6 +5219,11 @@ describe("OrchestratorMcpService subsession promotion", () => {
           yield* service.readThread(callerScope(strangerId), { threadId: readChild });
           assert.isNull((yield* lineage(readChild)).parentThreadId);
 
+          // A launcher whose run ended cannot write to another thread.
+          yield* service.readThread(callerScope(parentId), { threadId: readChild });
+          assert.isNull((yield* lineage(readChild)).parentThreadId);
+
+          live.add(parentId);
           yield* service.readThread(callerScope(parentId), { threadId: readChild });
           yield* service.waitForThread(callerScope(parentId), { threadId: waitChild });
           yield* service.waitForThread(callerScope(parentId), { threadId: detachedChild });

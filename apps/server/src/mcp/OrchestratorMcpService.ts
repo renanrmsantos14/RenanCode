@@ -72,6 +72,7 @@ import {
   ThreadId,
   isClaudeCloudThreadId,
   isOrchestrationV2WorkActive,
+  isListedThreadLineage,
   isSubsessionLineage,
   latestProviderTurnForAttempt,
   orchestratorMcpThreadReadOnly,
@@ -1869,8 +1870,10 @@ const make = Effect.gen(function* () {
   );
 
   // A caller that reads or waits on a root thread it launched needs that thread's result, so the
-  // thread nests under it. Best effort: the read or wait never fails because of it.
+  // thread nests under it. Best effort: the read or wait never fails because of it. It is a
+  // cross-thread write, so only a live caller (see assertLiveCaller) makes it.
   const promoteLaunchedSubsession = (
+    scope: McpInvocationScope,
     caller: Pick<OrchestrationV2ThreadProjection["thread"], "id" | "projectId"> | undefined,
     target: Pick<
       OrchestrationV2ThreadProjection["thread"],
@@ -1887,6 +1890,14 @@ const make = Effect.gen(function* () {
         target.projectId !== caller.projectId
       )
         return;
+      const callerShell = yield* threadManagement.getThreadShell(caller.id);
+      if (
+        callerShell === null ||
+        callerShell.deletedAt !== null ||
+        !isListedThreadLineage(callerShell.lineage) ||
+        !isLiveCallerShell(callerShell, scope.thread?.providerInstanceId)
+      )
+        return;
       // t3_thread_launch gives the first message the thread's id.
       const { messages } = yield* threadManagement.getThreadRecords(target.id, ["messages"], {
         messageIds: [MessageId.make(target.id)],
@@ -1901,8 +1912,9 @@ const make = Effect.gen(function* () {
         subsession: true,
       });
     }).pipe(
+      // Wait slices repeat this call, so a lasting refusal (a cycle) must not flood the warnings.
       Effect.catchCause((cause) =>
-        Effect.logWarning("orchestrator-mcp.subsession-promote-failed", {
+        Effect.logDebug("orchestrator-mcp.subsession-promote-failed", {
           threadId: target.id,
           cause,
         }),
@@ -4331,7 +4343,7 @@ const make = Effect.gen(function* () {
         input.threadId,
         requestedRunLimit,
       );
-      yield* promoteLaunchedSubsession(parent?.thread, shell);
+      yield* promoteLaunchedSubsession(scope, parent?.thread, shell);
       const view = input.view ?? "messages";
       const limit = input.limit ?? DEFAULT_THREAD_READ_LIMIT;
       const maxChars = input.maxCharsPerItem ?? DEFAULT_THREAD_ITEM_MAX_CHARS;
@@ -4548,7 +4560,7 @@ const make = Effect.gen(function* () {
     }),
     waitForThread: Effect.fn("OrchestratorMcpService.waitForThread")(function* (scope, input) {
       const { parent, target } = yield* loadScopedThread(scope, input.threadId, []);
-      yield* promoteLaunchedSubsession(parent?.thread, target.thread);
+      yield* promoteLaunchedSubsession(scope, parent?.thread, target.thread);
       // Older linked peers send 50 s wait slices and treat invalid_request as terminal.
       const timeoutMs =
         scope.client?.linked === true
