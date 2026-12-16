@@ -4,8 +4,6 @@ import {
   delegatedChildIsWorking,
   threadRuntimeCanArchive,
 } from "@t3tools/client-runtime/state/models";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { backgroundWorkNeedsUserAction } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { useAtomValue } from "@effect/atom-react";
 import type {
   EnvironmentProject,
@@ -24,7 +22,6 @@ import {
 import {
   arrayElementsEqual,
   parseThreadKey,
-  setsEqual,
   threadKey,
 } from "@t3tools/client-runtime/state/entities";
 import type { RunId, ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts";
@@ -42,6 +39,11 @@ import { Atom } from "effect/reactivity";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentProjects } from "./projects";
 import { environmentPresentations } from "./presentation";
+import {
+  createSubsessionAtoms,
+  runningSubsessionRefs,
+  subsessionsOpenThemselves,
+} from "@t3tools/client-runtime/state/subsessions";
 import { environmentServerConfigsAtom } from "./server";
 import {
   allEnvironmentProjectSnapshotsReadyAtom,
@@ -587,54 +589,23 @@ export function useDescendantSubagentShells(
 const EMPTY_SUBSESSION_ROWS: ReadonlyArray<SubsessionRow> = [];
 const EMPTY_SUBSESSION_ROWS_ATOM = Atom.make(EMPTY_SUBSESSION_ROWS);
 
-// Older servers neither cascade archives to subsessions nor accept detaching them, so their
-// threads keep their own root rows.
-const subsessionEnvironmentIdsAtom = Atom.make((get): ReadonlySet<EnvironmentId> => {
-  const ids = new Set<EnvironmentId>();
-  for (const [environmentId, config] of get(environmentServerConfigsAtom)) {
-    if (config.environment.capabilities.subsessions === true) ids.add(environmentId);
-  }
-  return ids;
-}).pipe(Atom.withEquality(setsEqual<EnvironmentId>), Atom.withLabel("web-subsession-environments"));
-
-const nestedSubsessionsAtom = Atom.make((get): ReadonlySet<string> => {
-  const all = get(environmentThreadShells.subsessionUnderParentAtom);
-  if (all.size === 0) return all;
-  const supported = get(subsessionEnvironmentIdsAtom);
-  let next: Set<string> | null = null;
-  for (const key of all) {
-    if (supported.has(parseThreadKey(key).environmentId)) continue;
-    next ??= new Set(all);
-    next.delete(key);
-  }
-  return next ?? all;
-}).pipe(Atom.withEquality(setsEqual<string>), Atom.withLabel("web-nested-subsessions"));
-
-// What web root lists hide: tasks delegated under a listed parent plus nested subsessions.
-export const listedUnderParentAtom = Atom.make((get): ReadonlySet<string> => {
-  const delegated = get(environmentThreadShells.delegatedUnderParentAtom);
-  const nested = get(nestedSubsessionsAtom);
-  return nested.size === 0 ? delegated : new Set([...delegated, ...nested]);
-}).pipe(Atom.withEquality(setsEqual<string>), Atom.withLabel("web-listed-under-parent"));
-
-const subsessionRowsAtomFamily = Atom.family((key: string) => {
-  const ref = parseThreadKey(key);
-  return Atom.make((get) =>
-    get(subsessionEnvironmentIdsAtom).has(ref.environmentId)
-      ? get(environmentThreadShells.subsessionsOfAtom(ref))
-      : EMPTY_SUBSESSION_ROWS,
-  ).pipe(Atom.withLabel(`web-subsession-rows:${key}`));
+const subsessionAtoms = createSubsessionAtoms({
+  threadShells: environmentThreadShells,
+  serverConfigsAtom: environmentServerConfigsAtom,
+  labelPrefix: "web",
 });
+
+export const listedUnderParentAtom = subsessionAtoms.listedUnderParentAtom;
 
 /** Subsessions web lists nest under this thread, working first, with their depth. */
 export function useSubsessionRows(ref: ScopedThreadRef | null): ReadonlyArray<SubsessionRow> {
   return useAtomValue(
-    ref === null ? EMPTY_SUBSESSION_ROWS_ATOM : subsessionRowsAtomFamily(threadKey(ref)),
+    ref === null ? EMPTY_SUBSESSION_ROWS_ATOM : subsessionAtoms.subsessionRowsAtom(ref),
   );
 }
 
 export function readSubsessionRows(ref: ScopedThreadRef): ReadonlyArray<SubsessionRow> {
-  return appAtomRegistry.get(subsessionRowsAtomFamily(threadKey(ref)));
+  return appAtomRegistry.get(subsessionAtoms.subsessionRowsAtom(ref));
 }
 
 /** The user's open or closed choice for a row's subsessions; null follows what needs them shown. */
@@ -665,36 +636,11 @@ export function setSubsessionsExpandedChoice(ref: ScopedThreadRef, expanded: boo
   appAtomRegistry.set(subsessionsExpandedChoiceAtomFamily(threadKey(ref)), expanded);
 }
 
-/**
- * Whether a row's subsessions open on their own: the open thread is one of them, or one of them
- * waits on the user (an approval, a question, or a wait only the user ends).
- */
-export function subsessionsOpenThemselves(
-  rows: ReadonlyArray<SubsessionRow>,
-  openThreadId: ThreadId | null,
-): boolean {
-  return rows.some(
-    ({ thread }) =>
-      thread.id === openThreadId ||
-      (thread.pendingRuntimeRequest !== null &&
-        thread.pendingRuntimeRequest.kind !== "auth_refresh") ||
-      backgroundWorkNeedsUserAction(thread.pendingBackgroundTasks ?? []),
-  );
-}
-
-// The server's archive cascade skips these, matching its own test.
-function subsessionIsLive(thread: OrchestrationV2ThreadShell): boolean {
-  return (
-    thread.activeRunId !== null ||
-    (thread.pendingBackgroundTasks ?? []).some((task) => task.kind === "subagent")
-  );
-}
+export { subsessionsOpenThemselves };
 
 /** Subsessions under `ref`, nested ones included, with a run or a background subagent in flight. */
 export function readRunningSubsessionRefs(ref: ScopedThreadRef): ScopedThreadRef[] {
-  return readSubsessionRows(ref)
-    .filter(({ thread }) => subsessionIsLive(thread))
-    .map(({ thread }) => scopeThreadRef(ref.environmentId, thread.id));
+  return runningSubsessionRefs(ref.environmentId, readSubsessionRows(ref));
 }
 
 const EMPTY_NODE_ID_SET: ReadonlySet<NodeId> = new Set();

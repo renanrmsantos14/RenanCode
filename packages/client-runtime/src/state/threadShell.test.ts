@@ -19,6 +19,7 @@ import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
 import type { EnvironmentShellState } from "./shell.ts";
 import { v2Now, v2ShellSnapshot, v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
 import { presentThreadShell } from "./models.ts";
+import { archiveThreadCount, createSubsessionAtoms } from "./subsessions.ts";
 import { applyShellStreamEvent } from "./shellReducer.ts";
 import { canSnooze, effectiveSnoozed } from "./threadSettled.ts";
 import { isThreadWorking } from "./threadInbox.ts";
@@ -1390,6 +1391,32 @@ describe("subsessions under their parent", () => {
       resolveListedAncestorThreadRef(ref, shells, registry.get(threads.subsessionUnderParentAtom)),
     ).toEqual({ environmentId, threadId: parent.id });
     expect(nested()).toHaveLength(1);
+  });
+
+  it("nests only on servers with the subsessions capability and counts what an archive removes", () => {
+    const { registry, threads } = setup([
+      parent,
+      child("idle"),
+      child("busy", {}, { activeRunId: RunId.make("run-busy") }),
+    ]);
+    const configs = Atom.make<
+      ReadonlyMap<EnvironmentId, { environment: { capabilities: { subsessions?: boolean } } }>
+    >(new Map([[environmentId, { environment: { capabilities: {} } }]]));
+    const atoms = createSubsessionAtoms({
+      threadShells: threads,
+      serverConfigsAtom: configs,
+      labelPrefix: "test",
+    });
+    const ref = { environmentId, threadId: parent.id };
+    expect(registry.get(atoms.subsessionRowsAtom(ref))).toEqual([]);
+
+    registry.set(
+      configs,
+      new Map([[environmentId, { environment: { capabilities: { subsessions: true } } }]]),
+    );
+    const rows = registry.get(atoms.subsessionRowsAtom(ref));
+    expect(rows.map((row) => row.thread.id).toSorted()).toEqual(["busy", "idle"]);
+    expect(archiveThreadCount(rows)).toBe(2);
   });
 });
 
