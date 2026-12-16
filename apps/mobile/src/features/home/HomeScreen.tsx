@@ -90,7 +90,12 @@ import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import { useQueuedThreadKeys } from "../../state/use-thread-outbox";
 import { showMoreOlderSettled } from "../../state/olderSettledShelf";
 import { useThreadRowLayout, useThreadSwipes } from "../threads/thread-row-layout";
-import { chatProjectKeys, isChatThread, useChatStartEnvironment, useStartChat } from "../threads/chatMode";
+import {
+  chatProjectKeys,
+  isChatThread,
+  useChatStartEnvironment,
+  useStartChat,
+} from "../threads/chatMode";
 import { useServerConfigs } from "../../state/entities";
 import {
   renderThreadListProjectFolderRow,
@@ -216,7 +221,17 @@ interface ChatsHeaderItem {
   readonly canStart: boolean;
 }
 
-type HomeListItem = ThreadListRowItem | ThreadListShelfSpacerItem | ChatsHeaderItem;
+interface ChatsMoreItem {
+  readonly type: "list-show-more";
+  readonly key: "list-chats-more";
+  readonly hiddenCount: number;
+}
+
+type HomeListItem =
+  | ThreadListRowItem
+  | ThreadListShelfSpacerItem
+  | ChatsHeaderItem
+  | ChatsMoreItem;
 
 const CHATS_SECTION_LIMIT = 5;
 // Rows away from the viewport skip their swipe actions (see
@@ -517,14 +532,16 @@ export function HomeScreen(props: HomeScreenProps) {
   const chatKeys = chatProjectKeys(props.projects, serverConfigs);
   // Chats sit in their own section at the top; a search still looks through them.
   const splitChats = chatKeys.size > 0 && !hasSearchQuery;
-  const chatThreads = splitChats
+  const [chatVisibleCount, setChatVisibleCount] = useState(CHATS_SECTION_LIMIT);
+  const allChatThreads = splitChats
     ? props.threads
         .filter((thread) => thread.archivedAt === null && isChatThread(thread, chatKeys))
         .sort(
           (a, b) => DateTime.toEpochMillis(b.updatedAt) - DateTime.toEpochMillis(a.updatedAt),
         )
-        .slice(0, CHATS_SECTION_LIMIT)
     : [];
+  const chatThreads = allChatThreads.slice(0, chatVisibleCount);
+  const hiddenChatCount = allChatThreads.length - chatThreads.length;
   const listThreads = splitChats
     ? props.threads.filter((thread) => !isChatThread(thread, chatKeys))
     : props.threads;
@@ -659,11 +676,21 @@ export function HomeScreen(props: HomeScreenProps) {
       : [];
   const chatsHeader: ReadonlyArray<ChatsHeaderItem> =
     chatRows.length > 0 || chatStartEnvironment !== null
-      ? [{ type: "list-chats-header", key: "list-chats-header", canStart: chatStartEnvironment !== null }]
+      ? [
+          {
+            type: "list-chats-header",
+            key: "list-chats-header",
+            canStart: chatStartEnvironment !== null,
+          },
+        ]
+      : [];
+  const chatsMore: ReadonlyArray<ChatsMoreItem> =
+    hiddenChatCount > 0
+      ? [{ type: "list-show-more", key: "list-chats-more", hiddenCount: hiddenChatCount }]
       : [];
   const listItemsWithSpacer = insertThreadListShelfSpacer(threadListItems);
   const homeListItems: ReadonlyArray<HomeListItem> = [
-    ...(splitChats ? [...chatsHeader, ...chatRows] : []),
+    ...(splitChats ? [...chatsHeader, ...chatRows, ...chatsMore] : []),
     ...listItemsWithSpacer,
   ];
   const hasAnyThreads =
@@ -704,7 +731,7 @@ export function HomeScreen(props: HomeScreenProps) {
     hasShelves: listItemsWithSpacer !== threadListItems,
   });
   const { bindContainer, maintainVisibleContentPosition } = useThreadListScrollAnchor(
-    listItemsWithSpacer,
+    homeListItems,
     props.visible &&
       !hasSearchQuery &&
       (searchMode === undefined || searchMode === "resting") &&
@@ -728,7 +755,17 @@ export function HomeScreen(props: HomeScreenProps) {
     if (previous.type === "list-chats-header" && item.type === "list-chats-header") {
       return previous.canStart === item.canStart;
     }
-    if (previous.type === "list-chats-header" || item.type === "list-chats-header") return false;
+    if (previous.type === "list-show-more" && item.type === "list-show-more") {
+      return previous.hiddenCount === item.hiddenCount;
+    }
+    if (
+      previous.type === "list-chats-header" ||
+      item.type === "list-chats-header" ||
+      previous.type === "list-show-more" ||
+      item.type === "list-show-more"
+    ) {
+      return false;
+    }
     if (isThreadListRowItem(previous) && isThreadListRowItem(item)) {
       return threadListRowsAreEqual(previous, item);
     }
@@ -738,6 +775,15 @@ export function HomeScreen(props: HomeScreenProps) {
   const renderItem = ({ item }: { readonly item: HomeListItem }) => {
     if (item.type === "list-shelf-spacer") {
       return <ThreadListShelfSpacer store={shelfAnchor.store} />;
+    }
+    if (item.type === "list-show-more") {
+      return (
+        <ThreadListShowMoreRow
+          pane={sidebarSurface ? "sidebar" : "screen"}
+          hiddenCount={item.hiddenCount}
+          onPress={() => setChatVisibleCount((count) => count + THREAD_LIST_SETTLED_PAGE_COUNT)}
+        />
+      );
     }
     if (item.type === "list-chats-header") {
       return (

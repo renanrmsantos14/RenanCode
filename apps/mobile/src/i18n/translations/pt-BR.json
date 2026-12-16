@@ -14800,5 +14800,16 @@
   "5ae360bfa4cf822f": "Nenhum Mac vinculado. Vincule um em Configurações.",
   "a011953c5b4aaa5a": "Nenhuma máquina Linux vinculada. Vincule uma em Configurações.",
   "1954c89f2fced52c": "Não foi possível verificar as máquinas.",
-  "611258b3cf1f976f": "Não foi possível adicionar o projeto."
+  "611258b3cf1f976f": "Não foi possível adicionar o projeto.",
+  "2ee3f209c55aa030": "Chat",
+  "f234f9f7a85bf324": "Chat",
+  "c45e7e0ebee1005f": "Virar agente",
+  "414f7dcf8026a363": "Não foi possível iniciar o chat",
+  "e20046e3f81ea490": "Os chats precisam do Claude, que não está disponível aqui",
+  "cc1e0948af4d33cb": "Não foi possível criar a pasta dos chats.",
+  "91b8ecf47dec0db5": "Chat",
+  "231ec628ab3f4847": "Não foi possível virar agente",
+  "c718c72f8748b2a8": "Ainda não há conversa para continuar.",
+  "9526b0fb275ff856": "Chats",
+  "b21cbcb7160c1f17": "Novo chat"
 }

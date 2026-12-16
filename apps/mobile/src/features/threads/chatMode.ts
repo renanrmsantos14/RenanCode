@@ -1,12 +1,16 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { continuationMessagesFromItems } from "@t3tools/client-runtime/state/threadContinuation";
+import { resolvePromptLinkModelSelection } from "@t3tools/client-runtime/prompt-links";
 import { isChatProject, isScratchProject } from "@t3tools/client-runtime/state/projects";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentProject, EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import type {
+  EnvironmentProject,
+  EnvironmentThreadShell,
+} from "@t3tools/client-runtime/state/shell";
 import {
   AuthOrchestrationOperateScope,
   ThreadId,
@@ -33,15 +37,23 @@ import {
   updateComposerDraftSettings,
   waitForComposerDraftsLoaded,
 } from "../../state/use-composer-drafts";
-import { DEFAULT_CLAUDE_INSTANCE_ID } from "../settings/claude-accounts";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { waitForThreadShell } from "./threadForkNavigation";
 
-/** The model a new chat starts with; the composer can change it. */
-export const CHAT_MODEL_SELECTION: ModelSelection = {
-  instanceId: DEFAULT_CLAUDE_INSTANCE_ID,
-  model: "claude-sonnet-5-5",
-};
+/** New chats start on Sonnet; the composer can still switch the model. */
+const CHAT_DEFAULT_MODEL = "claude-sonnet-5-5";
+
+/** The Claude model a new chat starts with on this machine; null when Claude is unusable. */
+function chatModelSelection(
+  config: Pick<ServerConfig, "providers"> | undefined,
+): ModelSelection | null {
+  return (
+    resolvePromptLinkModelSelection(config?.providers ?? [], {
+      provider: "claude",
+      model: CHAT_DEFAULT_MODEL,
+    })?.selection ?? null
+  );
+}
 
 /** Scoped keys of the Chats projects, so a list can tell chat threads from the rest. */
 export function chatProjectKeys(
@@ -66,9 +78,24 @@ export function useIsChatProject(project: EnvironmentProject | null): boolean {
   return project !== null && isChatProject(project, config?.chatWorkspaceRoot);
 }
 
+/** Whether the thread lives in the Chats project, whose composer offers only Claude. */
+export function useIsChatThread(thread: EnvironmentThreadShell | null): boolean {
+  const projects = useProjects();
+  const configs = useServerConfigs();
+  if (thread === null) return false;
+  const project = projects.find(
+    (entry) => entry.environmentId === thread.environmentId && entry.id === thread.projectId,
+  );
+  return (
+    project !== undefined &&
+    isChatProject(project, configs.get(project.environmentId)?.chatWorkspaceRoot)
+  );
+}
+
 /**
  * The machine a new chat starts on: the one the list is filtered to when it can, else the first
- * connected one that supports chats. Null hides the action (older server, read-only connection).
+ * connected one that supports chats with Claude usable. Null hides the action (older server,
+ * read-only connection, no Claude).
  */
 export function useChatStartEnvironment(preferred: EnvironmentId | null): EnvironmentId | null {
   const configs = useServerConfigs();
@@ -83,7 +110,8 @@ export function useChatStartEnvironment(preferred: EnvironmentId | null): Enviro
     return (
       connected.has(id) &&
       config?.environment.capabilities.chatThreads === true &&
-      config.chatWorkspaceRoot != null
+      config.chatWorkspaceRoot != null &&
+      chatModelSelection(config) !== null
     );
   };
   const environmentId =
@@ -99,8 +127,17 @@ export function useStartChat() {
   const gt = useGT();
   const m = useMessages();
   const selectDetail = useSelectWorkspaceDetail();
+  const configs = useServerConfigs();
   const openChat = useAtomCommand(projectEnvironment.openChat, { reportFailure: false });
   return async (environmentId: EnvironmentId) => {
+    const modelSelection = chatModelSelection(configs.get(environmentId));
+    if (modelSelection === null) {
+      Dialog.alert(
+        gt`Could not start a chat`,
+        gt`Chats need Claude, which is not available here`,
+      );
+      return;
+    }
     const chat = await openChat({ environmentId, input: {} });
     if (chat._tag === "Failure") {
       if (!isAtomCommandInterrupted(chat)) {
@@ -119,7 +156,7 @@ export function useStartChat() {
       return;
     }
     const draftId = createNewTaskDraft({ environmentId, projectId: chat.value.id });
-    updateComposerDraftSettings(draftId, { modelSelection: CHAT_MODEL_SELECTION });
+    updateComposerDraftSettings(draftId, { modelSelection });
     selectDetail({
       name: "Thread",
       params: {
@@ -153,7 +190,10 @@ export function useBecomeAgent(thread: EnvironmentThreadShell | null) {
   const continueThread = useAtomCommand(threadEnvironment.continueFromOfflineCopy, {
     reportFailure: false,
   });
-  const canOperate = useEnvironmentScope(thread?.environmentId ?? null, AuthOrchestrationOperateScope);
+  const canOperate = useEnvironmentScope(
+    thread?.environmentId ?? null,
+    AuthOrchestrationOperateScope,
+  );
   if (thread === null || !canOperate) return null;
   const config = configs.get(thread.environmentId);
   if (config?.chatWorkspaceRoot == null) return null;
@@ -175,6 +215,15 @@ export function useBecomeAgent(thread: EnvironmentThreadShell | null) {
 
   const fail = (message: string) => Dialog.alert(gt`Could not become an agent`, message);
   const become = async (projectKey: string | null) => {
+    const source = scopeThreadRef(thread.environmentId, thread.id);
+    // Read at press time: subscribing would re-render the sheet on every streamed token.
+    const messages = continuationMessagesFromItems(
+      appAtomRegistry.get(environmentThreadDetails.visibleTurnItemsAtom(source)),
+    );
+    if (messages.length === 0) {
+      fail(gt`There is no conversation to continue yet.`);
+      return;
+    }
     const projectId =
       projectKey === null
         ? await openScratch({ environmentId: thread.environmentId, input: {} }).then((result) => {
@@ -194,11 +243,6 @@ export function useBecomeAgent(thread: EnvironmentThreadShell | null) {
               project.environmentId === thread.environmentId && String(project.id) === projectKey,
           )?.id ?? null);
     if (projectId === null) return;
-    const source = scopeThreadRef(thread.environmentId, thread.id);
-    // Read at press time: subscribing would re-render the sheet on every streamed token.
-    const messages = continuationMessagesFromItems(
-      appAtomRegistry.get(environmentThreadDetails.visibleTurnItemsAtom(source)),
-    );
     const threadId = ThreadId.make(uuidv4());
     const result = await continueThread({
       environmentId: thread.environmentId,

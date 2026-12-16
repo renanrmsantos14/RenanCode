@@ -24,11 +24,9 @@ import { environmentSession } from "../../state/session";
 export function useNewTaskProjectDefaults(project: EnvironmentProject | null) {
   const m = useMessages();
   const serverConfig = useEnvironmentServerConfig(project?.environmentId ?? null);
-  // A chat has no workspace to pick, like a scratch folder.
   const isScratch =
-    project !== null &&
-    (isScratchProject(project, serverConfig?.scratchWorkspaceRoot) ||
-      isChatProject(project, serverConfig?.chatWorkspaceRoot));
+    project !== null && isScratchProject(project, serverConfig?.scratchWorkspaceRoot);
+  const isChat = project !== null && isChatProject(project, serverConfig?.chatWorkspaceRoot);
   const hasWorkspace = project !== null && project.workspaceRoot !== "";
   const fileAccessSession = useEnvironmentQuery(
     hasWorkspace ? environmentSession.sessionStateAtom(project.environmentId) : null,
@@ -68,7 +66,8 @@ export function useNewTaskProjectDefaults(project: EnvironmentProject | null) {
     t3ProjectFile,
   );
   const projectHasThreads = useProjectHasThreads(project);
-  const defaultWorkspaceMode = isScratch
+  // A scratch folder and a chat have no workspace to pick.
+  const defaultWorkspaceMode = isScratch || isChat
     ? "local"
     : resolveNewThreadEnvMode({
         projectSettings,
@@ -83,6 +82,7 @@ export function useNewTaskProjectDefaults(project: EnvironmentProject | null) {
   return {
     serverConfig,
     isScratch,
+    isChat,
     projectSettings,
     defaultWorkspaceMode,
     defaultWorkspaceModeSettled,

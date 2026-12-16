@@ -932,7 +932,10 @@ export function NewTaskDraftScreen(props: {
   const headingBreak = headingBefore.trimEnd().lastIndexOf(" ");
   const headingFirstLine = headingBreak < 0 ? headingBefore : headingBefore.slice(0, headingBreak);
   const headingLead = headingBreak < 0 ? "" : headingBefore.slice(headingBreak + 1);
-  const hero = flow.isScratchDraft ? (
+  const noProjectLabel = flow.isChatDraft
+    ? gt({ context: "project chip of a chat draft" })`Chat`
+    : gt`No project`;
+  const hero = flow.isScratchDraft || flow.isChatDraft ? (
     <View className="items-center gap-2 px-6" testID="new-task-hero">
       <Text className="text-center text-2xl font-t3-medium tracking-tight text-foreground">
         <T>What should we work on?</T>
@@ -940,11 +943,11 @@ export function NewTaskDraftScreen(props: {
       <View className="flex-row flex-wrap items-center justify-center gap-x-1">
         <ComposerInlineControl
           accessibilityHint={gt`Opens the project picker`}
-          accessibilityLabel={gt`No project`}
+          accessibilityLabel={noProjectLabel}
           chevronDirection="right"
           disabled={isComposerInteractionLocked}
           icon="folder"
-          label={gt`No project`}
+          label={noProjectLabel}
           onPress={chooseProject}
         />
         {environmentControl}
@@ -1023,9 +1026,10 @@ export function NewTaskDraftScreen(props: {
       </NativeScrollEdgeEffectsContext>
     );
 
-  const contextProjectLabel = flow.isScratchDraft
-    ? gt`No project`
-    : (selectedProjectLabel ?? selectedProject.title);
+  const contextProjectLabel =
+    flow.isScratchDraft || flow.isChatDraft
+      ? noProjectLabel
+      : (selectedProjectLabel ?? selectedProject.title);
   const contextControls = (
     <View className="flex-row items-center gap-1 px-2">
       <View className="min-w-0 shrink">

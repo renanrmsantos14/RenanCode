@@ -14812,5 +14812,16 @@
   "5ae360bfa4cf822f": "No hay ningún Mac vinculado. Vincula uno en Ajustes.",
   "a011953c5b4aaa5a": "No hay ninguna máquina Linux vinculada. Vincula una en Ajustes.",
   "1954c89f2fced52c": "No se pudieron comprobar las máquinas.",
-  "611258b3cf1f976f": "No se pudo añadir el proyecto."
+  "611258b3cf1f976f": "No se pudo añadir el proyecto.",
+  "2ee3f209c55aa030": "Chat",
+  "f234f9f7a85bf324": "Chat",
+  "c45e7e0ebee1005f": "Become agent",
+  "414f7dcf8026a363": "Could not start a chat",
+  "e20046e3f81ea490": "Chats need Claude, which is not available here",
+  "cc1e0948af4d33cb": "The folder for chats could not be created.",
+  "91b8ecf47dec0db5": "Chat",
+  "231ec628ab3f4847": "Could not become an agent",
+  "c718c72f8748b2a8": "There is no conversation to continue yet.",
+  "9526b0fb275ff856": "Chats",
+  "b21cbcb7160c1f17": "New chat"
 }

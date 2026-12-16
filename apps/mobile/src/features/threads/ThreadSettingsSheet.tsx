@@ -110,7 +110,7 @@ import { mobilePreferencesAtom } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { threadEnvironment } from "../../state/threads";
 import { useNewTaskFlow } from "./new-task-flow-provider";
-import { useBecomeAgent, type BecomeAgentTarget } from "./chatMode";
+import { useBecomeAgent, useIsChatThread, type BecomeAgentTarget } from "./chatMode";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import {
   createProviderCatalogRefreshRunner,
@@ -1463,6 +1463,7 @@ export function ExistingThreadSettingsRouteScreen({
   const setMcpServer = useAtomCommand(threadEnvironment.setMcpServer, "set MCP server");
   const setTeam = useAtomCommand(threadEnvironment.setTeam, "set team");
   const chatToAgent = useBecomeAgent(selectedThread ?? null);
+  const isChatThread = useIsChatThread(selectedThread ?? null);
 
   if (!selectedThread) {
     return <View className="flex-1 bg-sheet" />;
@@ -1473,12 +1474,15 @@ export function ExistingThreadSettingsRouteScreen({
     selectedThreadCwd,
   );
   const modelSelection = draftSettings.modelSelection ?? selectedThread.modelSelection;
-  const lockedProviderInstanceId = threadAllowsProviderSwitch({
-    thread: selectedThread,
-    projection: structure?.projection,
-  })
-    ? undefined
-    : modelSelection.instanceId;
+  // Chats run on Claude only, so their provider stays put.
+  const lockedProviderInstanceId =
+    !isChatThread &&
+    threadAllowsProviderSwitch({
+      thread: selectedThread,
+      projection: structure?.projection,
+    })
+      ? undefined
+      : modelSelection.instanceId;
   const modelOptions = buildModelOptions(
     serverConfig,
     modelSelection,
