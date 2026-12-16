@@ -15,7 +15,12 @@ import {
   runRanAfter,
   usageLimitBlockedRun,
 } from "@t3tools/shared/orchestrationV2ThreadError";
-import { isListedThreadLineage, sameThreadGroup, threadIssueKeysEqual } from "@t3tools/contracts";
+import {
+  isListedThreadLineage,
+  isSubsessionLineage,
+  sameThreadGroup,
+  threadIssueKeysEqual,
+} from "@t3tools/contracts";
 import { canonicalizeGitCafePullRequestUrl } from "@t3tools/source-control-definitions/registry";
 import { threadPullRequestsOf } from "../sourceControl/threadPullRequests.ts";
 import {
@@ -2274,6 +2279,44 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     (effect, threadId) =>
       effect.pipe(Effect.mapError((cause) => new OrchestratorProjectionError({ threadId, cause }))),
   );
+
+  /** Subsessions nest under their parent, so archiving the parent takes them too. */
+  const liveSubsessionIds = Effect.fn("Orchestrator.liveSubsessionIds")(
+    function* (threadId: ThreadId) {
+      const childIds = yield* projectionStore.listLiveListedChildThreadIds(threadId);
+      const subsessionIds: Array<ThreadId> = [];
+      for (const childId of childIds) {
+        const child = yield* projectionStore.findThread(childId);
+        if (child !== null && child.deletedAt === null && isSubsessionLineage(child.lineage)) {
+          subsessionIds.push(child.id);
+        }
+      }
+      return subsessionIds;
+    },
+    (effect, threadId) =>
+      effect.pipe(Effect.mapError((cause) => new OrchestratorProjectionError({ threadId, cause }))),
+  );
+
+  /** Side chats and subsessions, nested ones too. Parents come before their children. */
+  const liveArchiveCascadeIds = Effect.fn("Orchestrator.liveArchiveCascadeIds")(function* (
+    threadId: ThreadId,
+  ) {
+    const visited = new Set([threadId]);
+    const queue = [threadId];
+    // The iterator also visits the ids pushed while it runs.
+    for (const parentId of queue) {
+      const childIds = [
+        ...(yield* liveSideChatIds(parentId)),
+        ...(yield* liveSubsessionIds(parentId)),
+      ];
+      for (const childId of childIds) {
+        if (visited.has(childId)) continue;
+        visited.add(childId);
+        queue.push(childId);
+      }
+    }
+    return queue.slice(1);
+  });
 
   /**
    * Deleting a thread also takes its side chats and the subagents working for it, nested ones too.
@@ -5083,7 +5126,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     >,
     events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
     effects: Ref.Ref<Array<PendingOrchestrationEffectV2>>,
-    origin: "direct" | "side-chat" | "auto-settle" = "direct",
+    origin: "direct" | "side-chat" | "subsession" | "auto-settle" = "direct",
   ) {
     const thread = yield* projectionStore.getThread(command.threadId).pipe(
       Effect.mapError(
@@ -5301,8 +5344,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             },
           )
         : undefined;
+    // Stopping work is the user's call, so a cascade leaves a running subsession active.
+    if (origin === "subsession" && archive?.runs.some(isActiveRun)) return;
     if (archive && hasRunningDelegatedTasks(archive.subagents)) {
-      if (origin === "side-chat") return;
+      if (origin === "side-chat" || origin === "subsession") return;
       return yield* new OrchestratorDispatchError({
         commandId: command.commandId,
         commandType: command.type,
@@ -18844,28 +18889,46 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       case "thread.unarchive": {
         const parentArchivedAt = (yield* findThread(command.threadId))?.archivedAt ?? null;
         yield* dispatchThreadMutation(command, events, effects);
-        // Unarchive restores the side chats this parent's archive took, not ones archived before it.
+        const changedType =
+          command.type === "thread.archive" ? "thread.archived" : "thread.unarchived";
+        // A child follows only a parent this command changed, so a skipped one keeps its family.
+        const changedIds = new Set([command.threadId]);
+        // Unarchive restores what this parent's archive took, not ones archived before it.
         for (const threadId of cascadeIds) {
-          const sideChatArchivedAt = (yield* findThread(threadId))?.archivedAt ?? null;
+          const child = yield* findThread(threadId);
+          const childArchivedAt = child?.archivedAt ?? null;
           const follows =
-            command.type === "thread.archive"
-              ? sideChatArchivedAt === null
-              : sideChatArchivedAt !== null &&
+            child !== null &&
+            child.lineage.parentThreadId !== null &&
+            changedIds.has(child.lineage.parentThreadId) &&
+            (command.type === "thread.archive"
+              ? childArchivedAt === null
+              : childArchivedAt !== null &&
                 parentArchivedAt !== null &&
-                DateTime.toEpochMillis(sideChatArchivedAt) >=
-                  DateTime.toEpochMillis(parentArchivedAt);
+                DateTime.toEpochMillis(childArchivedAt) >=
+                  DateTime.toEpochMillis(parentArchivedAt));
           if (!follows) continue;
+          const sideChat = child.lineage.sideChat === true;
           yield* dispatchThreadMutation(
             {
               ...command,
-              commandId: CommandId.make(`${command.commandId}:side-chat:${threadId}`),
+              commandId: CommandId.make(
+                `${command.commandId}:${sideChat ? "side-chat" : "subsession"}:${threadId}`,
+              ),
               threadId,
             },
             events,
             effects,
-            // A busy side chat stays active without blocking its parent's archive.
-            "side-chat",
+            // A busy child stays active without blocking its parent's archive.
+            sideChat ? "side-chat" : "subsession",
           );
+          if (
+            (yield* Ref.get(events)).some(
+              (event) => event.threadId === threadId && event.type === changedType,
+            )
+          ) {
+            changedIds.add(threadId);
+          }
         }
         break;
       }
@@ -19314,7 +19377,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
 
   /**
    * `cascadeIds` are the live threads a command cascades to, read under their locks: side chats and
-   * subagents for a delete, side chats for an archive or unarchive.
+   * subagents for a delete, side chats and subsessions for an archive or unarchive.
    */
   const dispatchCommandWithReceipt = Effect.fn("orchestrationV2.dispatch.withReceipt")(function* (
     command: DispatchCommand,
@@ -19755,7 +19818,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         command.threadId,
         (command.type === "thread.delete"
           ? liveDeletionCascadeIds(command.threadId)
-          : liveSideChatIds(command.threadId)
+          : liveArchiveCascadeIds(command.threadId)
         ).pipe(
           Effect.flatMap((cascadeIds) =>
             // reduceRight takes the first id's lock first, so ancestors lock before descendants.

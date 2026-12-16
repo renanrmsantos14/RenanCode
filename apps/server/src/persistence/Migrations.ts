@@ -171,6 +171,7 @@ import Migration0152 from "./Migrations/152_EffectOutboxPruneIndex.ts";
 import Migration0153 from "./Migrations/153_WorkflowStepThreadIndex.ts";
 import Migration0154 from "./Migrations/154_HomeWidgets.ts";
 import Migration0155 from "./Migrations/155_HomeWidgetInlineWorkOutput.ts";
+import Migration0156 from "./Migrations/156_SubsessionParentIndex.ts";
 
 const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -329,6 +330,7 @@ const migrationEntries = [
   [153, "WorkflowStepThreadIndex", Migration0153],
   [154, "HomeWidgets", Migration0154],
   [155, "HomeWidgetInlineWorkOutput", Migration0155],
+  [156, "SubsessionParentIndex", Migration0156],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
