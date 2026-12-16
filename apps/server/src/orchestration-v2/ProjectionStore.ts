@@ -880,7 +880,10 @@ export interface ProjectionStoreV2Shape {
   readonly findGuestShareThreadId: (
     shareId: GuestShareId,
   ) => Effect.Effect<ThreadId | null, ProjectionStoreV2Error>;
-  /** Live threads with an active WhatsApp link. Scans thread rows; only server start uses it. */
+  /**
+   * Undeleted threads with an active WhatsApp link, archived ones included: they receive again
+   * once unarchived. Scans thread rows; only server start uses it.
+   */
   readonly listWhatsAppLinkThreadIds: () => Effect.Effect<
     ReadonlyArray<ThreadId>,
     ProjectionStoreV2Error
@@ -13185,7 +13188,6 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           FROM orchestration_v2_projection_threads
           WHERE json_extract(payload_json, '$.whatsappLink.active') = 1
             AND json_extract(payload_json, '$.deletedAt') IS NULL
-            AND json_extract(payload_json, '$.archivedAt') IS NULL
         `;
         return rows.map((row) => ThreadId.make(row.thread_id));
       },

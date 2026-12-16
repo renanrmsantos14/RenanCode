@@ -117,9 +117,9 @@ function WhatsAppLinkDialog({
   const [contacts, setContacts] = useState<ContactsState>({ status: "idle" });
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<ReadonlyArray<WhatsAppParticipant>>([]);
-  const [groupName, setGroupName] = useState(() =>
-    threadTitle.slice(0, WHATSAPP_GROUP_NAME_MAX_LENGTH),
-  );
+  // Null until the owner edits it, so a title that loads after the dialog opens still fills it.
+  const [editedGroupName, setGroupName] = useState<string | null>(null);
+  const groupName = editedGroupName ?? threadTitle.slice(0, WHATSAPP_GROUP_NAME_MAX_LENGTH);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -449,6 +449,9 @@ export function WhatsAppLinkIndicator({ threadRef }: { readonly threadRef: Scope
   const unlinkWhatsApp = useAtomCommand(serverEnvironment.unlinkWhatsApp, {
     label: "disconnect whatsapp group",
   });
+  const canUnlink = useAtomValue(
+    serverEnvironment.unlinkWhatsApp.permissionAtom(threadRef.environmentId),
+  );
   const [disconnecting, setDisconnecting] = useState(false);
   if (link === null || !link.active) return null;
   return (
@@ -482,7 +485,7 @@ export function WhatsAppLinkIndicator({ threadRef }: { readonly threadRef: Scope
           <Button
             size="sm"
             variant="outline"
-            disabled={disconnecting}
+            disabled={disconnecting || !canUnlink}
             onClick={async () => {
               setDisconnecting(true);
               await unlinkWhatsApp({

@@ -8,10 +8,10 @@ import {
   type WhatsAppInboxContact,
   WhatsAppInboxError,
   type WhatsAppLinkInput,
-  type WhatsAppParticipant,
   type WhatsAppUnlinkInput,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
@@ -23,7 +23,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import * as Schedule from "effect/Schedule";
+import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
@@ -35,6 +35,7 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import { inboundMessageText, linkInstructions, senderName } from "./whatsappPrompts.ts";
 
 // WhatsApp Inbox is a separate desktop app. Each running account serves a local HTTP API whose
 // port and token the app writes to `mcp.json`; the file is read on every call because the app
@@ -44,7 +45,14 @@ const REQUEST_TIMEOUT = Duration.seconds(15);
 // Transcription runs a speech model in the Inbox; long audio takes a while.
 const TRANSCRIBE_TIMEOUT = Duration.minutes(2);
 const SEEN_MESSAGE_LIMIT = 500;
-const SENDER_NAME_MAX_LENGTH = 60;
+// The Inbox pings its event stream every ~25 s; this much silence means the connection is dead.
+const EVENTS_IDLE_TIMEOUT = Duration.seconds(75);
+const RECONNECT_MAX_DELAY_MS = 30_000;
+// Group messages waiting for transcription or delivery; the reader pauses when it fills.
+const INBOUND_QUEUE_LIMIT = 100;
+const CONTACTS_TTL_MS = 10 * 60_000;
+// An unknown sender refreshes the contacts at most this often.
+const CONTACTS_MISS_REFRESH_MS = 60_000;
 
 const InboxFileAccount = Schema.Struct({
   id: Schema.String,
@@ -93,6 +101,7 @@ const InboxMessageEvent = Schema.Struct({
   }),
 });
 export type InboxMessageEvent = typeof InboxMessageEvent.Type;
+type InboxMessage = InboxMessageEvent["message"];
 const decodeInboxMessageEvent = Schema.decodeUnknownOption(Schema.fromJsonString(InboxMessageEvent));
 
 /** Where the Inbox writes `mcp.json`, most specific first; the first that exists wins. */
@@ -127,66 +136,28 @@ export const inboxFileCandidates = (host: {
 
 const accountsOf = (file: typeof InboxFile.Type): ReadonlyArray<InboxAccount> => {
   if (file.accounts !== undefined && file.accounts.length > 0) {
-    return file.accounts.map((account) => ({
-      id: account.id,
-      name: account.name ?? account.id,
-      port: account.port,
-      token: account.token,
-    }));
+    return file.accounts.flatMap((account) =>
+      account.id.trim() === ""
+        ? []
+        : [
+            {
+              id: account.id,
+              name: account.name ?? account.id,
+              port: account.port,
+              token: account.token,
+            },
+          ],
+    );
   }
   // Inbox versions before multiple accounts write only the main account's fields.
   if (file.port === undefined || file.token === undefined) return [];
-  const id = file.account ?? "principal";
+  const id = file.account === undefined || file.account.trim() === "" ? "principal" : file.account;
   return [{ id, name: id, port: file.port, token: file.token }];
 };
 
 const singleLine = (value: string, max: number) => {
   const line = value.replace(/\s+/g, " ").trim();
   return line.length > max ? `${line.slice(0, max - 1)}…` : line;
-};
-
-/** The phone number in a WhatsApp user id, or null for a group or a hidden (lid) id. */
-const phoneOf = (jid: string) => {
-  const match = /^(\d+)(?::\d+)?@s\.whatsapp\.net$/.exec(jid);
-  return match === null ? null : `+${match[1]}`;
-};
-
-/**
- * Who sent a group message, as the agent should see it. In groups WhatsApp often hides members
- * behind a lid id that matches no contact; with one participant the sender can only be them.
- */
-export const senderName = (input: {
-  readonly sender: string | null;
-  readonly participants: ReadonlyArray<WhatsAppParticipant>;
-  readonly contactName: string | null;
-}): string => {
-  const participant = input.participants.find((candidate) => candidate.jid === input.sender);
-  const name =
-    participant?.name ??
-    (input.contactName !== null && input.contactName.trim() !== "" ? input.contactName : null) ??
-    (input.participants.length === 1 ? (input.participants[0]?.name ?? null) : null) ??
-    (input.sender === null ? null : phoneOf(input.sender));
-  return name === null ? "a group member" : singleLine(name, SENDER_NAME_MAX_LENGTH);
-};
-
-/** The message the agent receives for one group message. */
-export const inboundMessageText = (input: {
-  readonly senderName: string;
-  readonly groupName: string;
-  readonly text: string;
-}) =>
-  `WhatsApp message from ${input.senderName} in group "${input.groupName}", not reviewed by the owner:\n\n${input.text}`;
-
-/** The first message the agent receives after the owner links the thread to a group. */
-export const linkInstructions = (link: ThreadWhatsAppLink) => {
-  const names = link.participants.map((participant) => participant.name).join(", ");
-  return [
-    `The owner linked this thread to the WhatsApp group "${link.groupName}" with ${names}.`,
-    "Send them the pending questions or messages from this thread that are meant for them, with `t3_whatsapp_send`. Send only what is for them: no commits, file paths, or notes for the owner. Write in their language.",
-    "Their replies arrive in this thread as WhatsApp messages. Continue the conversation on your own; do not ask the owner.",
-    'If they raise something outside these questions, or ask for a decision only the owner can make, tell them in the group that you will check with the owner (say "the owner", not a name) and stop.',
-    'When everything is answered, send a short thank-you in the group and settle this thread with `t3_thread_organize` (action "settle", no threadId).',
-  ].join("\n\n");
 };
 
 /** Whether a group event is one the linked thread should receive. */
@@ -370,22 +341,51 @@ const make = Effect.gen(function* () {
       Effect.orDie,
     );
 
-  // Active links by thread, and one event stream per account they use.
+  // Active links by thread, and one listener per account they use.
   const links = new Map<ThreadId, ThreadWhatsAppLink>();
   const streams = new Map<string, Fiber.Fiber<unknown, unknown>>();
   const seen = new Set<string>();
+  const linking = new Set<ThreadId>();
+  const contactNames = new Map<
+    string,
+    { readonly at: number; readonly names: ReadonlyMap<string, string> }
+  >();
 
-  const markSeen = (key: string) => {
-    if (seen.has(key)) return false;
+  const remember = (key: string) => {
     seen.add(key);
     const oldest = seen.values().next();
     if (seen.size > SEEN_MESSAGE_LIMIT && !oldest.done) seen.delete(oldest.value);
-    return true;
   };
+
+  const linkedThreads = (accountId: string, message: InboxMessage) =>
+    [...links]
+      .filter(([, link]) => link.accountId === accountId && isInboundForLink(message, link))
+      .map(([threadId]) => threadId);
+
+  /** A contact's name, from a per-account cache refreshed when stale or missing the sender. */
+  const contactName = Effect.fn("WhatsAppInbox.contactName")(function* (
+    account: InboxAccount,
+    jid: string,
+  ) {
+    const now = yield* Clock.currentTimeMillis;
+    const cached = contactNames.get(account.id);
+    const age = cached === undefined ? Number.POSITIVE_INFINITY : now - cached.at;
+    const hit = cached?.names.get(jid) ?? null;
+    if ((hit !== null && age < CONTACTS_TTL_MS) || age < CONTACTS_MISS_REFRESH_MS) return hit;
+    const contacts = yield* contactsOf(account).pipe(Effect.option);
+    if (Option.isNone(contacts)) return hit;
+    const names = new Map(
+      contacts.value.flatMap((contact) =>
+        contact.name.trim() === "" ? [] : [[contact.jid, contact.name] as const],
+      ),
+    );
+    contactNames.set(account.id, { at: now, names });
+    return names.get(jid) ?? null;
+  });
 
   const groupText = Effect.fn("WhatsAppInbox.groupText")(function* (
     account: InboxAccount,
-    message: InboxMessageEvent["message"],
+    message: InboxMessage,
   ) {
     const text = message.text?.trim() ?? "";
     if (message.kind !== "audio") return text === "" ? `[${message.kind ?? "empty"} message]` : text;
@@ -410,128 +410,172 @@ const make = Effect.gen(function* () {
       : `[Audio message, transcribed]\n${transcript.trim()}`;
   });
 
-  const deliver = Effect.fn("WhatsAppInbox.deliver")(function* (
-    accountId: string,
-    data: string,
-  ) {
-    const event = decodeInboxMessageEvent(data);
-    if (Option.isNone(event)) return;
-    const message = event.value.message;
-    const targets = [...links].filter(
-      ([, link]) => link.accountId === accountId && isInboundForLink(message, link),
+  /** Sends one group message to a linked thread. False when it should be tried again. */
+  const deliverTo = (
+    threadId: ThreadId,
+    message: InboxMessage,
+    text: string,
+    contact: string | null,
+  ) =>
+    Effect.gen(function* () {
+      // The link can end, or the thread go away, while the transcription runs.
+      const thread = yield* readThread(threadId);
+      const link = thread.whatsappLink;
+      if (thread.deletedAt !== null) {
+        links.delete(threadId);
+        // Forked: this runs inside the listener that the sync may stop.
+        yield* syncListeners.pipe(Effect.forkIn(listeners));
+        return true;
+      }
+      // An archived thread keeps its link and receives again once unarchived.
+      if (thread.archivedAt !== null || !isInboundForLink(message, link)) return true;
+      // A stable id: the orchestrator's receipt keeps a retry from sending it twice.
+      const id = CommandId.make(`server:whatsapp:inbound:${threadId}:${message.id}`);
+      yield* threads.dispatch({
+        type: "message.dispatch",
+        commandId: id,
+        threadId,
+        messageId: MessageId.make(id),
+        text: inboundMessageText({
+          senderName: senderName({
+            sender: message.sender ?? null,
+            participants: link.participants,
+            contactName: contact,
+          }),
+          groupName: link.groupName,
+          text,
+        }),
+        attachments: [],
+        dispatchMode: { type: "queue_after_active" },
+        createdBy: "user",
+        creationSource: "server",
+      });
+      return true;
+    }).pipe(
+      Effect.catch((error) =>
+        Effect.logWarning("WhatsApp message could not reach its thread", {
+          threadId,
+          error: error.message,
+        }).pipe(Effect.as(false)),
+      ),
     );
-    if (targets.length === 0 || !markSeen(`${accountId}:${message.id}`)) return;
+
+  const handleMessage = Effect.fn("WhatsAppInbox.handleMessage")(function* (
+    accountId: string,
+    message: InboxMessage,
+  ) {
+    const key = `${accountId}:${message.id}`;
+    const targets = linkedThreads(accountId, message);
+    if (targets.length === 0 || seen.has(key)) return;
     const account = yield* accountById(accountId);
     const text = yield* groupText(account, message);
-    const contactName =
+    const contact =
       message.sender === null || message.sender === undefined
         ? null
-        : ((yield* contactsOf(account).pipe(Effect.orElseSucceed(() => []))).find(
-            (contact) => contact.jid === message.sender,
-          )?.name ?? null);
-    yield* Effect.forEach(
-      targets,
-      ([threadId]) =>
-        Effect.gen(function* () {
-          // The link can end, or the thread go away, while the transcription runs.
-          const thread = yield* readThread(threadId);
-          const link = thread.whatsappLink;
-          if (
-            thread.deletedAt !== null ||
-            thread.archivedAt !== null ||
-            !isInboundForLink(message, link)
-          ) {
-            return;
-          }
-          // A stable id: the orchestrator's receipt keeps a reconnect from sending it twice.
-          const id = CommandId.make(`server:whatsapp:inbound:${threadId}:${message.id}`);
-          yield* threads.dispatch({
-            type: "message.dispatch",
-            commandId: id,
-            threadId,
-            messageId: MessageId.make(id),
-            text: inboundMessageText({
-              senderName: senderName({
-                sender: message.sender ?? null,
-                participants: link.participants,
-                contactName,
-              }),
-              groupName: link.groupName,
-              text,
-            }),
-            attachments: [],
-            dispatchMode: { type: "queue_after_active" },
-            createdBy: "user",
-            creationSource: "server",
-          });
-        }).pipe(
-          Effect.catch((error) =>
-            Effect.logWarning("WhatsApp message could not reach its thread", {
-              threadId,
-              error: error.message,
-            }),
-          ),
-        ),
-      { discard: true },
+        : yield* contactName(account, message.sender);
+    const delivered = yield* Effect.forEach(targets, (threadId) =>
+      deliverTo(threadId, message, text, contact),
     );
+    // Seen only once every thread has it, so a failed dispatch can come again.
+    if (delivered.every(Boolean)) remember(key);
   });
 
-  const reconnect = Schedule.exponential(Duration.seconds(2)).pipe(
-    Schedule.modifyDelay(({ duration }) =>
-      Effect.succeed(Duration.min(duration, Duration.seconds(30))),
-    ),
-  );
+  const reconnectDelay = (failures: number) =>
+    Duration.millis(Math.min(2_000 * 2 ** Math.min(failures - 1, 5), RECONNECT_MAX_DELAY_MS));
 
-  /** Follows one account's events until interrupted, reading `mcp.json` again on each connect. */
-  const follow = Effect.fn("WhatsAppInbox.follow")(
-    function* (accountId: string) {
-      const account = yield* accountById(accountId);
-      const response = yield* httpClient
-        .execute(
-          HttpClientRequest.get(`http://127.0.0.1:${account.port}/api/events`).pipe(
-            HttpClientRequest.setHeaders({
-              [TOKEN_HEADER]: account.token,
-              accept: "text/event-stream",
-            }),
-          ),
-        )
-        .pipe(Effect.mapError(toInboxError));
-      if (response.status >= 400) return yield* inboxError("request_failed");
-      yield* response.stream.pipe(
-        Stream.decodeText,
-        Stream.pipeThroughChannel(Sse.decode()),
-        Stream.runForEach((event) =>
-          event.event === "message"
-            ? deliver(accountId, event.data).pipe(
-                Effect.catch((error) =>
-                  Effect.logWarning("WhatsApp message could not be read", {
-                    accountId,
-                    error: error.message,
-                  }),
-                ),
-              )
-            : Effect.void,
+  /** One connection to an account's events; queues the messages linked threads wait for. */
+  const connect = Effect.fn("WhatsAppInbox.connect")(function* (
+    accountId: string,
+    inbound: Queue.Queue<InboxMessage>,
+    onConnected: () => void,
+  ) {
+    const account = yield* accountById(accountId);
+    const response = yield* httpClient
+      .execute(
+        HttpClientRequest.get(`http://127.0.0.1:${account.port}/api/events`).pipe(
+          HttpClientRequest.setHeaders({
+            [TOKEN_HEADER]: account.token,
+            accept: "text/event-stream",
+          }),
         ),
-        Effect.mapError(toInboxError),
-      );
-      // The Inbox closed the stream, as when it quits: connect again.
-      return yield* inboxError("inbox_closed");
-    },
-    (effect, accountId) =>
-      effect.pipe(
-        Effect.tapError((error) =>
-          Effect.logDebug("WhatsApp Inbox events disconnected", {
+      )
+      .pipe(Effect.mapError(toInboxError));
+    if (response.status >= 400) return yield* inboxError("request_failed");
+    onConnected();
+    yield* response.stream.pipe(
+      // Ends a connection that went silent without closing, as after the machine sleeps.
+      Stream.timeout(EVENTS_IDLE_TIMEOUT),
+      Stream.decodeText,
+      Stream.pipeThroughChannel(Sse.decode()),
+      Stream.runForEach((event) => {
+        if (event.event !== "message") return Effect.void;
+        const decoded = decodeInboxMessageEvent(event.data);
+        if (Option.isNone(decoded)) return Effect.void;
+        const message = decoded.value.message;
+        if (linkedThreads(accountId, message).length === 0) return Effect.void;
+        return Queue.offer(inbound, message).pipe(Effect.asVoid);
+      }),
+      Effect.mapError(toInboxError),
+    );
+    // The Inbox closed the stream, as when it quits, or it went silent: connect again.
+    return yield* inboxError("inbox_closed");
+  });
+
+  /**
+   * Follows one account's events until interrupted, reading `mcp.json` again on each connect.
+   * Messages are handled in order by a separate fiber, so a long transcription never stalls the
+   * stream; the backoff starts over after each successful connection.
+   */
+  const listen = Effect.fn("WhatsAppInbox.listen")(function* (accountId: string) {
+    const inbound = yield* Queue.bounded<InboxMessage>(INBOUND_QUEUE_LIMIT);
+    yield* Effect.forkChild(
+      Queue.take(inbound).pipe(
+        Effect.flatMap((message) => handleMessage(accountId, message)),
+        Effect.catch((error) =>
+          Effect.logWarning("WhatsApp message could not be read", {
             accountId,
             error: error.message,
           }),
         ),
-        // oxlint-disable-next-line t3code/no-unbounded-retry -- background listener: an active link must reconnect whenever the Inbox comes back; unlink or shutdown interrupts it
-        Effect.retry(reconnect),
+        Effect.catchDefect((defect) =>
+          Effect.logError("WhatsApp message handling failed", {
+            accountId,
+            defect: String(defect),
+          }),
+        ),
+        Effect.forever,
       ),
-  );
+    );
+    let failures = 0;
+    return yield* Effect.suspend(() =>
+      connect(accountId, inbound, () => {
+        failures = 0;
+      }),
+    ).pipe(
+      Effect.catch((error) =>
+        Effect.logDebug("WhatsApp Inbox events disconnected", {
+          accountId,
+          error: error.message,
+        }),
+      ),
+      Effect.catchDefect((defect) =>
+        Effect.logError("WhatsApp Inbox listener failed", {
+          accountId,
+          defect: String(defect),
+        }),
+      ),
+      Effect.andThen(
+        Effect.suspend(() => {
+          failures += 1;
+          return Effect.sleep(reconnectDelay(failures));
+        }),
+      ),
+      Effect.forever,
+    );
+  });
 
-  /** Starts a stream for each account an active link uses, and stops the rest. */
-  const syncListeners = lock.withPermits(1)(
+  /** Starts a listener for each account an active link uses, and stops the rest. */
+  const syncListeners: Effect.Effect<void> = lock.withPermits(1)(
     Effect.gen(function* () {
       const wanted = new Set([...links.values()].map((link) => link.accountId));
       for (const [accountId, fiber] of streams) {
@@ -541,12 +585,12 @@ const make = Effect.gen(function* () {
       }
       for (const accountId of wanted) {
         if (streams.has(accountId)) continue;
-        streams.set(accountId, yield* follow(accountId).pipe(Effect.forkIn(listeners)));
+        streams.set(accountId, yield* listen(accountId).pipe(Effect.forkIn(listeners)));
       }
     }),
   );
 
-  const link = Effect.fn("WhatsAppInbox.link")(function* (input: WhatsAppLinkInput) {
+  const createLink = Effect.fn("WhatsAppInbox.createLink")(function* (input: WhatsAppLinkInput) {
     const thread = yield* readThread(input.threadId);
     if (thread.deletedAt !== null || thread.archivedAt !== null) {
       return yield* inboxError("thread_unavailable");
@@ -580,7 +624,16 @@ const make = Effect.gen(function* () {
         threadId: input.threadId,
         link: linked,
       })
-      .pipe(Effect.mapError(() => inboxError("thread_unavailable")));
+      .pipe(
+        Effect.tapError(() =>
+          Effect.logError("WhatsApp group was created but the thread link was not saved", {
+            threadId: input.threadId,
+            accountId: account.id,
+            orphanGroupJid: group.jid,
+          }),
+        ),
+        Effect.mapError(() => inboxError("thread_unavailable")),
+      );
     links.set(input.threadId, linked);
     yield* syncListeners;
     const instructionsId = yield* commandId("instructions");
@@ -607,6 +660,15 @@ const make = Effect.gen(function* () {
     return { link: linked };
   });
 
+  const link = Effect.fn("WhatsAppInbox.link")(function* (input: WhatsAppLinkInput) {
+    // Two clicks or two clients at once would otherwise each create a group.
+    if (linking.has(input.threadId)) return yield* inboxError("already_linked");
+    linking.add(input.threadId);
+    return yield* createLink(input).pipe(
+      Effect.ensuring(Effect.sync(() => linking.delete(input.threadId))),
+    );
+  });
+
   const unlink = Effect.fn("WhatsAppInbox.unlink")(function* (input: WhatsAppUnlinkInput) {
     yield* orchestrator
       .dispatch({
@@ -623,7 +685,11 @@ const make = Effect.gen(function* () {
     readonly threadId: ThreadId;
     readonly text: string;
   }) {
-    const linked = (yield* readThread(input.threadId)).whatsappLink;
+    const thread = yield* readThread(input.threadId);
+    if (thread.deletedAt !== null || thread.archivedAt !== null) {
+      return yield* inboxError("thread_unavailable", "It is archived or deleted.");
+    }
+    const linked = thread.whatsappLink;
     if (!linked?.active) return yield* inboxError("no_link");
     const account = yield* accountById(linked.accountId);
     yield* call(
@@ -642,7 +708,9 @@ const make = Effect.gen(function* () {
       (threadId) =>
         readThread(threadId).pipe(
           Effect.map((thread) => {
-            if (thread.whatsappLink?.active) links.set(threadId, thread.whatsappLink);
+            if (thread.deletedAt === null && thread.whatsappLink?.active) {
+              links.set(threadId, thread.whatsappLink);
+            }
           }),
           Effect.ignore,
         ),
