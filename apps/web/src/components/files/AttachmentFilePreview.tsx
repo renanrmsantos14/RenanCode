@@ -551,12 +551,13 @@ export function AttachmentFilePreview(props: {
   const showsZoom = props.htmlRender === true && kind === "html" && rendered && url !== null;
   const showsReveal = Boolean(revealLabel) && !embedded;
   const canAttach = props.onAttachFile !== undefined && url !== null;
+  const copiesRenderedHtml = kind === "html" && rendered && url !== null;
   const hasMoreActions =
     renderedMode !== null || showsRawText || showsZoom || showsReveal || canAttach;
   const actions = (
     <>
       {showsZoom ? <HtmlZoomControls zoom={zoom} onZoomChange={setZoom} /> : null}
-      {failure === null && (visibleContent || streamsText) ? (
+      {failure === null && (visibleContent || streamsText || copiesRenderedHtml) ? (
         <FileSurfaceAction
           label={
             isCopied ? gt`Copied` : visibleContent?.truncated ? gt`Copy preview` : gt`Copy contents`
@@ -566,7 +567,9 @@ export function AttachmentFilePreview(props: {
               void copyToClipboard(visibleContent.text, undefined);
               return;
             }
-            const copy = copyContents.current;
+            const copy = copiesRenderedHtml
+              ? () => readFile().then((blob) => blob.text())
+              : copyContents.current;
             if (!copy) {
               toastManager.add({
                 type: "error",
