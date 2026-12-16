@@ -1,4 +1,5 @@
 import appCss from "../index.css?inline";
+import { AppAtomRegistryProvider } from "../rpc/atomRegistry";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -1378,7 +1379,6 @@ describe("sidebar thread card layout", () => {
       ({ ...shell, pendingRuntimeRequest: null }) as unknown as OrchestrationV2ThreadShell;
     vi.mocked(useProjects).mockReturnValue([proj]);
     vi.mocked(useQuietThreadShells).mockReturnValue([parent]);
-    // Stable arrays, as the real atoms return: a fresh one each render re-renders forever.
     const subsessionRows = [{ thread: asV2Shell(subsession), depth: 1 }];
     const subagentShells = [asV2Shell(subagent)];
     const none: never[] = [];
@@ -1408,11 +1408,14 @@ describe("sidebar thread card layout", () => {
     });
 
     await using screen = await render(
-      <SidebarProvider>
-        <div className="flex w-64 min-w-0 flex-col overflow-hidden">
-          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
-        </div>
-      </SidebarProvider>,
+      // The arrow's choice lives in the app registry, as AppRoot provides it.
+      <AppAtomRegistryProvider>
+        <SidebarProvider>
+          <div className="flex w-64 min-w-0 flex-col overflow-hidden">
+            <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+          </div>
+        </SidebarProvider>
+      </AppAtomRegistryProvider>,
     );
 
     await expect.element(screen.getByText(parent.title)).toBeVisible();
