@@ -13,6 +13,7 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
+import { postHtmlRenderFonts } from "~/htmlRenderFonts";
 import { observeResize } from "~/lib/observeResize";
 
 /**
@@ -106,6 +107,7 @@ export function GuestHtmlRender({
         src={src}
         title={reference.title}
         sandbox="allow-scripts allow-forms allow-popups allow-downloads"
+        onLoad={(event) => postHtmlRenderFonts(event.currentTarget.contentWindow)}
         className={fill ? "block size-full" : "block size-full rounded-lg border border-border"}
       />
     </div>

@@ -48,6 +48,7 @@ import type { PdfViewState } from "./PdfViewer";
 import { useOpenLink } from "~/browser/useOpenLink";
 import { MediaReviewContext } from "~/components/chat/review/useReviewMode";
 import { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
+import { postHtmlRenderFonts } from "~/htmlRenderFonts";
 import { shortcutConflictKey } from "~/keybindings";
 import { useOpenIssueLink } from "~/lib/openIssueLink";
 import { useOpenChangeRequestLink } from "~/lib/openPullRequestLink";
@@ -543,6 +544,7 @@ export function HtmlRenderDocument(props: {
         // Covers a theme change that landed while the page was loading.
         postTheme();
         postShortcuts();
+        postHtmlRenderFonts(frame.contentWindow);
       }}
       // Match the blank document's scheme to avoid dark-mode white flashes, then follow the app after load.
       className={cn("border-0 scheme-light", props.className)}
