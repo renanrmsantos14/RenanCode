@@ -1,9 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
-import { threadKey } from "@t3tools/client-runtime/state/entities";
+import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
 import {
   keepSubsessionsOfUnrenderedParents,
   subsessionsOpenThemselves,
 } from "@t3tools/client-runtime/state/subsessions";
+import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import type {
   EnvironmentProject,
   EnvironmentThreadShell,
@@ -136,7 +137,9 @@ import {
 } from "../../state/threadOutbox.ts";
 import { pendingThreadOrderAtom } from "../../state/threadOrder.ts";
 import {
+  EMPTY_TREES,
   listedUnderParentAtom,
+  nestedSubsessionsAtom,
   subsessionChoicesAtom,
   subsessionTreesAtom,
 } from "../../state/subsessions.ts";
@@ -365,6 +368,7 @@ function measureChatRows(
     thread: measured("thread"),
     threadGroup: measured("threadGroup"),
     threadSlim: measured("threadSlim"),
+    subagents: measured("subagents"),
     pending: measured("pending"),
     projectFolder: measured("projectFolder"),
     projectFolderMore: measured("projectFolderMore"),
@@ -463,6 +467,7 @@ function sameListItem<Key extends keyof Rows & string>(
 
 const NO_MATCHES: ReadonlyMap<string, EnvironmentThreadSearchMatch> = new Map();
 const NO_PROJECT_TITLES: ReadonlyMap<string, string> = new Map();
+const NO_THREAD_KEYS: ReadonlySet<string> = new Set();
 const labelCollator = new Intl.Collator();
 
 /**
@@ -940,8 +945,10 @@ function ChatsContent() {
     [countUnloadedSettled, threads, olderSettledScopes],
   );
   const listedUnderParent = useAtomValue(listedUnderParentAtom);
-  const nestedSubsessions = useAtomValue(environmentThreadShells.subsessionUnderParentAtom);
-  const subsessionTrees = useAtomValue(subsessionTreesAtom);
+  const nestedSubsessions = useAtomValue(nestedSubsessionsAtom);
+  const allSubsessionTrees = useAtomValue(subsessionTreesAtom);
+  // Like apps/mobile, a search lists its matches flat instead of behind a parent's arrow.
+  const subsessionTrees = searching ? EMPTY_TREES : allSubsessionTrees;
   const subsessionChoices = useAtomValue(subsessionChoicesAtom);
   const layout = useMemo(() => {
     const build = (delegatedUnderParent: ReadonlySet<string>) =>
@@ -973,6 +980,7 @@ function ChatsContent() {
         isListedSettled,
         unloadedSettledCount,
       });
+    if (searching) return build(NO_THREAD_KEYS);
     const first = build(listedUnderParent);
     if (nestedSubsessions.size === 0) return first;
     const renderedKeys = new Set(
@@ -988,6 +996,7 @@ function ChatsContent() {
     });
     return kept === listedUnderParent ? first : build(kept);
   }, [
+    searching,
     listedUnderParent,
     nestedSubsessions,
     pendingOrder,
@@ -1231,7 +1240,17 @@ function ChatsContent() {
         ? null
         : selectedThreadKey.slice(selectedThreadKey.lastIndexOf(":") + 1);
     const expanded = new Map<string, boolean>();
+    if (threadByKey === null) return expanded;
     for (const [key, tree] of subsessionTrees) {
+      const { environmentId } = parseThreadKey(key);
+      // A parent whose subsessions have no row to show gets no arrow.
+      if (
+        !tree.rows.some(({ thread }) =>
+          threadByKey.has(threadKey({ environmentId, threadId: thread.id })),
+        )
+      ) {
+        continue;
+      }
       expanded.set(
         key,
         subsessionChoices.choices.get(key) ??
@@ -1242,7 +1261,7 @@ function ChatsContent() {
       );
     }
     return expanded;
-  }, [subsessionTrees, subsessionChoices, selectedThreadKey]);
+  }, [subsessionTrees, subsessionChoices, selectedThreadKey, threadByKey]);
   const contextFor = useCallback(
     (item: ThreadListThreadRow, subsessionDepth = 0): ThreadRowContext => {
       const { thread, pinned } = item.item;
@@ -1520,8 +1539,10 @@ function ChatsContent() {
               {
                 thread: child,
                 variant: entry.item.variant,
-                snoozed: false,
-                pinned: false,
+                snoozed:
+                  snoozeEnvironmentIds.has(child.environmentId) &&
+                  effectiveSnoozed(child, { now: snoozeLabelNow }),
+                pinned: child.pinnedAt != null,
                 wokeAt: null,
                 isLast: false,
               },

@@ -23,7 +23,10 @@ const subsessionAtoms = createSubsessionAtoms({
 /** What root lists hide: delegated tasks and subsessions nested under a listed parent. */
 export const listedUnderParentAtom = subsessionAtoms.listedUnderParentAtom;
 
-interface SubsessionTree {
+/** Subsessions nested under a parent, only on servers that advertise the capability. */
+export const nestedSubsessionsAtom = subsessionAtoms.nestedSubsessionsAtom;
+
+export interface SubsessionTree {
   readonly rows: ReadonlyArray<SubsessionRow>;
   /** The parent's subagents (not subsessions), newest first as the runtime orders them. */
   readonly subagents: ReadonlyArray<OrchestrationV2ThreadShell>;
@@ -31,7 +34,7 @@ interface SubsessionTree {
   readonly activeSubagentIds: ReadonlyArray<ThreadId>;
 }
 
-const EMPTY_TREES: ReadonlyMap<string, SubsessionTree> = new Map();
+export const EMPTY_TREES: ReadonlyMap<string, SubsessionTree> = new Map();
 
 function treesEqual(
   left: ReadonlyMap<string, SubsessionTree>,
@@ -58,7 +61,7 @@ function treesEqual(
  * every parent that has subsessions; a list without any never reads a per-row atom.
  */
 export const subsessionTreesAtom = Atom.make((get): ReadonlyMap<string, SubsessionTree> => {
-  const nested = get(environmentThreadShells.subsessionUnderParentAtom);
+  const nested = get(nestedSubsessionsAtom);
   if (nested.size === 0) return EMPTY_TREES;
   const parents = new Set<string>();
   for (const key of nested) {
@@ -150,7 +153,7 @@ export function readRunningSubsessionRefs(ref: ScopedThreadRef): ScopedThreadRef
 
 /** Whether the thread is nested under a parent in the list, so it can be detached. */
 export function readIsNestedSubsession(ref: ScopedThreadRef): boolean {
-  return appAtomRegistry.get(environmentThreadShells.subsessionUnderParentAtom).has(threadKey(ref));
+  return appAtomRegistry.get(nestedSubsessionsAtom).has(threadKey(ref));
 }
 
 /** Waits for the thread's runtime to settle, or for the thread to leave the live store. */
@@ -174,6 +177,5 @@ export function waitForThreadIdle(ref: ScopedThreadRef, timeoutMs = 15_000): Pro
       },
       { immediate: true },
     );
-    if (done) queueMicrotask(() => release());
   });
 }

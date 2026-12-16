@@ -1621,7 +1621,8 @@ export async function archiveThreads(inputThreads: ReadonlyArray<Thread>): Promi
     }
     eligible.push(thread);
   }
-  if (eligible.length > 0 && !(await stopRunningSubsessions(eligible))) return 0;
+  // Declining still reports the threads skipped above.
+  if (eligible.length > 0 && !(await stopRunningSubsessions(eligible))) eligible.length = 0;
   if (eligible.length > 0) impactHaptic();
   let succeededCount = 0;
   await Promise.all(
