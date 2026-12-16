@@ -423,18 +423,10 @@ const make = Effect.gen(function* () {
   const unavailable = (detail: string) =>
     new ClaudeCloudLocalSessionRequestError({ reason: "unavailable", detail });
 
-  const unexpectedAsUnavailable =
-    (operation: string, threadId: ThreadId) =>
-    <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-      effect.pipe(
-        Effect.catch((cause) =>
-          isLocalSessionRequestError(cause)
-            ? Effect.fail(cause)
-            : Effect.logWarning(`${operation} failed`, { threadId, cause }).pipe(
-                Effect.andThen(Effect.fail(unavailable("The local session request failed."))),
-              ),
-        ),
-      );
+  const unexpectedAsUnavailable = (operation: string, threadId: ThreadId) => (cause: unknown) =>
+    Effect.logWarning(`${operation} failed`, { threadId, cause }).pipe(
+      Effect.andThen(Effect.fail(unavailable("The local session request failed."))),
+    );
 
   /** The platform of a request still waiting for a machine; one with no system has no machine to look for. */
   const pendingPlatformRequest = Effect.fnUntraced(function* (
@@ -554,7 +546,12 @@ const make = Effect.gen(function* () {
       };
     },
     (effect, input) =>
-      effect.pipe(unexpectedAsUnavailable("diagnosing a local session request", input.threadId)),
+      effect.pipe(
+        Effect.catchIf(
+          (cause) => !isLocalSessionRequestError(cause),
+          unexpectedAsUnavailable("diagnosing a local session request", input.threadId),
+        ),
+      ),
   );
 
   const peerFailure = (cause: { readonly _tag: string; readonly message: string }) =>
@@ -593,7 +590,12 @@ const make = Effect.gen(function* () {
       return { projectId: created.id };
     },
     (effect, input) =>
-      effect.pipe(unexpectedAsUnavailable("adding a local session project", input.threadId)),
+      effect.pipe(
+        Effect.catchIf(
+          (cause) => !isLocalSessionRequestError(cause),
+          unexpectedAsUnavailable("adding a local session project", input.threadId),
+        ),
+      ),
   );
 
   const pendingCard = (threadId: ThreadId, requestId: string) =>
