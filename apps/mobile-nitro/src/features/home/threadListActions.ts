@@ -39,7 +39,20 @@ import {
   steadyShellsHoldingEnvironmentIdsAtom,
   threadEnvironment,
 } from "../../state/threads.ts";
-import { alert, chooseOption, confirm, impactHaptic, pickDate, prompt } from "../../ui/uikit.ts";
+import {
+  readIsNestedSubsession,
+  readRunningSubsessionRefs,
+  waitForThreadIdle,
+} from "../../state/subsessions.ts";
+import {
+  alert,
+  chooseOption,
+  confirm,
+  confirmAlert,
+  impactHaptic,
+  pickDate,
+  prompt,
+} from "../../ui/uikit.ts";
 import { showThreadUndoNotice } from "./threadUndoNotice.ts";
 
 // apps/mobile's useThreadListActions, as plain functions: Nitro's list rows call them from
@@ -122,6 +135,95 @@ function liveThread(thread: Thread): Thread {
 
 const pendingActions = new Map<string, ListAction>();
 
+/**
+ * The server archives subsessions with their parent but skips live ones, so those stop first,
+ * after the user agrees. Resolves false when they decline or a run does not stop.
+ */
+async function stopRunningSubsessions(threads: ReadonlyArray<Thread>): Promise<boolean> {
+  const running = threads.flatMap((thread) =>
+    readRunningSubsessionRefs({ environmentId: thread.environmentId, threadId: thread.id }),
+  );
+  if (running.length === 0) return true;
+  const count = running.length;
+  const confirmed = await confirmAlert({
+    title: m(
+      msg`${plural(
+        { count },
+        {
+          one: part`${{ count }} subsession running`,
+          other: part`${{ count }} subsessions running`,
+        },
+      )}`,
+    ),
+    message: m(
+      msg("Archiving this thread also archives its subsessions. The running ones are stopped first."),
+    ),
+    confirmTitle: m(msg("Stop and archive")),
+    destructive: true,
+  });
+  if (!confirmed) return false;
+  // A background subagent alone has no run to interrupt.
+  const runs = running.filter((child) => {
+    const shell = appAtomRegistry.get(environmentThreadShells.threadShellAtom(child));
+    return shell !== null && !threadRuntimeCanArchive(shell.runtime);
+  });
+  const stops = await Promise.all(
+    runs.map((child) =>
+      runAtomCommand(
+        appAtomRegistry,
+        threadEnvironment.interruptTurn,
+        { environmentId: child.environmentId, input: { threadId: child.threadId } },
+        { reportFailure: false },
+      ),
+    ),
+  );
+  const failed = stops.find((result) => result._tag === "Failure");
+  if (failed !== undefined && failed._tag === "Failure") {
+    alert(
+      m(ACTION_FAILURE_TITLES.archive),
+      failureText(failed.cause, m(msg("The running subsessions could not be stopped."))),
+    );
+    return false;
+  }
+  const settled = await Promise.all(runs.map((child) => waitForThreadIdle(child)));
+  if (!settled.every(Boolean)) {
+    alert(m(ACTION_FAILURE_TITLES.archive), m(msg("The running subsessions could not be stopped.")));
+    return false;
+  }
+  return true;
+}
+
+/** Makes a nested subsession a root thread. A fork keeps its parent, which merging back needs. */
+export async function detachSubsession(inputThread: Thread): Promise<boolean> {
+  const thread = liveThread(inputThread);
+  const title = m(msg("Could not detach thread"));
+  if (
+    !checkPermission(thread, title) ||
+    !readIsNestedSubsession({ environmentId: thread.environmentId, threadId: thread.id })
+  ) {
+    return false;
+  }
+  const result = await runAtomCommand(
+    appAtomRegistry,
+    threadEnvironment.setLineage,
+    {
+      environmentId: thread.environmentId,
+      input: {
+        threadId: thread.id,
+        parentThreadId:
+          thread.lineage.relationshipToParent === "fork" ? thread.lineage.parentThreadId : null,
+        subsession: false,
+      },
+    },
+    { reportFailure: false },
+  );
+  if (result._tag === "Failure") {
+    alert(title, failureText(result.cause, m(msg("The thread could not be detached from its parent."))));
+    return false;
+  }
+  return true;
+}
+
 async function executeAction(
   action: ListAction,
   thread: Thread,
@@ -154,6 +256,7 @@ async function executeAction(
       alert(title, m(msg("This thread is working. Interrupt it first, then try again.")));
       return false;
     }
+    if (action === "archive" && !(await stopRunningSubsessions([thread]))) return false;
     if (action === "unsettle") ThreadUndo.invalidate("settle", key);
     options.onStarted?.();
     const target = { environmentId: thread.environmentId, input: { threadId: thread.id } };
@@ -1499,6 +1602,7 @@ export async function archiveThreads(inputThreads: ReadonlyArray<Thread>): Promi
     }
     eligible.push(thread);
   }
+  if (eligible.length > 0 && !(await stopRunningSubsessions(eligible))) return 0;
   if (eligible.length > 0) impactHaptic();
   let succeededCount = 0;
   await Promise.all(
