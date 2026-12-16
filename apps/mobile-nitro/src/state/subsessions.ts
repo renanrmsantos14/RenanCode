@@ -23,7 +23,7 @@ const subsessionAtoms = createSubsessionAtoms({
 /** What root lists hide: delegated tasks and subsessions nested under a listed parent. */
 export const listedUnderParentAtom = subsessionAtoms.listedUnderParentAtom;
 
-export interface SubsessionTree {
+interface SubsessionTree {
   readonly rows: ReadonlyArray<SubsessionRow>;
   /** The parent's subagents (not subsessions), newest first as the runtime orders them. */
   readonly subagents: ReadonlyArray<OrchestrationV2ThreadShell>;
@@ -96,30 +96,38 @@ const expandedChoiceAtomFamily = Atom.family((key: string) =>
   ),
 );
 
-const subagentsExpandedAtomFamily = Atom.family((key: string) =>
-  Atom.make<boolean>(false).pipe(Atom.keepAlive, Atom.withLabel(`nitro-subagents-expanded:${key}`)),
+const subagentsChoiceAtomFamily = Atom.family((key: string) =>
+  Atom.make<boolean | null>(null).pipe(
+    Atom.keepAlive,
+    Atom.withLabel(`nitro-subagents-expanded:${key}`),
+  ),
 );
+
+type Choices = ReadonlyMap<string, boolean>;
+
+function choicesEqual(left: Choices, right: Choices): boolean {
+  return (
+    left.size === right.size && [...left].every(([key, value]) => right.get(key) === value)
+  );
+}
 
 /** Every parent's choice at once, so the list reads one atom instead of one per row. */
 export const subsessionChoicesAtom = Atom.make((get) => {
   const choices = new Map<string, boolean>();
-  const subagents = new Set<string>();
+  const subagents = new Map<string, boolean>();
   for (const key of get(subsessionTreesAtom).keys()) {
     const choice = get(expandedChoiceAtomFamily(key));
     if (choice !== null) choices.set(key, choice);
-    if (get(subagentsExpandedAtomFamily(key))) subagents.add(key);
+    const subagentsChoice = get(subagentsChoiceAtomFamily(key));
+    if (subagentsChoice !== null) subagents.set(key, subagentsChoice);
   }
   return { choices, subagents };
 }).pipe(
   Atom.withEquality(
     (
-      left: { choices: ReadonlyMap<string, boolean>; subagents: ReadonlySet<string> },
-      right: { choices: ReadonlyMap<string, boolean>; subagents: ReadonlySet<string> },
-    ) =>
-      left.choices.size === right.choices.size &&
-      [...left.choices].every(([key, value]) => right.choices.get(key) === value) &&
-      left.subagents.size === right.subagents.size &&
-      [...left.subagents].every((key) => right.subagents.has(key)),
+      left: { choices: Choices; subagents: Choices },
+      right: { choices: Choices; subagents: Choices },
+    ) => choicesEqual(left.choices, right.choices) && choicesEqual(left.subagents, right.subagents),
   ),
   Atom.withLabel("nitro-subsession-choices"),
 );
@@ -128,18 +136,16 @@ export function setSubsessionsExpanded(ref: ScopedThreadRef, expanded: boolean):
   appAtomRegistry.set(expandedChoiceAtomFamily(threadKey(ref)), expanded);
 }
 
-export function toggleSubagentsExpanded(ref: ScopedThreadRef): void {
-  const atom = subagentsExpandedAtomFamily(threadKey(ref));
-  appAtomRegistry.set(atom, !appAtomRegistry.get(atom));
-}
-
-export function readSubsessionRows(ref: ScopedThreadRef): ReadonlyArray<SubsessionRow> {
-  return appAtomRegistry.get(subsessionAtoms.subsessionRowsAtom(ref));
+export function setSubagentsExpanded(ref: ScopedThreadRef, expanded: boolean): void {
+  appAtomRegistry.set(subagentsChoiceAtomFamily(threadKey(ref)), expanded);
 }
 
 /** Subsessions under `ref`, nested ones included, with a run or a background subagent in flight. */
 export function readRunningSubsessionRefs(ref: ScopedThreadRef): ScopedThreadRef[] {
-  return runningSubsessionRefs(ref.environmentId, readSubsessionRows(ref));
+  return runningSubsessionRefs(
+    ref.environmentId,
+    appAtomRegistry.get(subsessionAtoms.subsessionRowsAtom(ref)),
+  );
 }
 
 /**

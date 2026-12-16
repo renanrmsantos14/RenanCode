@@ -12,7 +12,7 @@ import {
 import { canSnooze, resolveCustomSnooze } from "@t3tools/client-runtime/state/thread-settled";
 import { pinOrderKeyBetween } from "@t3tools/client-runtime/state/thread-sort";
 import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { msg, part, plural } from "gt-i18n";
@@ -134,16 +134,35 @@ function liveThread(thread: Thread): Thread {
 }
 
 const pendingActions = new Map<string, ListAction>();
+const stoppingSubsessionParents = new Set<string>();
 
 /**
  * The server archives subsessions with their parent but skips live ones, so those stop first,
  * after the user agrees. Resolves false when they decline or a run does not stop.
  */
 async function stopRunningSubsessions(threads: ReadonlyArray<Thread>): Promise<boolean> {
-  const running = threads.flatMap((thread) =>
-    readRunningSubsessionRefs({ environmentId: thread.environmentId, threadId: thread.id }),
-  );
+  const parentKeys = threads.map((thread) => threadKey(thread));
+  if (parentKeys.some((key) => stoppingSubsessionParents.has(key))) return false;
+  const byKey = new Map<string, ScopedThreadRef>();
+  for (const thread of threads) {
+    for (const ref of readRunningSubsessionRefs({
+      environmentId: thread.environmentId,
+      threadId: thread.id,
+    })) {
+      byKey.set(threadKey(ref), ref);
+    }
+  }
+  const running = [...byKey.values()];
   if (running.length === 0) return true;
+  for (const key of parentKeys) stoppingSubsessionParents.add(key);
+  try {
+    return await confirmAndStop(running);
+  } finally {
+    for (const key of parentKeys) stoppingSubsessionParents.delete(key);
+  }
+}
+
+async function confirmAndStop(running: ReadonlyArray<ScopedThreadRef>): Promise<boolean> {
   const count = running.length;
   const confirmed = await confirmAlert({
     title: m(

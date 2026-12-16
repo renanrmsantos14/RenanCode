@@ -7,7 +7,7 @@ import { Text, View } from "nitro-ui-renderer";
 import { useMessages } from "../../i18n/messages.ts";
 import { selectSplitDetail, useSplitRole } from "../../navigation/splitView.ts";
 import type { DetailRoutes } from "../../routes.ts";
-import { toggleSubagentsExpanded } from "../../state/subsessions.ts";
+import { setSubagentsExpanded } from "../../state/subsessions.ts";
 import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { useTheme } from "../../ui/theme.ts";
@@ -64,7 +64,10 @@ export function SubsessionSubagents(props: SubsessionSubagentsData) {
     <View>
       <Pressable
         onPress={() =>
-          toggleSubagentsExpanded({ environmentId: props.environmentId, threadId: props.parentId })
+          setSubagentsExpanded(
+            { environmentId: props.environmentId, threadId: props.parentId },
+            !expanded,
+          )
         }
         layout={sidebarPane ? SIDEBAR_HEADER_LAYOUT : HEADER_LAYOUT}
       >

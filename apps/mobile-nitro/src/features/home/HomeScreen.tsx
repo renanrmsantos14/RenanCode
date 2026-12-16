@@ -1545,7 +1545,7 @@ function ChatsContent() {
               parentId: entry.item.thread.id,
               subagents: tree.subagents,
               activeIds: tree.activeSubagentIds,
-              expanded: subsessionChoices.subagents.has(parentKey),
+              expanded: subsessionChoices.subagents.get(parentKey) ?? tree.activeSubagentIds.length > 0,
               sidebarPane: inSidebar,
             },
           });

@@ -1909,10 +1909,7 @@ function ThreadListRowView(props: ThreadRowData) {
             position: "absolute",
             top: 0,
             left: context.subsessionDepth * SUBSESSION_INDENT,
-            width: Math.max(
-              28,
-              SUBSESSION_GUTTERS[variant][sidebarPane ? "sidebar" : "screen"] + 8,
-            ),
+            width: SUBSESSION_GUTTERS[variant][sidebarPane ? "sidebar" : "screen"],
             height: SUBSESSION_TOGGLE_HEIGHT,
             alignItems: "center",
             justifyContent: "center",
