@@ -24,6 +24,7 @@ import {
   type OrchestrationV2LocalSessionProgress,
   type OrchestrationV2LocalSessionRequestStatus,
   type OrchestrationV2TurnItem,
+  type PeerLinkName,
   type RuntimeRequestId,
   type ThreadId,
 } from "@t3tools/contracts";
@@ -426,12 +427,12 @@ const make = Effect.gen(function* () {
     (operation: string, threadId: ThreadId) =>
     <A, E, R>(effect: Effect.Effect<A, E, R>) =>
       effect.pipe(
-        Effect.catchIf(
-          (cause) => !isLocalSessionRequestError(cause),
-          (cause) =>
-            Effect.logWarning(`${operation} failed`, { threadId, cause }).pipe(
-              Effect.andThen(Effect.fail(unavailable("The local session request failed."))),
-            ),
+        Effect.catch((cause) =>
+          isLocalSessionRequestError(cause)
+            ? Effect.fail(cause)
+            : Effect.logWarning(`${operation} failed`, { threadId, cause }).pipe(
+                Effect.andThen(Effect.fail(unavailable("The local session request failed."))),
+              ),
         ),
       );
 
@@ -498,7 +499,7 @@ const make = Effect.gen(function* () {
 
   /** None when the machine runs another system. */
   const probePeer = Effect.fnUntraced(function* (
-    link: PeerLinks.PeerLinkName,
+    link: PeerLinkName,
     platform: OrchestrationV2LocalSessionPlatform,
     repository: ClaudeCloudSessions.CloudRepository | null,
   ) {

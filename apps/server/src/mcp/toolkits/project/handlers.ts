@@ -15,13 +15,13 @@ import {
   type ServerProvider,
   T3_PROJECT_FILE_NAME,
 } from "@t3tools/contracts";
-import nodePath from "node:path";
 import type { Tool } from "effect/ai";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
 import * as Hex from "effect/encoding/Hex";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import { OrchestratorRuntimeModeAboveCeilingError } from "../../../orchestration-v2/Orchestrator.ts";
@@ -993,7 +993,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
               code: "invalid_request",
               message: "Pass `destinationPath`: the repository name could not be derived.",
             });
-          destinationPath = nodePath.join(folders.namedProjectsRoot, name);
+          destinationPath = (yield* Path.Path).join(folders.namedProjectsRoot, name);
         }
         // Agents' MCP calls have their own long budget, and an aborted call interrupts git.
         return yield* repositories

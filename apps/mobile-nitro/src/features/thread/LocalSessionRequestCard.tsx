@@ -177,7 +177,7 @@ function LocalSessionMachines(props: {
   const m = useMessages();
   const { item } = props;
   const [diagnosis, setDiagnosis] = useState<MachineDiagnosis>({ status: "loading" });
-  const [round, setRound] = useState(0);
+  const loading = diagnosis.status === "loading";
   const [adding, setAdding] = useState<EnvironmentId | null>(null);
   const [addError, setAddError] = useState<{
     readonly environmentId: EnvironmentId;
@@ -186,6 +186,7 @@ function LocalSessionMachines(props: {
   const addInFlight = useRef(false);
 
   useEffect(() => {
+    if (!loading) return;
     let current = true;
     void runAtomCommand(
       appAtomRegistry,
@@ -213,11 +214,10 @@ function LocalSessionMachines(props: {
     return () => {
       current = false;
     };
-  }, [round, props.environmentId, item.threadId, item.id]);
+  }, [loading, props.environmentId, item.threadId, item.id]);
 
   const recheck = () => {
     setDiagnosis({ status: "loading" });
-    setRound((value) => value + 1);
   };
 
   const add = async (machineEnvironmentId: EnvironmentId) => {

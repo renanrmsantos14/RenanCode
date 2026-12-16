@@ -1,6 +1,7 @@
-import { useAtomValue } from "@effect/atom-react";
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
   isAtomCommandInterrupted,
+  runAtomCommand,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
@@ -15,7 +16,7 @@ import {
 } from "@t3tools/contracts";
 import { T, msg, useGT, useMessages } from "gt-react";
 import { ChevronRightIcon, LockIcon, MonitorIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 
 import { claudeCloudEnvironment } from "~/state/claudeCloud";
 import { useLinkedThreadOpener } from "~/state/linkedThreadView";
@@ -60,7 +61,7 @@ const MACHINE_STATE: Record<ClaudeCloudLocalSessionMachineState, string> = {
 
 type MachineDiagnosis =
   | { readonly status: "loading" }
-  | { readonly status: "error"; readonly message: string }
+  | { readonly status: "error"; readonly message: string | null }
   | {
       readonly status: "ready";
       readonly machines: ReadonlyArray<{
@@ -79,14 +80,12 @@ function LocalSessionMachines(props: {
   const gt = useGT();
   const m = useMessages();
   const { item } = props;
-  const diagnose = useAtomCommand(claudeCloudEnvironment.diagnoseLocalSessionRequest, {
-    reportFailure: false,
-  });
+  const registry = useContext(RegistryContext);
   const addProject = useAtomCommand(claudeCloudEnvironment.addLocalSessionProject, {
     reportFailure: false,
   });
   const [diagnosis, setDiagnosis] = useState<MachineDiagnosis>({ status: "loading" });
-  const [round, setRound] = useState(0);
+  const loading = diagnosis.status === "loading";
   const [adding, setAdding] = useState<EnvironmentId | null>(null);
   const [addError, setAddError] = useState<{
     readonly environmentId: EnvironmentId;
@@ -96,11 +95,17 @@ function LocalSessionMachines(props: {
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Asks the server which linked machines can take this request; the answer lives outside React.
   useEffect(() => {
+    if (!loading) return;
     let current = true;
-    void diagnose({
-      environmentId: props.environmentId,
-      input: { threadId: item.threadId, turnItemId: item.id },
-    }).then((result) => {
+    void runAtomCommand(
+      registry,
+      claudeCloudEnvironment.diagnoseLocalSessionRequest,
+      {
+        environmentId: props.environmentId,
+        input: { threadId: item.threadId, turnItemId: item.id },
+      },
+      { reportFailure: false },
+    ).then((result) => {
       if (!current || isAtomCommandInterrupted(result)) return;
       if (result._tag === "Success") {
         setDiagnosis({ status: "ready", machines: result.value.machines });
@@ -109,18 +114,16 @@ function LocalSessionMachines(props: {
       const failure = squashAtomCommandFailure(result);
       setDiagnosis({
         status: "error",
-        message:
-          failure instanceof Error ? failure.message : gt`The machines could not be checked.`,
+        message: failure instanceof Error ? failure.message : null,
       });
     });
     return () => {
       current = false;
     };
-  }, [round, props.environmentId, item.threadId, item.id]);
+  }, [loading, registry, props.environmentId, item.threadId, item.id]);
 
   const recheck = () => {
     setDiagnosis({ status: "loading" });
-    setRound((value) => value + 1);
   };
 
   const add = async (machineEnvironmentId: EnvironmentId) => {
@@ -170,7 +173,7 @@ function LocalSessionMachines(props: {
       </div>
       {diagnosis.status === "error" ? (
         <p role="alert" className="text-xs text-destructive">
-          {diagnosis.message}
+          {diagnosis.message ?? gt`The machines could not be checked.`}
         </p>
       ) : null}
       {diagnosis.status === "ready" && diagnosis.machines.length > 0 ? (
