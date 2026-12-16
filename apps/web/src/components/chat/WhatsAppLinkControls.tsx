@@ -14,8 +14,9 @@ import {
 } from "@t3tools/contracts";
 import { msg, useGT, useMessages } from "gt-react";
 import { MessageCircleIcon, XIcon } from "lucide-react";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useState } from "react";
 import { Atom } from "effect/reactivity";
+import * as Schema from "effect/Schema";
 
 import { serverEnvironment } from "~/state/server";
 import { environmentThreadDetails } from "~/state/threads";
@@ -82,6 +83,8 @@ type AccountsState =
   | { readonly status: "closed" }
   | { readonly status: "failed"; readonly message: string };
 
+const isWhatsAppInboxError = Schema.is(WhatsAppInboxError);
+
 type LoadedContacts =
   | {
       readonly status: "ready";
@@ -128,7 +131,7 @@ function WhatsAppLinkDialog({
   const [error, setError] = useState<string | null>(null);
 
   const describeFailure = (cause: unknown, fallback: string) => {
-    if (cause instanceof WhatsAppInboxError) {
+    if (isWhatsAppInboxError(cause)) {
       const base = m(INBOX_REASON_MESSAGES[cause.reason]);
       return cause.detail === undefined ? base : `${base} ${cause.detail}`;
     }
@@ -142,49 +145,29 @@ function WhatsAppLinkDialog({
         ? loadedContacts
         : { status: "loading" };
 
-  const loadAccounts = useEffectEvent(async (isCancelled: () => boolean) => {
-    const result = await listAccounts({ environmentId: threadRef.environmentId, input: {} });
-    if (isCancelled()) return;
-    if (result._tag === "Success") {
-      const list = result.value.accounts;
-      setAccounts({ status: "ready", accounts: list });
-      setAccountId((current) => current ?? list.find((account) => account.connected)?.id ?? null);
-      return;
-    }
-    if (isAtomCommandInterrupted(result)) return;
-    const failure = squashAtomCommandFailure(result);
-    if (failure instanceof WhatsAppInboxError && failure.reason === "inbox_closed") {
-      setAccounts({ status: "closed" });
-      return;
-    }
-    setAccounts({
-      status: "failed",
-      message: describeFailure(failure, gt`Could not reach WhatsApp Inbox.`),
-    });
-  });
-
-  const loadContacts = useEffectEvent(async (chosen: string, isCancelled: () => boolean) => {
-    const result = await listContacts({
-      environmentId: threadRef.environmentId,
-      input: { accountId: chosen },
-    });
-    if (isCancelled()) return;
-    if (result._tag === "Success") {
-      setContacts({ status: "ready", accountId: chosen, contacts: result.value.contacts });
-      return;
-    }
-    if (isAtomCommandInterrupted(result)) return;
-    setContacts({
-      status: "failed",
-      accountId: chosen,
-      message: describeFailure(squashAtomCommandFailure(result), gt`Could not load the contacts.`),
-    });
-  });
-
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- asks WhatsApp Inbox (an external app on the server's machine) for its accounts when the dialog opens
   useEffect(() => {
     let cancelled = false;
-    void loadAccounts(() => cancelled);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the command handle and gt change each render
+    void listAccounts({ environmentId: threadRef.environmentId, input: {} }).then((result) => {
+      if (cancelled) return;
+      if (result._tag === "Success") {
+        const list = result.value.accounts;
+        setAccounts({ status: "ready", accounts: list });
+        setAccountId((current) => current ?? list.find((account) => account.connected)?.id ?? null);
+        return;
+      }
+      if (isAtomCommandInterrupted(result)) return;
+      const failure = squashAtomCommandFailure(result);
+      if (isWhatsAppInboxError(failure) && failure.reason === "inbox_closed") {
+        setAccounts({ status: "closed" });
+        return;
+      }
+      setAccounts({
+        status: "failed",
+        message: describeFailure(failure, gt`Could not reach WhatsApp Inbox.`),
+      });
+    });
     return () => {
       cancelled = true;
     };
@@ -194,7 +177,25 @@ function WhatsAppLinkDialog({
   useEffect(() => {
     if (accountId === null) return;
     let cancelled = false;
-    void loadContacts(accountId, () => cancelled);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the command handle and gt change each render
+    void listContacts({ environmentId: threadRef.environmentId, input: { accountId } }).then(
+      (result) => {
+        if (cancelled) return;
+        if (result._tag === "Success") {
+          setContacts({ status: "ready", accountId, contacts: result.value.contacts });
+          return;
+        }
+        if (isAtomCommandInterrupted(result)) return;
+        setContacts({
+          status: "failed",
+          accountId,
+          message: describeFailure(
+            squashAtomCommandFailure(result),
+            gt`Could not load the contacts.`,
+          ),
+        });
+      },
+    );
     return () => {
       cancelled = true;
     };
