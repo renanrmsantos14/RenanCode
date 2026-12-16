@@ -17,7 +17,6 @@ import {
 } from "@t3tools/shared/orchestrationV2ThreadError";
 import {
   isListedThreadLineage,
-  isSubsessionLineage,
   sameThreadGroup,
   threadIssueKeysEqual,
 } from "@t3tools/contracts";
@@ -2286,15 +2285,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   /** Subsessions nest under their parent, so archiving the parent takes them too. */
   const liveSubsessionIds = Effect.fn("Orchestrator.liveSubsessionIds")(
     function* (threadId: ThreadId) {
-      const childIds = yield* projectionStore.listLiveListedChildThreadIds(threadId);
-      const subsessionIds: Array<ThreadId> = [];
-      for (const childId of childIds) {
-        const child = yield* projectionStore.findThread(childId);
-        if (child !== null && child.deletedAt === null && isSubsessionLineage(child.lineage)) {
-          subsessionIds.push(child.id);
-        }
-      }
-      return subsessionIds;
+      return yield* projectionStore.listLiveSubsessionIds(threadId);
     },
     (effect, threadId) =>
       effect.pipe(Effect.mapError((cause) => new OrchestratorProjectionError({ threadId, cause }))),

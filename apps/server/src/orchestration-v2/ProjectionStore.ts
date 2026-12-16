@@ -767,10 +767,10 @@ export interface ProjectionStoreV2Shape {
     ProjectionStoreV2Error
   >;
   /**
-   * Undeleted threads whose lineage names this parent, archived or not, whatever their root.
-   * Skips subagents, side chats and workflow steps, which a parent can have many of.
+   * Undeleted subsessions of this parent, archived or not, whatever their root: listed threads
+   * nested under it, in the sense of `isSubsessionLineage`.
    */
-  readonly listLiveListedChildThreadIds: (
+  readonly listLiveSubsessionIds: (
     parentThreadId: ThreadId,
   ) => Effect.Effect<ReadonlyArray<ThreadId>, ProjectionStoreV2Error>;
   readonly hasPendingDelegatedCompletion: (
@@ -8938,7 +8938,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         Effect.mapError(controlReadError(threadId)),
       );
     // Threads launched over MCP keep their own root, so this reads the parent index, not the root.
-    const listLiveListedChildThreadIds: ProjectionStoreV2Shape["listLiveListedChildThreadIds"] = (
+    const listLiveSubsessionIds: ProjectionStoreV2Shape["listLiveSubsessionIds"] = (
       parentThreadId,
     ) =>
       sql<{ readonly thread_id: string }>`SELECT thread_id
@@ -8949,6 +8949,10 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           AND json_extract(payload_json, '$.lineage.relationshipToParent') IS NOT 'subagent'
           AND json_extract(payload_json, '$.lineage.sideChat') IS NOT 1
           AND json_extract(payload_json, '$.lineage.workflowStep') IS NOT 1
+          AND COALESCE(
+            json_extract(payload_json, '$.lineage.subsession'),
+            json_extract(payload_json, '$.lineage.relationshipToParent') = 'fork'
+          ) = 1
         ORDER BY thread_id`.pipe(
         Effect.map((rows) => rows.map((row) => ThreadId.make(row.thread_id))),
         Effect.mapError(controlReadError(parentThreadId)),
@@ -13378,7 +13382,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       listAppOwnedChildThreadIds: readOnReader(listAppOwnedChildThreadIds),
       findAppOwnedTaskThreadId: readOnReader(findAppOwnedTaskThreadId),
       listLiveNestedThreads: readOnReader(listLiveNestedThreads),
-      listLiveListedChildThreadIds: readOnReader(listLiveListedChildThreadIds),
+      listLiveSubsessionIds: readOnReader(listLiveSubsessionIds),
       hasPendingDelegatedCompletion: readOnReader(hasPendingDelegatedCompletion),
       getNextTurnItemOrdinal: readOnReader(getNextTurnItemOrdinal),
       getTurnItem: readOnReader(getTurnItem),

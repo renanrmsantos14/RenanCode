@@ -24,6 +24,7 @@ import {
 import {
   arrayElementsEqual,
   parseThreadKey,
+  setsEqual,
   threadKey,
 } from "@t3tools/client-runtime/state/entities";
 import type { RunId, ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts";
@@ -586,12 +587,6 @@ export function useDescendantSubagentShells(
 const EMPTY_SUBSESSION_ROWS: ReadonlyArray<SubsessionRow> = [];
 const EMPTY_SUBSESSION_ROWS_ATOM = Atom.make(EMPTY_SUBSESSION_ROWS);
 
-function sameKeySet<K>(previous: ReadonlySet<K>, next: ReadonlySet<K>): boolean {
-  if (previous.size !== next.size) return false;
-  for (const key of next) if (!previous.has(key)) return false;
-  return true;
-}
-
 // Older servers neither cascade archives to subsessions nor accept detaching them, so their
 // threads keep their own root rows.
 const subsessionEnvironmentIdsAtom = Atom.make((get): ReadonlySet<EnvironmentId> => {
@@ -600,7 +595,7 @@ const subsessionEnvironmentIdsAtom = Atom.make((get): ReadonlySet<EnvironmentId>
     if (config.environment.capabilities.subsessions === true) ids.add(environmentId);
   }
   return ids;
-}).pipe(Atom.withEquality(sameKeySet<EnvironmentId>), Atom.withLabel("web-subsession-environments"));
+}).pipe(Atom.withEquality(setsEqual<EnvironmentId>), Atom.withLabel("web-subsession-environments"));
 
 const nestedSubsessionsAtom = Atom.make((get): ReadonlySet<string> => {
   const all = get(environmentThreadShells.subsessionUnderParentAtom);
@@ -613,14 +608,14 @@ const nestedSubsessionsAtom = Atom.make((get): ReadonlySet<string> => {
     next.delete(key);
   }
   return next ?? all;
-}).pipe(Atom.withEquality(sameKeySet<string>), Atom.withLabel("web-nested-subsessions"));
+}).pipe(Atom.withEquality(setsEqual<string>), Atom.withLabel("web-nested-subsessions"));
 
 // What web root lists hide: tasks delegated under a listed parent plus nested subsessions.
 export const listedUnderParentAtom = Atom.make((get): ReadonlySet<string> => {
   const delegated = get(environmentThreadShells.delegatedUnderParentAtom);
   const nested = get(nestedSubsessionsAtom);
   return nested.size === 0 ? delegated : new Set([...delegated, ...nested]);
-}).pipe(Atom.withEquality(sameKeySet<string>), Atom.withLabel("web-listed-under-parent"));
+}).pipe(Atom.withEquality(setsEqual<string>), Atom.withLabel("web-listed-under-parent"));
 
 const subsessionRowsAtomFamily = Atom.family((key: string) => {
   const ref = parseThreadKey(key);

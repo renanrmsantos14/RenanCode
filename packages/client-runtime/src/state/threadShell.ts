@@ -37,6 +37,7 @@ import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
 import type { EnvironmentShellState } from "./shell.ts";
 import {
   arrayElementsEqual,
+  setsEqual,
   parseProjectRefCollectionKey,
   parseThreadKey,
   projectRefCollectionKey,
@@ -1174,7 +1175,6 @@ export function createEnvironmentThreadShellAtoms(input: {
 
   // Web lists nest a subsession under its parent. Without a visible parent (missing, archived,
   // another project, or itself not listed) the subsession keeps its own root row.
-  let previousSubsessionUnderParent: ReadonlySet<string> = new Set();
   const subsessionUnderParentAtom = Atom.make((get) => {
     const next = new Set<string>();
     for (const environmentId of enabledEnvironmentIds(get(input.catalogValueAtom))) {
@@ -1190,32 +1190,11 @@ export function createEnvironmentThreadShellAtoms(input: {
         }
       }
     }
-    if (
-      next.size === previousSubsessionUnderParent.size &&
-      [...next].every((key) => previousSubsessionUnderParent.has(key))
-    ) {
-      return previousSubsessionUnderParent;
-    }
-    previousSubsessionUnderParent = next;
     return next;
-  }).pipe(Atom.withLabel("environment-subsession-under-parent"));
-
-  // What web root lists hide: tasks delegated under a listed parent plus nested subsessions.
-  let previousRootUnderParent: ReadonlySet<string> = new Set();
-  const rootUnderParentAtom = Atom.make((get) => {
-    const delegated = get(delegatedUnderParentAtom);
-    const subsessions = get(subsessionUnderParentAtom);
-    if (subsessions.size === 0) return delegated;
-    const next = new Set([...delegated, ...subsessions]);
-    if (
-      next.size === previousRootUnderParent.size &&
-      [...next].every((key) => previousRootUnderParent.has(key))
-    ) {
-      return previousRootUnderParent;
-    }
-    previousRootUnderParent = next;
-    return next;
-  }).pipe(Atom.withLabel("environment-root-under-parent"));
+  }).pipe(
+    Atom.withEquality(setsEqual<string>),
+    Atom.withLabel("environment-subsession-under-parent"),
+  );
 
   // Quiet subsessions grouped by parent thread, each environment's whole forest at once.
   const subsessionChildrenByParentAtomFamily = Atom.family((environmentId: EnvironmentId) => {
@@ -1386,7 +1365,6 @@ export function createEnvironmentThreadShellAtoms(input: {
     navigationThreadShellsAtom,
     delegatedUnderParentAtom,
     subsessionUnderParentAtom,
-    rootUnderParentAtom,
     pendingSubagentRequestsAtom,
     threadShellsForProjectRefsAtom: (refs: ReadonlyArray<ScopedProjectRef>) =>
       threadShellsForProjectRefsAtomFamily(projectRefCollectionKey(refs)),

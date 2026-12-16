@@ -2584,6 +2584,14 @@ function stopNestedEvent(event: { stopPropagation: () => void }) {
   event.stopPropagation();
 }
 
+const NESTED_EVENT_STOPPERS = {
+  onPointerDown: stopNestedEvent,
+  onDragEnter: stopNestedEvent,
+  onDragOver: stopNestedEvent,
+  onDragLeave: stopNestedEvent,
+  onDrop: stopNestedEvent,
+};
+
 function SidebarSubsessionRows(props: {
   parent: SidebarThreadRowProps;
   rows: ReadonlyArray<SubsessionRow>;
@@ -2594,11 +2602,7 @@ function SidebarSubsessionRows(props: {
       aria-label={gt`Subsessions`}
       // The parent's <li> carries the drag listeners and its own file drop: a press or a drop on a
       // subsession must reach only the subsession.
-      onPointerDown={stopNestedEvent}
-      onDragEnter={stopNestedEvent}
-      onDragOver={stopNestedEvent}
-      onDragLeave={stopNestedEvent}
-      onDrop={stopNestedEvent}
+      {...NESTED_EVENT_STOPPERS}
       className="flex flex-col gap-px"
     >
       {props.rows.map((row) => (
