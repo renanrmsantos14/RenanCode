@@ -35,6 +35,7 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import * as WhatsAppLinkPreview from "./linkPreview.ts";
 import { inboundMessageText, linkInstructions, senderName } from "./whatsappPrompts.ts";
 
 // WhatsApp Inbox is a separate desktop app. Each running account serves a local HTTP API whose
@@ -430,13 +431,17 @@ const make = Effect.gen(function* () {
     return names.get(jid) ?? null;
   });
 
+  const linkPreviews = yield* WhatsAppLinkPreview.make();
+
   const groupText = Effect.fn("WhatsAppInbox.groupText")(function* (
     account: InboxAccount,
     message: InboxMessage,
   ) {
     const text = message.text?.trim() ?? "";
-    if (message.kind !== "audio")
-      return text === "" ? `[${message.kind ?? "empty"} message]` : text;
+    if (message.kind !== "audio") {
+      if (text === "") return `[${message.kind ?? "empty"} message]`;
+      return yield* linkPreviews.withPreviews(text);
+    }
     const route = `/api/transcribe/${encodeURIComponent(message.chatJid)}/${encodeURIComponent(message.id)}`;
     const cached = yield* call(account, HttpClientRequest.get(route), InboxTranscription).pipe(
       Effect.map((result) => result.text ?? null),
