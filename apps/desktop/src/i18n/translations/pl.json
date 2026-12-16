@@ -23,6 +23,8 @@
   "0d4569fb5cff90e0": "Sprawdzanie, czy jest nowsza wersja…",
   "be924a534cb8ecc5": ["Wersja ", ["version"], " jest dostępna. Może zawierać poprawkę."],
   "72dea87608e4858d": ["Zaktualizuj do wersji ", ["version"]],
+  "6c20f0e321c37953": ["Pobieranie wersji ", ["version"], "."],
+  "c94fd55a1205c79a": ["Pobieranie wersji ", ["version"], " (", ["percent"], "%)."],
   "542df728e6d87def": "Sprawdź dostępne aktualizacje na stronie wydań.",
   "c53bda742e62e95f": "Otwórz stronę wydań",
   "1b72f23fba113a64": "Ta wersja T3 Code nie obsługuje historii migracji bazy danych. Użyj wersji, która ostatnio zapisała dane w tej bazie, lub zainstaluj zgodną aktualizację.",
@@ -32,6 +34,31 @@
   "4b99117c06a10209": ["Wersja ", ["version"], ". Dzienniki: ", ["logDir"]],
   "4f12f349194f1c68": "Backend WSL nadal jest niedostępny",
   "1d2cdba7f33a334f": "Nie udało się uruchomić backendu WSL",
+  "f0c0472d40ded9c8": [
+    "Inny serwer T3 Code, na przykład usługa w tle, korzysta z tego katalogu danych albo jest dla niego skonfigurowana starsza usługa w tle. Zatrzymaj ten serwer lub wykonaj `t3 update`. Jeśli starszy program uruchamiający nie może się zaktualizować, wykonaj `t3 service uninstall`, a opcjonalnie zainstaluj ponownie poleceniem `t3 service install` z aktualnego interfejsu CLI. Użyj `npx t3@latest`, jeśli polecenie `t3` nie istnieje lub jest nieaktualne, i do każdego polecenia przekaż `",
+    ["flag"],
+    "`. Następnie otwórz T3 Code ponownie. Możesz też ustawić oddzielne T3CODE_HOME i sparować się z uruchomionym serwerem."
+  ],
+  "f04e0695e575d9fb": [
+    "Usługa w tle RenanCode korzysta z tego katalogu domowego T3 (PID ",
+    ["pid"],
+    ", port ",
+    ["port"],
+    ", wersja ",
+    ["version"],
+    "). Zatrzymaj ją poleceniem `",
+    ["command"],
+    "`, a następnie otwórz RenanCode ponownie. Możesz też ustawić oddzielne T3CODE_HOME i sparować się z uruchomionym serwerem."
+  ],
+  "e0f0daf8ef6737be": [
+    "Usługa w tle RenanCode korzysta z tego katalogu domowego T3 (PID ",
+    ["pid"],
+    ", port ",
+    ["port"],
+    "). Zatrzymaj ją poleceniem `",
+    ["command"],
+    "`, a następnie otwórz RenanCode ponownie. Możesz też ustawić oddzielne T3CODE_HOME i sparować się z uruchomionym serwerem."
+  ],
   "8d0e24a49eef1cd1": "Sprawdź serwer deweloperski i spróbuj ponownie.",
   "84da4a267b180590": "Zbuduj aplikację webową do tego folderu. Okno przeładuje się, gdy pojawi się index.html.",
   "248cca9d2ff58753": "Własny frontend jest niedostępny",
@@ -172,18 +199,6 @@
   "a99041bf11de0677": "Konfiguracja pulpitu",
   "4188ef53a7b02ef1": "Obrazy",
   "013744f178d99e87": "Nie udało się uruchomić RenanCode",
-  "d9b1c5f54ea8cbfd": [
-    "Pobieranie wersji ",
-    ["version"],
-    ". RenanCode uruchomi się ponownie po zakończeniu pobierania."
-  ],
-  "68b6ac8fb59b042e": [
-    "Pobieranie wersji ",
-    ["version"],
-    " (",
-    ["percent"],
-    "%). RenanCode uruchomi się ponownie po zakończeniu pobierania."
-  ],
   "992a77a9538e74e6": "Zarządzana zasada Twojej organizacji zablokowała uruchomienie RenanCode. Przekaż poniższe szczegóły administratorowi IT.",
   "f0165108540da32f": "Nie udało się uruchomić RenanCode",
   "6616cc147febdff8": [
@@ -195,22 +210,6 @@
   "807407d1521d2ae8": "Przy tym uruchomieniu RenanCode użyje backendu Windows i spróbuje ponownie z WSL przy następnym starcie aplikacji.",
   "71828fa2965dd9f6": "Przechodzimy na backend Windows, aby RenanCode mógł się otworzyć. Po naprawieniu dystrybucji WSL włącz ponownie backend WSL w Ustawienia > Udostępnianie i dostęp.",
   "2340a45f38312069": "Inny serwer RenanCode, na przykład usługa w tle, korzysta z tego katalogu danych albo jest dla niego skonfigurowana starsza usługa w tle. Zatrzymaj ten serwer lub wykonaj `t3 update`. Jeśli starszy program uruchamiający nie może się zaktualizować, wykonaj `t3 service uninstall`, a opcjonalnie zainstaluj ponownie poleceniem `t3 service install` z aktualnego interfejsu CLI. Użyj `npx t3@latest`, jeśli polecenie `t3` nie istnieje lub jest nieaktualne, i do każdego polecenia przekaż `--base-dir` z katalogiem domowym T3 usługi. Następnie otwórz RenanCode ponownie. Możesz też ustawić oddzielne T3CODE_HOME i sparować się z uruchomionym serwerem.",
-  "b454425a1c4c84f6": [
-    "Usługa w tle RenanCode korzysta z tego katalogu domowego T3 (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    ", wersja ",
-    ["version"],
-    "). Zatrzymaj ją poleceniem `t3 service uninstall`, przekazując `--base-dir` z tym katalogiem domowym T3, a następnie otwórz RenanCode ponownie. Możesz też ustawić oddzielne T3CODE_HOME i sparować się z uruchomionym serwerem."
-  ],
-  "c7c6ec3015004d33": [
-    "Usługa w tle RenanCode korzysta z tego katalogu domowego T3 (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    "). Zatrzymaj ją poleceniem `t3 service uninstall`, przekazując `--base-dir` z tym katalogiem domowym T3, a następnie otwórz RenanCode ponownie. Możesz też ustawić oddzielne T3CODE_HOME i sparować się z uruchomionym serwerem."
-  ],
   "1fae9c00b86aac2c": [
     "Inny serwer RenanCode (na przykład `t3 serve` albo serwer uruchomiony przez SSH) korzysta z tego katalogu domowego T3 (PID ",
     ["pid"],

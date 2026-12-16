@@ -1,4 +1,5 @@
 import type { ClaudeSettings, ServerProviderSkill } from "@t3tools/contracts";
+import { directoryCandidateNames } from "@t3tools/shared/directoryEntries";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -520,9 +521,10 @@ const expandInlinePluginDirectory = Effect.fn("expandInlinePluginDirectory")(fun
   for (const component of [path.join(".claude-plugin", "plugin.json"), "skills", "SKILL.md"]) {
     if (yield* exists(path.join(directory, component))) return [directory];
   }
-  const children = yield* fileSystem
-    .readDirectory(directory)
-    .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
+  const children = yield* fileSystem.readDirectoryEntries(directory).pipe(
+    Effect.map(directoryCandidateNames),
+    Effect.orElseSucceed((): ReadonlyArray<string> => []),
+  );
   return yield* Effect.filter(
     [...children].sort().map((child) => path.join(directory, child)),
     (child) => exists(path.join(child, ".claude-plugin", "plugin.json")),
@@ -982,9 +984,10 @@ const scanClaudeSkills = Effect.fn("scanClaudeSkills")(function* (
         .pipe(Effect.orElseSucceed(() => false)));
     const entries = singleSkill
       ? [path.basename(root.directory)]
-      : yield* fileSystem
-          .readDirectory(root.directory)
-          .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
+      : yield* fileSystem.readDirectoryEntries(root.directory).pipe(
+          Effect.map(directoryCandidateNames),
+          Effect.orElseSucceed((): ReadonlyArray<string> => []),
+        );
 
     for (const entry of [...entries].sort()) {
       const skillPath = singleSkill
@@ -1098,6 +1101,10 @@ function recordingFileSystem(
     readDirectory: (directory, options) => {
       watched.add(directory);
       return fileSystem.readDirectory(directory, options);
+    },
+    readDirectoryEntries: (directory) => {
+      watched.add(directory);
+      return fileSystem.readDirectoryEntries(directory);
     },
     readFileString: (filePath, encoding) => {
       watched.add(filePath);

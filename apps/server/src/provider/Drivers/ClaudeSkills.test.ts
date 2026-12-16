@@ -776,6 +776,10 @@ it.layer(NodeServices.layer)("discoverClaudeSkills", (it) => {
         counts.scans += 1;
         return fs.readDirectory(directory, options);
       },
+      readDirectoryEntries: (directory) => {
+        counts.scans += 1;
+        return fs.readDirectoryEntries(directory);
+      },
     };
     return {
       counts,

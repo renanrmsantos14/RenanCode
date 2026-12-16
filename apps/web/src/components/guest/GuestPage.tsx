@@ -54,7 +54,7 @@ import { playNotificationSound, unlockNotificationAudio } from "~/threadNotifica
 import { cn } from "~/lib/utils";
 import { derivePendingUserInputs, type PendingUserInput } from "~/session-logic";
 import { ComposerBanner } from "../chat/ComposerBanner";
-import { markdownProseDirection } from "~/textDirection";
+import { markdownProseDirection, textDirection } from "~/textDirection";
 import { ComposerControl, ComposerControlIcon } from "../chat/ComposerControl";
 import { ComposerPendingUserInputPanel } from "../chat/ComposerPendingUserInputPanel";
 import { MediaReviewContext } from "../chat/review/useReviewMode";
@@ -500,7 +500,9 @@ function GuestThread({
   return (
     <>
       <header className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-2.5">
-        <h1 className="min-w-0 flex-1 truncate text-sm font-medium">{title}</h1>
+        <h1 className="min-w-0 flex-1 truncate text-sm font-medium" dir={textDirection(title)}>
+          {title}
+        </h1>
         {canAnswer ? <GuestNotificationsButton /> : null}
         <ExpiryLabel expiresAt={expiresAt} />
       </header>
@@ -968,7 +970,9 @@ function GuestComposer({
               ) : (
                 <span className="flex min-w-0 items-center gap-2 ps-2 text-sm">
                   <PierreEntryIcon pathValue={staged.file.name} kind="file" theme={resolvedTheme} />
-                  <span className="max-w-40 truncate">{staged.file.name}</span>
+                  <span className="max-w-40 truncate" dir={textDirection(staged.file.name)}>
+                    {staged.file.name}
+                  </span>
                   <span className="shrink-0 text-xs text-muted-foreground">
                     {formatAttachmentSize(staged.file.size, m, locale)}
                   </span>

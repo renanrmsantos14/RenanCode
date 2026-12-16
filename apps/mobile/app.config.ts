@@ -3,8 +3,6 @@ import type { ExpoConfig } from "expo/config";
 import { BRAND_ASSET_PATHS } from "../../scripts/lib/brand-assets.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
 
-const MICROPHONE_PERMISSION = "Allow RenanCode to use your microphone for voice input.";
-
 type AppVariant = "development" | "preview" | "production";
 
 const repoEnv = loadRepoEnv();
@@ -232,12 +230,15 @@ const sharingPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
 
 // Match iOS PostScript names on Android so RN and the native composer share fonts before runtime loading.
 
+const microphonePermission =
+  "Allow RenanCode to use your microphone for voice input and video recording.";
+
 const config: ExpoConfig = {
   name: variant.appName,
   slug: "t3-code",
   platforms: ["ios", "android"],
   scheme: variant.scheme,
-  version: repoEnv.T3CODE_MOBILE_VERSION ?? "2.6.1",
+  version: repoEnv.T3CODE_MOBILE_VERSION ?? "2.6.2",
   runtimeVersion: {
     // Skip costly fingerprinting on dev launches; preview and production OTAs require matching native projects.
     policy: runtimeVersionPolicy,
@@ -406,7 +407,7 @@ const config: ExpoConfig = {
     [
       "expo-audio",
       {
-        microphonePermission: MICROPHONE_PERMISSION,
+        microphonePermission,
         recordAudioAndroid: true,
         enableBackgroundPlayback: true,
         enableBackgroundRecording: false,
@@ -416,14 +417,20 @@ const config: ExpoConfig = {
       "expo-camera",
       {
         cameraPermission:
-          "Allow RenanCode to use your camera to scan pairing QR codes and take photos to attach.",
-        microphonePermission: false,
+          "Allow RenanCode to use your camera to scan pairing QR codes and capture photos and videos to attach.",
+        microphonePermission,
         barcodeScannerEnabled: true,
-        recordAudioAndroid: false,
+        recordAudioAndroid: true,
       },
     ],
-    // `microphonePermission: false` here would block RECORD_AUDIO and break Android voice input.
-    ["expo-image-picker", { photosPermission: false, microphonePermission: MICROPHONE_PERMISSION }],
+    [
+      "expo-image-picker",
+      {
+        photosPermission: false,
+        // `false` makes this plugin add RECORD_AUDIO to blockedPermissions, breaking Android dictation.
+        microphonePermission,
+      },
+    ],
     [
       "expo-splash-screen",
       {

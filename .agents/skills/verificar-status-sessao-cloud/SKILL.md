@@ -67,3 +67,12 @@ O espelho lê o log da sessão e vincula todo PR que o agente abre ou acompanha:
 17. Repita o 16 conversando pelo composer de uma máquina cujo clone tem remote `upstream` além do `origin` (caso do RenanDock no Windows). Esperado: o PR aparece em `list_thread_pull_requests` dessa máquina e das outras. A máquina que conduz o turno não tem o que espelhar, por isso é a que mais facilmente fica sem o vínculo.
 
 Teste: `ClaudeCloudSessions.test.ts` ("GitHub API or watched by the cloud agent").
+
+## Ordem do que a nuvem faz sozinha
+
+Itens que a sessão cloud produz sem turno do T3 (`runId: null`) entram depois do último run da thread (`appendRunlessTurnItems` no write do espelho → `afterLatestRun` no `TurnItemPositionStore`). Antes caíam na faixa 0..999999 e apareciam acima da última resposta do T3, com a aprovação pendente fora da tela.
+
+9. Prova rápida: `vp test run apps/server/src/orchestration-v2/TurnItemPositionStore.test.ts` (caso "places run-less items after the thread's latest run").
+10. No app: numa thread cloud que já teve um turno do T3, deixe a sessão agir sozinha no claude.ai (ex.: uma tarefa agendada que acorda a sessão). Esperado: a mensagem nova e qualquer cartão de aprovação aparecem no fim da timeline, abaixo da última resposta do T3. No banco (`mode=ro`), `orchestration_v2_turn_item_positions.ordinal` desses itens ≥ `ordinal do último run × 1 000 000`.
+
+Itens já espelhados mantêm a posição antiga; só os novos entram no fim.

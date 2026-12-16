@@ -2295,6 +2295,7 @@ const make = Effect.gen(function* () {
         };
 
     yield* eventSink.write({
+      appendRunlessTurnItems: true,
       events: [
         threadEvent,
         ...entries.flatMap((entry, index) => {

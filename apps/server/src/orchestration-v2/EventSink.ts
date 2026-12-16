@@ -131,6 +131,8 @@ export interface EventSinkV2Shape {
     readonly commandId?: CommandId;
     readonly events: ReadonlyArray<OrchestrationV2DomainEvent>;
     readonly moveTurnItemToEnd?: OrchestrationV2TurnItem["id"];
+    /** New items without a run go after the thread's latest run, e.g. a mirrored cloud session. */
+    readonly appendRunlessTurnItems?: boolean;
   }) => Effect.Effect<ReadonlyArray<OrchestrationV2StoredEvent>, EventSinkV2Error>;
   readonly writeWithEffects: (input: {
     /**
@@ -312,9 +314,21 @@ const layerBase: Layer.Layer<
     const projectStore = yield* ProjectStore.ProjectStoreV2;
     const turnItemPositions = yield* TurnItemPositionStore.TurnItemPositionStoreV2;
     const liveEvents = yield* PubSub.unbounded<OrchestrationV2StoredEvent>();
+    // Channels per thread, counted rather than set: a released channel can close after its replacement opens.
+    const threadChannelCounts = new Map<ThreadId, number>();
     const liveEventsByThread = yield* RcMap.make({
-      lookup: (_threadId: ThreadId) =>
-        Effect.acquireRelease(PubSub.unbounded<OrchestrationV2StoredEvent>(), PubSub.shutdown),
+      lookup: (threadId: ThreadId) =>
+        Effect.acquireRelease(
+          Effect.sync(() => {
+            threadChannelCounts.set(threadId, (threadChannelCounts.get(threadId) ?? 0) + 1);
+          }).pipe(Effect.andThen(PubSub.unbounded<OrchestrationV2StoredEvent>())),
+          (pubsub) =>
+            Effect.sync(() => {
+              const count = (threadChannelCounts.get(threadId) ?? 1) - 1;
+              if (count > 0) threadChannelCounts.set(threadId, count);
+              else threadChannelCounts.delete(threadId);
+            }).pipe(Effect.andThen(PubSub.shutdown(pubsub))),
+        ),
     });
     const liveEventsByType = new Map<
       OrchestrationV2DomainEvent["type"],
@@ -323,19 +337,27 @@ const layerBase: Layer.Layer<
     const publishLiveEvents =
       /* This helper runs for individual orchestration events; the enclosing operation owns the span. */
       Effect.fnUntraced(function* (events: ReadonlyArray<OrchestrationV2StoredEvent>) {
+        if (events.length === 0) return;
         yield* PubSub.publishAll(liveEvents, events);
         for (const [type, pubsub] of liveEventsByType) {
-          yield* PubSub.publishAll(
-            pubsub,
-            events.filter((stored) => stored.event.type === type),
-          );
+          const matched = events.filter((stored) => stored.event.type === type);
+          if (matched.length > 0) yield* PubSub.publishAll(pubsub, matched);
         }
+        if (!events.some((stored) => threadChannelCounts.has(stored.event.threadId))) return;
         // Only subscribers create a channel. Borrow it for this publication if it exists.
-        for (const [threadId, batch] of Map.groupBy(events, (stored) => stored.event.threadId)) {
-          const channel = yield* RcMap.getOption(liveEventsByThread, threadId);
-          if (Option.isSome(channel)) yield* PubSub.publishAll(channel.value, batch);
-        }
-      }, Effect.scoped);
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            for (const [threadId, batch] of Map.groupBy(
+              events,
+              (stored) => stored.event.threadId,
+            )) {
+              if (!threadChannelCounts.has(threadId)) continue;
+              const channel = yield* RcMap.getOption(liveEventsByThread, threadId);
+              if (Option.isSome(channel)) yield* PubSub.publishAll(channel.value, batch);
+            }
+          }),
+        );
+      });
     const runOutcomes = makeRunOutcomeRecorder((threadId) =>
       // One payload row; unlike the shell, it still resolves a deleted child thread.
       projectionStore
@@ -535,6 +557,7 @@ const layerBase: Layer.Layer<
       events: ReadonlyArray<OrchestrationV2DomainEvent>,
       moveTurnItemToEnd?: OrchestrationV2TurnItem["id"],
       keepStoredContextUsage = false,
+      appendRunlessTurnItems = false,
     ) => {
       const runOrdinals = new Map(
         events.flatMap((event) =>
@@ -556,6 +579,7 @@ const layerBase: Layer.Layer<
               event.payload,
               event.payload.runId === null ? undefined : runOrdinals.get(event.payload.runId),
               event.payload.id === moveTurnItemToEnd,
+              appendRunlessTurnItems,
             );
             return { ...event, payload };
           }),
@@ -693,7 +717,10 @@ const layerBase: Layer.Layer<
 
     const writeEffect = Effect.fn("orchestrationV2.EventSink.write")(function* (
       input: Parameters<EventSinkV2Shape["writeWithEffects"]>[0] &
-        Pick<Parameters<EventSinkV2Shape["write"]>[0], "moveTurnItemToEnd" | "skipUnchangedNode">,
+        Pick<
+          Parameters<EventSinkV2Shape["write"]>[0],
+          "moveTurnItemToEnd" | "skipUnchangedNode" | "appendRunlessTurnItems"
+        >,
     ) {
       yield* Effect.annotateCurrentSpan({
         "orchestration_v2.command_id": input.commandId ?? null,
@@ -726,6 +753,7 @@ const layerBase: Layer.Layer<
                 turnItemId: event.payload.id,
                 runId: event.payload.runId,
                 keepExisting: event.payload.status === "pending",
+                afterLatestRun: input.appendRunlessTurnItems === true,
               })
             : undefined;
         // A complete snapshot has no dependent reads, answer merge or outbox work.
@@ -792,6 +820,7 @@ const layerBase: Layer.Layer<
               : events,
             input.moveTurnItemToEnd,
             input.keepStoredContextUsage,
+            input.appendRunlessTurnItems === true,
           );
           const committed = yield* eventStore.append({
             ...(input.commandId === undefined ? {} : { commandId: input.commandId }),
