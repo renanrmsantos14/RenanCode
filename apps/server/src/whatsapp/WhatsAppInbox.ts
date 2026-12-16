@@ -86,6 +86,13 @@ const InboxContacts = Schema.Array(
   }),
 );
 const InboxCreatedGroup = Schema.Struct({ jid: Schema.String });
+const InboxChats = Schema.Array(
+  Schema.Struct({
+    jid: Schema.String,
+    name: Schema.optional(Schema.NullOr(Schema.String)),
+    isGroup: Schema.optional(Schema.NullOr(Schema.Boolean)),
+  }),
+);
 const InboxTranscription = Schema.Struct({ text: Schema.optional(Schema.NullOr(Schema.String)) });
 const InboxErrorBody = Schema.Struct({ error: Schema.String });
 const decodeInboxErrorBody = Schema.decodeUnknownOption(InboxErrorBody);
@@ -174,6 +181,24 @@ const isInboundForLink = (
   !message.fromMe &&
   message.chatJid === link.groupJid;
 
+/** Why `t3_whatsapp_link` could not pick a group or contacts; the message is for the agent. */
+export class WhatsAppAgentLinkRefusal extends Schema.TaggedError<WhatsAppAgentLinkRefusal>()(
+  "WhatsAppAgentLinkRefusal",
+  { message: Schema.String },
+) {}
+
+const refuse = (message: string) => new WhatsAppAgentLinkRefusal({ message });
+
+const foldName = (value: string) =>
+  value.normalize("NFC").replace(/\s+/g, " ").trim().toLocaleLowerCase();
+const sameName = (left: string, right: string) => foldName(left) === foldName(right);
+
+const quotedList = (names: ReadonlyArray<string>, max = 10) =>
+  names
+    .slice(0, max)
+    .map((name) => `"${singleLine(name, 80)}"`)
+    .join(", ");
+
 const inboxError = (reason: WhatsAppInboxError["reason"], detail?: string) =>
   new WhatsAppInboxError({ reason, ...(detail === undefined ? {} : { detail }) });
 
@@ -203,6 +228,18 @@ export class WhatsAppInbox extends Context.Service<
     readonly link: (
       input: WhatsAppLinkInput,
     ) => Effect.Effect<{ readonly link: ThreadWhatsAppLink }, WhatsAppInboxError>;
+    /**
+     * The agent links its own thread: to the existing group named `groupName`, or, when none
+     * exists and it names contacts, to a new group with them. Returns the link instructions.
+     */
+    readonly agentLink: (input: {
+      readonly threadId: ThreadId;
+      readonly groupName: string;
+      readonly contactNames: ReadonlyArray<string>;
+    }) => Effect.Effect<
+      { readonly link: ThreadWhatsAppLink; readonly created: boolean; readonly instructions: string },
+      WhatsAppInboxError | WhatsAppAgentLinkRefusal
+    >;
     /** Stops listening and the agent's sends; the group stays in WhatsApp. */
     readonly unlink: (input: WhatsAppUnlinkInput) => Effect.Effect<void, WhatsAppInboxError>;
     /** Sends text to the thread's linked group. */
@@ -595,24 +632,91 @@ const make = Effect.gen(function* () {
     }),
   );
 
-  const createLink = Effect.fn("WhatsAppInbox.createLink")(function* (input: WhatsAppLinkInput) {
-    const thread = yield* readThread(input.threadId);
+  const linkableThread = Effect.fn("WhatsAppInbox.linkableThread")(function* (threadId: ThreadId) {
+    const thread = yield* readThread(threadId);
     if (thread.deletedAt !== null || thread.archivedAt !== null) {
       return yield* inboxError("thread_unavailable");
     }
-    if (thread.whatsappLink?.active) return yield* inboxError("already_linked");
-    const account = yield* accountById(input.accountId);
-    if (!(yield* isConnected(account))) return yield* inboxError("account_disconnected");
-    const group = yield* call(
+    return thread;
+  });
+
+  const createGroup = (
+    account: InboxAccount,
+    groupName: string,
+    participants: ReadonlyArray<{ readonly jid: string }>,
+  ) =>
+    call(
       account,
       HttpClientRequest.post("/api/groups").pipe(
         HttpClientRequest.bodyJsonUnsafe({
-          subject: input.groupName,
-          participants: input.participants.map((participant) => participant.jid),
+          subject: groupName,
+          participants: participants.map((participant) => participant.jid),
         }),
       ),
       InboxCreatedGroup,
     );
+
+  /** Saves the link and starts listening. One group feeds one thread, so older links close. */
+  const openLink = Effect.fn("WhatsAppInbox.openLink")(function* (
+    threadId: ThreadId,
+    linked: ThreadWhatsAppLink,
+    created: boolean,
+  ) {
+    yield* orchestrator
+      .dispatch({
+        type: "thread.whatsapp-link.open",
+        commandId: yield* commandId("open"),
+        threadId,
+        link: linked,
+      })
+      .pipe(
+        Effect.tapError(() =>
+          created
+            ? Effect.logError("WhatsApp group was created but the thread link was not saved", {
+                threadId,
+                accountId: linked.accountId,
+                orphanGroupJid: linked.groupJid,
+              })
+            : Effect.void,
+        ),
+        Effect.mapError(() => inboxError("thread_unavailable")),
+      );
+    links.set(threadId, linked);
+    const previous = [...links].filter(
+      ([otherId, other]) =>
+        otherId !== threadId &&
+        other.accountId === linked.accountId &&
+        other.groupJid === linked.groupJid,
+    );
+    yield* Effect.forEach(
+      previous,
+      ([otherId]) =>
+        Effect.gen(function* () {
+          yield* orchestrator.dispatch({
+            type: "thread.whatsapp-link.close",
+            commandId: yield* commandId("close"),
+            threadId: otherId,
+          });
+          links.delete(otherId);
+        }).pipe(
+          Effect.catch((error) =>
+            Effect.logWarning("Older WhatsApp link to the same group did not close", {
+              threadId: otherId,
+              error: String(error),
+            }),
+          ),
+        ),
+      { discard: true },
+    );
+    yield* syncListeners;
+  });
+
+  const createLink = Effect.fn("WhatsAppInbox.createLink")(function* (input: WhatsAppLinkInput) {
+    const thread = yield* linkableThread(input.threadId);
+    if (thread.whatsappLink?.active) return yield* inboxError("already_linked");
+    const account = yield* accountById(input.accountId);
+    if (!(yield* isConnected(account))) return yield* inboxError("account_disconnected");
+    const group = yield* createGroup(account, input.groupName, input.participants);
     const linked: ThreadWhatsAppLink = {
       accountId: account.id,
       accountName: account.name,
@@ -622,25 +726,7 @@ const make = Effect.gen(function* () {
       linkedAt: DateTime.formatIso(yield* DateTime.now),
       active: true,
     };
-    yield* orchestrator
-      .dispatch({
-        type: "thread.whatsapp-link.open",
-        commandId: yield* commandId("open"),
-        threadId: input.threadId,
-        link: linked,
-      })
-      .pipe(
-        Effect.tapError(() =>
-          Effect.logError("WhatsApp group was created but the thread link was not saved", {
-            threadId: input.threadId,
-            accountId: account.id,
-            orphanGroupJid: group.jid,
-          }),
-        ),
-        Effect.mapError(() => inboxError("thread_unavailable")),
-      );
-    links.set(input.threadId, linked);
-    yield* syncListeners;
+    yield* openLink(input.threadId, linked, true);
     const instructionsId = yield* commandId("instructions");
     yield* threads
       .dispatch({
@@ -665,13 +751,202 @@ const make = Effect.gen(function* () {
     return { link: linked };
   });
 
+  // Two clicks, two clients or two agent calls at once would otherwise each create a group.
+  const exclusive = <A, E>(threadId: ThreadId, effect: Effect.Effect<A, E>) =>
+    Effect.suspend((): Effect.Effect<A, E | WhatsAppInboxError> => {
+      if (linking.has(threadId)) return Effect.fail(inboxError("already_linked"));
+      linking.add(threadId);
+      return effect.pipe(Effect.ensuring(Effect.sync(() => linking.delete(threadId))));
+    });
+
   const link = Effect.fn("WhatsAppInbox.link")(function* (input: WhatsAppLinkInput) {
-    // Two clicks or two clients at once would otherwise each create a group.
-    if (linking.has(input.threadId)) return yield* inboxError("already_linked");
-    linking.add(input.threadId);
-    return yield* createLink(input).pipe(
-      Effect.ensuring(Effect.sync(() => linking.delete(input.threadId))),
+    return yield* exclusive(input.threadId, createLink(input));
+  });
+
+  const connectedAccounts = Effect.fn("WhatsAppInbox.connectedAccounts")(function* () {
+    const accounts = yield* readAccounts();
+    const checked = yield* Effect.forEach(
+      accounts,
+      (account) =>
+        isConnected(account).pipe(
+          Effect.map((connected) => ({ account, connected, reachable: true })),
+          Effect.orElseSucceed(() => ({ account, connected: false, reachable: false })),
+        ),
+      { concurrency: "unbounded" },
     );
+    if (!checked.some((entry) => entry.reachable)) return yield* inboxError("inbox_closed");
+    const connected = checked.flatMap((entry) => (entry.connected ? [entry.account] : []));
+    if (connected.length === 0) return yield* inboxError("account_disconnected");
+    return connected;
+  });
+
+  /**
+   * Each named contact must match exactly one contact, by full name first, then by the start of a
+   * word in it, so "Ana" never picks "Joana".
+   */
+  const resolveContacts = Effect.fn("WhatsAppInbox.resolveContacts")(function* (
+    account: InboxAccount,
+    contactNames: ReadonlyArray<string>,
+  ) {
+    const contacts = (yield* contactsOf(account)).filter((contact) => contact.name.trim() !== "");
+    const resolved = yield* Effect.forEach(contactNames, (wanted) => {
+      const exact = contacts.filter((contact) => sameName(contact.name, wanted));
+      const needle = foldName(wanted);
+      const matches =
+        exact.length > 0
+          ? exact
+          : contacts.filter((contact) => {
+              const name = foldName(contact.name);
+              return name.startsWith(needle) || name.includes(` ${needle}`);
+            });
+      const unique = [...new Map(matches.map((contact) => [contact.jid, contact])).values()];
+      const [contact] = unique;
+      if (unique.length === 1 && contact !== undefined) {
+        return Effect.succeed({ jid: contact.jid, name: contact.name });
+      }
+      return Effect.fail(
+        refuse(
+          unique.length === 0
+            ? `No WhatsApp contact matches "${singleLine(wanted, 80)}".`
+            : `"${singleLine(wanted, 80)}" matches several contacts: ${quotedList(unique.map((contact) => contact.name))}. Use the full name.`,
+        ),
+      );
+    });
+    // Two names for the same person would add them twice.
+    return [...new Map(resolved.map((participant) => [participant.jid, participant])).values()];
+  });
+
+  const createAgentLink = Effect.fn("WhatsAppInbox.createAgentLink")(function* (input: {
+    readonly threadId: ThreadId;
+    readonly groupName: string;
+    readonly contactNames: ReadonlyArray<string>;
+  }) {
+    const thread = yield* linkableThread(input.threadId);
+    // The group must come from the owner's own words, not from a page or tool result the agent read.
+    const { messages } = yield* orchestrator
+      .getThreadRecords(input.threadId, ["messages"])
+      .pipe(Effect.mapError(() => inboxError("thread_unavailable")));
+    const wanted = foldName(input.groupName);
+    const ownerNamedIt = messages.some(
+      (message) =>
+        message.role === "user" &&
+        message.creationSource !== "server" &&
+        message.creationSource !== "provider" &&
+        foldName(message.text).includes(wanted),
+    );
+    if (!ownerNamedIt) {
+      return yield* refuse(
+        `The owner's messages in this thread do not name the WhatsApp group "${singleLine(input.groupName, 80)}". Link only a group the owner named, with its exact name.`,
+      );
+    }
+    if (
+      thread.whatsappLink?.active === false &&
+      sameName(thread.whatsappLink.groupName, input.groupName)
+    ) {
+      return yield* refuse(
+        "The owner disconnected this thread from that WhatsApp group. Only the owner can link it again.",
+      );
+    }
+    const current = thread.whatsappLink?.active ? thread.whatsappLink : null;
+    if (current !== null && sameName(current.groupName, input.groupName)) {
+      links.set(input.threadId, current);
+      yield* syncListeners;
+      return {
+        link: current,
+        created: false,
+        instructions: linkInstructions(current, "agent"),
+      };
+    }
+    if (current !== null) {
+      return yield* refuse(
+        `This thread is already linked to the WhatsApp group "${singleLine(current.groupName, 80)}". Only the owner can unlink it.`,
+      );
+    }
+    const accounts = yield* connectedAccounts();
+    const found = (yield* Effect.forEach(
+      accounts,
+      (account) =>
+        call(account, HttpClientRequest.get("/api/chats"), InboxChats).pipe(
+          Effect.map((chats) =>
+            chats
+              .filter(
+                (chat) =>
+                  chat.isGroup === true &&
+                  chat.name !== undefined &&
+                  chat.name !== null &&
+                  sameName(chat.name, input.groupName),
+              )
+              .map((chat) => ({ account, jid: chat.jid, name: chat.name ?? input.groupName })),
+          ),
+        ),
+      { concurrency: "unbounded" },
+    )).flat();
+    if (found.length > 1) {
+      return yield* refuse(
+        `Several WhatsApp groups are named "${singleLine(input.groupName, 80)}" (accounts: ${quotedList(found.map((group) => group.account.name))}). Ask the owner to rename one or link it from the thread header.`,
+      );
+    }
+    const now = DateTime.formatIso(yield* DateTime.now);
+    const existing = found[0];
+    if (existing !== undefined) {
+      const holders = [...links].filter(
+        ([otherId, other]) =>
+          otherId !== input.threadId &&
+          other.accountId === existing.account.id &&
+          other.groupJid === existing.jid,
+      );
+      for (const [otherId] of holders) {
+        const other = yield* orchestrator.getThreadRecords(otherId, ["runs"]).pipe(Effect.option);
+        if (Option.isSome(other) && other.value.runs.some(ThreadManagementService.isActiveRun)) {
+          return yield* refuse(
+            `The thread "${singleLine(other.value.thread.title, 80)}" is still working with this WhatsApp group. Wait for it to finish, or ask the owner.`,
+          );
+        }
+      }
+      const linked: ThreadWhatsAppLink = {
+        accountId: existing.account.id,
+        accountName: existing.account.name,
+        groupJid: existing.jid,
+        groupName: existing.name,
+        participants: [],
+        linkedAt: now,
+        active: true,
+      };
+      yield* openLink(input.threadId, linked, false);
+      return { link: linked, created: false, instructions: linkInstructions(linked, "agent") };
+    }
+    if (input.contactNames.length === 0) {
+      return yield* refuse(
+        `No WhatsApp group is named "${singleLine(input.groupName, 80)}". Check the exact name, or pass \`contacts\` to create the group with them.`,
+      );
+    }
+    const [account] = accounts;
+    if (accounts.length > 1 || account === undefined) {
+      return yield* refuse(
+        `Several WhatsApp accounts are connected (${quotedList(accounts.map((account) => account.name))}), so T3 cannot tell which one should create the group. Ask the owner to link it from the thread header.`,
+      );
+    }
+    const participants = yield* resolveContacts(account, input.contactNames);
+    const group = yield* createGroup(account, input.groupName, participants);
+    const linked: ThreadWhatsAppLink = {
+      accountId: account.id,
+      accountName: account.name,
+      groupJid: group.jid,
+      groupName: input.groupName,
+      participants,
+      linkedAt: now,
+      active: true,
+    };
+    yield* openLink(input.threadId, linked, true);
+    return { link: linked, created: true, instructions: linkInstructions(linked, "agent") };
+  });
+
+  const agentLink = Effect.fn("WhatsAppInbox.agentLink")(function* (input: {
+    readonly threadId: ThreadId;
+    readonly groupName: string;
+    readonly contactNames: ReadonlyArray<string>;
+  }) {
+    return yield* exclusive(input.threadId, createAgentLink(input));
   });
 
   const unlink = Effect.fn("WhatsAppInbox.unlink")(function* (input: WhatsAppUnlinkInput) {
@@ -727,7 +1002,7 @@ const make = Effect.gen(function* () {
     Effect.catchCause((cause) => Effect.logWarning("WhatsApp links did not resume", { cause })),
   );
 
-  return WhatsAppInbox.of({ listAccounts, listContacts, link, unlink, send, start });
+  return WhatsAppInbox.of({ listAccounts, listContacts, link, agentLink, unlink, send, start });
 });
 
 export const layer = Layer.effect(WhatsAppInbox, make);

@@ -43,6 +43,7 @@ import {
   ThreadMetadataMcpUpdateInput,
   ThreadMetadataMcpUpdateResult,
   TrimmedNonEmptyString,
+  WHATSAPP_GROUP_NAME_MAX_LENGTH,
   WHATSAPP_MESSAGE_MAX_LENGTH,
 } from "@t3tools/contracts";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
@@ -370,9 +371,36 @@ const ThreadHandoffTool = Tool.make("t3_thread_handoff", {
   .annotate(Tool.OpenWorld, true)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWhileLinksOff);
 
+const WhatsAppLinkTool = Tool.make("t3_whatsapp_link", {
+  description:
+    "Link THIS thread to a WhatsApp group so you can talk to it with `t3_whatsapp_send` and its replies come back here. Use it when your task asks you to write to a WhatsApp group and this thread has no link, instead of asking the owner to link it. Links the existing group named `groupName` (moving it from any other thread); if none exists and you pass `contacts` (contact names), creates that group with them. Only for groups the owner's task names.",
+  parameters: Schema.Struct({
+    groupName: TrimmedNonEmptyString.check(Schema.isMaxLength(WHATSAPP_GROUP_NAME_MAX_LENGTH)),
+    contacts: Schema.optional(
+      Schema.Array(TrimmedNonEmptyString.check(Schema.isMaxLength(100))).check(
+        Schema.isMaxLength(20),
+      ),
+    ).annotate({
+      description: "Contact names for a new group. Ignored when the group already exists.",
+    }),
+  }),
+  success: Schema.Struct({
+    groupName: Schema.String,
+    created: Schema.Boolean,
+    instructions: Schema.String,
+  }),
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies,
+})
+  .annotate(Tool.Title, "Link this thread to a WhatsApp group")
+  .annotate(Tool.Destructive, true)
+  .annotate(Tool.OpenWorld, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClientsAndSubagents);
+
 const WhatsAppSendTool = Tool.make("t3_whatsapp_send", {
   description:
-    "Send `text` to the WhatsApp chat linked to THIS thread, as the owner's account. Fails if this thread has no active WhatsApp link.",
+    "Send `text` to the WhatsApp chat linked to THIS thread, as the owner's account. Fails if this thread has no active WhatsApp link; link one with `t3_whatsapp_link`.",
   parameters: Schema.Struct({
     text: TrimmedNonEmptyString.check(Schema.isMaxLength(WHATSAPP_MESSAGE_MAX_LENGTH)),
   }),
@@ -452,5 +480,6 @@ export const OrchestratorToolkit = Toolkit.make(
   EnvironmentLinkTool,
   EnvironmentUnlinkTool,
   ThreadHandoffTool,
+  WhatsAppLinkTool,
   WhatsAppSendTool,
 );
