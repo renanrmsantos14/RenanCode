@@ -1,5 +1,5 @@
 import { resolveFilesystemReadAccess } from "@t3tools/client-runtime/state/filesystem";
-import { isScratchProject } from "@t3tools/client-runtime/state/projects";
+import { isChatProject, isScratchProject } from "@t3tools/client-runtime/state/projects";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { ProjectReadFileResult } from "@t3tools/contracts";
 import { DEFAULT_SERVER_SETTINGS, T3_PROJECT_FILE_NAME } from "@t3tools/contracts";
@@ -24,8 +24,11 @@ import { environmentSession } from "../../state/session";
 export function useNewTaskProjectDefaults(project: EnvironmentProject | null) {
   const m = useMessages();
   const serverConfig = useEnvironmentServerConfig(project?.environmentId ?? null);
+  // A chat has no workspace to pick, like a scratch folder.
   const isScratch =
-    project !== null && isScratchProject(project, serverConfig?.scratchWorkspaceRoot);
+    project !== null &&
+    (isScratchProject(project, serverConfig?.scratchWorkspaceRoot) ||
+      isChatProject(project, serverConfig?.chatWorkspaceRoot));
   const hasWorkspace = project !== null && project.workspaceRoot !== "";
   const fileAccessSession = useEnvironmentQuery(
     hasWorkspace ? environmentSession.sessionStateAtom(project.environmentId) : null,

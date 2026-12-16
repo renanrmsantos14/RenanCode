@@ -1,4 +1,5 @@
 import * as Dialog from "../../components/ui/Dialog";
+import { useIsChatProject } from "./chatMode";
 import { type EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { useRememberThreadProject } from "./useRememberThreadProject";
@@ -707,9 +708,13 @@ function ThreadRouteHeader(
   const projectGroupingSettings = useMobileProjectGroupingSettings();
   const { project, statusLabel, statusAccent, environmentLabel, originLabel, ...headerProps } =
     props;
-  const projectTitle = project
-    ? resolveProjectDisplayTitle(project, projects, projectGroupingSettings)
-    : null;
+  const gt = useGT();
+  const isChat = useIsChatProject(project);
+  const projectTitle = isChat
+    ? gt({ context: "thread header chip for a chat" })`Chat`
+    : project
+      ? resolveProjectDisplayTitle(project, projects, projectGroupingSettings)
+      : null;
   const pullRequest = useThreadHeaderPullRequest(props.threadRef ?? null);
   // The glass bar draws the checks as a mark, so its subtitle names only the pull request.
   const floating = useThreadHeaderIsFloating();
