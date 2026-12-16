@@ -2311,6 +2311,7 @@ export const layerServerConfigWsRpc = (options: {
           environment,
           auth,
           scratchWorkspaceRoot,
+          chatWorkspaceRoot,
           lastEventLoopStall,
         } = yield* Effect.all(
           {
@@ -2328,6 +2329,7 @@ export const layerServerConfigWsRpc = (options: {
             environment: serverEnvironment.getDescriptor,
             auth: serverAuth.getDescriptor(),
             scratchWorkspaceRoot: managedFolders.scratchRoot,
+            chatWorkspaceRoot: managedFolders.chatRoot,
             lastEventLoopStall: eventLoopMonitor.latestNoticeableStall,
           },
           { concurrency: "unbounded" },
@@ -2440,6 +2442,10 @@ export const layerServerConfigWsRpc = (options: {
           ...Option.match(scratchWorkspaceRoot, {
             onNone: () => ({}),
             onSome: (root) => ({ scratchWorkspaceRoot: root }),
+          }),
+          ...Option.match(chatWorkspaceRoot, {
+            onNone: () => ({}),
+            onSome: (root) => ({ chatWorkspaceRoot: root }),
           }),
           newProjectsRoot: managedFolders.namedProjectsRoot,
           ...(lastEventLoopStall === undefined ? {} : { lastEventLoopStall }),
@@ -4546,6 +4552,12 @@ const layerWsRpc = (
             }),
           [WS_METHODS.projectsEnsureScratch]: () =>
             managedFolders.ensureScratchProject.pipe(
+              Effect.mapError(
+                (cause) => new OrchestrationDispatchCommandError({ message: cause.message, cause }),
+              ),
+            ),
+          [WS_METHODS.projectsEnsureChat]: () =>
+            managedFolders.ensureChatProject.pipe(
               Effect.mapError(
                 (cause) => new OrchestrationDispatchCommandError({ message: cause.message, cause }),
               ),

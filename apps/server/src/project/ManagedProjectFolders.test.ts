@@ -220,6 +220,27 @@ it.effect("creates one Scratch project, even for concurrent first requests", () 
   ),
 );
 
+it.effect("creates one Chats project beside Scratch, not counted as Scratch", () =>
+  withScratch(() =>
+    Effect.gen(function* () {
+      const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
+      const racers = yield* Effect.all(
+        Array.from({ length: 4 }, () => folders.ensureChatProject),
+        { concurrency: "unbounded" },
+      );
+      const { projectId } = yield* folders.ensureChatProject;
+      assert.deepEqual(
+        new Set(racers.map((result) => result.projectId)),
+        new Set([projectId]),
+      );
+      assert.isTrue(yield* folders.isChatProject(projectId));
+      assert.isFalse(yield* folders.isScratchProject(projectId));
+      const scratch = yield* folders.ensureScratchProject;
+      assert.isFalse(yield* folders.isChatProject(scratch.projectId));
+    }),
+  ),
+);
+
 it.effect("gives each Scratch thread its own folder, named from its message", () =>
   withScratch(() =>
     Effect.gen(function* () {
