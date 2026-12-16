@@ -43,7 +43,7 @@ const ENTITIES: Record<string, string> = {
   apos: "'",
   nbsp: " ",
   ndash: "–",
-  mdash: "—",
+  mdash: "\u2014",
   lsquo: "‘",
   rsquo: "’",
   ldquo: "“",
@@ -169,73 +169,74 @@ const charsetOf = (contentType: string, body: Buffer) => {
  * Reads the pages linked in a group message. Every hop, redirects included, goes to a public
  * address only: the check covers IP literals and the client refuses private ones as it connects.
  */
-export const make = (allowedHosts: ReadonlyArray<string> = []) =>
-  Effect.gen(function* () {
-    const guard = McpWebhookTransport.make(allowedHosts);
-    // Scoped, so a redirect or refused response whose body is never read frees its socket.
-    const client = HttpClient.withScope(
-      Context.get(yield* Layer.build(guard.layerClient), HttpClient.HttpClient),
-    );
+export const make = Effect.fn("WhatsAppLinkPreview.make")(function* (
+  allowedHosts: ReadonlyArray<string> = [],
+) {
+  const guard = McpWebhookTransport.make(allowedHosts);
+  // Scoped, so a redirect or refused response whose body is never read frees its socket.
+  const client = HttpClient.withScope(
+    Context.get(yield* Layer.build(guard.layerClient), HttpClient.HttpClient),
+  );
 
-    const read = Effect.fn("WhatsAppLinkPreview.read")(function* (link: string) {
-      let url = new URL(link);
-      for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
-        if (url.protocol !== "http:" && url.protocol !== "https:") break;
-        if (url.username !== "" || url.password !== "") break;
-        yield* guard.check(url);
-        const response = yield* client.execute(
-          HttpClientRequest.get(url).pipe(
-            HttpClientRequest.setHeaders({
-              accept: "text/html,application/xhtml+xml,text/plain;q=0.9",
-              "user-agent": "Mozilla/5.0 (compatible; T3CodeLinkPreview/1.0)",
-            }),
-          ),
-        );
-        const location = response.headers.location;
-        if (response.status >= 300 && response.status < 400 && location !== undefined) {
-          if (!URL.canParse(location, url)) break;
-          url = new URL(location, url);
-          continue;
-        }
-        if (response.status >= 300) break;
-        const contentType = response.headers["content-type"] ?? "";
-        const type = contentType.split(";")[0]!.trim().toLowerCase();
-        if (!HTML_TYPES.has(type) && type !== "text/plain") break;
-        // takeUntil keeps the chunk that crosses the cap; the subarray trims it.
-        let received = 0;
-        const chunks = yield* response.stream.pipe(
-          Stream.takeUntil((chunk) => (received += chunk.length) >= MAX_BYTES),
-          Stream.runCollect,
-        );
-        const bytes = Buffer.concat(chunks).subarray(0, MAX_BYTES);
-        const body = charsetOf(contentType, bytes).decode(bytes);
-        const page = HTML_TYPES.has(type) ? readableHtml(body) : { title: "", text: tidy(body) };
-        if (page.title === "" && page.text === "") break;
-        return [`[Link: ${link}]`, clip(page.title, 300), clip(page.text, MAX_TEXT)]
-          .filter((part) => part !== "")
-          .join("\n");
-      }
-      return null;
-    });
-
-    const withPreviews = Effect.fn("WhatsAppLinkPreview.withPreviews")(function* (text: string) {
-      const links = linksIn(text);
-      if (links.length === 0) return text;
-      const previews = yield* Effect.forEach(
-        links,
-        (link) =>
-          read(link).pipe(
-            Effect.scoped,
-            Effect.timeout(FETCH_TIMEOUT),
-            Effect.orElseSucceed(() => null),
-            // A defect here would drop the whole group message, not just this preview.
-            Effect.catchDefect(() => Effect.succeed(null)),
-            Effect.map((preview) => preview ?? `[Link ${link} could not be read.]`),
-          ),
-        { concurrency: "unbounded" },
+  const read = Effect.fn("WhatsAppLinkPreview.read")(function* (link: string) {
+    let url = new URL(link);
+    for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
+      if (url.protocol !== "http:" && url.protocol !== "https:") break;
+      if (url.username !== "" || url.password !== "") break;
+      yield* guard.check(url);
+      const response = yield* client.execute(
+        HttpClientRequest.get(url).pipe(
+          HttpClientRequest.setHeaders({
+            accept: "text/html,application/xhtml+xml,text/plain;q=0.9",
+            "user-agent": "Mozilla/5.0 (compatible; T3CodeLinkPreview/1.0)",
+          }),
+        ),
       );
-      return [text, ...previews].join("\n\n");
-    });
-
-    return { withPreviews };
+      const location = response.headers.location;
+      if (response.status >= 300 && response.status < 400 && location !== undefined) {
+        if (!URL.canParse(location, url.href)) break;
+        url = new URL(location, url);
+        continue;
+      }
+      if (response.status >= 300) break;
+      const contentType = response.headers["content-type"] ?? "";
+      const type = contentType.split(";")[0]!.trim().toLowerCase();
+      if (!HTML_TYPES.has(type) && type !== "text/plain") break;
+      // takeUntil keeps the chunk that crosses the cap; the subarray trims it.
+      let received = 0;
+      const chunks = yield* response.stream.pipe(
+        Stream.takeUntil((chunk) => (received += chunk.length) >= MAX_BYTES),
+        Stream.runCollect,
+      );
+      const bytes = Buffer.concat(chunks).subarray(0, MAX_BYTES);
+      const body = charsetOf(contentType, bytes).decode(bytes);
+      const page = HTML_TYPES.has(type) ? readableHtml(body) : { title: "", text: tidy(body) };
+      if (page.title === "" && page.text === "") break;
+      return [`[Link: ${link}]`, clip(page.title, 300), clip(page.text, MAX_TEXT)]
+        .filter((part) => part !== "")
+        .join("\n");
+    }
+    return null;
   });
+
+  const withPreviews = Effect.fn("WhatsAppLinkPreview.withPreviews")(function* (text: string) {
+    const links = linksIn(text);
+    if (links.length === 0) return text;
+    const previews = yield* Effect.forEach(
+      links,
+      (link) =>
+        read(link).pipe(
+          Effect.scoped,
+          Effect.timeout(FETCH_TIMEOUT),
+          Effect.orElseSucceed(() => null),
+          // A defect here would drop the whole group message, not just this preview.
+          Effect.catchDefect(() => Effect.succeed(null)),
+          Effect.map((preview) => preview ?? `[Link ${link} could not be read.]`),
+        ),
+      { concurrency: "unbounded" },
+    );
+    return [text, ...previews].join("\n\n");
+  });
+
+  return { withPreviews };
+});
