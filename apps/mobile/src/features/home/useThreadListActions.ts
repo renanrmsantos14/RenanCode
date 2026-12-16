@@ -1666,11 +1666,9 @@ export function useThreadListActions(): {
     const threads = deduplicateLiveThreads(inputThreads);
     if (threads.length === 0) return 0;
     bulkArchiveInFlight.current = true;
-    try {
-      return await archiveEligibleThreads(threads);
-    } finally {
+    return archiveEligibleThreads(threads).finally(() => {
       bulkArchiveInFlight.current = false;
-    }
+    });
   };
 
   const archiveEligibleThreads = async (threads: ReadonlyArray<EnvironmentThreadShell>) => {
