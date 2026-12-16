@@ -227,10 +227,10 @@ function PendingLocalSessionRequest(props: {
       {waitingForPlatform !== undefined ? (
         <Text className="font-sans text-xs text-foreground-muted">
           {waitingForPlatform === "windows"
-            ? gt`Waiting for a Windows machine`
+            ? gt`Waiting for a Windows machine with this project. Add the project there and it starts on its own.`
             : waitingForPlatform === "darwin"
-              ? gt`Waiting for a Mac`
-              : gt`Waiting for a Linux machine`}
+              ? gt`Waiting for a Mac with this project. Add the project there and it starts on its own.`
+              : gt`Waiting for a Linux machine with this project. Add the project there and it starts on its own.`}
         </Text>
       ) : null}
       {error !== null ? (
