@@ -16838,9 +16838,10 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
           .map((row) => row.detail)
           .join("\n");
         assert.include(awarenessPlan, "orchestration_v2_projection_threads_active_shell_idx");
+        // The link reply plus the fork's MCP/local session card check, each gated on a waiting card.
         assert.lengthOf(
           awarenessPlan.match(/orchestration_v2_projection_messages_latest_user_idx/g) ?? [],
-          1,
+          2,
         );
         const awarenessBytecode = yield* sql.unsafe<{ readonly p4: string | null }>(
           `EXPLAIN ${awarenessQuery}`,

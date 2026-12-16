@@ -1102,6 +1102,10 @@ function recordingFileSystem(
       watched.add(directory);
       return fileSystem.readDirectory(directory, options);
     },
+    readDirectoryEntries: (directory) => {
+      watched.add(directory);
+      return fileSystem.readDirectoryEntries(directory);
+    },
     readFileString: (filePath, encoding) => {
       watched.add(filePath);
       return fileSystem.readFileString(filePath, encoding);
