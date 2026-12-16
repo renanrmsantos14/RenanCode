@@ -1,6 +1,11 @@
 import {
+  type ChatAttachment,
+  ChatAttachmentId,
   CommandId,
+  isProviderSendTurnSupportedImageMimeType,
   MessageId,
+  PROVIDER_SEND_TURN_MAX_FILE_BYTES,
+  PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
   type OrchestrationV2AppThread,
   type ThreadId,
   type ThreadWhatsAppLink,
@@ -32,7 +37,17 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
+import * as Mime from "effect/http/Mime";
 
+import {
+  attachmentFileExtension,
+  attachmentRelativePath,
+  chatAttachmentStableKey,
+  createDeterministicAttachmentId,
+} from "../attachmentStore.ts";
+import * as ServerConfig from "../config.ts";
+import { matchesImageSignature } from "../guest/guestAttachments.ts";
+import { inferImageExtension } from "../imageMime.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import { inboundMessageText, linkInstructions, senderName } from "./whatsappPrompts.ts";
@@ -44,6 +59,7 @@ const TOKEN_HEADER = "x-inbox-token";
 const REQUEST_TIMEOUT = Duration.seconds(15);
 // Transcription runs a speech model in the Inbox; long audio takes a while.
 const TRANSCRIBE_TIMEOUT = Duration.minutes(2);
+const MEDIA_TIMEOUT = Duration.minutes(2);
 const SEEN_MESSAGE_LIMIT = 500;
 // The Inbox pings its event stream every ~25 s; this much silence means the connection is dead.
 const EVENTS_IDLE_TIMEOUT = Duration.seconds(75);
@@ -174,6 +190,75 @@ const isInboundForLink = (
   !message.fromMe &&
   message.chatJid === link.groupJid;
 
+// Kinds whose file the agent receives; audio arrives transcribed instead.
+const MEDIA_LABELS: Readonly<Record<string, string>> = {
+  image: "Image",
+  sticker: "Sticker",
+  video: "Video",
+  document: "Document",
+};
+
+/** A group message's file as downloaded, or why it stays out of the thread. */
+export type InboundMedia =
+  | {
+      readonly _tag: "attach";
+      readonly type: "image" | "file";
+      readonly bytes: Uint8Array;
+      readonly mimeType: string;
+      readonly fileName: string | null;
+    }
+  | { readonly _tag: "too_large"; readonly sizeBytes: number | null }
+  | { readonly _tag: "unavailable" };
+
+/** How a downloaded file reaches the thread, within the limits providers accept. */
+export const inboundMediaPlan = (input: {
+  readonly kind: string;
+  readonly mimeType: string;
+  readonly sizeBytes: number;
+}): "image" | "file" | "too_large" | "unavailable" => {
+  if (input.sizeBytes <= 0) return "unavailable";
+  if (
+    (input.kind === "image" || input.kind === "sticker") &&
+    isProviderSendTurnSupportedImageMimeType(input.mimeType) &&
+    input.sizeBytes <= PROVIDER_SEND_TURN_MAX_IMAGE_BYTES
+  ) {
+    return "image";
+  }
+  return input.sizeBytes <= PROVIDER_SEND_TURN_MAX_FILE_BYTES ? "file" : "too_large";
+};
+
+const megabytes = (bytes: number) => `${Math.ceil(bytes / (1024 * 1024))} MB`;
+
+/** What the agent reads for a media message: what came with it, then the caption. */
+export const inboundMediaText = (kind: string, caption: string, media: InboundMedia) => {
+  const label = MEDIA_LABELS[kind] ?? "File";
+  const name =
+    media._tag === "attach" && media.fileName !== null
+      ? ` "${singleLine(media.fileName, 120)}"`
+      : "";
+  const note =
+    media._tag === "too_large"
+      ? `[${label} not attached: ${media.sizeBytes === null ? "it" : megabytes(media.sizeBytes)} is over the ${megabytes(PROVIDER_SEND_TURN_MAX_FILE_BYTES)} limit.]`
+      : media._tag === "unavailable"
+        ? `[${label} could not be downloaded from WhatsApp Inbox.]`
+        : kind === "video"
+          ? `[Video${name} attached as a file; its audio was not transcribed.]`
+          : `[${label}${name} attached.]`;
+  return caption === "" ? note : `${note}\n${caption}`;
+};
+
+/** The original name from the Inbox's `filename*=UTF-8''…` download header. */
+const dispositionFileName = (header: string | undefined) => {
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(header ?? "")?.[1];
+  if (encoded === undefined) return null;
+  try {
+    const name = decodeURIComponent(encoded).trim();
+    return name === "" ? null : name;
+  } catch {
+    return null;
+  }
+};
+
 const inboxError = (reason: WhatsAppInboxError["reason"], detail?: string) =>
   new WhatsAppInboxError({ reason, ...(detail === undefined ? {} : { detail }) });
 
@@ -223,6 +308,7 @@ const make = Effect.gen(function* () {
   const orchestrator = yield* Orchestrator.OrchestratorV2;
   const threads = yield* ThreadManagementService.ThreadManagementService;
   const random = yield* SecureRandom.SecureRandom;
+  const config = yield* ServerConfig.ServerConfig;
   const lock = yield* Semaphore.make(1);
 
   const fileCandidates = inboxFileCandidates({
@@ -417,9 +503,123 @@ const make = Effect.gen(function* () {
       : `[Audio message, transcribed]\n${transcript.trim()}`;
   });
 
+  const readMedia = Effect.fn("WhatsAppInbox.readMedia")(function* (
+    response: HttpClientResponse.HttpClientResponse,
+    kind: string,
+  ): Effect.fn.Return<InboundMedia, HttpClientError.HttpClientError> {
+    if (response.status >= 400) return { _tag: "unavailable" };
+    const declared = Number(response.headers["content-length"]);
+    if (Number.isFinite(declared) && declared > PROVIDER_SEND_TURN_MAX_FILE_BYTES) {
+      return { _tag: "too_large", sizeBytes: declared };
+    }
+    // Without a Content-Length, stop reading at the cap instead of holding a huge video in memory.
+    const chunks: Array<Uint8Array> = [];
+    let received = 0;
+    yield* response.stream.pipe(
+      Stream.takeWhile((chunk) => {
+        received += chunk.byteLength;
+        if (received <= PROVIDER_SEND_TURN_MAX_FILE_BYTES) chunks.push(chunk);
+        return received <= PROVIDER_SEND_TURN_MAX_FILE_BYTES;
+      }),
+      Stream.runDrain,
+    );
+    if (received > PROVIDER_SEND_TURN_MAX_FILE_BYTES) return { _tag: "too_large", sizeBytes: null };
+    const bytes = new Uint8Array(received);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    const mimeType =
+      (response.headers["content-type"] ?? "").split(";")[0]?.trim().toLowerCase() ||
+      "application/octet-stream";
+    const plan = inboundMediaPlan({ kind, mimeType, sizeBytes: bytes.byteLength });
+    if (plan === "too_large") return { _tag: "too_large", sizeBytes: bytes.byteLength };
+    if (plan === "unavailable") return { _tag: "unavailable" };
+    return {
+      _tag: "attach",
+      // A body that is not the image its type claims would fail the provider turn.
+      type: plan === "image" && !matchesImageSignature(mimeType, bytes) ? "file" : plan,
+      bytes,
+      mimeType,
+      fileName: dispositionFileName(response.headers["content-disposition"]),
+    };
+  });
+
+  /** The file a group member sent, held to the size a provider accepts. Never fails. */
+  const downloadMedia = (account: InboxAccount, message: InboxMessage, kind: string) =>
+    httpClient
+      .execute(
+        HttpClientRequest.get(
+          `/api/media/${encodeURIComponent(message.chatJid)}/${encodeURIComponent(message.id)}`,
+        ).pipe(
+          HttpClientRequest.setUrlParam("download", "1"),
+          HttpClientRequest.prependUrl(`http://127.0.0.1:${account.port}`),
+          HttpClientRequest.setHeader(TOKEN_HEADER, account.token),
+        ),
+      )
+      .pipe(
+        Effect.flatMap((response) => readMedia(response, kind)),
+        Effect.timeout(MEDIA_TIMEOUT),
+        Effect.orElseSucceed((): InboundMedia => ({ _tag: "unavailable" })),
+      );
+
+  /** Writes the file into the thread's attachments once; the stable id lets a retry reuse it. */
+  const storeMedia = Effect.fn("WhatsAppInbox.storeMedia")(function* (
+    threadId: ThreadId,
+    message: InboxMessage,
+    kind: string,
+    media: Extract<InboundMedia, { readonly _tag: "attach" }>,
+  ) {
+    const fromName = attachmentFileExtension(media.fileName ?? "");
+    const fromMime = Mime.getExtension(media.mimeType).pipe(
+      Option.map((value) => attachmentFileExtension(`file.${value}`)),
+      Option.getOrElse(() => ".bin"),
+    );
+    // Videos and oversized photos often come without a name; their type still gives the extension.
+    const extension =
+      media.type === "image"
+        ? inferImageExtension({ mimeType: media.mimeType })
+        : fromName === ".bin"
+          ? fromMime
+          : fromName;
+    const rawId = createDeterministicAttachmentId(
+      threadId,
+      chatAttachmentStableKey(message.id, 0, media.bytes),
+      media.type === "file" ? extension : undefined,
+    );
+    if (rawId === null) return yield* inboxError("thread_unavailable");
+    // The original name is the participant's text, so it stays inside the fence, not here.
+    const base = {
+      id: ChatAttachmentId.make(rawId),
+      name: `whatsapp-${kind}${extension}`,
+      sizeBytes: media.bytes.byteLength,
+    };
+    const attachment: ChatAttachment =
+      media.type === "image"
+        ? { ...base, type: "image", mimeType: media.mimeType }
+        : { ...base, type: "file", mimeType: media.mimeType.slice(0, 100) };
+    const relativePath = attachmentRelativePath(attachment);
+    if (relativePath === null) return yield* inboxError("request_failed");
+    const filePath = path.join(config.attachmentsDir, relativePath);
+    if (yield* fileSystem.exists(filePath)) return attachment;
+    // The `.part` name lets the stale-upload sweep remove a crashed write.
+    const partialPath = `${filePath}.${yield* random.uuidV4()}.part`;
+    yield* fileSystem.makeDirectory(config.attachmentsDir, { recursive: true });
+    yield* fileSystem.writeFile(partialPath, media.bytes);
+    yield* fileSystem.rename(partialPath, filePath);
+    return attachment;
+  });
+
   /** Sends one group message to a linked thread. False when it should be tried again. */
   const deliverTo = Effect.fn("WhatsAppInbox.deliverTo")(
-    function* (threadId: ThreadId, message: InboxMessage, text: string, contact: string | null) {
+    function* (
+      threadId: ThreadId,
+      message: InboxMessage,
+      text: string,
+      contact: string | null,
+      media: InboundMedia | null,
+    ) {
       // The link can end, or the thread go away, while the transcription runs.
       const thread = yield* readThread(threadId);
       const link = thread.whatsappLink;
@@ -431,6 +631,10 @@ const make = Effect.gen(function* () {
       }
       // An archived thread keeps its link and receives again once unarchived.
       if (thread.archivedAt !== null || !isInboundForLink(message, link)) return true;
+      const attachments =
+        media?._tag === "attach"
+          ? [yield* storeMedia(threadId, message, message.kind ?? "file", media)]
+          : [];
       // A stable id: the orchestrator's receipt keeps a retry from sending it twice.
       const id = CommandId.make(`server:whatsapp:inbound:${threadId}:${message.id}`);
       yield* threads.dispatch({
@@ -446,8 +650,9 @@ const make = Effect.gen(function* () {
           }),
           groupName: link.groupName,
           text,
+          attached: attachments.length > 0,
         }),
-        attachments: [],
+        attachments,
         dispatchMode: { type: "queue_after_active" },
         createdBy: "user",
         creationSource: "server",
@@ -473,13 +678,20 @@ const make = Effect.gen(function* () {
     const targets = linkedThreads(accountId, message);
     if (targets.length === 0 || seen.has(key)) return;
     const account = yield* accountById(accountId);
-    const text = yield* groupText(account, message);
+    const kind = message.kind ?? "";
+    const media = Object.hasOwn(MEDIA_LABELS, kind)
+      ? yield* downloadMedia(account, message, kind)
+      : null;
+    const text =
+      media === null
+        ? yield* groupText(account, message)
+        : inboundMediaText(kind, message.text?.trim() ?? "", media);
     const contact =
       message.sender === null || message.sender === undefined
         ? null
         : yield* contactName(account, message.sender);
     const delivered = yield* Effect.forEach(targets, (threadId) =>
-      deliverTo(threadId, message, text, contact),
+      deliverTo(threadId, message, text, contact, media),
     );
     // Seen only once every thread has it, so a failed dispatch can come again.
     if (delivered.every(Boolean)) remember(key);
