@@ -47,10 +47,7 @@ import {
   THREAD_LIST_SETTLED_PAGE_COUNT,
 } from "@t3tools/client-runtime/state/thread-list";
 import { activeSortKeys, sortSettledThreads } from "@t3tools/client-runtime/state/thread-sort";
-import {
-  adjacentGroupMembers,
-  threadGroups,
-} from "@t3tools/client-runtime/state/thread-groups";
+import { adjacentGroupMembers, threadGroups } from "@t3tools/client-runtime/state/thread-groups";
 import {
   filterSearchableThreads,
   groupProjectIdsByEnvironment,
@@ -4367,9 +4364,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           canSettle={canOperateThreads(outline.members, true)}
                           canPin={
                             pinTargets.length > 0 &&
-                            pinTargets.every((member) =>
-                              serverConfigs.has(member.environmentId),
-                            ) &&
+                            pinTargets.every((member) => serverConfigs.has(member.environmentId)) &&
                             canOperateThreads(pinTargets)
                           }
                           onPin={pinThreadGroup}
