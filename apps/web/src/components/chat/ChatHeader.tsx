@@ -54,6 +54,7 @@ import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { useClientSettings } from "../../hooks/useSettings";
 import { GuestShareIndicator } from "./GuestShareControls";
+import { WhatsAppLinkIndicator } from "./WhatsAppLinkControls";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 interface ChatHeaderProps {
@@ -237,6 +238,7 @@ export const ChatHeader = memo(function ChatHeader({
     onStartRename: startRename,
     onFind: onFindInThread,
     canShareWithGuest,
+    offerAskViaWhatsApp: true,
     canContinueOffline: canContinueElsewhere,
     hasContinuation,
     shortcutLabel: (command) => shortcutLabelForCommand(keybindings, command),
@@ -467,6 +469,7 @@ export const ChatHeader = memo(function ChatHeader({
         </WorkspaceBreadcrumbItem>
       </WorkspaceBreadcrumb>
       {isServerThread ? <GuestShareIndicator threadRef={activeThreadRef} /> : null}
+      {isServerThread ? <WhatsAppLinkIndicator threadRef={activeThreadRef} /> : null}
     </div>
   );
 });

@@ -8,6 +8,10 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { requestCustomSnooze } from "../components/customSnoozeDialogStore";
 import { openGuestShareDialog } from "../components/chat/guestShareDialogState";
+import {
+  openWhatsAppLinkDialog,
+  readCanAskViaWhatsApp,
+} from "../components/chat/whatsappLinkState";
 import { openContinueThreadDialog } from "../components/chat/continueThreadDialogState";
 import {
   type AtomCommandResult,
@@ -86,6 +90,8 @@ export function useThreadActionMenu(input: {
   readonly onStartRename?: (() => void) | undefined;
   readonly onFind?: ((threadRef: ScopedThreadRef) => void) | undefined;
   readonly canShareWithGuest: boolean;
+  /** Offers "Ask via WhatsApp" where the caller has no row of its own for it. */
+  readonly offerAskViaWhatsApp?: boolean;
   readonly canContinueOffline?: boolean;
   readonly hasContinuation?: boolean;
   /** Only where the menu belongs to the open thread, which is what the shortcuts act on. */
@@ -98,6 +104,7 @@ export function useThreadActionMenu(input: {
     onStartRename,
     onFind,
     canShareWithGuest,
+    offerAskViaWhatsApp = false,
     canContinueOffline = false,
     hasContinuation = false,
     shortcutLabel,
@@ -191,6 +198,7 @@ export function useThreadActionMenu(input: {
         supports,
         snoozePresets,
         canShareWithGuest,
+        canAskViaWhatsApp: offerAskViaWhatsApp && readCanAskViaWhatsApp(threadRef),
         canContinueOffline,
         hasContinuation,
         canMoveWorkspace:
@@ -366,6 +374,9 @@ export function useThreadActionMenu(input: {
           return;
         case "share-guest":
           openGuestShareDialog(threadRef);
+          return;
+        case "ask-whatsapp":
+          openWhatsAppLinkDialog(threadRef);
           return;
         case "continue-offline":
           openContinueThreadDialog(threadRef);
