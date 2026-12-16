@@ -1,7 +1,11 @@
+import { RegistryContext } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { isChatProject } from "@t3tools/client-runtime/state/projects";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { buildContinuationMessages } from "@t3tools/client-runtime/state/threadContinuation";
+import {
+  buildContinuationMessages,
+  continuationMessagesFromItems,
+} from "@t3tools/client-runtime/state/threadContinuation";
 import {
   AuthOrchestrationOperateScope,
   type ProjectId,
@@ -10,13 +14,17 @@ import {
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { BotIcon } from "lucide-react";
-import { useState } from "react";
+import { useContext, useState } from "react";
 
 import { useScratchProject } from "~/hooks/useScratchProject";
 import { newThreadId } from "~/lib/utils";
-import { useProjects } from "~/state/entities";
+import { useProjects, useQuietThreadShell } from "~/state/entities";
 import { useEnvironmentScope } from "~/state/session";
-import { cachedThreadReader, threadEnvironment } from "~/state/threads";
+import {
+  cachedThreadReader,
+  environmentThreadDetails,
+  threadEnvironment,
+} from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useEnvironments } from "~/state/environments";
 import { buildThreadRouteParams } from "~/threadRoutes";
@@ -40,9 +48,11 @@ export function BecomeAgentMenu(props: { readonly threadRef: ScopedThreadRef }) 
   const continueThread = useAtomCommand(threadEnvironment.continueFromOfflineCopy, {
     reportFailure: false,
   });
+  const registry = useContext(RegistryContext);
+  const thread = useQuietThreadShell(threadRef);
   const [running, setRunning] = useState(false);
 
-  if (!canOperate) return null;
+  if (!canOperate || thread === null) return null;
 
   const chatRoot = environments.find((entry) => entry.environmentId === threadRef.environmentId)
     ?.serverConfig?.chatWorkspaceRoot;
@@ -61,6 +71,21 @@ export function BecomeAgentMenu(props: { readonly threadRef: ScopedThreadRef }) 
     if (running) return;
     setRunning(true);
     try {
+      // Read at press time: subscribing would re-render the header on every streamed token.
+      const liveMessages = continuationMessagesFromItems(
+        registry.get(environmentThreadDetails.visibleTurnItemsAtom(threadRef)),
+      );
+      const cached = liveMessages.length > 0 ? null : await readCachedThread(threadRef);
+      const messages =
+        cached === null
+          ? liveMessages
+          : cached._tag === "Success" && cached.value !== null
+            ? buildContinuationMessages(cached.value)
+            : [];
+      if (messages.length === 0) {
+        fail(gt`No saved copy of this chat on this device.`);
+        return;
+      }
       let projectId: ProjectId;
       if (target === "scratch") {
         const scratch = await openScratchProject(threadRef.environmentId);
@@ -69,12 +94,6 @@ export function BecomeAgentMenu(props: { readonly threadRef: ScopedThreadRef }) 
       } else {
         projectId = target;
       }
-      const cached = await readCachedThread(threadRef);
-      if (cached._tag !== "Success" || cached.value === null) {
-        fail(gt`No saved copy of this chat on this device.`);
-        return;
-      }
-      const thread = cached.value.thread;
       const newId = newThreadId();
       const result = await continueThread({
         environmentId: threadRef.environmentId,
@@ -85,10 +104,10 @@ export function BecomeAgentMenu(props: { readonly threadRef: ScopedThreadRef }) 
           title: thread.title,
           modelSelection: thread.modelSelection,
           runtimeMode: thread.runtimeMode,
-          interactionMode: thread.interactionMode,
+          interactionMode: "default",
           branch: null,
           worktreePath: null,
-          messages: buildContinuationMessages(cached.value),
+          messages,
         },
       });
       if (result._tag !== "Success") {

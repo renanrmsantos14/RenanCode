@@ -115,7 +115,10 @@ export type ChatAvailability =
   | { readonly status: "disabled"; readonly reason: string }
   | { readonly status: "ready"; readonly environmentId: EnvironmentId };
 
-/** "New chat": hidden without server support or permission, disabled with a reason without Claude. */
+/**
+ * "New chat": hidden without server support or permission, disabled with a reason
+ * without Claude.
+ */
 export function useChatProject() {
   const gt = useGT();
   const { environments } = useEnvironments();

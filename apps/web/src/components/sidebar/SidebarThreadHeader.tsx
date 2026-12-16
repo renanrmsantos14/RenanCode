@@ -24,7 +24,10 @@ export interface SidebarThreadHeaderProps {
   newThreadShortcutLabel: string | null | undefined;
   newThreadInProjectShortcutLabel: string | null | undefined;
   showNewThreadInProjectHint: boolean;
-  /** Absent when the server offers no chats; `newChatDisabledReason` greys the button with a tooltip. */
+  /**
+   * Absent when the server offers no chats; `newChatDisabledReason` greys the button
+   * with a tooltip.
+   */
   onNewChat?: (() => void) | undefined;
   newChatDisabledReason?: string | null | undefined;
   searchInputRef: RefObject<HTMLInputElement | null>;

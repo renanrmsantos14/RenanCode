@@ -117,6 +117,7 @@ import {
   type MessageId,
   type ModelSelection,
   type PreviewAnnotationPayload,
+  ProviderDriverKind,
   ProviderInstanceId,
   type ProviderTeamId,
   type ServerProvider,
@@ -4937,7 +4938,11 @@ export default function ChatView(props: ChatViewProps) {
                                 respondingRequestIds={respondingRequestIds}
                                 runtimeMode={runtimeMode}
                                 defaultRuntimeMode={defaultRuntimeMode}
-                                lockedProvider={modelPickerLockedProvider}
+                                lockedProvider={
+                                  activeProjectIsChat
+                                    ? ProviderDriverKind.make("claudeAgent")
+                                    : modelPickerLockedProvider
+                                }
                                 providerStatuses={providerStatuses as ServerProvider[]}
                                 providerCatalogKnown={serverConfig !== null}
                                 activeProjectDefaultModelSelection={

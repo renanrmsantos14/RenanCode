@@ -13,6 +13,7 @@ import {
 import { discardComposerDraft } from "../lib/discardComposerDraft";
 import { requestCustomSnooze } from "./customSnoozeDialogStore";
 import { useAtomValue } from "@effect/atom-react";
+import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import {
   DndContext,
@@ -1226,7 +1227,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               thread.archivedAt === null &&
               !delegatedUnderParent.has(threadShellKey(thread)),
           )
-          .toSorted((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0));
+          .toSorted(
+            (a, b) => DateTime.toEpochMillis(b.updatedAt) - DateTime.toEpochMillis(a.updatedAt),
+          );
   const [chatsExpanded, setChatsExpanded] = useLocalStorage(
     CHATS_SECTION_EXPANDED_KEY,
     true,
@@ -1465,7 +1468,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     snoozedThreads,
     settledThreads,
     snoozeNow,
-    searchableThreads,
+    searchableThreads: sectionSearchableThreads,
     settledVisibleCount,
     settledCount,
     olderSettledShelf,
@@ -1544,6 +1547,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // Ranked across environments as the palette ranks them, so one
   // environment's list does not sit above another's better matches; rows
   // lock in place once multi-environment responses settle or the user navigates.
+  const searchableThreads = [...chatThreads, ...sectionSearchableThreads];
   const searchCandidates = isSearchingThreads
     ? filterSearchableThreads(searchableThreads)
     : searchableThreads;

@@ -182,6 +182,7 @@ import {
   hasTrailingPathSeparator,
   inferProjectTitleFromPath,
   isExplicitRelativeProjectPath,
+  isChatProject,
   isFilesystemBrowseQuery,
   isScratchProject,
   isUnrepresentablePickedProjectPath,
@@ -795,10 +796,17 @@ function OpenCommandPaletteDialog(props: {
     groups: pickableProjectGroups(projectGroups),
     preferredProjectRef: contextualProjectRef,
   });
-  const pickerProjects = projectPickerEntries.map(({ group, targetProject }) => ({
-    ...targetProject,
-    displayName: group.displayName,
-  }));
+  // The Chats project is not a place to open or start threads; it lists in its own section.
+  const pickerProjects = projectPickerEntries
+    .map(({ group, targetProject }) => ({ ...targetProject, displayName: group.displayName }))
+    .filter(
+      (project) =>
+        !isChatProject(
+          project,
+          environments.find((environment) => environment.environmentId === project.environmentId)
+            ?.serverConfig?.chatWorkspaceRoot,
+        ),
+    );
   const projectGroupByTargetKey = new Map(
     projectPickerEntries.map(({ group, targetProject }) => [
       `${targetProject.environmentId}:${targetProject.id}`,
