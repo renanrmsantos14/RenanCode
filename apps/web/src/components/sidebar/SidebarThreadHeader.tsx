@@ -14,6 +14,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
   type RefObject,
+  useState,
 } from "react";
 
 import { cn } from "~/lib/utils";
@@ -87,6 +88,8 @@ export function SidebarThreadHeader({
     : gt`New thread`;
 
   const searchLabel = tab === "chat" ? gt`Search chats` : gt`Search threads`;
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchExpanded = searchOpen || isSearching;
 
   return (
     <div
@@ -95,7 +98,7 @@ export function SidebarThreadHeader({
         onBackdrop && "sidebar-on-backdrop",
       )}
     >
-      {onSelectTab ? (
+      {onSelectTab && !searchExpanded ? (
         <SidebarTabSwitch
           tab={tab}
           onBackdrop={onBackdrop}
@@ -103,7 +106,22 @@ export function SidebarThreadHeader({
           chatDisabledReason={chatTabDisabledReason ?? null}
         />
       ) : null}
-      <div className="flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-md bg-sidebar-row-hover/60 px-2 py-1.5 text-sm font-medium text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-within:bg-sidebar-row-hover focus-within:text-sidebar-foreground focus-within:ring-1 focus-within:ring-inset focus-within:ring-ring/70">
+      {/* Collapsed to the magnifier until opened; the input stays mounted so the search shortcut can focus it. */}
+      <div
+        className={cn(
+          "flex h-8 min-w-0 items-center gap-1.5 rounded-md text-sm font-medium text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
+          searchExpanded
+            ? "flex-1 bg-sidebar-row-hover/60 px-2 py-1.5 focus-within:bg-sidebar-row-hover focus-within:text-sidebar-foreground focus-within:ring-1 focus-within:ring-inset focus-within:ring-ring/70"
+            : "ms-auto size-7 shrink-0 cursor-pointer justify-center",
+        )}
+        onClick={() => searchInputRef.current?.focus()}
+        onBlur={(event) => {
+          const next = event.relatedTarget;
+          if (searchQuery !== "" || event.currentTarget.contains(next)) return;
+          if (next instanceof Element && next.closest("[role=menu]")) return;
+          setSearchOpen(false);
+        }}
+      >
         <SearchIcon className="size-4 shrink-0 text-(--sidebar-icon-color)" />
         <SidebarInput
           ref={searchInputRef}
@@ -112,7 +130,16 @@ export function SidebarThreadHeader({
           dir={textDirection(searchQuery) ?? "auto"}
           value={searchQuery}
           onChange={(event) => onSearchQueryChange(event.currentTarget.value)}
-          onKeyDown={onSearchKeyDown}
+          onFocus={() => setSearchOpen(true)}
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && searchQuery === "") {
+              event.preventDefault();
+              setSearchOpen(false);
+              event.currentTarget.blur();
+              return;
+            }
+            onSearchKeyDown(event);
+          }}
           placeholder={gt({ context: "search field placeholder" })`Search`}
           aria-label={searchLabel}
           role="combobox"
@@ -124,9 +151,9 @@ export function SidebarThreadHeader({
               ? `sidebar-thread-search-result-${activeSearchResultIndex}`
               : undefined
           }
-          className="min-w-0 flex-1"
+          className={searchExpanded ? "min-w-0 flex-1" : "w-0 opacity-0"}
         />
-        {history.queries.length > 0 ? (
+        {searchExpanded && history.queries.length > 0 ? (
           <Menu>
             <MenuTrigger
               render={
@@ -153,23 +180,24 @@ export function SidebarThreadHeader({
             </MenuPopup>
           </Menu>
         ) : null}
-        {isSearching ? (
+        {searchExpanded ? (
           <Button
             type="button"
             size="icon-micro"
             variant="ghost-muted"
             className="shrink-0"
             aria-label={tab === "chat" ? gt`Clear chat search` : gt`Clear thread search`}
-            onClick={() => {
+            onClick={(event) => {
+              event.stopPropagation();
               onClearSearch();
-              searchInputRef.current?.focus();
+              setSearchOpen(false);
             }}
           >
             <XIcon className="size-3" />
           </Button>
         ) : null}
       </div>
-      <div className="flex shrink-0 items-center">
+      <div className="flex shrink-0 items-center gap-0.5">
         {tab === "chat" ? (
           onNewChat ? (
             <SidebarHeaderIconButton
@@ -267,9 +295,7 @@ function SidebarTabSwitch({
             side="bottom"
           >
             <Icon className="size-3.5 shrink-0" />
-            <span className={cn(!selected && "@max-[19rem]:hidden", "@max-[17rem]:hidden")}>
-              {label}
-            </span>
+            <span className="@max-[13rem]:hidden">{label}</span>
           </SharedTooltipTrigger>
         );
       })}
