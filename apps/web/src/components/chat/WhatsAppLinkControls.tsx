@@ -148,7 +148,6 @@ function WhatsAppLinkDialog({
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- asks WhatsApp Inbox (an external app on the server's machine) for its accounts when the dialog opens
   useEffect(() => {
     let cancelled = false;
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the command handle and gt change each render
     void listAccounts({ environmentId: threadRef.environmentId, input: {} }).then((result) => {
       if (cancelled) return;
       if (result._tag === "Success") {
@@ -171,13 +170,13 @@ function WhatsAppLinkDialog({
     return () => {
       cancelled = true;
     };
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the command handles and gt change each render
   }, [threadRef.environmentId]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- loads the chosen account's contacts from WhatsApp Inbox whenever the account changes
   useEffect(() => {
     if (accountId === null) return;
     let cancelled = false;
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the command handle and gt change each render
     void listContacts({ environmentId: threadRef.environmentId, input: { accountId } }).then(
       (result) => {
         if (cancelled) return;
@@ -199,6 +198,7 @@ function WhatsAppLinkDialog({
     return () => {
       cancelled = true;
     };
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the command handles and gt change each render
   }, [accountId, threadRef.environmentId]);
 
   const connectedAccounts =
