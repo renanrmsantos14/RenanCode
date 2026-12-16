@@ -75,7 +75,7 @@ const projectSortRanksAtomFamily = Atom.family(
       const threads =
         scope === "visible"
           ? filterVisibleThreadListThreads(rawThreads, {
-              delegatedUnderParent: get(environmentThreadShells.delegatedUnderParentAtom),
+              delegatedUnderParent: get(environmentThreadShells.rootUnderParentAtom),
             })
           : rawThreads;
 
