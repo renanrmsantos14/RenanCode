@@ -21,6 +21,15 @@ vi.mock("../../state/threads", () => ({
   threadFamilies: { mountRows: () => () => {} },
 }));
 vi.mock("../../state/atom-registry", () => ({ appAtomRegistry: undefined }));
+vi.mock("../../state/subsessions", () => {
+  const none = new Set();
+  const noParents = new Map();
+  return {
+    useListedUnderParent: () => none,
+    useNestedSubsessions: () => none,
+    useSubsessionParents: () => noParents,
+  };
+});
 
 it("reuses a large thread list across tab renders and updates when its inputs change", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
