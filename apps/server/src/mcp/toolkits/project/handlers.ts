@@ -996,15 +996,17 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
           destinationPath = nodePath.join(folders.namedProjectsRoot, name);
         }
         // Agents' MCP calls have their own long budget, and an aborted call interrupts git.
-        return yield* repositories.cloneRepository({ ...rest, destinationPath }, { timeoutMs: null }).pipe(
-          Effect.mapError(
-            (error) =>
-              new OrchestratorMcpFailure({
-                code: "orchestration_error",
-                message: error.detail,
-              }),
-          ),
-        );
+        return yield* repositories
+          .cloneRepository({ ...rest, destinationPath }, { timeoutMs: null })
+          .pipe(
+            Effect.mapError(
+              (error) =>
+                new OrchestratorMcpFailure({
+                  code: "orchestration_error",
+                  message: error.detail,
+                }),
+            ),
+          );
       }),
     // An existing destination is never adopted.
     { linkedCallers: "allowed" },

@@ -250,9 +250,7 @@ function LocalSessionMachines(props: {
     setAddError({
       environmentId: machineEnvironmentId,
       message:
-        failure instanceof Error
-          ? failure.message
-          : mNow(msg("The project could not be added.")),
+        failure instanceof Error ? failure.message : mNow(msg("The project could not be added.")),
     });
   };
 
@@ -273,7 +271,9 @@ function LocalSessionMachines(props: {
 
   return (
     <View layout={{ gap: 8 }}>
-      {diagnosis.status === "loading" ? <RequestNote>{m(msg("Checking machines…"))}</RequestNote> : null}
+      {diagnosis.status === "loading" ? (
+        <RequestNote>{m(msg("Checking machines…"))}</RequestNote>
+      ) : null}
       {diagnosis.status === "error" ? <RequestError message={diagnosis.message} /> : null}
       {diagnosis.status === "ready" && diagnosis.machines.length === 0 ? (
         <RequestNote>{empty}</RequestNote>
@@ -289,7 +289,11 @@ function LocalSessionMachines(props: {
               </View>
               {machine.state === "missing_project" ? (
                 <Button
-                  label={adding === machine.environmentId ? m(msg("Adding…")) : m(msg("Add project there"))}
+                  label={
+                    adding === machine.environmentId
+                      ? m(msg("Adding…"))
+                      : m(msg("Add project there"))
+                  }
                   tone="secondary"
                   fullWidth
                   disabled={adding !== null}
@@ -369,10 +373,22 @@ function PendingLocalSessionRequest(props: {
       {waitingForPlatform !== undefined ? (
         <RequestNote>
           {waitingForPlatform === "windows"
-            ? m(msg("Waiting for a Windows machine with this project. Add the project there and it starts on its own."))
+            ? m(
+                msg(
+                  "Waiting for a Windows machine with this project. Add the project there and it starts on its own.",
+                ),
+              )
             : waitingForPlatform === "darwin"
-              ? m(msg("Waiting for a Mac with this project. Add the project there and it starts on its own."))
-              : m(msg("Waiting for a Linux machine with this project. Add the project there and it starts on its own."))}
+              ? m(
+                  msg(
+                    "Waiting for a Mac with this project. Add the project there and it starts on its own.",
+                  ),
+                )
+              : m(
+                  msg(
+                    "Waiting for a Linux machine with this project. Add the project there and it starts on its own.",
+                  ),
+                )}
         </RequestNote>
       ) : null}
       {waitingForPlatform !== undefined && canAnswer ? (

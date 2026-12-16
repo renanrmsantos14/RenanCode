@@ -505,7 +505,8 @@ const make = Effect.gen(function* () {
     const state = yield* Effect.gen(function* () {
       const { environmentId } = link;
       const remote = yield* callPeer(environmentId, "t3_environment_read", {}, PeerEnvironmentRead);
-      if (remote.platform.os !== platform) return Option.none<ClaudeCloudLocalSessionMachineState>();
+      if (remote.platform.os !== platform)
+        return Option.none<ClaudeCloudLocalSessionMachineState>();
       if (repository !== null && !(yield* peerHasProject(environmentId, repository))) {
         return Option.some<ClaudeCloudLocalSessionMachineState>("missing_project");
       }
@@ -543,11 +544,9 @@ const make = Effect.gen(function* () {
       const names = yield* peerLinks.names.pipe(
         Effect.mapError((error) => unavailable(error.message)),
       );
-      const probed = yield* Effect.forEach(
-        names,
-        (link) => probePeer(link, platform, repository),
-        { concurrency: "unbounded" },
-      );
+      const probed = yield* Effect.forEach(names, (link) => probePeer(link, platform, repository), {
+        concurrency: "unbounded",
+      });
       return {
         machines: probed.flatMap((machine) => (Option.isSome(machine) ? [machine.value] : [])),
         repository: repository === null ? null : `${repository.owner}/${repository.name}`,
@@ -573,7 +572,9 @@ const make = Effect.gen(function* () {
       if (repository === null) {
         return yield* unavailable("The cloud session's project has no GitHub repository.");
       }
-      if (yield* peerHasProject(input.environmentId, repository).pipe(Effect.mapError(peerFailure))) {
+      if (
+        yield* peerHasProject(input.environmentId, repository).pipe(Effect.mapError(peerFailure))
+      ) {
         return yield* unavailable("That machine already has this project. Check again.");
       }
       const cloned = yield* callPeer(
@@ -909,7 +910,12 @@ const make = Effect.gen(function* () {
     ),
   );
 
-  return { answer, diagnose, addProjectOnPeer, handle } satisfies CloudLocalSessionRequests["Service"];
+  return {
+    answer,
+    diagnose,
+    addProjectOnPeer,
+    handle,
+  } satisfies CloudLocalSessionRequests["Service"];
 });
 
 export const layer = Layer.effect(CloudLocalSessionRequests, make);
