@@ -368,7 +368,7 @@ export function SidebarHeaderIconButton({
       {children}
       <span
         aria-hidden
-        className="absolute left-1/2 top-1/2 -z-10 size-[max(100%,3rem)] -translate-1/2 pointer-fine:hidden"
+        className="absolute left-1/2 top-1/2 -z-10 size-[max(100%,3.25rem)] -translate-1/2 pointer-fine:hidden"
       />
     </SharedTooltipTrigger>
   );
