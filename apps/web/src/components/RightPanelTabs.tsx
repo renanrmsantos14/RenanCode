@@ -1340,6 +1340,7 @@ const SIMPLE_PANEL_PRUNABLE_KINDS: ReadonlySet<RightPanelSurface["kind"]> = new 
 ]);
 
 const SIMPLE_PANEL_EXTRA_KINDS: readonly RightPanelSurface["kind"][] = [
+  "subagents",
   "diff",
   "files",
   "preview",
@@ -2079,7 +2080,8 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       enabled: terminalSurface !== undefined || props.terminalAvailable,
       onOpen: openTerminalView,
     },
-    ...(subagentsAction
+    // Subagents live in the extras menu; the header shows them only while they need attention.
+    ...(subagentsAction && (props.subagentsStatus || focusedSurface?.kind === "subagents")
       ? [
           {
             key: "subagents",
@@ -2110,6 +2112,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     const action = addSurfaceActions.find((candidate) => candidate.kind === kind);
     const existing = latestSurfaceOfKind(kind);
     if (!action || (!action.available && !existing)) return [];
+    if (simplePanelPrimaryViews.some((view) => view.key === kind)) return [];
     return [
       {
         key: kind,
