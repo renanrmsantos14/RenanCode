@@ -38,6 +38,7 @@ import {
   onThreadRequestsResolved,
   respondFailureMessage,
   pruneResolvedUserInputDrafts,
+  questionAnswerModel,
   resolvedQuestionDraftKeys,
   seedUserInputDraftAnswers,
   userInputDraftKey,
@@ -469,6 +470,8 @@ export function useSelectedThreadRequests() {
         })),
       );
     }
+    const threadKey = scopedThreadKey(selectedThreadShell.environmentId, selectedThreadShell.id);
+    const pick = appAtomRegistry.get(composerDraftsAtom)[threadKey]?.modelSelection;
     userInputResponsesInFlight.current.add(responseKey);
     setRespondingUserInputId(activePendingUserInput.requestId);
     const result = await respondToUserInput({
@@ -477,6 +480,7 @@ export function useSelectedThreadRequests() {
         threadId: selectedThreadShell.id,
         requestId: activePendingUserInput.requestId,
         answers,
+        ...questionAnswerModel(activePendingUserInput, selectedThreadShell.modelSelection, pick),
         ...(attachmentsByQuestionId.size > 0
           ? { attachmentsByQuestionId: Object.fromEntries(attachmentsByQuestionId) }
           : {}),

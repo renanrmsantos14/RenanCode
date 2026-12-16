@@ -9,6 +9,7 @@ import { ExternalLinkIcon, FileCodeIcon, XIcon } from "lucide-react";
 import { use, useRef, useState } from "react";
 
 import { observeResize } from "~/lib/observeResize";
+import { textDirection } from "~/textDirection";
 
 import { HtmlRenderDocument } from "../files/BrowserDocumentFrame";
 import { Button } from "../ui/button";
@@ -55,7 +56,12 @@ export function HtmlRenderDialog(props: {
         <div className="flex w-[min(92vw,1176px)] flex-col overflow-hidden rounded-lg bg-background shadow-2xl ring-1 ring-border/70">
           <div className="flex h-11 shrink-0 items-center gap-2 border-b ps-3 pe-1.5">
             <FileCodeIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-            <span className="min-w-0 flex-1 truncate font-medium text-sm">{title}</span>
+            <span
+              className="min-w-0 flex-1 truncate font-medium text-sm"
+              dir={textDirection(title)}
+            >
+              {title}
+            </span>
             <HtmlZoomControls zoom={zoom} onZoomChange={setZoom} />
             {props.onOpenInNewTab ? (
               <>

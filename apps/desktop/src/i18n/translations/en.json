@@ -22,6 +22,8 @@
   "0d4569fb5cff90e0": "Checking for a newer version…",
   "be924a534cb8ecc5": ["Version ", ["version"], " is available. It can contain a fix."],
   "72dea87608e4858d": ["Update to ", ["version"]],
+  "6c20f0e321c37953": ["Downloading ", ["version"], "."],
+  "c94fd55a1205c79a": ["Downloading ", ["version"], " (", ["percent"], "%)."],
   "542df728e6d87def": "Check the releases page for updates.",
   "c53bda742e62e95f": "Open releases",
   "1b72f23fba113a64": "This version of T3 Code does not support the database’s migration history. Use the build that last wrote to the database or install a compatible update.",
@@ -31,6 +33,31 @@
   "4b99117c06a10209": ["Version ", ["version"], ". Logs: ", ["logDir"]],
   "4f12f349194f1c68": "WSL backend is still unavailable",
   "1d2cdba7f33a334f": "WSL backend couldn't start",
+  "f0c0472d40ded9c8": [
+    "Another T3 Code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `",
+    ["flag"],
+    "` to each command. Then reopen T3 Code. You can also set a separate T3CODE_HOME and pair with the running server."
+  ],
+  "f04e0695e575d9fb": [
+    "The RenanCode background service is using this T3 home (PID ",
+    ["pid"],
+    ", port ",
+    ["port"],
+    ", version ",
+    ["version"],
+    "). Stop it with `",
+    ["command"],
+    "` and reopen RenanCode. You can also set a separate T3CODE_HOME and pair with the running server."
+  ],
+  "e0f0daf8ef6737be": [
+    "The RenanCode background service is using this T3 home (PID ",
+    ["pid"],
+    ", port ",
+    ["port"],
+    "). Stop it with `",
+    ["command"],
+    "` and reopen RenanCode. You can also set a separate T3CODE_HOME and pair with the running server."
+  ],
   "8d0e24a49eef1cd1": "Check the dev server, then try again.",
   "84da4a267b180590": "Build the web app into this folder. The window reloads when index.html appears.",
   "248cca9d2ff58753": "Custom frontend unavailable",
@@ -171,18 +198,6 @@
   "a99041bf11de0677": "Desktop config",
   "4188ef53a7b02ef1": "Images",
   "013744f178d99e87": "RenanCode failed to start",
-  "d9b1c5f54ea8cbfd": [
-    "Downloading ",
-    ["version"],
-    ". RenanCode restarts when the download is done."
-  ],
-  "68b6ac8fb59b042e": [
-    "Downloading ",
-    ["version"],
-    " (",
-    ["percent"],
-    "%). RenanCode restarts when the download is done."
-  ],
   "992a77a9538e74e6": "Your organization's managed policy stopped RenanCode from starting. Send the details below to your IT administrator.",
   "f0165108540da32f": "RenanCode could not start",
   "6616cc147febdff8": [
@@ -194,22 +209,6 @@
   "807407d1521d2ae8": "RenanCode will use the Windows backend for this launch and retry WSL the next time the app starts.",
   "71828fa2965dd9f6": "Falling back to the Windows backend so RenanCode can open. Re-enable the WSL backend from Settings > Sharing & access once the WSL distro is fixed.",
   "2340a45f38312069": "Another RenanCode server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `--base-dir` with the service's T3 home to each command. Then reopen RenanCode. You can also set a separate T3CODE_HOME and pair with the running server.",
-  "b454425a1c4c84f6": [
-    "The RenanCode background service is using this T3 home (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    ", version ",
-    ["version"],
-    "). Stop it with `t3 service uninstall`, passing `--base-dir` with this T3 home, and reopen RenanCode. You can also set a separate T3CODE_HOME and pair with the running server."
-  ],
-  "c7c6ec3015004d33": [
-    "The RenanCode background service is using this T3 home (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    "). Stop it with `t3 service uninstall`, passing `--base-dir` with this T3 home, and reopen RenanCode. You can also set a separate T3CODE_HOME and pair with the running server."
-  ],
   "1fae9c00b86aac2c": [
     "Another RenanCode server (for example `t3 serve`, or one started over SSH) is using this T3 home (PID ",
     ["pid"],

@@ -33,6 +33,7 @@ function setup(input: {
     canSteer: true,
     followUpBehavior: "queue",
     isSoftwareKeyboardOpen: false,
+    hasSoftwareKeyboard: false,
     isLiteralPendingAnswer: false,
     readPromptHistory: () => ({ entries: [], earlier: null }),
     canRecallPromptHistory: () => false,
@@ -53,6 +54,8 @@ function setup(input: {
         pasteAtCodeBlockEnd: () => false,
         readSelectionRange: () => ({ start: input.prompt.length, end: input.prompt.length }),
         captureAttachmentInsertion: () => undefined,
+        waitForComposition: () => undefined,
+        requestSelectionRange: vi.fn(),
         requestCitationComment: vi.fn(),
         readSnapshot: () => ({
           value: input.prompt,

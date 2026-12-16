@@ -26,6 +26,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Fiber from "effect/Fiber";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
@@ -54,6 +55,7 @@ import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterReg
 import * as ResourceCleanupService from "../orchestration-v2/ResourceCleanupService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
+import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -128,13 +130,15 @@ const layerCleanup = Layer.effect(
   Layer.provide(layerConfig),
   Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
 );
-const layerAnalytics = Layer.succeed(
-  AnalyticsService.AnalyticsService,
-  AnalyticsService.AnalyticsService.of({
-    record: () => Effect.succeed(true),
-    flush: Effect.void,
-    recordOwners: () => Effect.void,
-  }),
+const layerAnalytics = AnalyticsService.layer.pipe(
+  Layer.provide(
+    ManagedPolicy.layerTest({
+      schemaVersion: 1,
+      organization: "Test",
+      limits: { telemetry: false },
+    }),
+  ),
+  Layer.provide(FetchHttpClient.layer),
 );
 const makeLayerTest = (getHostname: Effect.Effect<string | null> = Effect.succeed("env.t3.test")) =>
   GuestShareService.layer.pipe(

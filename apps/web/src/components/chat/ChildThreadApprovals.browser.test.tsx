@@ -12,8 +12,11 @@ const state = vi.hoisted(() => ({
   approvalsAtom: null as unknown,
 }));
 
-vi.mock("../../state/session", () => ({ useEnvironmentScope: () => true }));
 vi.mock("../ui/toast", () => ({ toastManager: { add: state.addToast } }));
+vi.mock("../../state/session", async (original) => ({
+  ...(await original<typeof import("../../state/session")>()),
+  useEnvironmentScope: () => true,
+}));
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => state.respond }));
 vi.mock("../../state/threads", () => ({
   childThreadApprovalsAtom: () => state.approvalsAtom,

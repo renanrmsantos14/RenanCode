@@ -1364,7 +1364,8 @@ it.effect("returns an attachment image to an outside client as MCP image content
             KnownWorkspaces.KnownWorkspaces,
             KnownWorkspaces.KnownWorkspaces.of({
               contains: () => Effect.succeed(false),
-              assertContains: () => Effect.die("unused in the file_read test"),
+              assertContains: (cwd) =>
+                Effect.fail(new KnownWorkspaces.UnknownWorkspaceError({ cwd })),
             }),
           ),
         ),
@@ -2132,6 +2133,13 @@ it.effect("lists optional tools to a deferring client only after tool_search loa
       expect(
         (yield* proxying.call("tool_call", { name: "schedule_task", arguments: {} })).result
           ?.structuredContent,
+      ).toEqual({ ok: true });
+      // Antigravity models copy agy's display-only toolSummary into the proxied arguments.
+      expect(
+        (yield* proxying.call("tool_call", {
+          name: "schedule_task",
+          arguments: { toolSummary: "Schedule a task" },
+        })).result?.structuredContent,
       ).toEqual({ ok: true });
       // Core tools such as delegate_task also work through tool_call if the agent evicts them.
       expect(

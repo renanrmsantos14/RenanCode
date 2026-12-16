@@ -2,6 +2,7 @@ import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 import {
   createChatCanvasStore,
+  resolveCardLaneAnchor,
   resolveChatCanvasModel,
   type ChatCanvasMeasurements,
 } from "./canvasStore";
@@ -39,19 +40,25 @@ describe("chat canvas model", () => {
   });
 
   it("keeps the chat out of the card's lane while a panel animates the canvas", () => {
-    const chatLeft = (width: number, ends: { narrowestWidth: number; widestWidth: number }) =>
+    const start = measurements(1400);
+    const chatLeft = (canvas: ChatCanvasMeasurements) =>
       resolveChatCanvasModel({
-        measurements: { ...measurements(width), ...ends },
+        measurements: canvas,
         detailsCardMeasurement: null,
         threadRef,
         preview: null,
         detailsCardInlineOpen: true,
       }).layout.chat.left;
-    const settled = chatLeft(1400, { narrowestWidth: 1400, widestWidth: 1400 });
-    const ends = { narrowestWidth: 900, widestWidth: 1400 };
-    expect(chatLeft(1400, ends)).toBe(settled);
-    expect(chatLeft(1300, ends)).toBeLessThanOrEqual(settled);
-    expect(chatLeft(900, ends)).toBe(chatLeft(900, { narrowestWidth: 900, widestWidth: 900 }));
+    const during = (width: number): ChatCanvasMeasurements => ({
+      ...start,
+      width,
+      narrowestWidth: 900,
+      transition: { from: resolveCardLaneAnchor(start), endWidth: 900 },
+    });
+    const settled = chatLeft(start);
+    expect(chatLeft(during(1400))).toBe(settled);
+    expect(chatLeft(during(1300))).toBeLessThanOrEqual(settled);
+    expect(chatLeft(during(900))).toBe(chatLeft(measurements(900)));
   });
 
   it("gives a closed card the presentation it opens in beside a dragged preview", () => {
@@ -76,6 +83,107 @@ describe("chat canvas model", () => {
     expect(resolve(false, null).detailsCardMode).toBe("popover");
     // A closed card still leaves the chat lane and the preview where they were.
     expect(closed.layout).toEqual(resolve(false, 0).layout);
+  });
+
+  describe("while a panel transition hides the open card", () => {
+    // Comfortable chat width; the card fits beside the chat from 1012 px.
+    const settled = (width: number, maxChatWidth = 736): ChatCanvasMeasurements => ({
+      ...measurements(width),
+      maxChatWidth,
+      maxHtmlPreviewWidth: 1152,
+    });
+    const transitioning = (
+      previous: ChatCanvasMeasurements,
+      endWidth: number,
+      width = previous.width,
+    ): ChatCanvasMeasurements => ({
+      ...previous,
+      width,
+      narrowestWidth: Math.min(previous.narrowestWidth ?? previous.width, endWidth),
+      transition: { from: resolveCardLaneAnchor(previous), endWidth },
+    });
+    const resolve = (canvas: ChatCanvasMeasurements) => {
+      const model = resolveChatCanvasModel({
+        measurements: canvas,
+        detailsCardMeasurement: null,
+        threadRef,
+        preview: null,
+        detailsCardInlineOpen: true,
+      });
+      // The inset the browser computes from the live width, here the measured one.
+      const liveInsetEnd: number = new Function(
+        "max",
+        "min",
+        "clamp",
+        `return ${model.chatLaneInsetEnd.replaceAll("100%", String(canvas.width)).replaceAll("px", "")}`,
+      )(Math.max, Math.min, (low: number, value: number, high: number) =>
+        Math.min(high, Math.max(low, value)),
+      );
+      return { chat: model.layout.chat, htmlPreview: model.layout.htmlPreview, liveInsetEnd };
+    };
+
+    it("matches the settled layout at both ends and lays out for the live width between", () => {
+      for (const maxChatWidth of [736, 1152]) {
+        for (const [from, to] of [
+          [1100, 996],
+          [996, 1100],
+          [1116, 576],
+          [576, 1116],
+          [1450, 910],
+          [1116, 860],
+          [944, 1200],
+        ] as const) {
+          const start = settled(from, maxChatWidth);
+          for (const end of [from, to]) {
+            const { chat, htmlPreview } = resolve(settled(end, maxChatWidth));
+            expect(resolve(transitioning(start, to, end))).toMatchObject({ chat, htmlPreview });
+          }
+          const low = Math.min(from, to);
+          const frames = Array.from(
+            { length: Math.floor(Math.abs(to - from) / 4) + 1 },
+            (_, step) => resolve(transitioning(start, to, low + step * 4)),
+          );
+          for (const frame of frames) {
+            expect(frame.liveInsetEnd).toBeCloseTo(frame.chat.insetEnd, 6);
+          }
+          // Neither the chat nor a wider HTML preview doubles back on the way.
+          for (const value of [
+            (frame: (typeof frames)[number]) => frame.chat.left,
+            (frame: (typeof frames)[number]) => frame.chat.width,
+            (frame: (typeof frames)[number]) => frame.htmlPreview.width,
+          ]) {
+            const steps = frames
+              .slice(1)
+              .map((frame, index) => value(frame) - value(frames[index]!));
+            expect(
+              steps.every((step) => step >= -1e-6) || steps.every((step) => step <= 1e-6),
+              `${maxChatWidth} px chat, ${from} to ${to}`,
+            ).toBe(true);
+          }
+        }
+      }
+    });
+
+    it("keeps the chat still while the panel slides past it", () => {
+      const opening = transitioning(settled(1116), 576, 936);
+      expect(resolve(opening).chat).toEqual({ left: 56, width: 736, insetStart: 0, insetEnd: 88 });
+    });
+
+    it("carries on from the interrupted frame when a transition is replaced", () => {
+      for (const [from, to, interruptedAt] of [
+        [1116, 576, 936],
+        [576, 1116, 936],
+        [1100, 996, 1040],
+        [996, 1100, 1040],
+      ] as const) {
+        const interrupted = transitioning(settled(from), to, interruptedAt);
+        const reversed = transitioning(interrupted, from);
+        expect(resolve(reversed)).toEqual(resolve(interrupted));
+        expect(resolve({ ...reversed, width: from })).toMatchObject({
+          chat: resolve(settled(from)).chat,
+        });
+      }
+    });
   });
 
   it("keeps state identity when a measurement repeats", () => {

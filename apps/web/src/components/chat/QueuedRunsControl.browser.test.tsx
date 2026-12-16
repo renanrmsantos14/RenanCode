@@ -33,13 +33,21 @@ vi.mock(import("@t3tools/client-runtime/state/thread-workflows"), async (importO
   deriveThreadQueueWorkflowState: (() => state.workflow) as never,
 }));
 
-vi.mock(import("../../state/entities"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  // The linked environment is connected, but its thread is not in the loaded shell.
-  useQuietThreadShell: ((target: { readonly environmentId: string } | null) =>
+// The linked environment is connected, but its thread is not in the loaded shell.
+const mockSenderShell = vi.hoisted(
+  () => (target: { readonly environmentId: string } | null) =>
     target === null || target.environmentId === "environment:linked"
       ? null
-      : { title: "Release lead" }) as never,
+      : { title: "Release lead" },
+);
+
+vi.mock(import("../../state/entities"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  useQuietThreadShell: mockSenderShell as never,
+  useQuietThreadShellSelector: ((
+    target: { readonly environmentId: string } | null,
+    select: (shell: ReturnType<typeof mockSenderShell>) => unknown,
+  ) => select(mockSenderShell(target))) as never,
 }));
 
 vi.mock(import("../../state/environments"), async (importOriginal) => ({
