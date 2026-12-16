@@ -24618,15 +24618,39 @@
   "a93bb79eb7a48276": "Continuar como agente",
   "d16fc285455463ae": "Elige el proyecto donde trabajará el agente. Este chat sigue en Chat.",
   "20203d865184cb38": "No se pudo separar el hilo de su hilo principal",
-  "747020cb4bdec866": [["count", "plural", {"one": [["count"], " subsesión en ejecución"], "other": [["count"], " subsesiones en ejecución"]}]],
+  "747020cb4bdec866": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " subsesión en ejecución"],
+        "other": [["count"], " subsesiones en ejecución"]
+      }
+    ]
+  ],
   "8dadc9c12660fb7d": "Archivar este hilo también archiva sus subsesiones. Las que están en ejecución se detienen antes.",
   "5946190d34c830b4": "Detener y archivar",
   "bdc9e40e7b9c8e3f": "Separar del hilo principal",
   "474f1eab48d99315": "Las subsesiones no se detuvieron a tiempo. Vuelve a intentar archivar.",
   "0ebb13b75fa3ac1d": "Ocultar subsesiones",
   "d97440c2d0a48945": "Mostrar subsesiones",
-  "01689a810b8c515c": [["count", "plural", {"one": ["Subagentes · ", ["count"], " · ", ["running"], " en curso"], "other": ["Subagentes · ", ["count"], " · ", ["running"], " en curso"]}]],
-  "dea57b1367b10080": [["count", "plural", {"one": ["Subagentes · ", ["count"]], "other": ["Subagentes · ", ["count"]]}]],
+  "01689a810b8c515c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Subagentes · ", ["count"], " · ", ["running"], " en curso"],
+        "other": ["Subagentes · ", ["count"], " · ", ["running"], " en curso"]
+      }
+    ]
+  ],
+  "dea57b1367b10080": [
+    [
+      "count",
+      "plural",
+      { "one": ["Subagentes · ", ["count"]], "other": ["Subagentes · ", ["count"]] }
+    ]
+  ],
   "d9ff5371d62f565d": "Subsesiones",
   "de1d5f56bcb6719e": "Algunas subsesiones siguen trabajando",
   "0c194777b3564085": "Quedan sin archivar como hilos propios hasta que termine su trabajo en segundo plano."

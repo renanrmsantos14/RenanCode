@@ -24451,15 +24451,36 @@
   "a93bb79eb7a48276": "Fortsätt som agent",
   "d16fc285455463ae": "Välj projektet där agenten ska arbeta. Den här chatten stannar i Chat.",
   "20203d865184cb38": "Kunde inte lösa tråden från sin överordnade",
-  "747020cb4bdec866": [["count", "plural", {"one": [["count"], " undersession körs"], "other": [["count"], " undersessioner körs"]}]],
+  "747020cb4bdec866": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " undersession körs"], "other": [["count"], " undersessioner körs"] }
+    ]
+  ],
   "8dadc9c12660fb7d": "Att arkivera den här tråden arkiverar även dess undersessioner. De som körs stoppas först.",
   "5946190d34c830b4": "Stoppa och arkivera",
   "bdc9e40e7b9c8e3f": "Lös från överordnad",
   "474f1eab48d99315": "Undersessionerna stoppades inte i tid. Försök arkivera igen.",
   "0ebb13b75fa3ac1d": "Dölj undersessioner",
   "d97440c2d0a48945": "Visa undersessioner",
-  "01689a810b8c515c": [["count", "plural", {"one": ["Subagenter · ", ["count"], " · ", ["running"], " körs"], "other": ["Subagenter · ", ["count"], " · ", ["running"], " körs"]}]],
-  "dea57b1367b10080": [["count", "plural", {"one": ["Subagenter · ", ["count"]], "other": ["Subagenter · ", ["count"]]}]],
+  "01689a810b8c515c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Subagenter · ", ["count"], " · ", ["running"], " körs"],
+        "other": ["Subagenter · ", ["count"], " · ", ["running"], " körs"]
+      }
+    ]
+  ],
+  "dea57b1367b10080": [
+    [
+      "count",
+      "plural",
+      { "one": ["Subagenter · ", ["count"]], "other": ["Subagenter · ", ["count"]] }
+    ]
+  ],
   "d9ff5371d62f565d": "Undersessioner",
   "de1d5f56bcb6719e": "Några delsessioner arbetar fortfarande",
   "0c194777b3564085": "De förblir oarkiverade som egna trådar tills deras bakgrundsarbete är klart."

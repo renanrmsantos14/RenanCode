@@ -1352,15 +1352,11 @@ describe("subsessions under their parent", () => {
   });
 
   it("keeps a subsession as a root when its parent is archived or in another project", () => {
-    expect(
-      setup([{ ...parent, archivedAt: v2Now }, child("fork")]).nested(),
-    ).toEqual([]);
+    expect(setup([{ ...parent, archivedAt: v2Now }, child("fork")]).nested()).toEqual([]);
     expect(setup([child("orphan", { parentThreadId: ThreadId.make("gone") })]).nested()).toEqual(
       [],
     );
-    expect(
-      setup([{ ...parent, projectId: otherProjectId }, child("fork")]).nested(),
-    ).toEqual([]);
+    expect(setup([{ ...parent, projectId: otherProjectId }, child("fork")]).nested()).toEqual([]);
   });
 
   it("orders working subsessions first, then newest, with depth for nested ones", () => {
@@ -1391,11 +1387,7 @@ describe("subsessions under their parent", () => {
     const ref = { environmentId, threadId: ThreadId.make("fork") };
     expect(resolveListedAncestorThreadRef(ref, shells)).toEqual(ref);
     expect(
-      resolveListedAncestorThreadRef(
-        ref,
-        shells,
-        registry.get(threads.subsessionUnderParentAtom),
-      ),
+      resolveListedAncestorThreadRef(ref, shells, registry.get(threads.subsessionUnderParentAtom)),
     ).toEqual({ environmentId, threadId: parent.id });
     expect(nested()).toHaveLength(1);
   });

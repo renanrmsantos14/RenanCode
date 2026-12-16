@@ -24306,15 +24306,36 @@
   "a93bb79eb7a48276": "Continue as an agent",
   "d16fc285455463ae": "Pick the project where the agent will work. This chat stays in Chat.",
   "20203d865184cb38": "Could not detach the thread from its parent",
-  "747020cb4bdec866": [["count", "plural", {"one": [["count"], " subsession running"], "other": [["count"], " subsessions running"]}]],
+  "747020cb4bdec866": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " subsession running"], "other": [["count"], " subsessions running"] }
+    ]
+  ],
   "8dadc9c12660fb7d": "Archiving this thread also archives its subsessions. The running ones are stopped first.",
   "5946190d34c830b4": "Stop and archive",
   "bdc9e40e7b9c8e3f": "Detach from parent",
   "474f1eab48d99315": "Subsessions did not stop in time. Try archiving again.",
   "0ebb13b75fa3ac1d": "Hide subsessions",
   "d97440c2d0a48945": "Show subsessions",
-  "01689a810b8c515c": [["count", "plural", {"one": ["Subagents · ", ["count"], " · ", ["running"], " running"], "other": ["Subagents · ", ["count"], " · ", ["running"], " running"]}]],
-  "dea57b1367b10080": [["count", "plural", {"one": ["Subagents · ", ["count"]], "other": ["Subagents · ", ["count"]]}]],
+  "01689a810b8c515c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Subagents · ", ["count"], " · ", ["running"], " running"],
+        "other": ["Subagents · ", ["count"], " · ", ["running"], " running"]
+      }
+    ]
+  ],
+  "dea57b1367b10080": [
+    [
+      "count",
+      "plural",
+      { "one": ["Subagents · ", ["count"]], "other": ["Subagents · ", ["count"]] }
+    ]
+  ],
   "d9ff5371d62f565d": "Subsessions",
   "de1d5f56bcb6719e": "Some subsessions are still working",
   "0c194777b3564085": "They stay unarchived as their own threads until their background work ends."

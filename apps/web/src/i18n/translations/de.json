@@ -24682,15 +24682,36 @@
   "a93bb79eb7a48276": "Als Agent fortfahren",
   "d16fc285455463ae": "Wähle das Projekt, in dem der Agent arbeitet. Dieser Chat bleibt in Chat.",
   "20203d865184cb38": "Der Thread konnte nicht vom übergeordneten Thread gelöst werden",
-  "747020cb4bdec866": [["count", "plural", {"one": [["count"], " Subsession läuft"], "other": [["count"], " Subsessions laufen"]}]],
+  "747020cb4bdec866": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " Subsession läuft"], "other": [["count"], " Subsessions laufen"] }
+    ]
+  ],
   "8dadc9c12660fb7d": "Beim Archivieren dieses Threads werden auch seine Subsessions archiviert. Laufende werden vorher gestoppt.",
   "5946190d34c830b4": "Stoppen und archivieren",
   "bdc9e40e7b9c8e3f": "Vom übergeordneten Thread lösen",
   "474f1eab48d99315": "Die Subsessions wurden nicht rechtzeitig gestoppt. Versuche es erneut.",
   "0ebb13b75fa3ac1d": "Subsessions ausblenden",
   "d97440c2d0a48945": "Subsessions anzeigen",
-  "01689a810b8c515c": [["count", "plural", {"one": ["Subagenten · ", ["count"], " · ", ["running"], " läuft"], "other": ["Subagenten · ", ["count"], " · ", ["running"], " läuft"]}]],
-  "dea57b1367b10080": [["count", "plural", {"one": ["Subagenten · ", ["count"]], "other": ["Subagenten · ", ["count"]]}]],
+  "01689a810b8c515c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Subagenten · ", ["count"], " · ", ["running"], " läuft"],
+        "other": ["Subagenten · ", ["count"], " · ", ["running"], " läuft"]
+      }
+    ]
+  ],
+  "dea57b1367b10080": [
+    [
+      "count",
+      "plural",
+      { "one": ["Subagenten · ", ["count"]], "other": ["Subagenten · ", ["count"]] }
+    ]
+  ],
   "d9ff5371d62f565d": "Subsessions",
   "de1d5f56bcb6719e": "Einige Untersitzungen arbeiten noch",
   "0c194777b3564085": "Sie bleiben als eigene Threads unarchiviert, bis ihre Hintergrundarbeit endet."

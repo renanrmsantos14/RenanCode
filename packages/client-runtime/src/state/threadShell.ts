@@ -117,7 +117,8 @@ function orderSubsessions(
   const seen = new Set<ThreadId>([rootId]);
   const visit = (parentId: ThreadId, depth: number) => {
     const children = copySorted(childrenByParent.get(parentId) ?? [], (left, right) => {
-      const working = Number(delegatedChildIsWorking(right)) - Number(delegatedChildIsWorking(left));
+      const working =
+        Number(delegatedChildIsWorking(right)) - Number(delegatedChildIsWorking(left));
       return working !== 0
         ? working
         : DateTime.toEpochMillis(right.createdAt) - DateTime.toEpochMillis(left.createdAt);
@@ -1245,7 +1246,9 @@ export function createEnvironmentThreadShellAtoms(input: {
       Atom.withEquality(
         (previous: ReadonlyArray<SubsessionRow>, next: ReadonlyArray<SubsessionRow>) =>
           previous.length === next.length &&
-          previous.every((row, i) => row.thread === next[i]!.thread && row.depth === next[i]!.depth),
+          previous.every(
+            (row, i) => row.thread === next[i]!.thread && row.depth === next[i]!.depth,
+          ),
       ),
       Atom.withLabel(`environment-subsessions-of:${key}`),
     );

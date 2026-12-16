@@ -24731,15 +24731,39 @@
   "a93bb79eb7a48276": "Continuer en tant qu’agent",
   "d16fc285455463ae": "Choisissez le projet où l’agent travaillera. Cette discussion reste dans Chat.",
   "20203d865184cb38": "Impossible de détacher le fil de son parent",
-  "747020cb4bdec866": [["count", "plural", {"one": [["count"], " sous-session en cours"], "other": [["count"], " sous-sessions en cours"]}]],
+  "747020cb4bdec866": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " sous-session en cours"],
+        "other": [["count"], " sous-sessions en cours"]
+      }
+    ]
+  ],
   "8dadc9c12660fb7d": "Archiver ce fil archive aussi ses sous-sessions. Celles en cours sont arrêtées avant.",
   "5946190d34c830b4": "Arrêter et archiver",
   "bdc9e40e7b9c8e3f": "Détacher du parent",
   "474f1eab48d99315": "Les sous-sessions ne se sont pas arrêtées à temps. Réessayez d'archiver.",
   "0ebb13b75fa3ac1d": "Masquer les sous-sessions",
   "d97440c2d0a48945": "Afficher les sous-sessions",
-  "01689a810b8c515c": [["count", "plural", {"one": ["Sous-agents · ", ["count"], " · ", ["running"], " en cours"], "other": ["Sous-agents · ", ["count"], " · ", ["running"], " en cours"]}]],
-  "dea57b1367b10080": [["count", "plural", {"one": ["Sous-agents · ", ["count"]], "other": ["Sous-agents · ", ["count"]]}]],
+  "01689a810b8c515c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Sous-agents · ", ["count"], " · ", ["running"], " en cours"],
+        "other": ["Sous-agents · ", ["count"], " · ", ["running"], " en cours"]
+      }
+    ]
+  ],
+  "dea57b1367b10080": [
+    [
+      "count",
+      "plural",
+      { "one": ["Sous-agents · ", ["count"]], "other": ["Sous-agents · ", ["count"]] }
+    ]
+  ],
   "d9ff5371d62f565d": "Sous-sessions",
   "de1d5f56bcb6719e": "Certaines sous-sessions travaillent encore",
   "0c194777b3564085": "Elles restent non archivées, comme fils à part entière, jusqu'à la fin de leur travail en arrière-plan."

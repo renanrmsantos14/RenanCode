@@ -24619,15 +24619,36 @@
   "a93bb79eb7a48276": "Continuar como agente",
   "d16fc285455463ae": "Escolha o projeto onde o agente vai trabalhar. Esta conversa continua no Chat.",
   "20203d865184cb38": "Não foi possível soltar a thread da mãe",
-  "747020cb4bdec866": [["count", "plural", {"one": [["count"], " subsessão rodando"], "other": [["count"], " subsessões rodando"]}]],
+  "747020cb4bdec866": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " subsessão rodando"], "other": [["count"], " subsessões rodando"] }
+    ]
+  ],
   "8dadc9c12660fb7d": "Arquivar esta thread também arquiva as subsessões dela. As que estão rodando são paradas antes.",
   "5946190d34c830b4": "Parar e arquivar",
   "bdc9e40e7b9c8e3f": "Soltar da mãe",
   "474f1eab48d99315": "As subsessões não pararam a tempo. Tente arquivar de novo.",
   "0ebb13b75fa3ac1d": "Ocultar subsessões",
   "d97440c2d0a48945": "Mostrar subsessões",
-  "01689a810b8c515c": [["count", "plural", {"one": ["Subagentes · ", ["count"], " · ", ["running"], " rodando"], "other": ["Subagentes · ", ["count"], " · ", ["running"], " rodando"]}]],
-  "dea57b1367b10080": [["count", "plural", {"one": ["Subagentes · ", ["count"]], "other": ["Subagentes · ", ["count"]]}]],
+  "01689a810b8c515c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Subagentes · ", ["count"], " · ", ["running"], " rodando"],
+        "other": ["Subagentes · ", ["count"], " · ", ["running"], " rodando"]
+      }
+    ]
+  ],
+  "dea57b1367b10080": [
+    [
+      "count",
+      "plural",
+      { "one": ["Subagentes · ", ["count"]], "other": ["Subagentes · ", ["count"]] }
+    ]
+  ],
   "d9ff5371d62f565d": "Subsessões",
   "de1d5f56bcb6719e": "Algumas subsessões ainda estão trabalhando",
   "0c194777b3564085": "Elas ficam fora do arquivo, como threads próprias, até o trabalho em segundo plano terminar."

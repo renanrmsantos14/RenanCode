@@ -26341,15 +26341,48 @@
   "a93bb79eb7a48276": "Kontynuuj jako agent",
   "d16fc285455463ae": "Wybierz projekt, w którym agent będzie pracować. Ten czat zostaje w Chat.",
   "20203d865184cb38": "Nie udało się odłączyć wątku od nadrzędnego",
-  "747020cb4bdec866": [["count", "plural", {"one": [["count"], " podsesja uruchomiona"], "few": [["count"], " podsesje uruchomione"], "many": [["count"], " podsesji uruchomionych"], "other": [["count"], " podsesji uruchomionych"]}]],
+  "747020cb4bdec866": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " podsesja uruchomiona"],
+        "few": [["count"], " podsesje uruchomione"],
+        "many": [["count"], " podsesji uruchomionych"],
+        "other": [["count"], " podsesji uruchomionych"]
+      }
+    ]
+  ],
   "8dadc9c12660fb7d": "Archiwizacja tego wątku archiwizuje też jego podsesje. Uruchomione zostaną najpierw zatrzymane.",
   "5946190d34c830b4": "Zatrzymaj i archiwizuj",
   "bdc9e40e7b9c8e3f": "Odłącz od nadrzędnego",
   "474f1eab48d99315": "Podsesje nie zatrzymały się na czas. Spróbuj zarchiwizować ponownie.",
   "0ebb13b75fa3ac1d": "Ukryj podsesje",
   "d97440c2d0a48945": "Pokaż podsesje",
-  "01689a810b8c515c": [["count", "plural", {"one": ["Subagenci · ", ["count"], " · ", ["running"], " uruchomionych"], "few": ["Subagenci · ", ["count"], " · ", ["running"], " uruchomionych"], "many": ["Subagenci · ", ["count"], " · ", ["running"], " uruchomionych"], "other": ["Subagenci · ", ["count"], " · ", ["running"], " uruchomionych"]}]],
-  "dea57b1367b10080": [["count", "plural", {"one": ["Subagenci · ", ["count"]], "few": ["Subagenci · ", ["count"]], "many": ["Subagenci · ", ["count"]], "other": ["Subagenci · ", ["count"]]}]],
+  "01689a810b8c515c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Subagenci · ", ["count"], " · ", ["running"], " uruchomionych"],
+        "few": ["Subagenci · ", ["count"], " · ", ["running"], " uruchomionych"],
+        "many": ["Subagenci · ", ["count"], " · ", ["running"], " uruchomionych"],
+        "other": ["Subagenci · ", ["count"], " · ", ["running"], " uruchomionych"]
+      }
+    ]
+  ],
+  "dea57b1367b10080": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Subagenci · ", ["count"]],
+        "few": ["Subagenci · ", ["count"]],
+        "many": ["Subagenci · ", ["count"]],
+        "other": ["Subagenci · ", ["count"]]
+      }
+    ]
+  ],
   "d9ff5371d62f565d": "Podsesje",
   "de1d5f56bcb6719e": "Niektóre podsesje nadal pracują",
   "0c194777b3564085": "Pozostają niezarchiwizowane jako osobne wątki, dopóki ich praca w tle się nie skończy."

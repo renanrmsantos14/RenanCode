@@ -1081,8 +1081,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   // Null unless this row stands in for an open descendant, so navigation skips the other rows.
   const standInForThreadId = useParams({
     strict: false,
-    select: (params) =>
-      props.isActive && !props.isRouteThread ? (params.threadId ?? null) : null,
+    select: (params) => (props.isActive && !props.isRouteThread ? (params.threadId ?? null) : null),
   });
   // Subsessions stay as the user left them; untouched, they open for the route or a pending request.
   const subsessionsChoice = useSubsessionsExpandedChoice(hasSubsessions ? threadRef : null);

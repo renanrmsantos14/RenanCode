@@ -720,9 +720,7 @@ export function buildThreadActionMenuItems(
         ]
       : []),
     ...(state.canDetachSubsession
-      ? [
-          { id: "detach-subsession" as const, label: resolve(msg("Detach from parent")) },
-        ]
+      ? [{ id: "detach-subsession" as const, label: resolve(msg("Detach from parent")) }]
       : []),
     ...(state.supports.autoSettleOptOut
       ? [

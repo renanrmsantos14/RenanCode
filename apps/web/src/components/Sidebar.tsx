@@ -608,9 +608,7 @@ function useSidebarThreads(input: {
     renderedKeys: new Set(firstArrangement.orderedThreads.map(threadShellKey)),
   });
   const { partition, shelves, projectFolders, orderedThreads } =
-    listedUnderParent === delegatedUnderParent
-      ? firstArrangement
-      : arrange(listedUnderParent);
+    listedUnderParent === delegatedUnderParent ? firstArrangement : arrange(listedUnderParent);
   const {
     pinnedThreads,
     activeThreads,
@@ -3826,7 +3824,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           if (!expanded) return [rowKey];
           return [
             rowKey,
-            ...rows.map(({ thread }) => scopedThreadKey(scopeThreadRef(ref.environmentId, thread.id))),
+            ...rows.map(({ thread }) =>
+              scopedThreadKey(scopeThreadRef(ref.environmentId, thread.id)),
+            ),
           ];
         });
         navigateToRowKey(
