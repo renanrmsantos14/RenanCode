@@ -73,7 +73,7 @@ import {
 } from "../ui/menu";
 
 type Thread = EnvironmentThreadShell;
-interface Outline {
+export interface Outline {
   readonly id: string;
   readonly group: ThreadGroup;
   readonly members: readonly Thread[];
@@ -230,7 +230,7 @@ export function useSidebarOutlines(input: {
     outlines,
     /** By heading row id. */
     groupOutlines: new Map([...outlines.values()].map((outline) => [outline.id, outline])),
-    /** By group id. A group with rows in two sections has two outlines; either names it. */
+    /** By group id. A group in two sections or folders has several outlines; any names it. */
     groupOutlinesByGroup: new Map(
       [...outlines.values()].map((outline) => [outline.group.id, outline]),
     ),

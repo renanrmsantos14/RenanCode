@@ -282,6 +282,7 @@ import {
   outlineGroupId,
   outlineSection,
   SidebarThreadGroup,
+  type Outline as GroupOutline,
   useSidebarOutlines,
 } from "./sidebar/SidebarThreadGroup";
 import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
@@ -2204,6 +2205,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // A dragged heading carries the listed threads of its group. The callbacks below read refs
   // only: a render value here would stop the compiler from caching them.
   const groupDragThreads = (key: string) => {
+    // A folder heading carries only its folder's part of the group.
+    const folderOutline = key.includes("|") ? groupOutlinesRef.current.get(key) : undefined;
+    if (folderOutline !== undefined) return [...folderOutline.members];
     const groupId = outlineGroupId(key);
     const section = outlineSection(key);
     // A group can list in two sections. The heading carries the rows under it only.
@@ -2339,6 +2343,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   };
   const dndSensors = useSensors(useSensor(SidebarPointerSensor, pointerSensorOptions));
   const sectionByThreadKeyRef = useRef(sectionByThreadKey);
+  const groupOutlinesRef = useRef(groupOutlines);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes committed list data to refs read by stable drag and sweep callbacks
   useLayoutEffect(() => {
     projectGroupsRef.current = projectGroups;
@@ -2347,6 +2352,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     settledThreadKeysRef.current = settledThreadKeys;
     snoozedThreadKeysRef.current = snoozedThreadKeys;
     sectionByThreadKeyRef.current = sectionByThreadKey;
+    groupOutlinesRef.current = groupOutlines;
   });
   const startActionSweep = useStableCallback(
     (threadRef: ScopedThreadRef, action: SidebarSweepAction, event: PointerEvent) => {
@@ -4347,7 +4353,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       );
                     };
                     const renderGroupHeading = (
-                      outline: NonNullable<ReturnType<typeof groupOutlines.get>>,
+                      outline: GroupOutline,
                       draggable: boolean,
                       folderRow?: string,
                     ) => {
@@ -4495,7 +4501,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           for (const thread of folder.threads) {
                             const threadKey = threadShellKey(thread);
                             const outline = outlines.get(threadKey);
-                            if (outline?.members[0] === thread)
+                            if (outline && threadShellKey(outline.members[0]!) === threadKey)
                               items.push(renderGroupHeading(outline, false, folderRow));
                             // A collapsed group keeps the open thread's row, as in the flat list.
                             if (outline?.collapsed && threadKey !== routeRowThreadKey) continue;
