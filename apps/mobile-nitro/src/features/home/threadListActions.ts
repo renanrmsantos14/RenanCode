@@ -175,7 +175,9 @@ async function confirmAndStop(running: ReadonlyArray<ScopedThreadRef>): Promise<
       )}`,
     ),
     message: m(
-      msg("Archiving this thread also archives its subsessions. The running ones are stopped first."),
+      msg(
+        "Archiving this thread also archives its subsessions. The running ones are stopped first.",
+      ),
     ),
     confirmTitle: m(msg("Stop and archive")),
     destructive: true,
@@ -206,7 +208,10 @@ async function confirmAndStop(running: ReadonlyArray<ScopedThreadRef>): Promise<
   }
   const settled = await Promise.all(runs.map((child) => waitForThreadIdle(child)));
   if (!settled.every(Boolean)) {
-    alert(m(ACTION_FAILURE_TITLES.archive), m(msg("The running subsessions could not be stopped.")));
+    alert(
+      m(ACTION_FAILURE_TITLES.archive),
+      m(msg("The running subsessions could not be stopped.")),
+    );
     return false;
   }
   return true;
@@ -237,7 +242,10 @@ export async function detachSubsession(inputThread: Thread): Promise<boolean> {
     { reportFailure: false },
   );
   if (result._tag === "Failure") {
-    alert(title, failureText(result.cause, m(msg("The thread could not be detached from its parent."))));
+    alert(
+      title,
+      failureText(result.cause, m(msg("The thread could not be detached from its parent."))),
+    );
     return false;
   }
   return true;

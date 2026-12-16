@@ -1,4 +1,8 @@
-import { arrayElementsEqual, parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
+import {
+  arrayElementsEqual,
+  parseThreadKey,
+  threadKey,
+} from "@t3tools/client-runtime/state/entities";
 import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
 import {
   createSubsessionAtoms,
@@ -109,9 +113,7 @@ const subagentsChoiceAtomFamily = Atom.family((key: string) =>
 type Choices = ReadonlyMap<string, boolean>;
 
 function choicesEqual(left: Choices, right: Choices): boolean {
-  return (
-    left.size === right.size && [...left].every(([key, value]) => right.get(key) === value)
-  );
+  return left.size === right.size && [...left].every(([key, value]) => right.get(key) === value);
 }
 
 /** Every parent's choice at once, so the list reads one atom instead of one per row. */

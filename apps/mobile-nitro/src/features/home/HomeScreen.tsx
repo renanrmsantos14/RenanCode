@@ -1526,7 +1526,11 @@ function ChatsContent() {
           threadId: entry.item.thread.id,
         });
         const tree = subsessionTrees.get(parentKey);
-        if (tree === undefined || threadByKey === null || expandedByParent.get(parentKey) !== true) {
+        if (
+          tree === undefined ||
+          threadByKey === null ||
+          expandedByParent.get(parentKey) !== true
+        ) {
           continue;
         }
         for (const { thread: shell, depth } of tree.rows) {
@@ -1568,7 +1572,8 @@ function ChatsContent() {
               parentId: entry.item.thread.id,
               subagents: tree.subagents,
               activeIds: tree.activeSubagentIds,
-              expanded: subsessionChoices.subagents.get(parentKey) ?? tree.activeSubagentIds.length > 0,
+              expanded:
+                subsessionChoices.subagents.get(parentKey) ?? tree.activeSubagentIds.length > 0,
               sidebarPane: inSidebar,
             },
           });
