@@ -29,6 +29,7 @@ export type ThreadActionMenuId =
   | "organize"
   | "hand-off"
   | "share-guest"
+  | "ask-whatsapp"
   | "move-workspace"
   | "continue-elsewhere"
   | "continue-offline"
@@ -139,6 +140,8 @@ export interface ThreadActionMenuState {
   readonly snoozePresets: ReadonlyArray<SnoozePreset>;
   /** Guest links need their own grant, so the caller checks it instead of `canOperate`. */
   readonly canShareWithGuest?: boolean;
+  /** The user may link threads to WhatsApp and this thread has no active link. */
+  readonly canAskViaWhatsApp?: boolean;
   /** The thread's machine offers links, this client may move threads, and no move is under way. */
   readonly canContinueElsewhere?: boolean;
   /** The thread's machine is offline; the dialog checks the destination's grant. */
@@ -179,6 +182,7 @@ export function threadActionRequiresOperate(action: ThreadActionMenuId): boolean
     "project-settings",
     "mark-unread",
     "share-guest",
+    "ask-whatsapp",
     "continue-offline",
     "copy",
     "copy-path",
@@ -523,6 +527,9 @@ export function buildSidebarThreadMenuItems(
       ...(state.canShareWithGuest
         ? [{ id: "share-guest" as const, label: resolve(msg("Share with guest…")) }]
         : []),
+      ...(state.canAskViaWhatsApp
+        ? [{ id: "ask-whatsapp" as const, label: resolve(msg("Ask via WhatsApp…")) }]
+        : []),
       { id: "copy-thread", label: resolve(msg("Copy link")) },
       {
         id: "copy",
@@ -654,6 +661,15 @@ export function buildThreadActionMenuItems(
       : []),
     ...(state.canShareWithGuest
       ? [{ id: "share-guest" as const, label: resolve(msg("Share with guest")), icon: "user-plus" }]
+      : []),
+    ...(state.canAskViaWhatsApp
+      ? [
+          {
+            id: "ask-whatsapp" as const,
+            label: resolve(msg("Ask via WhatsApp")),
+            icon: "message-circle",
+          },
+        ]
       : []),
     ...(state.canMoveWorkspace
       ? [

@@ -53,6 +53,7 @@ import { AuthMcpClientAccess } from "./auth.ts";
 import { AssetImageDimensions } from "./assets.ts";
 import { ChatAttachment } from "./chatAttachment.ts";
 import { ThreadGuestShare } from "./guestShare.ts";
+import { ThreadWhatsAppLink } from "./whatsappLink.ts";
 import { StoredThreadTags, ThreadTag } from "./threadTags.ts";
 import { ThreadTitleRegenerationOutcome } from "./threadTitle.ts";
 import { ThreadToolOverrides } from "./agentTools.ts";
@@ -670,6 +671,7 @@ export const OrchestrationV2AppThread = Schema.Struct({
   lastSnoozeWakeAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   limitRecovery: Schema.optional(Schema.NullOr(OrchestrationV2LimitRecovery)),
   guestShare: Schema.optional(Schema.NullOr(ThreadGuestShare)),
+  whatsappLink: Schema.optional(Schema.NullOr(ThreadWhatsAppLink)),
   pinnedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   autoSettleDisabledAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   testingAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
@@ -2675,6 +2677,7 @@ export const OrchestrationV2DomainEvent = Schema.Union([
       "thread.model-selection-updated",
       "thread.provider-switched",
       "thread.guest-share-updated",
+      "thread.whatsapp-link-updated",
     ]),
     payload: OrchestrationV2AppThread,
   }),
@@ -3570,6 +3573,7 @@ export const OrchestrationV2DomainEventJson = Schema.Union([
       "thread.model-selection-updated",
       "thread.provider-switched",
       "thread.guest-share-updated",
+      "thread.whatsapp-link-updated",
     ]),
     payload: OrchestrationV2AppThreadJson,
   }),
@@ -4334,6 +4338,18 @@ const OrchestrationV2InternalCommand = Schema.Union([
     guestMessageId: GuestMessageId,
     text: Schema.String,
     attachments: Schema.optional(Schema.Array(ChatAttachment)),
+  }),
+  // WhatsApp link commands the server issues after creating the group in WhatsApp Inbox.
+  Schema.Struct({
+    type: Schema.Literal("thread.whatsapp-link.open"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    link: ThreadWhatsAppLink,
+  }),
+  Schema.Struct({
+    type: Schema.Literal("thread.whatsapp-link.close"),
+    commandId: CommandId,
+    threadId: ThreadId,
   }),
   Schema.Struct({
     type: Schema.Literal("thread.workspace.move"),

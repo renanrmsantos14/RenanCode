@@ -520,6 +520,7 @@ const T3_MCP_TOOL_DEFINITIONS = {
   html_render: tool(["Render", "Rendering", "Rendered", "an HTML page"], "html-render"),
   html_variants: tool(["Render", "Rendering", "Rendered", "HTML variants"], "html-render"),
   send_to_user: tool(["Send", "Sending", "Sent", "a message"], "send-to-user"),
+  t3_whatsapp_send: tool(["Send", "Sending", "Sent", "a WhatsApp message"], "send-to-user"),
   ui_card: tool(["Show", "Showing", "Shown", "a card"], "send-to-user"),
   t3_mcp_server_request: tool(
     ["Request", "Requesting", "Requested", "an MCP server"],

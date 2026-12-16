@@ -25,6 +25,7 @@ import { ContinueThreadDialogHost } from "../components/chat/ContinueThreadDialo
 import { ThreadGroupDialogHost } from "../components/ThreadGroupDialog";
 import { ThreadPopoutHost } from "../components/ThreadPopoutHost";
 import { GuestShareDialogHost } from "../components/chat/GuestShareControls";
+import { WhatsAppLinkDialogHost } from "../components/chat/WhatsAppLinkControls";
 import { ThreadWorkspaceDialogHost } from "../components/chat/ThreadWorkspaceDialog";
 import { ConfirmDialogHost } from "../components/ConfirmDialogHost";
 import { WorktreeLayoutApprovalDialogHost } from "../components/WorktreeLayoutApprovalDialogHost";
@@ -215,6 +216,7 @@ function RootRouteBranch() {
       <CustomSnoozeDialogHost />
       <ThreadGroupDialogHost />
       <GuestShareDialogHost />
+      <WhatsAppLinkDialogHost />
       <ContinueThreadDialogHost />
       <ThreadHandoffDialogHost />
       <ThreadWorkspaceDialogHost />

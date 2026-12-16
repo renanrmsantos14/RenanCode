@@ -1,12 +1,14 @@
 import { OrchestratorMcpFailure } from "@t3tools/contracts";
 import { OrchestratorToolkit } from "./tools.ts";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 
 import * as PeerForwarding from "../../../peer/PeerForwarding.ts";
 import * as PeerLinkRequests from "../../../peer/PeerLinkRequests.ts";
 import * as PeerLinks from "../../../peer/PeerLinks.ts";
 import * as RemoteDelegation from "../../../peer/RemoteDelegation.ts";
 import * as ThreadHandoff from "../../../peer/handoff/ThreadHandoff.ts";
+import * as WhatsAppInbox from "../../../whatsapp/WhatsAppInbox.ts";
 import { readCaller } from "../../threadAccess.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
@@ -335,6 +337,47 @@ const handlers = {
         return yield* service.forceStopThread(scope, input);
       }),
   ),
-} satisfies McpToolAccess.Handlers<typeof OrchestratorToolkit.tools>;
+} satisfies Omit<McpToolAccess.Handlers<typeof OrchestratorToolkit.tools>, "t3_whatsapp_send">;
 
-export const layer = McpToolAccess.toLayer(OrchestratorToolkit, handlers);
+const whatsappUnavailable = new OrchestratorMcpFailure({
+  code: "orchestration_error",
+  message: "WhatsApp links are not available in this environment.",
+});
+
+const whatsappSubagentDenied = new OrchestratorMcpFailure({
+  code: "capability_denied",
+  message: "Only the linked thread itself can send to its WhatsApp group, not a subagent.",
+});
+
+export const layer = McpToolAccess.toLayer(
+  OrchestratorToolkit,
+  Effect.gen(function* () {
+    // Optional so the toolkit builds where no WhatsApp Inbox listener runs.
+    const whatsapp = yield* Effect.serviceOption(WhatsAppInbox.WhatsAppInbox);
+    return {
+      ...handlers,
+      t3_whatsapp_send: McpToolAccess.actsAsCaller(({ text }) =>
+        Effect.gen(function* () {
+          if (Option.isNone(whatsapp)) return yield* whatsappUnavailable;
+          const scope = yield* McpInvocationContext.McpInvocationContext;
+          const caller = yield* McpInvocationContext.requireThreadScope(scope, "t3_whatsapp_send");
+          // Discovery hides the tool from subagents; a direct call is refused here too.
+          if (caller.thread.subagent === true) return yield* whatsappSubagentDenied;
+          yield* whatsapp.value.send({ threadId: caller.thread.threadId, text }).pipe(
+            Effect.mapError(
+              (error) =>
+                new OrchestratorMcpFailure({
+                  code:
+                    error.reason === "request_failed" || error.reason === "inbox_closed"
+                      ? "orchestration_error"
+                      : "invalid_request",
+                  message: error.message,
+                }),
+            ),
+          );
+          return {};
+        }),
+      ),
+    } satisfies McpToolAccess.Handlers<typeof OrchestratorToolkit.tools>;
+  }),
+);
