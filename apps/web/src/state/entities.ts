@@ -595,6 +595,7 @@ const subsessionAtoms = createSubsessionAtoms({
   labelPrefix: "web",
 });
 
+const nestedSubsessionsAtom = subsessionAtoms.nestedSubsessionsAtom;
 export const listedUnderParentAtom = subsessionAtoms.listedUnderParentAtom;
 
 /** Subsessions web lists nest under this thread, working first, with their depth. */
