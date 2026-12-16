@@ -474,9 +474,6 @@ export function buildSidebarThreadMenuItems(
           },
         ]
       : []),
-    ...(state.canShareWithGuest
-      ? [{ id: "share-guest" as const, label: resolve(msg("Share with guest…")) }]
-      : []),
   ];
   const groupedItems = joinMenuGroups([
     status,
@@ -523,6 +520,9 @@ export function buildSidebarThreadMenuItems(
         },
         handOff,
       ),
+      ...(state.canShareWithGuest
+        ? [{ id: "share-guest" as const, label: resolve(msg("Share with guest…")) }]
+        : []),
       { id: "copy-thread", label: resolve(msg("Copy link")) },
       {
         id: "copy",
