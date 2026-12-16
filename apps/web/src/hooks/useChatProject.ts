@@ -2,7 +2,7 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { availableChatWorkspaceRoot } from "@t3tools/client-runtime/operations/projects";
-import { resolvePromptLinkModelSelection } from "@t3tools/client-runtime/promptLinks";
+import { resolvePromptLinkModelSelection } from "@t3tools/client-runtime/prompt-links";
 import {
   isAtomCommandInterrupted,
   runAtomCommand,
