@@ -106,9 +106,7 @@ export function SidebarThreadHeader({
     >
       {onSelectTab ? (
         <SidebarTabSwitch
-          className={
-            searchExpanded ? (chatTab ? "hidden" : "@max-[18rem]:hidden") : chatTab && "flex-1"
-          }
+          className={searchExpanded ? "@max-[18rem]:hidden" : chatTab && "flex-1"}
           stretch={chatTab}
           tab={tab}
           onBackdrop={onBackdrop}

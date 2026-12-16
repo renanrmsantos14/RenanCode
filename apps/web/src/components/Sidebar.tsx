@@ -4101,7 +4101,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   <T>New chat</T>
                 </button>
               ) : null}
-              {chatThreads.length > 0 ? (
+              {chatThreads.length > 0 || draftIds.length > 0 ? (
                 <h2 className="px-2 pt-3 pb-1 text-xs font-medium text-sidebar-muted-foreground">
                   <T>Chats</T>
                 </h2>
