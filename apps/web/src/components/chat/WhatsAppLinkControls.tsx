@@ -14,7 +14,7 @@ import {
 } from "@t3tools/contracts";
 import { msg, useGT, useMessages } from "gt-react";
 import { MessageCircleIcon, XIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { Atom } from "effect/reactivity";
 
 import { serverEnvironment } from "~/state/server";
@@ -82,11 +82,15 @@ type AccountsState =
   | { readonly status: "closed" }
   | { readonly status: "failed"; readonly message: string };
 
-type ContactsState =
-  | { readonly status: "idle" }
-  | { readonly status: "loading" }
-  | { readonly status: "ready"; readonly contacts: ReadonlyArray<WhatsAppInboxContact> }
-  | { readonly status: "failed"; readonly message: string };
+type LoadedContacts =
+  | {
+      readonly status: "ready";
+      readonly accountId: string;
+      readonly contacts: ReadonlyArray<WhatsAppInboxContact>;
+    }
+  | { readonly status: "failed"; readonly accountId: string; readonly message: string };
+
+type ContactsState = { readonly status: "idle" } | { readonly status: "loading" } | LoadedContacts;
 
 function WhatsAppLinkDialog({
   threadRef,
@@ -114,7 +118,7 @@ function WhatsAppLinkDialog({
 
   const [accounts, setAccounts] = useState<AccountsState>({ status: "loading" });
   const [accountId, setAccountId] = useState<string | null>(null);
-  const [contacts, setContacts] = useState<ContactsState>({ status: "idle" });
+  const [loadedContacts, setContacts] = useState<LoadedContacts | null>(null);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<ReadonlyArray<WhatsAppParticipant>>([]);
   // Null until the owner edits it, so a title that loads after the dialog opens still fills it.
@@ -131,29 +135,56 @@ function WhatsAppLinkDialog({
     return cause instanceof Error ? cause.message : fallback;
   };
 
+  const contacts: ContactsState =
+    accountId === null
+      ? { status: "idle" }
+      : loadedContacts?.accountId === accountId
+        ? loadedContacts
+        : { status: "loading" };
+
+  const loadAccounts = useEffectEvent(async (isCancelled: () => boolean) => {
+    const result = await listAccounts({ environmentId: threadRef.environmentId, input: {} });
+    if (isCancelled()) return;
+    if (result._tag === "Success") {
+      const list = result.value.accounts;
+      setAccounts({ status: "ready", accounts: list });
+      setAccountId((current) => current ?? list.find((account) => account.connected)?.id ?? null);
+      return;
+    }
+    if (isAtomCommandInterrupted(result)) return;
+    const failure = squashAtomCommandFailure(result);
+    if (failure instanceof WhatsAppInboxError && failure.reason === "inbox_closed") {
+      setAccounts({ status: "closed" });
+      return;
+    }
+    setAccounts({
+      status: "failed",
+      message: describeFailure(failure, gt`Could not reach WhatsApp Inbox.`),
+    });
+  });
+
+  const loadContacts = useEffectEvent(async (chosen: string, isCancelled: () => boolean) => {
+    const result = await listContacts({
+      environmentId: threadRef.environmentId,
+      input: { accountId: chosen },
+    });
+    if (isCancelled()) return;
+    if (result._tag === "Success") {
+      setContacts({ status: "ready", accountId: chosen, contacts: result.value.contacts });
+      return;
+    }
+    if (isAtomCommandInterrupted(result)) return;
+    setContacts({
+      status: "failed",
+      accountId: chosen,
+      message: describeFailure(squashAtomCommandFailure(result), gt`Could not load the contacts.`),
+    });
+  });
+
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- asks WhatsApp Inbox (an external app on the server's machine) for its accounts when the dialog opens
   useEffect(() => {
     let cancelled = false;
-    void (async () => {
-      const result = await listAccounts({ environmentId: threadRef.environmentId, input: {} });
-      if (cancelled) return;
-      if (result._tag === "Success") {
-        const list = result.value.accounts;
-        setAccounts({ status: "ready", accounts: list });
-        setAccountId((current) => current ?? list.find((account) => account.connected)?.id ?? null);
-        return;
-      }
-      if (isAtomCommandInterrupted(result)) return;
-      const failure = squashAtomCommandFailure(result);
-      if (failure instanceof WhatsAppInboxError && failure.reason === "inbox_closed") {
-        setAccounts({ status: "closed" });
-        return;
-      }
-      setAccounts({
-        status: "failed",
-        message: describeFailure(failure, gt`Could not reach WhatsApp Inbox.`),
-      });
-    })();
+    void loadAccounts(() => cancelled);
     return () => {
       cancelled = true;
     };
@@ -161,31 +192,9 @@ function WhatsAppLinkDialog({
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- loads the chosen account's contacts from WhatsApp Inbox whenever the account changes
   useEffect(() => {
-    if (accountId === null) {
-      setContacts({ status: "idle" });
-      return;
-    }
+    if (accountId === null) return;
     let cancelled = false;
-    setContacts({ status: "loading" });
-    void (async () => {
-      const result = await listContacts({
-        environmentId: threadRef.environmentId,
-        input: { accountId },
-      });
-      if (cancelled) return;
-      if (result._tag === "Success") {
-        setContacts({ status: "ready", contacts: result.value.contacts });
-        return;
-      }
-      if (isAtomCommandInterrupted(result)) return;
-      setContacts({
-        status: "failed",
-        message: describeFailure(
-          squashAtomCommandFailure(result),
-          gt`Could not load the contacts.`,
-        ),
-      });
-    })();
+    void loadContacts(accountId, () => cancelled);
     return () => {
       cancelled = true;
     };
@@ -451,7 +460,7 @@ export function WhatsAppLinkIndicator({ threadRef }: { readonly threadRef: Scope
           <Button
             size="xs"
             variant="ghost-muted"
-            className="shrink-0 gap-1 text-muted-foreground text-xs"
+            className="shrink-0"
             aria-label={gt`WhatsApp group ${{ group: link.groupName }}`}
           />
         }

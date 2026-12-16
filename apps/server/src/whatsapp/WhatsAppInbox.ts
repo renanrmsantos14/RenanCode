@@ -89,6 +89,7 @@ const InboxCreatedGroup = Schema.Struct({ jid: Schema.String });
 const InboxTranscription = Schema.Struct({ text: Schema.optional(Schema.NullOr(Schema.String)) });
 const InboxErrorBody = Schema.Struct({ error: Schema.String });
 const decodeInboxErrorBody = Schema.decodeUnknownOption(InboxErrorBody);
+const isWhatsAppInboxError = Schema.is(WhatsAppInboxError);
 
 const InboxMessageEvent = Schema.Struct({
   message: Schema.Struct({
@@ -178,7 +179,7 @@ const inboxError = (reason: WhatsAppInboxError["reason"], detail?: string) =>
 
 // Never log or forward the failed request: its headers hold the Inbox token.
 const toInboxError = (cause: unknown): WhatsAppInboxError => {
-  if (Schema.is(WhatsAppInboxError)(cause)) return cause;
+  if (isWhatsAppInboxError(cause)) return cause;
   if (HttpClientError.isHttpClientError(cause) && cause.reason._tag === "TransportError") {
     return inboxError("inbox_closed");
   }
@@ -278,9 +279,10 @@ const make = Effect.gen(function* () {
       )
       .pipe(
         Effect.flatMap((response) =>
-          response.status >= 400
-            ? refusal(response)
-            : HttpClientResponse.schemaBodyJson(schema)(response),
+          Effect.gen(function* () {
+            if (response.status >= 400) return yield* refusal(response);
+            return yield* HttpClientResponse.schemaBodyJson(schema)(response);
+          }),
         ),
         Effect.timeout(timeout),
         Effect.mapError(toInboxError),
@@ -300,7 +302,7 @@ const make = Effect.gen(function* () {
       (account) =>
         isConnected(account).pipe(
           Effect.map((connected) => ({ account, connected, reachable: true })),
-          Effect.catch(() => Effect.succeed({ account, connected: false, reachable: false })),
+          Effect.orElseSucceed(() => ({ account, connected: false, reachable: false })),
         ),
       { concurrency: "unbounded" },
     );
@@ -397,7 +399,7 @@ const make = Effect.gen(function* () {
     const route = `/api/transcribe/${encodeURIComponent(message.chatJid)}/${encodeURIComponent(message.id)}`;
     const cached = yield* call(account, HttpClientRequest.get(route), InboxTranscription).pipe(
       Effect.map((result) => result.text ?? null),
-      Effect.catch(() => Effect.succeed(null)),
+      Effect.orElseSucceed(() => null),
     );
     const transcript =
       cached ??
@@ -408,7 +410,7 @@ const make = Effect.gen(function* () {
         TRANSCRIBE_TIMEOUT,
       ).pipe(
         Effect.map((result) => result.text ?? null),
-        Effect.catch(() => Effect.succeed(null)),
+        Effect.orElseSucceed(() => null),
       ));
     return transcript === null || transcript.trim() === ""
       ? "[Audio message; WhatsApp Inbox could not transcribe it.]"
@@ -416,13 +418,8 @@ const make = Effect.gen(function* () {
   });
 
   /** Sends one group message to a linked thread. False when it should be tried again. */
-  const deliverTo = (
-    threadId: ThreadId,
-    message: InboxMessage,
-    text: string,
-    contact: string | null,
-  ) =>
-    Effect.gen(function* () {
+  const deliverTo = Effect.fn("WhatsAppInbox.deliverTo")(
+    function* (threadId: ThreadId, message: InboxMessage, text: string, contact: string | null) {
       // The link can end, or the thread go away, while the transcription runs.
       const thread = yield* readThread(threadId);
       const link = thread.whatsappLink;
@@ -456,14 +453,17 @@ const make = Effect.gen(function* () {
         creationSource: "server",
       });
       return true;
-    }).pipe(
-      Effect.catch((error) =>
-        Effect.logWarning("WhatsApp message could not reach its thread", {
-          threadId,
-          error: error.message,
-        }).pipe(Effect.as(false)),
+    },
+    (effect, threadId) =>
+      effect.pipe(
+        Effect.catch((error) =>
+          Effect.logWarning("WhatsApp message could not reach its thread", {
+            threadId,
+            error: error.message,
+          }).pipe(Effect.as(false)),
+        ),
       ),
-    );
+  );
 
   const handleMessage = Effect.fn("WhatsAppInbox.handleMessage")(function* (
     accountId: string,

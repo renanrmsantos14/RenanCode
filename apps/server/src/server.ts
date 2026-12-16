@@ -1050,10 +1050,14 @@ const layerMakeRoutes = Layer.mergeAll(
   ),
   // delegate_task to a linked environment, from /mcp and the follower above.
   Layer.provide(RemoteDelegation.layer.pipe(Layer.provide(ProjectionStoreV2.layer))),
-  // Links agents ask for: shown in a thread from /mcp, answered over WebSocket.
-  Layer.provide(PeerLinkRequests.layer),
-  // One instance for the WebSocket, t3_whatsapp_send and the listener above.
-  Layer.provide(WhatsAppInbox.layer),
+  Layer.provide(
+    Layer.mergeAll(
+      // Links agents ask for: shown in a thread from /mcp, answered over WebSocket.
+      PeerLinkRequests.layer,
+      // One instance for the WebSocket, t3_whatsapp_send and the listener above.
+      WhatsAppInbox.layer,
+    ),
+  ),
   // Moving a thread to a linked environment, from Settings, menus and agents,
   // and applying one moved here (t3_thread_import).
   Layer.provide(
