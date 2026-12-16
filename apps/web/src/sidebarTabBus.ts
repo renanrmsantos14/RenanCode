@@ -1,6 +1,7 @@
 import type { SidebarTab } from "./uiStateStore";
 
-type SidebarTabSwitch = (tab: SidebarTab) => void;
+/** Returns false when the tab cannot open, so a shortcut falls through. */
+type SidebarTabSwitch = (tab: SidebarTab) => boolean;
 
 let registered: SidebarTabSwitch | null = null;
 
@@ -14,6 +15,5 @@ export function registerSidebarTabSwitch(handler: SidebarTabSwitch): () => void 
 
 export function requestSidebarTab(tab: SidebarTab): boolean {
   if (registered === null) return false;
-  registered(tab);
-  return true;
+  return registered(tab);
 }

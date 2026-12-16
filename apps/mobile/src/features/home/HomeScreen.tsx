@@ -532,8 +532,6 @@ export function HomeScreen(props: HomeScreenProps) {
         .filter(
           (thread) =>
             thread.archivedAt === null &&
-            (props.selectedEnvironmentId === null ||
-              thread.environmentId === props.selectedEnvironmentId) &&
             (chatQuery === "" || thread.title.toLocaleLowerCase().includes(chatQuery)),
         )
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))

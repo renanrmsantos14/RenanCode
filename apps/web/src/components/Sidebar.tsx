@@ -1354,10 +1354,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           }),
         )
       : undefined;
+  // The Chat tab searches only the Chats projects, so code threads cannot fill the server's match limit.
+  const chatProjectRefs = projects.flatMap((project) =>
+    chatProjectKeys.has(`${project.environmentId}:${project.id}`)
+      ? [{ environmentId: project.environmentId, projectId: project.id }]
+      : [],
+  );
   const threadSearch = useThreadSearch(connectedEnvironmentIds, threadSearchQuery, {
-    ...(chatsTabActive || scopedProjectGroups.length === 0
-      ? {}
-      : { projectIdsByEnvironment: groupProjectIdsByEnvironment(scopedProjectRefs) }),
+    ...(chatsTabActive
+      ? { projectIdsByEnvironment: groupProjectIdsByEnvironment(chatProjectRefs) }
+      : scopedProjectGroups.length === 0
+        ? {}
+        : { projectIdsByEnvironment: groupProjectIdsByEnvironment(scopedProjectRefs) }),
     ...(searchEnvironmentLabels === undefined
       ? {}
       : { environmentLabels: searchEnvironmentLabels }),
@@ -1793,8 +1801,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     void router.navigate({ to: "/" });
   };
   const switchSidebarTab = useStableCallback((tab: SidebarTab) => {
-    if (tab === "chat" && !chatTabUsable) return;
+    if (tab === "chat" && !chatTabUsable) return false;
     selectSidebarTab(tab);
+    return true;
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hands the tab switch to shortcuts and the palette, which live outside this tree
   useEffect(() => registerSidebarTabSwitch(switchSidebarTab), [switchSidebarTab]);

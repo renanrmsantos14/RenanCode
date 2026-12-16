@@ -213,7 +213,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     regenerateThreadTitle,
   } = threadListActions;
   const [selection, setSelection] = useState<ThreadSelectionState>(IDLE_THREAD_SELECTION);
-  const pendingTasks = usePendingNewTasks();
+  const allPendingTasks = usePendingNewTasks();
   const allLaunchingThreads = useLaunchingThreads(allThreads);
   const activeNewTask = useActiveNewTask();
   const queuedThreadKeys = useQueuedThreadKeys();
@@ -240,6 +240,15 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   const launchingThreads = useMemo(
     () => threadsForHomeTab(allLaunchingThreads, chatKeys, chatTab),
     [allLaunchingThreads, chatKeys, chatTab],
+  );
+  const pendingTasks = useMemo(
+    () =>
+      chatKeys.size === 0 && !chatTab
+        ? allPendingTasks
+        : allPendingTasks.filter(
+            (task) => chatKeys.has(scopedProjectKey(task.environmentId, task.projectId)) === chatTab,
+          ),
+    [allPendingTasks, chatKeys, chatTab],
   );
   const searchEnvironmentIds =
     options.selectedEnvironmentId === null
@@ -295,7 +304,10 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
       ),
     [projectScopes],
   );
-  const selectedProjectScope = resolveHomeProjectFilterScope(projectScopes, projects, options);
+  // A project filter names a Code project, so the Chat tab ignores it rather than hiding every chat.
+  const selectedProjectScope = chatTab
+    ? null
+    : resolveHomeProjectFilterScope(projectScopes, projects, options);
   // This map reaches LegendList's extraData, which re-renders every row whenever it changes
   // identity; the hook keeps it stable.
   const {
@@ -361,7 +373,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     toggleShowAll: toggleProjectFolderShowAll,
     resolveNewThreadProject,
   } = useThreadListProjectFolders({
-    enabled: boringSidebarEnabled,
+    enabled: boringSidebarEnabled && !chatTab,
     projectScopes,
     threads: launchingThreads,
     filterScope: selectedProjectScope,

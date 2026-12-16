@@ -1646,7 +1646,9 @@ const ConversationTimeline = memo(function ConversationTimeline({
             detail={
               parentThreadLink.environmentLabel === undefined
                 ? parentThreadLink.title
-                : gt`${{ title: parentThreadLink.title }} on ${{ environment: parentThreadLink.environmentLabel }}`
+                : parentThreadLink.title === ""
+                  ? parentThreadLink.environmentLabel
+                  : gt`${{ title: parentThreadLink.title }} on ${{ environment: parentThreadLink.environmentLabel }}`
             }
             icon={
               parentThreadLink.relation

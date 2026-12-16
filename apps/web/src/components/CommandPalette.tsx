@@ -1678,6 +1678,9 @@ function OpenCommandPaletteDialog(props: {
       icon: <MessageSquareIcon className={ITEM_ICON_CLASS} />,
       run: () => startChatThread(chatEnvironmentId),
     });
+  }
+
+  if (chatAvailability.status !== "hidden") {
     actionItems.push({
       kind: "action",
       value: "action:go-to-chat",
@@ -1689,9 +1692,6 @@ function OpenCommandPaletteDialog(props: {
         requestSidebarTab("chat");
       },
     });
-  }
-
-  if (chatAvailability.status !== "hidden") {
     actionItems.push({
       kind: "action",
       value: "action:go-to-code",
