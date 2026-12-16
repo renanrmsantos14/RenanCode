@@ -19,7 +19,7 @@ import { Spinner } from "../ui/spinner";
 const LOCAL_SESSION_TITLE_PREFIX = "Local: ";
 
 /** A provider-native child has no run of its own; its parent lists it as pending work while it runs. */
-export function pendingSubagentIds(
+function pendingSubagentIds(
   rootPendingBackgroundTasks: OrchestrationV2ThreadShell["pendingBackgroundTasks"],
   shells: ReadonlyArray<OrchestrationV2ThreadShell>,
 ): ReadonlySet<ThreadId> {
