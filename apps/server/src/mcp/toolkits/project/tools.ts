@@ -207,7 +207,7 @@ const ThreadLaunchTool = Tool.make("t3_thread_launch", {
     forParent: Schema.optional(
       Schema.Boolean.annotate({
         description:
-          "Nest it under this thread: it does work you need back (you will wait for or read its result) while you continue elsewhere. Not for independent topics, threads the user asked to open separately, or another project.",
+          "Set true when this thread, or the user working in it, will use the new thread's result (it investigates or prepares something needed here while work here continues); it then nests under this thread in the sidebar. Leave false for independent topics, threads the user asked to open separately with no stated use here, or another project.",
       }),
     ),
     /** Set by a linked environment launching its agent's delegated task here; ignored otherwise. */
