@@ -22,6 +22,7 @@ import { CustomSnoozeDialogHost, UseInAnotherAppDialogHost } from "../components
 import { AddProjectToMachineDialogHost } from "../components/AddProjectToMachineDialog";
 import { ThreadHandoffDialogHost } from "../components/chat/ThreadHandoffDialog";
 import { ContinueThreadDialogHost } from "../components/chat/ContinueThreadDialog";
+import { SubsessionArchiveDialogHost } from "../components/SubsessionArchiveDialog";
 import { ThreadGroupDialogHost } from "../components/ThreadGroupDialog";
 import { ThreadPopoutHost } from "../components/ThreadPopoutHost";
 import { GuestShareDialogHost } from "../components/chat/GuestShareControls";
@@ -215,6 +216,7 @@ function RootRouteBranch() {
       <WorktreeLayoutApprovalDialogHost />
       <CustomSnoozeDialogHost />
       <ThreadGroupDialogHost />
+      <SubsessionArchiveDialogHost />
       <GuestShareDialogHost />
       <WhatsAppLinkDialogHost />
       <ContinueThreadDialogHost />

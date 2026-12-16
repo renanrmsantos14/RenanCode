@@ -54,6 +54,7 @@ import { readEnvironmentScope } from "../state/session";
 import {
   readEnvironmentServerConfigLoaded,
   readEnvironmentSupportsAutoSettleOptOut,
+  readIsNestedSubsession,
   readThreadShell,
   useProjects,
 } from "../state/entities";
@@ -131,6 +132,7 @@ export function useThreadActionMenu(input: {
     deleteThread,
     markThreadUnread,
     turnThreadIntoProject,
+    detachSubsession,
   } = useThreadActions();
   const setThreadGroups = useSetThreadGroups();
   const regenerateThreadTitle = useOrchestrationCommand(threadEnvironment.regenerateTitle, {
@@ -208,6 +210,7 @@ export function useThreadActionMenu(input: {
         canContinueElsewhere:
           threadCanStartHandoff(thread.handoff) && readCanMoveThreads(threadRef.environmentId),
         canTurnIntoProject: canTurnThreadIntoProject(threadRef),
+        canDetachSubsession: readIsNestedSubsession(threadRef),
         ...(shortcutLabel ? { shortcutLabel } : {}),
       },
       m,
@@ -392,6 +395,17 @@ export function useThreadActionMenu(input: {
           } else if (!isAtomCommandInterrupted(result)) {
             failureToast(
               m(msg("Could not turn thread into a project")),
+              squashAtomCommandFailure(result),
+              m,
+            );
+          }
+          return;
+        }
+        case "detach-subsession": {
+          const result = await detachSubsession(threadRef, thread.lineage);
+          if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+            failureToast(
+              m(msg("Could not detach the thread from its parent")),
               squashAtomCommandFailure(result),
               m,
             );

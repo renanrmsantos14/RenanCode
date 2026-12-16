@@ -123,3 +123,9 @@ export function threadRefsEqual(
 export function arrayElementsEqual<A>(left: ReadonlyArray<A>, right: ReadonlyArray<A>): boolean {
   return left.length === right.length && left.every((value, index) => value === right[index]);
 }
+
+export function setsEqual<A>(left: ReadonlySet<A>, right: ReadonlySet<A>): boolean {
+  if (left.size !== right.size) return false;
+  for (const value of left) if (!right.has(value)) return false;
+  return true;
+}

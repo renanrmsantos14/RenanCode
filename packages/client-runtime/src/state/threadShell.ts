@@ -13,12 +13,14 @@ import {
   isClaudeCloudThreadId,
   isListedThreadLineage,
   isProviderNativeSubagentThread,
+  isSubsessionLineage,
   type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts";
 import { backgroundWorkNeedsUserAction } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
+import { copySorted } from "@t3tools/shared/Array";
 import { sameData } from "./sameData.ts";
 
 import type { EnvironmentThreadShell, PendingSubagentRequest } from "./models.ts";
@@ -35,6 +37,7 @@ import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
 import type { EnvironmentShellState } from "./shell.ts";
 import {
   arrayElementsEqual,
+  setsEqual,
   parseProjectRefCollectionKey,
   parseThreadKey,
   projectRefCollectionKey,
@@ -84,6 +87,53 @@ export function isShownUnderParent(
   );
 }
 
+/** A subsession nests under a parent that is unarchived, listed and in the same project. */
+function isNestableSubsessionParent(
+  thread: Pick<OrchestrationV2ThreadShell, "projectId">,
+  parent: OrchestrationV2ThreadShell | undefined,
+): boolean {
+  return (
+    parent !== undefined &&
+    parent.archivedAt === null &&
+    isListedThreadLineage(parent.lineage) &&
+    parent.projectId === thread.projectId
+  );
+}
+
+export interface SubsessionRow {
+  readonly thread: OrchestrationV2ThreadShell;
+  /** 1 for a direct subsession of the asked parent, 2 for a subsession of that one, and so on. */
+  readonly depth: number;
+}
+
+const EMPTY_SUBSESSION_ROWS: ReadonlyArray<SubsessionRow> = Object.freeze([]);
+
+/** Working subsessions first, then newest created; each is followed by its own subsessions. */
+function orderSubsessions(
+  childrenByParent: ReadonlyMap<ThreadId, ReadonlyArray<OrchestrationV2ThreadShell>>,
+  rootId: ThreadId,
+): ReadonlyArray<SubsessionRow> {
+  const rows: SubsessionRow[] = [];
+  const seen = new Set<ThreadId>([rootId]);
+  const visit = (parentId: ThreadId, depth: number) => {
+    const children = copySorted(childrenByParent.get(parentId) ?? [], (left, right) => {
+      const working =
+        Number(delegatedChildIsWorking(right)) - Number(delegatedChildIsWorking(left));
+      return working !== 0
+        ? working
+        : DateTime.toEpochMillis(right.createdAt) - DateTime.toEpochMillis(left.createdAt);
+    });
+    for (const child of children) {
+      if (seen.has(child.id)) continue;
+      seen.add(child.id);
+      rows.push({ thread: child, depth });
+      visit(child.id, depth + 1);
+    }
+  };
+  visit(rootId, 1);
+  return rows;
+}
+
 /**
  * Keys of the copies that moved threads left behind, where this client also lists the thread
  * they continue as. The two are one conversation, so lists show only where it continues. A copy
@@ -121,12 +171,14 @@ export function movedThreadCopyKeys(
 // Subagents, side chats and tasks delegated from a listed parent have no list row,
 // so an open one is represented by its nearest listed ancestor. A broken chain
 // (missing or archived parent, cycle) resolves to the thread itself, which then matches no row.
+// `subsessionsUnderParent` (web only) also folds a nested subsession into its parent's row.
 export function resolveListedAncestorThreadRef(
   ref: ScopedThreadRef,
   threads: readonly Pick<
     EnvironmentThreadShell,
     "id" | "environmentId" | "lineage" | "delegatedFrom" | "archivedAt"
   >[],
+  subsessionsUnderParent?: ReadonlySet<string>,
 ): ScopedThreadRef {
   const findThread = (target: ScopedThreadRef) =>
     threads.find(
@@ -147,6 +199,11 @@ export function resolveListedAncestorThreadRef(
       };
       // Mirrors delegatedUnderParent: a task whose parent is not listed keeps its own row.
       if (findThread(parent)?.archivedAt !== null) return current;
+    } else if (
+      subsessionsUnderParent?.has(threadKey(current)) === true &&
+      thread.lineage.parentThreadId !== null
+    ) {
+      parent = { environmentId: thread.environmentId, threadId: thread.lineage.parentThreadId };
     } else {
       return current;
     }
@@ -1117,6 +1174,86 @@ export function createEnvironmentThreadShellAtoms(input: {
     return next;
   }).pipe(Atom.withLabel("environment-delegated-under-parent"));
 
+  // Web lists nest a subsession under its parent. Without a visible parent (missing, archived,
+  // another project, or itself not listed) the subsession keeps its own root row.
+  const subsessionUnderParentAtom = Atom.make((get) => {
+    const next = new Set<string>();
+    for (const environmentId of enabledEnvironmentIds(get(input.catalogValueAtom))) {
+      let index: ReadonlyMap<ThreadId, OrchestrationV2ThreadShell> | undefined;
+      for (const thread of get(environmentThreadsAtom(environmentId))) {
+        const parentId = thread.lineage.parentThreadId;
+        if (parentId === null || parentId === thread.id || !isSubsessionLineage(thread.lineage)) {
+          continue;
+        }
+        index ??= get(environmentThreadIndexAtom(environmentId));
+        if (isNestableSubsessionParent(thread, index.get(parentId))) {
+          next.add(threadKey({ environmentId, threadId: thread.id }));
+        }
+      }
+    }
+    return next;
+  }).pipe(
+    Atom.withEquality(setsEqual<string>),
+    Atom.withLabel("environment-subsession-under-parent"),
+  );
+
+  // Quiet subsessions grouped by parent thread, each environment's whole forest at once.
+  const subsessionChildrenByParentAtomFamily = Atom.family((environmentId: EnvironmentId) => {
+    const quietThreads = quietRows(
+      environmentThreadsAtom(environmentId),
+      (thread) => thread.id,
+      (before, after) => sameQuietThread(before, after, threadRuntimeIsActive(shellRuntime(after))),
+    );
+    const grouped = Atom.make((get) => {
+      const threads = get(quietThreads);
+      const byId = new Map(threads.map((thread) => [thread.id, thread] as const));
+      const next = new Map<ThreadId, OrchestrationV2ThreadShell[]>();
+      for (const thread of threads) {
+        const parentId = thread.lineage.parentThreadId;
+        if (
+          parentId === null ||
+          parentId === thread.id ||
+          thread.archivedAt !== null ||
+          !isSubsessionLineage(thread.lineage) ||
+          !isNestableSubsessionParent(thread, byId.get(parentId))
+        ) {
+          continue;
+        }
+        const existing = next.get(parentId);
+        if (existing) existing.push(thread);
+        else next.set(parentId, [thread]);
+      }
+      return next;
+    });
+    return Atom.withEquality(grouped, (previous, next) => {
+      if (next.size !== previous.size) return false;
+      for (const [parentId, children] of next) {
+        const prevChildren = previous.get(parentId);
+        if (prevChildren === undefined || !arrayElementsEqual(prevChildren, children)) return false;
+      }
+      return true;
+    }).pipe(Atom.withLabel(`environment-subsession-children-by-parent:${environmentId}`));
+  });
+
+  // A parent's subsessions in display order, nested ones after their own parent with depth 1, 2...
+  const subsessionsOfAtomFamily = Atom.family((key: string) => {
+    const ref = parseThreadKey(key);
+    return Atom.make((get): ReadonlyArray<SubsessionRow> => {
+      const childrenByParent = get(subsessionChildrenByParentAtomFamily(ref.environmentId));
+      if (!childrenByParent.has(ref.threadId)) return EMPTY_SUBSESSION_ROWS;
+      return orderSubsessions(childrenByParent, ref.threadId);
+    }).pipe(
+      Atom.withEquality(
+        (previous: ReadonlyArray<SubsessionRow>, next: ReadonlyArray<SubsessionRow>) =>
+          previous.length === next.length &&
+          previous.every(
+            (row, i) => row.thread === next[i]!.thread && row.depth === next[i]!.depth,
+          ),
+      ),
+      Atom.withLabel(`environment-subsessions-of:${key}`),
+    );
+  });
+
   // Lists that arrange threads read navigationThreadShellsAtom; search paths read
   // liveNavigationThreadShellsAtom so open recency stays current while searching.
   const liveNavigationThreadShellsAtom = Atom.make((get): ReadonlyArray<EnvironmentThreadShell> => {
@@ -1230,6 +1367,7 @@ export function createEnvironmentThreadShellAtoms(input: {
     liveNavigationThreadShellsAtom,
     navigationThreadShellsAtom,
     delegatedUnderParentAtom,
+    subsessionUnderParentAtom,
     pendingSubagentRequestsAtom,
     threadShellsForProjectRefsAtom: (refs: ReadonlyArray<ScopedProjectRef>) =>
       threadShellsForProjectRefsAtomFamily(projectRefCollectionKey(refs)),
@@ -1237,6 +1375,7 @@ export function createEnvironmentThreadShellAtoms(input: {
     quietThreadShellAtom: (ref: ScopedThreadRef) => quietThreadShellAtomFamily(threadKey(ref)),
     threadWorkspaceAtom: (ref: ScopedThreadRef) => threadWorkspaceAtomFamily(threadKey(ref)),
     childThreadInputsAtom: (ref: ScopedThreadRef) => childThreadInputsAtomFamily(threadKey(ref)),
+    subsessionsOfAtom: (ref: ScopedThreadRef) => subsessionsOfAtomFamily(threadKey(ref)),
     descendantSubagentsAtom: (ref: ScopedThreadRef) =>
       descendantSubagentsAtomFamily(threadKey(ref)),
     sideChatsAtom: (ref: ScopedThreadRef) => sideChatsAtomFamily(threadKey(ref)),

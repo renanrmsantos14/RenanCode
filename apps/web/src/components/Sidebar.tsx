@@ -159,9 +159,14 @@ import {
   usePrimaryEnvironmentId,
 } from "../state/environments";
 import {
+  readIsNestedSubsession,
+  readSubsessionRows,
+  readSubsessionsExpandedChoice,
+  subsessionsOpenThemselves,
   readThreadShell,
   useAllEnvironmentProjectSnapshotsReady,
   useDelegatedUnderParent,
+  useNestedSubsessions,
   useProjects,
   useServerConfigs,
   useQuietThreadShells,
@@ -233,6 +238,7 @@ import {
   useSnoozeWakeClock,
   threadShortcutContext,
   useThreadJumpHintsVisible,
+  keepSubsessionsOfUnrenderedParents,
   type SidebarListItem,
   type SidebarSection,
 } from "./Sidebar.logic";
@@ -447,6 +453,7 @@ function useSidebarThreads(input: {
   readonly optimisticDrop: SidebarOptimisticDrop | null;
   readonly threads: readonly EnvironmentThreadShell[];
   readonly delegatedUnderParent: ReadonlySet<string>;
+  readonly nestedSubsessions: ReadonlySet<string>;
   readonly routeRowThreadKey: string | null;
   readonly departingThreadKey: string | null;
   // Set in boring mode: the project groups to fold active threads into, in order.
@@ -462,6 +469,7 @@ function useSidebarThreads(input: {
     optimisticDrop,
     threads,
     delegatedUnderParent,
+    nestedSubsessions,
     routeRowThreadKey,
     departingThreadKey,
     folderGroups,
@@ -514,26 +522,6 @@ function useSidebarThreads(input: {
       ? settledTail.count
       : THREAD_LIST_SETTLED_INITIAL_COUNT;
 
-  const partition = partitionSidebarThreads({
-    threads,
-    scopedProjectKeys,
-    delegatedUnderParent,
-    serverConfigs,
-    connectedEnvironmentIds,
-    optimisticDrop,
-    workingShelfEnabled,
-    sortActiveBySend: folderGroups !== null,
-    clockKey: `${nowMinute}:${snoozeWakeClock}:${inboxReturnsVersion}`,
-  });
-
-  const {
-    pinnedThreads,
-    activeThreads,
-    testingThreads,
-    workingThreads,
-    snoozedThreads,
-    settledThreads,
-  } = partition;
   // Older settled threads load in pages; the shelf lists them only as far as they are loaded.
   const olderSettledShelf = useOlderSettledShelf({
     scopes: resolveOlderSettledScopes({
@@ -543,21 +531,92 @@ function useSidebarThreads(input: {
     expanded: settledShelfExpanded,
     visibleCount: settledVisibleCount,
   });
-  const shelves = deriveThreadListShelves({
+  const arrange = (underParent: ReadonlySet<string>) => {
+    const partition = partitionSidebarThreads({
+      threads,
+      scopedProjectKeys,
+      delegatedUnderParent: underParent,
+      serverConfigs,
+      connectedEnvironmentIds,
+      optimisticDrop,
+      workingShelfEnabled,
+      sortActiveBySend: folderGroups !== null,
+      clockKey: `${nowMinute}:${snoozeWakeClock}:${inboxReturnsVersion}`,
+    });
+    const shelves = deriveThreadListShelves({
+      testingThreads: partition.testingThreads,
+      workingThreads: partition.workingThreads,
+      snoozedThreads: partition.snoozedThreads,
+      settledThreads: partition.settledThreads,
+      testingShelfExpanded,
+      workingShelfExpanded,
+      snoozedShelfExpanded,
+      settledShelfExpanded,
+      workingRouteThreadKey: routeRowThreadKey,
+      parkedRouteThreadKey: shelfRouteThreadKey,
+      settledLimit: settledVisibleCount,
+      isListedSettled: olderSettledShelf.isListed,
+      unloadedSettledCount: olderSettledShelf.unloadedCount(partition.visibleThreads),
+    });
+    const projectFolders =
+      folderGroups === null
+        ? null
+        : groupSidebarThreadsByProject(folderGroups, partition.activeThreads, keepEmpty).map(
+            (folder) => {
+              const collapsed = !resolveProjectExpanded(
+                projectExpandedById,
+                sidebarFolderExpansionKeys(folder.group),
+              );
+              const showAll = !collapsed && showAllFolderKeys.has(folder.group.projectKey);
+              // A closed folder previews nothing; either way the open thread stays listed.
+              const previewCount = collapsed ? 0 : PROJECT_FOLDER_PREVIEW_COUNT;
+              const tail = folder.threads.slice(previewCount);
+              const hidden = tail.filter((thread) => threadShellKey(thread) !== routeRowThreadKey);
+              const listsAll = showAll || hidden.length === 0;
+              return {
+                group: folder.group,
+                collapsed,
+                threads: listsAll
+                  ? folder.threads
+                  : [
+                      ...folder.threads.slice(0, previewCount),
+                      ...routeThreadOnly(tail, routeRowThreadKey),
+                    ],
+                hiddenThreads: listsAll ? EMPTY_THREADS : hidden,
+                canShowLess: showAll && hidden.length > 0,
+              };
+            },
+          );
+    const orderedThreads = [
+      ...partition.pinnedThreads,
+      ...(projectFolders === null
+        ? partition.activeThreads
+        : projectFolders.flatMap((folder) => folder.threads)),
+      ...shelves.visibleTestingThreads,
+      ...shelves.visibleWorkingThreads,
+      ...shelves.visibleSnoozedThreads,
+      ...shelves.renderedSettledThreads,
+    ];
+    return { partition, shelves, projectFolders, orderedThreads };
+  };
+  const firstArrangement = arrange(delegatedUnderParent);
+  // A second pass gives back their own rows to subsessions whose parent did not render.
+  const listedUnderParent = keepSubsessionsOfUnrenderedParents({
+    underParent: delegatedUnderParent,
+    nestedSubsessions,
+    threads,
+    renderedKeys: new Set(firstArrangement.orderedThreads.map(threadShellKey)),
+  });
+  const { partition, shelves, projectFolders, orderedThreads } =
+    listedUnderParent === delegatedUnderParent ? firstArrangement : arrange(listedUnderParent);
+  const {
+    pinnedThreads,
+    activeThreads,
     testingThreads,
     workingThreads,
     snoozedThreads,
     settledThreads,
-    testingShelfExpanded,
-    workingShelfExpanded,
-    snoozedShelfExpanded,
-    settledShelfExpanded,
-    workingRouteThreadKey: routeRowThreadKey,
-    parkedRouteThreadKey: shelfRouteThreadKey,
-    settledLimit: settledVisibleCount,
-    isListedSettled: olderSettledShelf.isListed,
-    unloadedSettledCount: olderSettledShelf.unloadedCount(partition.visibleThreads),
-  });
+  } = partition;
   const olderSettledFailed = useOlderSettledShelfGrowth(
     olderSettledShelf,
     shelves.listedSettledThreads,
@@ -570,43 +629,6 @@ function useSidebarThreads(input: {
     visibleTestingThreads,
     visibleWorkingThreads,
   } = shelves;
-  const projectFolders =
-    folderGroups === null
-      ? null
-      : groupSidebarThreadsByProject(folderGroups, activeThreads, keepEmpty).map((folder) => {
-          const collapsed = !resolveProjectExpanded(
-            projectExpandedById,
-            sidebarFolderExpansionKeys(folder.group),
-          );
-          const showAll = !collapsed && showAllFolderKeys.has(folder.group.projectKey);
-          // A closed folder previews nothing; either way the open thread stays listed.
-          const previewCount = collapsed ? 0 : PROJECT_FOLDER_PREVIEW_COUNT;
-          const tail = folder.threads.slice(previewCount);
-          const hidden = tail.filter((thread) => threadShellKey(thread) !== routeRowThreadKey);
-          const listsAll = showAll || hidden.length === 0;
-          return {
-            group: folder.group,
-            collapsed,
-            threads: listsAll
-              ? folder.threads
-              : [
-                  ...folder.threads.slice(0, previewCount),
-                  ...routeThreadOnly(tail, routeRowThreadKey),
-                ],
-            hiddenThreads: listsAll ? EMPTY_THREADS : hidden,
-            canShowLess: showAll && hidden.length > 0,
-          };
-        });
-  const orderedThreads = [
-    ...pinnedThreads,
-    ...(projectFolders === null
-      ? activeThreads
-      : projectFolders.flatMap((folder) => folder.threads)),
-    ...visibleTestingThreads,
-    ...visibleWorkingThreads,
-    ...visibleSnoozedThreads,
-    ...renderedSettledThreads,
-  ];
   const sectionByThreadKey = new Map<string, SidebarSection>();
   for (const [list, section] of [
     [pinnedThreads, "pinned"],
@@ -621,6 +643,7 @@ function useSidebarThreads(input: {
   return {
     ...partition,
     threads,
+    listedUnderParent,
     searchableThreads: [
       ...pinnedThreads,
       ...activeThreads,
@@ -1004,6 +1027,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     projectIconFallbacksByKey,
   } = useSidebarLookups();
   const delegatedUnderParent = useDelegatedUnderParent();
+  const nestedSubsessions = useNestedSubsessions();
   const router = useRouter();
   const { isMobile, setOpenMobile } = useSidebarMobile();
   const composerRef = useComposerHandleContext();
@@ -1023,6 +1047,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     confirmAndUnpinThread,
     requestThreadGroupUnpinConfirmation,
     setThreadTesting,
+    detachSubsession,
     turnThreadIntoProject,
     reorderPinnedThread,
     reorderActiveThread,
@@ -1281,7 +1306,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const routeRowThreadKey =
     routeThreadRef === null
       ? null
-      : scopedThreadKey(resolveListedAncestorThreadRef(routeThreadRef, threads));
+      : scopedThreadKey(
+          resolveListedAncestorThreadRef(routeThreadRef, threads, delegatedUnderParent),
+        );
+  // A nested subsession is drawn by its parent's row, which also holds its rename field.
+  const renamingListedKey =
+    renamingThreadRef === null || renamingThreadKey === null
+      ? null
+      : scopedThreadKey(
+          resolveListedAncestorThreadRef(renamingThreadRef, threads, delegatedUnderParent),
+        );
+  const renamingParentKey = renamingListedKey === renamingThreadKey ? null : renamingListedKey;
   // The open draft's first send names its thread in place; a finalized draft reached by
   // navigation resolves through its redirect instead, and still reveals.
   const routeKeyInPlace = routeDraftThread?.promotedTo != null;
@@ -1539,6 +1574,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     optimisticDrop,
     threads: listedThreads,
     delegatedUnderParent,
+    nestedSubsessions,
     routeRowThreadKey,
     departingThreadKey,
     folderGroups: boringSidebarEnabled
@@ -3438,9 +3474,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           return;
         }
         // Search results also reach threads in collapsed shelves, which are not rendered rows.
+        // Subsessions nested under their parent's row are in neither list.
         const thread =
           threadByKeyRef.current.get(threadKey) ??
-          searchableThreads.find((candidate) => threadShellKey(candidate) === threadKey);
+          searchableThreads.find((candidate) => threadShellKey(candidate) === threadKey) ??
+          threads.find((candidate) => threadShellKey(candidate) === threadKey);
         if (!thread) return;
         const threadWorkspacePath =
           thread.worktreePath ??
@@ -3494,6 +3532,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   threadCanStartHandoff(thread.handoff) &&
                   readCanMoveThreads(threadRef.environmentId),
                 canTurnIntoProject: canTurnThreadIntoProject(threadRef),
+                canDetachSubsession: readIsNestedSubsession(threadRef),
                 canRename: !fromSearch,
                 // With Labs off, an open window still offers its way back.
                 canPopout: threadPopoutsSupported && (threadPopoutWindowsEnabled || wasPoppedOut),
@@ -3576,6 +3615,20 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 stackedThreadToast({
                   type: "error",
                   title: gt`Could not turn thread into a project`,
+                  description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
+                }),
+              );
+            }
+            return;
+          }
+          case "detach-subsession": {
+            const result = await detachSubsession(threadRef, thread.lineage);
+            if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+              const error = squashAtomCommandFailure(result);
+              toastManager.add(
+                stackedThreadToast({
+                  type: "error",
+                  title: gt`Could not detach the thread from its parent`,
                   description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
                 }),
               );
@@ -3742,13 +3795,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       const navigateToRowKey = (targetRowKey: string | null) => {
         if (!targetRowKey) return false;
         const targetDraftId = draftIdByRowKey.get(targetRowKey);
-        const targetThread = threadByKey.get(targetRowKey);
-        if (targetDraftId === undefined && !targetThread) return false;
+        const targetThreadRef =
+          targetDraftId === undefined ? parseScopedThreadKey(targetRowKey) : null;
+        if (targetDraftId === undefined && targetThreadRef === null) return false;
         event.preventDefault();
         event.stopPropagation();
         if (targetDraftId !== undefined) navigateToDraft(targetDraftId);
-        else if (targetThread)
-          navigateToThread(scopeThreadRef(targetThread.environmentId, targetThread.id));
+        else if (targetThreadRef !== null) navigateToThread(targetThreadRef);
         return true;
       };
       // Traversal runs before a focused editor can consume the key. Jumps wait for the
@@ -3758,10 +3811,29 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       if (traversalDirection === null && jumpIndex === null) return;
       if (blockConfirmationShortcut(event)) return;
       if (traversalDirection !== null) {
+        // Traversal also steps through the subsessions an open arrow shows under their parent.
+        const routeKey = routeThreadRef === null ? null : scopedThreadKey(routeThreadRef);
+        const visibleRowKeys = orderedRowKeys.flatMap((rowKey) => {
+          const ref = threadByKey.has(rowKey) ? parseScopedThreadKey(rowKey) : null;
+          const rows = ref === null ? [] : readSubsessionRows(ref);
+          if (ref === null || rows.length === 0) return [rowKey];
+          const openThreadId =
+            routeThreadRef?.environmentId === ref.environmentId ? routeThreadRef.threadId : null;
+          const expanded =
+            readSubsessionsExpandedChoice(ref) ?? subsessionsOpenThemselves(rows, openThreadId);
+          if (!expanded) return [rowKey];
+          return [
+            rowKey,
+            ...rows.map(({ thread }) =>
+              scopedThreadKey(scopeThreadRef(ref.environmentId, thread.id)),
+            ),
+          ];
+        });
         navigateToRowKey(
           resolveAdjacentThreadId({
-            threadIds: orderedRowKeys,
-            currentThreadId: routeRowKey,
+            threadIds: visibleRowKeys,
+            currentThreadId:
+              routeKey !== null && visibleRowKeys.includes(routeKey) ? routeKey : routeRowKey,
             direction: traversalDirection,
           }),
         );
@@ -4145,6 +4217,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           contextDrag={isContextDrag}
                           sortableDisabled={
                             renamingThreadKey === threadKey ||
+                            renamingParentKey === threadKey ||
                             !draggableThreadKeys.has(threadKey) ||
                             optimisticDrop !== null
                           }
@@ -4242,7 +4315,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           onCommitRename={commitThreadRename}
                           onCancelRename={cancelThreadRename}
                           isRenaming={renamingThreadKey === threadKey}
-                          renamingTitle={renamingThreadKey === threadKey ? renamingTitle : ""}
+                          renamingTitle={
+                            renamingThreadKey === threadKey || renamingParentKey === threadKey
+                              ? renamingTitle
+                              : ""
+                          }
+                          renamingSubsessionKey={
+                            renamingParentKey === threadKey ? renamingThreadKey : null
+                          }
                           onContextMenu={handleThreadContextMenu}
                           onSettle={attemptSettleStable}
                           onTesting={attemptTestingStable}

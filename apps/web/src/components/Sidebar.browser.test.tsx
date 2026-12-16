@@ -1,4 +1,5 @@
 import appCss from "../index.css?inline";
+import { AppAtomRegistryProvider } from "../rpc/atomRegistry";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -24,6 +25,7 @@ import {
   SourceControlProviderKind,
   RunId,
   ThreadId,
+  type OrchestrationV2ThreadShell,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
 import { resolveSidebarRowLayout } from "./sidebar/sidebarRowLayout";
@@ -45,9 +47,12 @@ import { I18nProvider } from "../i18n/I18nProvider";
 import {
   readEnvironmentServerConfigLoaded,
   readThreadShell,
+  useDescendantSubagentShells,
   useProjects,
   useQuietThreadShells,
   useServerConfigs,
+  useSubsessionRows,
+  useThreadShell,
 } from "../state/entities";
 import { projectFaviconUrlAtom } from "../state/assets";
 import { useEnvironmentIdentities } from "../state/environments";
@@ -1351,6 +1356,95 @@ describe("sidebar thread card layout", () => {
     expect(badge).not.toBeNull();
     expect(badge?.textContent).toBe("4");
     expect(withoutBadgeRow.querySelector('[role="img"][aria-label*="subagent"]')).toBeNull();
+  });
+
+  it("nests a subsession as a thread row above the parent's folded subagents", async () => {
+    await using _viewport = await useDesktopViewport();
+    using stack = new DisposableStack();
+    const previousSettings = getClientSettings();
+    stack.defer(() => __setClientSettingsForTests(previousSettings));
+    __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+    const proj = project("t3code");
+    const fixture = (id: string, title: string) =>
+      makeThreadFixture({
+        environmentId: proj.environmentId,
+        id: ThreadId.make(id),
+        projectId: proj.id,
+        title,
+      });
+    const parent = fixture("thread-parent", "Subsessions in the sidebar");
+    const subsession = fixture("thread-subsession", "Fork: compare with OpenCode");
+    const subagent = {
+      ...fixture("thread-subagent", "Explore: lineage"),
+      lineage: {
+        rootThreadId: parent.id,
+        parentThreadId: parent.id,
+        relationshipToParent: "subagent" as const,
+      },
+    };
+    const asV2Shell = (shell: typeof parent) =>
+      ({ ...shell, pendingRuntimeRequest: null }) as unknown as OrchestrationV2ThreadShell;
+    vi.mocked(useProjects).mockReturnValue([proj]);
+    vi.mocked(useQuietThreadShells).mockReturnValue([parent]);
+    const subsessionRows = [{ thread: asV2Shell(subsession), depth: 1 }];
+    const subagentShells = [asV2Shell(subagent)];
+    const none: never[] = [];
+    vi.mocked(useSubsessionRows).mockImplementation((ref) =>
+      ref?.threadId === parent.id ? subsessionRows : none,
+    );
+    vi.mocked(useDescendantSubagentShells).mockImplementation((ref) =>
+      ref?.threadId === parent.id ? subagentShells : none,
+    );
+    vi.mocked(useThreadShell).mockImplementation((ref) =>
+      ref?.threadId === subsession.id ? subsession : null,
+    );
+    stack.defer(() => {
+      vi.mocked(useSubsessionRows).mockRestore();
+      vi.mocked(useDescendantSubagentShells).mockRestore();
+      vi.mocked(useThreadShell).mockRestore();
+    });
+    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+    vi.mocked(useHandleNewThread).mockReturnValue({
+      activeDraftThread: null,
+      activeThread: null,
+      defaultProjectRef: { environmentId: proj.environmentId, projectId: proj.id },
+      defaultProjectFallbackReady: true,
+      handleNewThread: vi.fn().mockResolvedValue(null),
+      routeDraftId: null,
+      routeThreadRef: null,
+    });
+
+    await using screen = await render(
+      // The arrow's choice lives in the app registry, as AppRoot provides it.
+      <AppAtomRegistryProvider>
+        <SidebarProvider>
+          <div className="flex w-64 min-w-0 flex-col overflow-hidden">
+            <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+          </div>
+        </SidebarProvider>
+      </AppAtomRegistryProvider>,
+    );
+
+    await expect.element(screen.getByText(parent.title)).toBeVisible();
+    expect(screen.container.querySelector('[data-sidebar-row$="thread-subsession"]')).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Show subsessions" }));
+
+    await expect.element(screen.getByText(subsession.title)).toBeVisible();
+    const nested = screen.container.querySelector<HTMLElement>(
+      '[data-sidebar-row$="thread-subsession"]',
+    )!;
+    expect(nested.dataset.sidebarParent).toMatch(/thread-parent$/);
+    expect(nested.closest("[data-thread-item]")?.getAttribute("data-thread-item")).toMatch(
+      /thread-parent$/,
+    );
+    const group = screen.getByRole("button", { name: "Subagents · 1" });
+    await expect.element(group).toHaveAttribute("aria-expanded", "false");
+    expect(
+      screen.container.querySelector('[data-sidebar-row$="subagent:thread-subagent"]'),
+    ).toBeNull();
+
+    await userEvent.click(group);
+    await expect.element(screen.getByRole("button", { name: subagent.title })).toBeVisible();
   });
 });
 

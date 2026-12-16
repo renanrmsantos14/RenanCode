@@ -100,6 +100,16 @@ describe("buildThreadActionMenuItems", () => {
 });
 
 describe("buildSidebarThreadMenuItems", () => {
+  it("offers Detach from parent only for a nested subsession", () => {
+    const ids = (list: ReadonlyArray<ContextMenuItem>): string[] =>
+      list.flatMap((item) => [item.id, ...ids(item.children ?? [])]);
+    const state = { ...baseState, grouped: false, confirmsDelete: false };
+    expect(ids(buildSidebarThreadMenuItems(state))).not.toContain("detach-subsession");
+    expect(ids(buildSidebarThreadMenuItems({ ...state, canDetachSubsession: true }))).toContain(
+      "detach-subsession",
+    );
+  });
+
   it("keeps guest sharing, copying and triage open to read-only clients", () => {
     const items = buildSidebarThreadMenuItems({
       ...baseState,

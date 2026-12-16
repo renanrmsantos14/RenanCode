@@ -1,0 +1,21 @@
+---
+name: verificar-sidebar-subsessoes
+description: "Verifica subsessões aninhadas sob a thread mãe na sidebar web: seta recolhível, grupos Subsessões e Subagentes, Soltar da mãe, arquivar em cascata e o diálogo Parar e arquivar. Use após mudar lineage.subsession, thread.lineage.set, forParent do t3_thread_launch, subsessionUnderParentAtom, useSubsessionRows, SidebarThreadRow (subsessionDepth), SidebarSubagentList, SubsessionArchiveDialog ou a cascata de arquivamento no Orchestrator."
+---
+
+# Verificar subsessões na sidebar
+
+## Roteiro
+
+1. Scenario (`scripts/scenarios/subsessions-nest-under-parent.e2e.ts`, padrão de fork em `renamed-fork-keeps-its-name.e2e.ts`) com provedor `Replay (dev)`: uma mãe, um fork dela e uma thread lançada com `forParent: true`; prove com `vp run scenarios:prove` (na nuvem, skill `prova-video-nuvem`).
+2. A mãe ganha a seta; aberta, mostra o grupo "Subsessões" (recuo 48px) e, se houver subagentes, "Subagentes · N". As filhas não aparecem soltas na raiz.
+3. Navegar para uma subsessão abre a seta da mãe sozinha. Setas do teclado passam pelas subsessões visíveis logo depois da mãe.
+4. Mãe escondida (snoozed, prateleira fechada): a subsessão volta para a raiz, não some.
+5. Menu da subsessão › "Soltar da mãe": ela volta para a raiz e não volta a aninhar sozinha.
+6. Arquivar a mãe com uma filha rodando: aparece "Parar e arquivar" / "Cancelar". Confirmar arquiva as duas; desarquivar a mãe restaura a filha.
+7. Contra um servidor sem `capabilities.subsessions`: lista plana, sem "Soltar" e sem o diálogo.
+
+## Limites
+
+- Lançar com `forParent` exige um agente real ou o comando `thread.lineage.set` direto no Scenario.
+- O diálogo só renderiza na janela principal. Mobile não aninha (fora do escopo).

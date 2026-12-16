@@ -204,6 +204,12 @@ const ThreadLaunchTool = Tool.make("t3_thread_launch", {
           "Wake you once when its first run ends, only to act on its result. Best effort.",
       }),
     ),
+    forParent: Schema.optional(
+      Schema.Boolean.annotate({
+        description:
+          "Set true when this thread, or the user working in it, will use the new thread's result (it investigates or prepares something needed here while work here continues); it then nests under this thread in the sidebar. Leave false for independent topics, threads the user asked to open separately with no stated use here, or another project.",
+      }),
+    ),
     /** Set by a linked environment launching its agent's delegated task here; ignored otherwise. */
     delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom),
     /** Set by a linked environment whose workflow run this thread is a step of; ignored otherwise. */

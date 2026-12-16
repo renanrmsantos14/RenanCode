@@ -1,4 +1,4 @@
-import { ProviderTeamId } from "@t3tools/contracts";
+import { ProviderTeamId, isSubsessionLineage } from "@t3tools/contracts";
 import { FetchHttpClient } from "effect/http";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
@@ -39,6 +39,7 @@ import {
   RuntimeRequestId,
   TurnItemId,
   type ModelSelection,
+  type OrchestrationV2AppThread,
   type OrchestrationV2Run,
   type OrchestrationV2ShellSnapshot,
   type OrchestrationV2RuntimeRequest,
@@ -3244,6 +3245,233 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       assert.isNotNull((yield* orchestrator.getThreadProjection(childId)).thread.deletedAt);
       assert.isNotNull((yield* orchestrator.getThreadProjection(grandchildId)).thread.deletedAt);
       assert.isNull((yield* orchestrator.getThreadProjection(otherId)).thread.deletedAt);
+    }),
+  );
+
+  it.effect("nests a thread under a parent in its project and detaches a fork in place", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const parentId = ThreadId.make("runtime-lineage-parent");
+      const childId = ThreadId.make("runtime-lineage-child");
+      const outsiderId = ThreadId.make("runtime-lineage-outsider");
+      const forkId = ThreadId.make("runtime-lineage-fork");
+      for (const [threadId, project] of [
+        [parentId, "runtime-lineage-project"],
+        [childId, "runtime-lineage-project"],
+        [outsiderId, "runtime-lineage-other-project"],
+      ] as const) {
+        yield* orchestrator.dispatch({
+          type: "thread.create",
+          commandId: CommandId.make(`${threadId}-create`),
+          createdBy: "user",
+          creationSource: "web",
+          threadId,
+          projectId: ProjectId.make(project),
+          title: threadId,
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: null,
+        });
+      }
+      const parent = (yield* orchestrator.getThreadProjection(parentId)).thread;
+      yield* (yield* EventSink.EventSinkV2).write({
+        events: [
+          {
+            id: EventId.make("runtime-lineage-fork-created"),
+            type: "thread.created",
+            threadId: forkId,
+            occurredAt: yield* DateTime.now,
+            payload: {
+              ...parent,
+              id: forkId,
+              lineage: {
+                parentThreadId: parentId,
+                rootThreadId: parentId,
+                relationshipToParent: "fork",
+              },
+            },
+          },
+        ],
+      });
+      const setLineage = (
+        step: string,
+        threadId: ThreadId,
+        parentThreadId: ThreadId | null,
+        subsession: boolean,
+      ) =>
+        orchestrator.dispatch({
+          type: "thread.lineage.set",
+          commandId: CommandId.make(`runtime-lineage-${step}`),
+          threadId,
+          parentThreadId,
+          subsession,
+        });
+      const shellLineage = (threadId: ThreadId) =>
+        orchestrator
+          .getShellSnapshot()
+          .pipe(
+            Effect.map(
+              (snapshot) => snapshot.threads.find((thread) => thread.id === threadId)!.lineage,
+            ),
+          );
+
+      assert.isTrue(isSubsessionLineage(yield* shellLineage(forkId)));
+      yield* setLineage("promote", childId, parentId, true);
+      const promoted = yield* shellLineage(childId);
+      assert.deepEqual(promoted, {
+        parentThreadId: parentId,
+        relationshipToParent: null,
+        rootThreadId: childId,
+        subsession: true,
+      });
+      assert.isTrue(isSubsessionLineage(promoted));
+
+      // Detaching keeps the fork's parent, which fork and merge-back read.
+      yield* setLineage("detach-fork", forkId, parentId, false);
+      const detached = yield* shellLineage(forkId);
+      assert.deepEqual(detached, {
+        parentThreadId: parentId,
+        relationshipToParent: "fork",
+        rootThreadId: parentId,
+        subsession: false,
+      });
+      assert.isFalse(isSubsessionLineage(detached));
+
+      for (const [step, threadId, parentThreadId] of [
+        ["other-project", outsiderId, parentId],
+        ["cycle", parentId, childId],
+        ["self", childId, childId],
+        ["fork-new-parent", forkId, childId],
+      ] as const) {
+        assert.instanceOf(
+          yield* setLineage(step, threadId, parentThreadId, true).pipe(Effect.flip),
+          Orchestrator.OrchestratorDispatchError,
+          step,
+        );
+      }
+      assert.isNull((yield* shellLineage(outsiderId)).parentThreadId);
+      assert.isNull((yield* shellLineage(parentId)).parentThreadId);
+    }),
+  );
+
+  it.effect("archiving a parent takes its idle subsessions and unarchiving brings them back", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const id = (name: string) => ThreadId.make(`runtime-subsession-${name}`);
+      const parentId = id("parent");
+      const busyId = id("busy");
+      for (const threadId of [parentId, busyId]) {
+        yield* orchestrator.dispatch({
+          type: "thread.create",
+          commandId: CommandId.make(`${threadId}-create`),
+          createdBy: "user",
+          creationSource: "web",
+          threadId,
+          projectId: ProjectId.make("runtime-subsession-project"),
+          title: threadId,
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: null,
+        });
+      }
+      yield* orchestrator.dispatch({
+        type: "thread.lineage.set",
+        commandId: CommandId.make("runtime-subsession-busy-nest"),
+        threadId: busyId,
+        parentThreadId: parentId,
+        subsession: true,
+      });
+      // A preparing run keeps the busy subsession active through its parent's archive.
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make("runtime-subsession-busy-message"),
+        threadId: busyId,
+        messageId: MessageId.make("runtime-subsession-busy-message"),
+        text: "Keep working.",
+        attachments: [],
+        modelSelection,
+        dispatchMode: { type: "defer_start" },
+      });
+      const parent = (yield* orchestrator.getThreadProjection(parentId)).thread;
+      const now = yield* DateTime.now;
+      const created = (
+        threadId: ThreadId,
+        lineage: OrchestrationV2AppThread["lineage"],
+        archivedAt: DateTime.Utc | null = null,
+      ) => ({
+        id: EventId.make(`${threadId}-created`),
+        type: "thread.created" as const,
+        threadId,
+        occurredAt: now,
+        payload: { ...parent, id: threadId, lineage, archivedAt },
+      });
+      const nested = (parentThreadId: ThreadId, rootThreadId: ThreadId) => ({
+        parentThreadId,
+        rootThreadId,
+        relationshipToParent: null,
+        subsession: true,
+      });
+      yield* (yield* EventSink.EventSinkV2).write({
+        events: [
+          // Launched over MCP, so it keeps its own root.
+          created(id("launched"), nested(parentId, id("launched"))),
+          created(id("grandchild"), nested(id("launched"), id("launched"))),
+          created(id("busy-child"), nested(busyId, busyId)),
+          created(id("fork"), {
+            parentThreadId: parentId,
+            rootThreadId: parentId,
+            relationshipToParent: "fork",
+          }),
+          created(id("detached"), {
+            parentThreadId: parentId,
+            rootThreadId: parentId,
+            relationshipToParent: "fork",
+            subsession: false,
+          }),
+          created(id("subagent"), {
+            parentThreadId: parentId,
+            rootThreadId: parentId,
+            relationshipToParent: "subagent",
+          }),
+          created(
+            id("archived-before"),
+            nested(parentId, id("archived-before")),
+            // Earlier than the parent's archive; the test clock starts at the epoch.
+            DateTime.makeUnsafe(DateTime.toEpochMillis(now) - 86_400_000),
+          ),
+        ],
+      });
+      const archived = (name: string) =>
+        orchestrator
+          .getThreadProjection(id(name))
+          .pipe(Effect.map((projection) => projection.thread.archivedAt !== null));
+      const followers = ["parent", "launched", "grandchild", "fork"];
+      const stayers = ["busy", "busy-child", "detached", "subagent"];
+
+      yield* orchestrator.dispatch({
+        type: "thread.archive",
+        commandId: CommandId.make("runtime-subsession-archive"),
+        threadId: parentId,
+      });
+      for (const name of followers) assert.isTrue(yield* archived(name), name);
+      for (const name of stayers) assert.isFalse(yield* archived(name), name);
+      assert.isTrue(yield* archived("archived-before"));
+
+      yield* orchestrator.dispatch({
+        type: "thread.unarchive",
+        commandId: CommandId.make("runtime-subsession-unarchive"),
+        threadId: parentId,
+      });
+      for (const name of [...followers, ...stayers]) {
+        assert.isFalse(yield* archived(name), name);
+      }
+      assert.isTrue(yield* archived("archived-before"));
     }),
   );
 

@@ -4,6 +4,8 @@ import {
   resolveThreadConnectionStatus,
   resolveThreadWorkingStartedAt,
 } from "@t3tools/client-runtime/state/models";
+import { threadKey as storeThreadKey } from "@t3tools/client-runtime/state/entities";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
 import { type ThreadListSection } from "@t3tools/client-runtime/state/thread-list";
 import {
@@ -1599,4 +1601,34 @@ export function threadGroupDestinations(input: {
     environmentLabel:
       machines.size > 1 ? input.environmentLabel(destination.projectRef.environmentId) : null,
   }));
+}
+
+/**
+ * Root lists hide a nested subsession only while its parent's row renders. Under a parent the
+ * list does not render (a folded shelf, past the settled page, a closed folder) the subsession
+ * keeps its own root row. Deeper subsessions follow the subsession that draws them.
+ */
+export function keepSubsessionsOfUnrenderedParents(input: {
+  readonly underParent: ReadonlySet<string>;
+  /** Subsessions nested under their parent, by store thread key. */
+  readonly nestedSubsessions: ReadonlySet<string>;
+  readonly threads: ReadonlyArray<Pick<EnvironmentThreadShell, "environmentId" | "id" | "lineage">>;
+  /** Rows the list renders, by scoped thread key. */
+  readonly renderedKeys: ReadonlySet<string>;
+}): ReadonlySet<string> {
+  const { underParent, nestedSubsessions, threads, renderedKeys } = input;
+  if (nestedSubsessions.size === 0) return underParent;
+  let next: Set<string> | null = null;
+  for (const thread of threads) {
+    const parentId = thread.lineage.parentThreadId;
+    if (parentId === null) continue;
+    const key = storeThreadKey({ environmentId: thread.environmentId, threadId: thread.id });
+    if (!nestedSubsessions.has(key)) continue;
+    const parentRef = scopeThreadRef(thread.environmentId, parentId);
+    if (nestedSubsessions.has(storeThreadKey(parentRef))) continue;
+    if (renderedKeys.has(scopedThreadKey(parentRef))) continue;
+    next ??= new Set(underParent);
+    next.delete(key);
+  }
+  return next ?? underParent;
 }
