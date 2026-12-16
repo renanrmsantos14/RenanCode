@@ -227,11 +227,7 @@ interface ChatsMoreItem {
   readonly hiddenCount: number;
 }
 
-type HomeListItem =
-  | ThreadListRowItem
-  | ThreadListShelfSpacerItem
-  | ChatsHeaderItem
-  | ChatsMoreItem;
+type HomeListItem = ThreadListRowItem | ThreadListShelfSpacerItem | ChatsHeaderItem | ChatsMoreItem;
 
 const CHATS_SECTION_LIMIT = 5;
 // Rows away from the viewport skip their swipe actions (see
@@ -536,9 +532,7 @@ export function HomeScreen(props: HomeScreenProps) {
   const allChatThreads = splitChats
     ? props.threads
         .filter((thread) => thread.archivedAt === null && isChatThread(thread, chatKeys))
-        .sort(
-          (a, b) => DateTime.toEpochMillis(b.updatedAt) - DateTime.toEpochMillis(a.updatedAt),
-        )
+        .sort((a, b) => DateTime.toEpochMillis(b.updatedAt) - DateTime.toEpochMillis(a.updatedAt))
     : [];
   const chatThreads = allChatThreads.slice(0, chatVisibleCount);
   const hiddenChatCount = allChatThreads.length - chatThreads.length;

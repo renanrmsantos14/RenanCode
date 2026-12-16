@@ -132,10 +132,7 @@ export function useStartChat() {
   return async (environmentId: EnvironmentId) => {
     const modelSelection = chatModelSelection(configs.get(environmentId));
     if (modelSelection === null) {
-      Dialog.alert(
-        gt`Could not start a chat`,
-        gt`Chats need Claude, which is not available here`,
-      );
+      Dialog.alert(gt`Could not start a chat`, gt`Chats need Claude, which is not available here`);
       return;
     }
     const chat = await openChat({ environmentId, input: {} });

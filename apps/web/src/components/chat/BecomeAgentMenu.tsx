@@ -20,11 +20,7 @@ import { useScratchProject } from "~/hooks/useScratchProject";
 import { newThreadId } from "~/lib/utils";
 import { useProjects, useQuietThreadShell } from "~/state/entities";
 import { useEnvironmentScope } from "~/state/session";
-import {
-  cachedThreadReader,
-  environmentThreadDetails,
-  threadEnvironment,
-} from "~/state/threads";
+import { cachedThreadReader, environmentThreadDetails, threadEnvironment } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useEnvironments } from "~/state/environments";
 import { buildThreadRouteParams } from "~/threadRoutes";

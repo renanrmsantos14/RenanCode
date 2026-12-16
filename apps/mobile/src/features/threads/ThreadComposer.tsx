@@ -745,9 +745,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
 
   // Chats run on Claude only, so their provider stays put.
   const lockedProviderInstanceId =
-    props.canSwitchProvider && !isChatProject
-      ? undefined
-      : currentModelSelection.instanceId;
+    props.canSwitchProvider && !isChatProject ? undefined : currentModelSelection.instanceId;
   const modelOptions = buildModelOptions(
     workspaceConfig,
     currentModelSelection,

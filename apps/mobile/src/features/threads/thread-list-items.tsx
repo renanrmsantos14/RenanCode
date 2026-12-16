@@ -637,9 +637,7 @@ export const ThreadListChatsHeader = memo(function ThreadListChatsHeader(props: 
   const sidebarPane = props.pane === "sidebar";
   const textToneClassName = sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-muted";
   return (
-    <View
-      className={cn("min-h-8 flex-row items-center gap-2", sidebarPane ? "px-3" : "px-5")}
-    >
+    <View className={cn("min-h-8 flex-row items-center gap-2", sidebarPane ? "px-3" : "px-5")}>
       <Text
         accessibilityRole="header"
         className={cn("min-w-0 flex-1 text-xs font-t3-medium", textToneClassName)}

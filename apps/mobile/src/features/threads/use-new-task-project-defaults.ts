@@ -67,14 +67,15 @@ export function useNewTaskProjectDefaults(project: EnvironmentProject | null) {
   );
   const projectHasThreads = useProjectHasThreads(project);
   // A scratch folder and a chat have no workspace to pick.
-  const defaultWorkspaceMode = isScratch || isChat
-    ? "local"
-    : resolveNewThreadEnvMode({
-        projectSettings,
-        workspaceRoot: project?.workspaceRoot ?? null,
-        newProjectsRoot: serverConfig?.newProjectsRoot,
-        projectHasThreads,
-      });
+  const defaultWorkspaceMode =
+    isScratch || isChat
+      ? "local"
+      : resolveNewThreadEnvMode({
+          projectSettings,
+          workspaceRoot: project?.workspaceRoot ?? null,
+          newProjectsRoot: serverConfig?.newProjectsRoot,
+          projectHasThreads,
+        });
   // While t3.json loads, the environment default is provisional; t3.json may replace it.
   const defaultWorkspaceModeSettled =
     projectSettings.sources.defaultThreadEnvMode !== "environment" ||

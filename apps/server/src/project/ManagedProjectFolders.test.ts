@@ -229,10 +229,7 @@ it.effect("creates one Chats project beside Scratch, not counted as Scratch", ()
         { concurrency: "unbounded" },
       );
       const { projectId } = yield* folders.ensureChatProject;
-      assert.deepEqual(
-        new Set(racers.map((result) => result.projectId)),
-        new Set([projectId]),
-      );
+      assert.deepEqual(new Set(racers.map((result) => result.projectId)), new Set([projectId]));
       assert.isTrue(yield* folders.isChatProject(projectId));
       assert.isFalse(yield* folders.isScratchProject(projectId));
       const scratch = yield* folders.ensureScratchProject;
