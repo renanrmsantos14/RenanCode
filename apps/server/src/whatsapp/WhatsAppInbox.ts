@@ -237,7 +237,11 @@ export class WhatsAppInbox extends Context.Service<
       readonly groupName: string;
       readonly contactNames: ReadonlyArray<string>;
     }) => Effect.Effect<
-      { readonly link: ThreadWhatsAppLink; readonly created: boolean; readonly instructions: string },
+      {
+        readonly link: ThreadWhatsAppLink;
+        readonly created: boolean;
+        readonly instructions: string;
+      },
       WhatsAppInboxError | WhatsAppAgentLinkRefusal
     >;
     /** Stops listening and the agent's sends; the group stays in WhatsApp. */
