@@ -14,9 +14,9 @@ describe("inboundMediaPlan", () => {
     expect(inboundMediaPlan({ kind: "image", mimeType: "image/jpeg", sizeBytes: 20 * MB })).toBe(
       "file",
     );
-    expect(
-      inboundMediaPlan({ kind: "document", mimeType: "image/png", sizeBytes: MB }),
-    ).toBe("file");
+    expect(inboundMediaPlan({ kind: "document", mimeType: "image/png", sizeBytes: MB })).toBe(
+      "file",
+    );
     expect(inboundMediaPlan({ kind: "video", mimeType: "video/mp4", sizeBytes: 60 * MB })).toBe(
       "too_large",
     );
