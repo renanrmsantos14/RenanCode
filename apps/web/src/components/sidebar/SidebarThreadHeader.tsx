@@ -166,7 +166,8 @@ export function SidebarThreadHeader({
           }
           className={cn(
             "min-w-0 flex-1",
-            folded("@max-[18rem]:w-px @max-[18rem]:flex-none", "w-px flex-none"),
+            collapsedWhenNarrow &&
+              (chatTab ? "w-px flex-none" : "@max-[18rem]:w-px @max-[18rem]:flex-none"),
           )}
         />
         {history.queries.length > 0 ? (
@@ -177,7 +178,9 @@ export function SidebarThreadHeader({
                   size="icon-micro"
                   variant="ghost-muted"
                   aria-label={gt`Recent searches`}
-                  className={folded("@max-[18rem]:hidden", "hidden")}
+                  className={cn(
+                    collapsedWhenNarrow && (chatTab ? "hidden" : "@max-[18rem]:hidden"),
+                  )}
                 />
               }
             >
