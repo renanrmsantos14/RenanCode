@@ -1,6 +1,7 @@
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import type { ComposerTextPaste } from "../../native/T3ComposerEditor.types";
+import { useIsChatProject } from "./chatMode";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
@@ -278,6 +279,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const messages = useMessages();
   const project = useProject(scopeProjectRef(props.environmentId, props.selectedThread.projectId));
   const projects = useProjects();
+  const isChatProject = useIsChatProject(project);
   const { themeVariables: materialTheme } = useAppearancePreferences();
   const composerPanel = materialTheme["--color-composer-panel"];
   const navigation = useNavigation();
@@ -741,9 +743,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   };
   const submitDraft = isRecordingDictation ? handleDictationSend : handleSend;
 
-  const lockedProviderInstanceId = props.canSwitchProvider
-    ? undefined
-    : currentModelSelection.instanceId;
+  // Chats run on Claude only, so their provider stays put.
+  const lockedProviderInstanceId =
+    props.canSwitchProvider && !isChatProject ? undefined : currentModelSelection.instanceId;
   const modelOptions = buildModelOptions(
     workspaceConfig,
     currentModelSelection,

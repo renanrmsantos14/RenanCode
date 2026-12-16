@@ -24,13 +24,22 @@ const byteLength = (text: string) => encoder.encode(text).length;
  */
 export function buildContinuationMessages(
   cached: OrchestrationV2ThreadProjection,
-  limits = {
-    maxMessages: THREAD_CONTINUATION_MAX_MESSAGES,
-    maxBytes: THREAD_CONTINUATION_MAX_TEXT_BYTES,
-  },
+  limits = CONTINUATION_LIMITS,
 ): ReadonlyArray<ThreadContinuationMessage> {
-  const projection = restoreSnapshotBodies(cached);
-  const all = projection.visibleTurnItems.flatMap(({ item }) =>
+  return continuationMessagesFromItems(restoreSnapshotBodies(cached).visibleTurnItems, limits);
+}
+
+const CONTINUATION_LIMITS = {
+  maxMessages: THREAD_CONTINUATION_MAX_MESSAGES,
+  maxBytes: THREAD_CONTINUATION_MAX_TEXT_BYTES,
+};
+
+/** The same for a thread already live in memory, whose items hold their bodies. */
+export function continuationMessagesFromItems(
+  visibleTurnItems: OrchestrationV2ThreadProjection["visibleTurnItems"],
+  limits = CONTINUATION_LIMITS,
+): ReadonlyArray<ThreadContinuationMessage> {
+  const all = visibleTurnItems.flatMap(({ item }) =>
     (item.type === "user_message" || item.type === "assistant_message") && item.text.trim() !== ""
       ? [
           {

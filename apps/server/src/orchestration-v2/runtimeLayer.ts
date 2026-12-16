@@ -365,6 +365,7 @@ const layerNextActionSuggestionProvided = NextActionSuggestionService.layer.pipe
   ),
 );
 const layerCacheKeepWarmProvided = CacheKeepWarmService.layer.pipe(
+  Layer.provide(layerManagedProjectFoldersProvided),
   Layer.provide(Layer.merge(layerOrchestratorProvided, ProjectionStore.layer)),
 );
 const layerThreadHandoffProvided = ThreadHandoffService.layer.pipe(

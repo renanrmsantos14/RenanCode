@@ -628,6 +628,50 @@ export const ThreadListSettledShelfHeader = memo(function ThreadListSettledShelf
   return <ThreadListShelfHeader {...props} kind="settled" />;
 });
 
+/** Title of the Chats section at the top of the list; the button starts a chat. */
+export const ThreadListChatsHeader = memo(function ThreadListChatsHeader(props: {
+  readonly onNewChat: (() => void) | null;
+  readonly pane?: "screen" | "sidebar";
+}) {
+  const m = useMessages();
+  const sidebarPane = props.pane === "sidebar";
+  const textToneClassName = sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-muted";
+  return (
+    <View className={cn("min-h-8 flex-row items-center gap-2", sidebarPane ? "px-3" : "px-5")}>
+      <Text
+        accessibilityRole="header"
+        className={cn("min-w-0 flex-1 text-xs font-t3-medium", textToneClassName)}
+        numberOfLines={1}
+      >
+        {m(CHATS_HEADER_COPY.label)}
+      </Text>
+      {props.onNewChat ? (
+        <Pressable
+          accessibilityLabel={m(CHATS_HEADER_COPY.newChat)}
+          accessibilityRole="button"
+          hitSlop={10}
+          onPress={props.onNewChat}
+          style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+        >
+          <SymbolView
+            name="plus"
+            size={14}
+            tintColorClassName={
+              sidebarPane ? "accent-drawer-foreground-muted" : "accent-foreground-muted"
+            }
+            type="monochrome"
+          />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+});
+
+const CHATS_HEADER_COPY = {
+  label: msg({ context: "thread list section" })`Chats`,
+  newChat: msg({ context: "button that starts a lightweight chat" })`New chat`,
+} as const;
+
 const FOLDER_DOT_CLASS_NAME: Record<ProjectFolderDot, string> = {
   attention: "bg-warning-foreground",
   failed: "bg-danger-foreground",
@@ -1161,7 +1205,7 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
   // Drafts only; the reads are shared per-project atoms, and queued rows skip them.
   const projectDefaults = useNewTaskProjectDefaults(isDraft ? props.project : null);
   const draftDefaults = {
-    canChooseWorkspace: !projectDefaults.isScratch,
+    canChooseWorkspace: !projectDefaults.isScratch && !projectDefaults.isChat,
     defaultMode: projectDefaults.defaultWorkspaceMode,
     defaultModeSettled: projectDefaults.defaultWorkspaceModeSettled,
   };

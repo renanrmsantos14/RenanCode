@@ -1,5 +1,5 @@
 import { resolveFilesystemReadAccess } from "@t3tools/client-runtime/state/filesystem";
-import { isScratchProject } from "@t3tools/client-runtime/state/projects";
+import { isChatProject, isScratchProject } from "@t3tools/client-runtime/state/projects";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { ProjectReadFileResult } from "@t3tools/contracts";
 import { DEFAULT_SERVER_SETTINGS, T3_PROJECT_FILE_NAME } from "@t3tools/contracts";
@@ -26,6 +26,7 @@ export function useNewTaskProjectDefaults(project: EnvironmentProject | null) {
   const serverConfig = useEnvironmentServerConfig(project?.environmentId ?? null);
   const isScratch =
     project !== null && isScratchProject(project, serverConfig?.scratchWorkspaceRoot);
+  const isChat = project !== null && isChatProject(project, serverConfig?.chatWorkspaceRoot);
   const hasWorkspace = project !== null && project.workspaceRoot !== "";
   const fileAccessSession = useEnvironmentQuery(
     hasWorkspace ? environmentSession.sessionStateAtom(project.environmentId) : null,
@@ -65,14 +66,16 @@ export function useNewTaskProjectDefaults(project: EnvironmentProject | null) {
     t3ProjectFile,
   );
   const projectHasThreads = useProjectHasThreads(project);
-  const defaultWorkspaceMode = isScratch
-    ? "local"
-    : resolveNewThreadEnvMode({
-        projectSettings,
-        workspaceRoot: project?.workspaceRoot ?? null,
-        newProjectsRoot: serverConfig?.newProjectsRoot,
-        projectHasThreads,
-      });
+  // A scratch folder and a chat have no workspace to pick.
+  const defaultWorkspaceMode =
+    isScratch || isChat
+      ? "local"
+      : resolveNewThreadEnvMode({
+          projectSettings,
+          workspaceRoot: project?.workspaceRoot ?? null,
+          newProjectsRoot: serverConfig?.newProjectsRoot,
+          projectHasThreads,
+        });
   // While t3.json loads, the environment default is provisional; t3.json may replace it.
   const defaultWorkspaceModeSettled =
     projectSettings.sources.defaultThreadEnvMode !== "environment" ||
@@ -80,6 +83,7 @@ export function useNewTaskProjectDefaults(project: EnvironmentProject | null) {
   return {
     serverConfig,
     isScratch,
+    isChat,
     projectSettings,
     defaultWorkspaceMode,
     defaultWorkspaceModeSettled,

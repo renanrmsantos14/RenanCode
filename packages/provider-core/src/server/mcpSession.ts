@@ -21,6 +21,9 @@ export const CODEX_DIRECT_ONLY_T3_TOOL_SET: ReadonlySet<string> = new Set(
   CODEX_DIRECT_ONLY_T3_TOOLS,
 );
 
+/** Comma-separated T3 tool names; a session sending it lists only those tools. */
+export const MCP_LISTED_TOOLS_HEADER = "t3-listed-tools";
+
 export type McpToolExposureMode = "deferred" | "deferred-proxy";
 
 export function parseMcpToolExposureMode(

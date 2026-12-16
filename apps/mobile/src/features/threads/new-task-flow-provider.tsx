@@ -1,3 +1,4 @@
+import { CLAUDE_DRIVER } from "../settings/claude-accounts";
 import { ActiveNewTaskContext } from "../../state/active-new-task";
 import { orderPinnedEnvironmentsFirst } from "@t3tools/client-runtime/state/presentation";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
@@ -206,6 +207,7 @@ type NewTaskFlowContextValue = {
   /** The machines the selected project's environment links to, whose threads it can read. */
   readonly linkedEnvironments: ReadonlyMap<EnvironmentId, string>;
   readonly isScratchDraft: boolean;
+  readonly isChatDraft: boolean;
   readonly modelOptions: ReadonlyArray<ModelOption>;
   readonly selectedModel: ModelSelection | null;
   readonly selectedModelOption: ModelOption | null;
@@ -408,6 +410,9 @@ export function NewTaskFlowProvider(
   const modelSelectionNow = useNowMinuteMs();
   const projectDefaults = useNewTaskProjectDefaults(selectedProject);
   const isScratchDraft = projectDefaults.isScratch;
+  const isChatDraft = projectDefaults.isChat;
+  // Neither has a workspace to pick, and both are tied to one machine's folder.
+  const isWorkspaceless = isScratchDraft || isChatDraft;
   const serverConfigs = useServerConfigs();
   const { connectedEnvironments } = useRemoteConnectionStatus();
   // A bound draft keeps its content while it waits for its project to be picked again.
@@ -447,7 +452,7 @@ export function NewTaskFlowProvider(
     refresh: refreshWorktreeRepositoryChoices,
   } = useWorktreeRepositoryChoices(props.active === false ? null : selectedProject);
   const projectSettings = projectDefaults.projectSettings;
-  const canChooseWorkspace = !isScratchDraft;
+  const canChooseWorkspace = !isWorkspaceless;
   const defaultWorkspaceMode: WorkspaceMode = projectDefaults.defaultWorkspaceMode;
   const branchState = usePaginatedBranches({
     environmentId: selectedProject?.environmentId ?? null,
@@ -597,7 +602,12 @@ export function NewTaskFlowProvider(
     setStickyComposerModelSelection(nextSelection);
   };
 
-  const providerGroups = groupByProvider(modelOptions);
+  // Chats run on Claude only.
+  const providerGroups = groupByProvider(
+    isChatDraft
+      ? modelOptions.filter((option) => option.providerDriver === CLAUDE_DRIVER)
+      : modelOptions,
+  );
   const setPrompt = (value: string) => {
     if (!selectedProjectDraftKey) {
       return;
@@ -705,6 +715,7 @@ export function NewTaskFlowProvider(
   };
 
   const openScratch = useAtomCommand(projectEnvironment.openScratch, { reportFailure: false });
+  const openChat = useAtomCommand(projectEnvironment.openChat, { reportFailure: false });
   const prepareTriage = usePrepareTriage();
   const [switchingToEnvironmentId, setSwitchingToEnvironmentId] = useState<EnvironmentId | null>(
     null,
@@ -717,7 +728,7 @@ export function NewTaskFlowProvider(
       setSwitchingToEnvironmentId(null);
       return true;
     }
-    if (!isScratchDraft) {
+    if (!isWorkspaceless) {
       selectEnvironment(environmentId);
       return true;
     }
@@ -732,7 +743,11 @@ export function NewTaskFlowProvider(
         ? await prepareTriage(environmentId)
         : null;
     const result =
-      triage?._tag === "Failure" ? triage : await openScratch({ environmentId, input: {} });
+      triage?._tag === "Failure"
+        ? triage
+        : isChatDraft
+          ? await openChat({ environmentId, input: {} })
+          : await openScratch({ environmentId, input: {} });
     if (latestSwitchRef.current !== request) return false;
     latestSwitchRef.current = null;
     setSwitchingToEnvironmentId(null);
@@ -755,7 +770,9 @@ export function NewTaskFlowProvider(
         errorDisplayMessage(error, messages) ??
           (triage?._tag === "Failure"
             ? messages(msg("The server could not prepare triage."))
-            : messages(msg("The folder for threads without a project could not be created."))),
+            : isChatDraft
+              ? messages(msg("The folder for chats could not be created."))
+              : messages(msg("The folder for threads without a project could not be created."))),
       );
     }
     return false;
@@ -955,7 +972,7 @@ export function NewTaskFlowProvider(
     readonly projectId: ProjectId;
   }> = [];
   const environments = (() => {
-    if (isScratchDraft) {
+    if (isWorkspaceless) {
       return scratchEnvironments.map((environment) => ({
         environmentId: environment.environmentId,
         environmentLabel: environment.environmentLabel,
@@ -1019,7 +1036,7 @@ export function NewTaskFlowProvider(
     refreshLoadBalancedEnvironment,
   } = useNewTaskEnvironmentRouting({
     active: props.active !== false,
-    isScratchDraft,
+    isScratchDraft: isWorkspaceless,
     machineCount: environments.length,
     repositoryProjects,
     draftEnvironmentId: selectedProject?.environmentId ?? null,
@@ -1103,6 +1120,7 @@ export function NewTaskFlowProvider(
     selectedProject,
     linkedEnvironments,
     isScratchDraft,
+    isChatDraft,
     modelOptions,
     selectedModel,
     selectedModelOption,

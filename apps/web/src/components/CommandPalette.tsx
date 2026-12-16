@@ -142,6 +142,7 @@ import { sourceControlEnvironment } from "../state/sourceControl";
 import { useAtomCommand } from "../state/use-atom-command";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useAtomQueryRunner } from "../state/use-atom-query-runner";
+import { useChatProject } from "../hooks/useChatProject";
 import { useScratchProject } from "../hooks/useScratchProject";
 import { useWorkflowEnvironmentIds } from "./workflows/useWorkflowEnvironmentIds";
 import { useStartTriage } from "../hooks/useStartTriage";
@@ -182,6 +183,7 @@ import {
   hasTrailingPathSeparator,
   inferProjectTitleFromPath,
   isExplicitRelativeProjectPath,
+  isChatProject,
   isFilesystemBrowseQuery,
   isScratchProject,
   isUnrepresentablePickedProjectPath,
@@ -555,6 +557,7 @@ function OpenCommandPaletteDialog(props: {
     label: "project unarchive",
   });
   const { scratchEnvironmentId, scratchWorkspaceRootFor, startScratchThread } = useScratchProject();
+  const { availability: chatAvailability, startChatThread } = useChatProject();
   const startTriage = useStartTriage();
   const lookupRepository = useAtomQueryRunner(sourceControlEnvironment.repository, {
     reportFailure: false,
@@ -798,10 +801,17 @@ function OpenCommandPaletteDialog(props: {
     groups: pickableProjectGroups(projectGroups),
     preferredProjectRef: contextualProjectRef,
   });
-  const pickerProjects = projectPickerEntries.map(({ group, targetProject }) => ({
-    ...targetProject,
-    displayName: group.displayName,
-  }));
+  // The Chats project is not a place to open or start threads; it lists in its own section.
+  const pickerProjects = projectPickerEntries
+    .map(({ group, targetProject }) => ({ ...targetProject, displayName: group.displayName }))
+    .filter(
+      (project) =>
+        !isChatProject(
+          project,
+          environments.find((environment) => environment.environmentId === project.environmentId)
+            ?.serverConfig?.chatWorkspaceRoot,
+        ),
+    );
   const projectGroupByTargetKey = new Map(
     projectPickerEntries.map(({ group, targetProject }) => [
       `${targetProject.environmentId}:${targetProject.id}`,
@@ -1645,6 +1655,18 @@ function OpenCommandPaletteDialog(props: {
       icon: <MessageSquareDashedIcon className={ITEM_ICON_CLASS} />,
       shortcutCommand: "chat.newWithoutProject",
       run: () => startScratchThread(scratchTargetEnvironmentId),
+    });
+  }
+
+  if (chatAvailability.status === "ready") {
+    const chatEnvironmentId = chatAvailability.environmentId;
+    actionItems.push({
+      kind: "action",
+      value: "action:new-chat",
+      searchTerms: ["new chat", "chat", "claude", "conversation", "ask"],
+      title: gt`New chat`,
+      icon: <MessageSquareIcon className={ITEM_ICON_CLASS} />,
+      run: () => startChatThread(chatEnvironmentId),
     });
   }
 

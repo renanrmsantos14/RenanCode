@@ -76,6 +76,7 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { resolveListedAncestorThreadRef } from "@t3tools/client-runtime/state/threads";
+import { isChatProject } from "@t3tools/client-runtime/state/projects";
 
 import { ChevronDownIcon, PlusIcon } from "lucide-react";
 import {
@@ -278,6 +279,8 @@ import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
 import { onNavigationBlocked } from "../lib/navigationBlockers";
 import { restoreFocusOnThreadReenter } from "../lib/terminalFocus";
 import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
+import { SIDEBAR_CHATS_ROW_ID, SidebarChatsHeader } from "./sidebar/SidebarChatsHeader";
+import { useChatProject } from "../hooks/useChatProject";
 import { SidebarProjectScopeMenu } from "./sidebar/SidebarProjectScopeMenu";
 import {
   composerDraftHasUserContent,
@@ -371,6 +374,8 @@ const SETTLED_SHELF_EXPANDED_KEY = "t3code:sidebar:settled-expanded";
 const SNOOZED_SHELF_EXPANDED_KEY = "t3code:sidebar:snoozed-expanded";
 const WORKING_SHELF_EXPANDED_KEY = "t3code:sidebar:working-expanded";
 const TESTING_SHELF_EXPANDED_KEY = "t3code:sidebar:testing-expanded";
+const CHATS_SECTION_EXPANDED_KEY = "t3code:sidebar:chats-expanded";
+const CHATS_SECTION_PREVIEW_COUNT = 8;
 
 const inboxReturns = createInboxReturnTracker();
 
@@ -870,7 +875,24 @@ function useSidebarLookups() {
   const environments = useEnvironmentIdentities();
   const serverConfigs = useServerConfigs();
   const providerEntriesByEnvironment = useAtomValue(sidebarProviderEntriesAtom);
-  const projectGroups = useSidebarProjectGroups();
+  const allProjectGroups = useSidebarProjectGroups();
+  // The Chats project lists as its own section, so it is no folder, scope or "new thread" target.
+  const chatProjectKeys = new Set(
+    projects.flatMap((project) =>
+      isChatProject(project, serverConfigs.get(project.environmentId)?.chatWorkspaceRoot)
+        ? [`${project.environmentId}:${project.id}`]
+        : [],
+    ),
+  );
+  const projectGroups =
+    chatProjectKeys.size === 0
+      ? allProjectGroups
+      : allProjectGroups.filter(
+          (group) =>
+            !group.memberProjectRefs.every((ref) =>
+              chatProjectKeys.has(`${ref.environmentId}:${ref.projectId}`),
+            ),
+        );
   const groupingSettings = useClientSettings(selectProjectGroupingSettings);
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const environmentLabelById = new Map(
@@ -914,6 +936,7 @@ function useSidebarLookups() {
   return {
     projects,
     serverConfigs,
+    chatProjectKeys,
     projectGroups,
     environmentLabelById,
     providerEntriesByEnvironment,
@@ -974,6 +997,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const {
     projects,
     serverConfigs,
+    chatProjectKeys,
     projectGroups,
     environmentLabelById,
     providerEntriesByEnvironment,
@@ -1181,11 +1205,44 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     canClearMissingScope: allProjectSnapshotsReady && allProjectConfigsReady,
   });
   const isSearchingThreads = threadSearchQuery.trim().length > 0;
-  const threads = dedupeClaudeCloudThreads(
+  const shellThreads = dedupeClaudeCloudThreads(
     useQuietThreadShells(isSearchingThreads),
     primaryEnvironmentId,
     { connected: new Set(connectedEnvironmentIds) },
   );
+  // Chats list in their own section at the top, not as a project group.
+  const isChatThread = (thread: EnvironmentThreadShell) =>
+    chatProjectKeys.has(`${thread.environmentId}:${thread.projectId}`);
+  const threads =
+    chatProjectKeys.size === 0
+      ? shellThreads
+      : shellThreads.filter((thread) => !isChatThread(thread));
+  const chatThreads =
+    chatProjectKeys.size === 0
+      ? EMPTY_THREADS
+      : shellThreads
+          .filter(
+            (thread) =>
+              isChatThread(thread) &&
+              thread.archivedAt === null &&
+              !delegatedUnderParent.has(threadShellKey(thread)),
+          )
+          .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const [chatsExpanded, setChatsExpanded] = useLocalStorage(
+    CHATS_SECTION_EXPANDED_KEY,
+    true,
+    Schema.Boolean,
+  );
+  const [chatsShowAll, setChatsShowAll] = useState(false);
+  const { availability: chatAvailability, startChatThread } = useChatProject();
+  const startNewChat =
+    chatAvailability.status === "hidden"
+      ? undefined
+      : () => {
+          if (chatAvailability.status !== "ready") return;
+          if (isMobile) setOpenMobile(false);
+          void startChatThread(chatAvailability.environmentId);
+        };
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
   const listedThreads =
     promotingDraftThreadKeys.length === 0
@@ -1409,7 +1466,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     snoozedThreads,
     settledThreads,
     snoozeNow,
-    searchableThreads,
+    searchableThreads: sectionSearchableThreads,
     settledVisibleCount,
     settledCount,
     olderSettledShelf,
@@ -1488,6 +1545,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // Ranked across environments as the palette ranks them, so one
   // environment's list does not sit above another's better matches; rows
   // lock in place once multi-environment responses settle or the user navigates.
+  const searchableThreads = [...chatThreads, ...sectionSearchableThreads];
   const searchCandidates = isSearchingThreads
     ? filterSearchableThreads(searchableThreads)
     : searchableThreads;
@@ -3762,6 +3820,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   projectGroups.length,
                 )
               }
+              onNewChat={startNewChat}
+              newChatDisabledReason={
+                chatAvailability.status === "disabled" ? chatAvailability.reason : null
+              }
               searchInputRef={threadSearchInputRef}
               searchQuery={threadSearchQuery}
               onSearchQueryChange={(value) => {
@@ -4117,6 +4179,53 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         onFileDropDraft={handleFileDrop}
                       />,
                     ];
+                    if (chatThreads.length > 0) {
+                      const hiddenChats = chatsExpanded
+                        ? Math.max(0, chatThreads.length - CHATS_SECTION_PREVIEW_COUNT)
+                        : 0;
+                      items.push(
+                        <SidebarChatsHeader
+                          key="chats-header"
+                          count={chatThreads.length}
+                          expanded={chatsExpanded}
+                          onToggle={() => setChatsExpanded(!chatsExpanded)}
+                        />,
+                      );
+                      if (chatsExpanded) {
+                        for (const thread of chatsShowAll
+                          ? chatThreads
+                          : chatThreads.slice(0, CHATS_SECTION_PREVIEW_COUNT)) {
+                          items.push(renderThreadRow(thread, "active", SIDEBAR_CHATS_ROW_ID));
+                        }
+                        if (hiddenChats > 0 || chatsShowAll) {
+                          items.push(
+                            <li key="chats-more" className="list-none">
+                              <button
+                                type="button"
+                                data-sidebar-row={`${SIDEBAR_CHATS_ROW_ID}:more`}
+                                data-sidebar-parent={SIDEBAR_CHATS_ROW_ID}
+                                onClick={() => setChatsShowAll(!chatsShowAll)}
+                                className={REVEAL_ROW_CLASS_NAME}
+                              >
+                                <ChevronDownIcon
+                                  aria-hidden
+                                  className={cn("size-4 shrink-0", chatsShowAll && "rotate-180")}
+                                />
+                                {chatsShowAll
+                                  ? gt`Show less`
+                                  : gt`${plural(
+                                      { count: hiddenChats },
+                                      {
+                                        one: part`Show ${{ count: hiddenChats }} more`,
+                                        other: part`Show ${{ count: hiddenChats }} more`,
+                                      },
+                                    )}`}
+                              </button>
+                            </li>,
+                          );
+                        }
+                      }
+                    }
                     for (const item of sidebarListItems) {
                       if (item.kind === "group") {
                         const outline = groupOutlines.get(item.key);

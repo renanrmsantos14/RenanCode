@@ -90,7 +90,15 @@ import { useQueuedThreadKeys } from "../../state/use-thread-outbox";
 import { showMoreOlderSettled } from "../../state/olderSettledShelf";
 import { useThreadRowLayout, useThreadSwipes } from "../threads/thread-row-layout";
 import {
+  chatProjectKeys,
+  isChatThread,
+  useChatStartEnvironment,
+  useStartChat,
+} from "../threads/chatMode";
+import { useServerConfigs } from "../../state/entities";
+import {
   renderThreadListProjectFolderRow,
+  ThreadListChatsHeader,
   ThreadListGroupHeader,
   ThreadListPendingRow,
   ThreadListRow,
@@ -107,6 +115,7 @@ import {
   threadListRowsAreEqual,
   THREAD_LIST_SETTLED_INITIAL_COUNT,
   THREAD_LIST_SETTLED_PAGE_COUNT,
+  buildThreadListRowItems,
   type ThreadListRowItem,
 } from "../threads/threadList";
 import {
@@ -205,7 +214,21 @@ interface HomeScreenProps {
 
 const ESTIMATED_THREAD_LIST_ROW_HEIGHT = 72;
 
-type HomeListItem = ThreadListRowItem | ThreadListShelfSpacerItem;
+interface ChatsHeaderItem {
+  readonly type: "list-chats-header";
+  readonly key: "list-chats-header";
+  readonly canStart: boolean;
+}
+
+interface ChatsMoreItem {
+  readonly type: "list-show-more";
+  readonly key: "list-chats-more";
+  readonly hiddenCount: number;
+}
+
+type HomeListItem = ThreadListRowItem | ThreadListShelfSpacerItem | ChatsHeaderItem | ChatsMoreItem;
+
+const CHATS_SECTION_LIMIT = 5;
 // Rows away from the viewport skip their swipe actions (see
 // swipe-row-activation), so render further ahead: a fast fling then reaches
 // rows that are already built instead of rows still being rebuilt.
@@ -500,6 +523,23 @@ export function HomeScreen(props: HomeScreenProps) {
     toggleWorkingShelf,
     toggleProjectFolder,
   } = useThreadListShelfPreferences();
+  const serverConfigs = useServerConfigs();
+  const chatKeys = chatProjectKeys(props.projects, serverConfigs);
+  // Chats sit in their own section at the top; a search still looks through them.
+  const splitChats = chatKeys.size > 0 && !hasSearchQuery;
+  const [chatVisibleCount, setChatVisibleCount] = useState(CHATS_SECTION_LIMIT);
+  const allChatThreads = splitChats
+    ? props.threads
+        .filter((thread) => thread.archivedAt === null && isChatThread(thread, chatKeys))
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    : [];
+  const chatThreads = allChatThreads.slice(0, chatVisibleCount);
+  const hiddenChatCount = allChatThreads.length - chatThreads.length;
+  const listThreads = splitChats
+    ? props.threads.filter((thread) => !isChatThread(thread, chatKeys))
+    : props.threads;
+  const chatStartEnvironment = useChatStartEnvironment(props.selectedEnvironmentId);
+  const startChat = useStartChat();
   const [readListedThreadGroups] = useState(createListedThreadGroupsCache);
   const listedThreadGroups = readListedThreadGroups(props.threads);
   const {
@@ -511,7 +551,7 @@ export function HomeScreen(props: HomeScreenProps) {
   } = useThreadListProjectFolders({
     enabled: boringSidebarEnabled,
     projectScopes,
-    threads: props.threads,
+    threads: listThreads,
     filterScope: scopedProjectGroup,
     collapsedKeys: collapsedProjectFolderKeys,
     selectedThreadKey,
@@ -542,7 +582,7 @@ export function HomeScreen(props: HomeScreenProps) {
     olderSettledShelf,
     olderSettledFailed,
   } = useThreadList({
-    threads: props.threads,
+    threads: listThreads,
     pendingTasks: props.pendingTasks,
     environmentId: props.selectedEnvironmentId,
     projectRefs: scopedProjectGroup === null ? null : scopedProjectGroup.projectRefs,
@@ -613,7 +653,39 @@ export function HomeScreen(props: HomeScreenProps) {
     actions: props.bulkActions,
     onBeforeEnterSelection: () => openSwipeableRef.current?.close(),
   });
-  const homeListItems = insertThreadListShelfSpacer(threadListItems);
+  const chatRows =
+    chatThreads.length > 0
+      ? buildThreadListRowItems({
+          items: chatThreads.map((thread, index) => ({
+            thread,
+            variant: "card" as const,
+            snoozed: false,
+            pinned: false,
+            wokeAt: null,
+            isLast: index === chatThreads.length - 1,
+          })),
+          pendingTasks: [],
+        })
+      : [];
+  const chatsHeader: ReadonlyArray<ChatsHeaderItem> =
+    chatRows.length > 0 || chatStartEnvironment !== null
+      ? [
+          {
+            type: "list-chats-header",
+            key: "list-chats-header",
+            canStart: chatStartEnvironment !== null,
+          },
+        ]
+      : [];
+  const chatsMore: ReadonlyArray<ChatsMoreItem> =
+    hiddenChatCount > 0
+      ? [{ type: "list-show-more", key: "list-chats-more", hiddenCount: hiddenChatCount }]
+      : [];
+  const listItemsWithSpacer = insertThreadListShelfSpacer(threadListItems);
+  const homeListItems: ReadonlyArray<HomeListItem> = [
+    ...(splitChats ? [...chatsHeader, ...chatRows, ...chatsMore] : []),
+    ...listItemsWithSpacer,
+  ];
   const hasAnyThreads =
     props.threads.some((thread) => thread.archivedAt === null) ||
     props.pendingTasks.length > 0 ||
@@ -630,7 +702,7 @@ export function HomeScreen(props: HomeScreenProps) {
         ? workspace.bottomClearance
         : Math.max(insets.bottom, 16, (fabTop ?? 0) + 12),
   );
-  const listMounted = hasAnyThreads && (Platform.OS !== "android" || threadListItems.length > 0);
+  const listMounted = hasAnyThreads && (Platform.OS !== "android" || homeListItems.length > 0);
   // Android unmounts the list for an empty search. A remount measures rows afresh, so a pixel
   // offset drifts; anchor on the row that was at the top when returning to the unfiltered list.
   const [lastListMounted, setLastListMounted] = useState(listMounted);
@@ -649,7 +721,7 @@ export function HomeScreen(props: HomeScreenProps) {
     estimatedItemSize: ESTIMATED_THREAD_LIST_ROW_HEIGHT,
     nativeTopInset: Platform.OS === "ios" ? contentTopInset : 0,
     paddingBottom: listPaddingBottom,
-    hasShelves: homeListItems !== threadListItems,
+    hasShelves: listItemsWithSpacer !== threadListItems,
   });
   const { bindContainer, maintainVisibleContentPosition } = useThreadListScrollAnchor(
     homeListItems,
@@ -673,6 +745,20 @@ export function HomeScreen(props: HomeScreenProps) {
     if (previous.type === "list-shelf-spacer" && item.type === "list-shelf-spacer") {
       return true;
     }
+    if (previous.type === "list-chats-header" && item.type === "list-chats-header") {
+      return previous.canStart === item.canStart;
+    }
+    if (previous.type === "list-show-more" && item.type === "list-show-more") {
+      return previous.hiddenCount === item.hiddenCount;
+    }
+    if (
+      previous.type === "list-chats-header" ||
+      item.type === "list-chats-header" ||
+      previous.type === "list-show-more" ||
+      item.type === "list-show-more"
+    ) {
+      return false;
+    }
     if (isThreadListRowItem(previous) && isThreadListRowItem(item)) {
       return threadListRowsAreEqual(previous, item);
     }
@@ -682,6 +768,27 @@ export function HomeScreen(props: HomeScreenProps) {
   const renderItem = ({ item }: { readonly item: HomeListItem }) => {
     if (item.type === "list-shelf-spacer") {
       return <ThreadListShelfSpacer store={shelfAnchor.store} />;
+    }
+    if (item.type === "list-show-more") {
+      return (
+        <ThreadListShowMoreRow
+          pane={sidebarSurface ? "sidebar" : "screen"}
+          hiddenCount={item.hiddenCount}
+          onPress={() => setChatVisibleCount((count) => count + THREAD_LIST_SETTLED_PAGE_COUNT)}
+        />
+      );
+    }
+    if (item.type === "list-chats-header") {
+      return (
+        <ThreadListChatsHeader
+          pane={sidebarSurface ? "sidebar" : "screen"}
+          onNewChat={
+            item.canStart && chatStartEnvironment !== null
+              ? () => void startChat(chatStartEnvironment)
+              : null
+          }
+        />
+      );
     }
     if (item.type === "list-pending") {
       const pendingScopeKey = scopedProjectKey(
@@ -906,7 +1013,7 @@ export function HomeScreen(props: HomeScreenProps) {
   };
 
   // A hidden list gets no layout, so it never reports its rows as laid out.
-  const hasRowsToLayOut = props.visible && hasAnyThreads && threadListItems.length > 0;
+  const hasRowsToLayOut = props.visible && hasAnyThreads && homeListItems.length > 0;
   // Until the sidebar column measures itself, Home lays out with the screen's insets (the unfolded
   // Duo's bar edge), then jumps. The column reports presented only after that, so check the tab.
   const awaitsColumnInsets =
