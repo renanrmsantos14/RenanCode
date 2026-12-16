@@ -9770,7 +9770,6 @@
   "144142ac0ee6dd52": ["Reproducir ", ["name"]],
   "d02690dfa6033e39": "Volver a adjuntar",
   "96519fc477521468": "Quítalo para enviar",
-  "b25366e1da67a99e": "Borrador",
   "a86d0533b83a8d96": [
     [
       "count",
@@ -12733,7 +12732,6 @@
   "cde589a75b36d8bb": "Archivo copiado",
   "e274c08be3f8a92b": "No se puede cargar el audio.",
   "54e576947cb7f528": "No se puede cargar el vídeo.",
-  "516b62bc2668a2d5": "Adjunto",
   "2986641f41a54a69": "Desactivar ajuste de palabras",
   "cd5b9b44450869c0": "Activar ajuste de palabras",
   "ee361b7450085f83": "Copiar vista previa",
@@ -12868,7 +12866,6 @@
   "d4f11bddd5433567": "Contraseña del archivo",
   "51cbb1c3dc221ce0": "Desbloquear",
   "d3712f31ab236465": "Este archivo no está disponible.",
-  "7cf00bd57f039338": "Archivo",
   "d78cfeb7477ba03b": "Esta conexión no puede leer archivos del host.",
   "9fff0b93f46f5dc7": "Abrir el archivo en el navegador de vista previa",
   "66d2a0e6e11d4d16": "Ocultar explorador de archivos",
