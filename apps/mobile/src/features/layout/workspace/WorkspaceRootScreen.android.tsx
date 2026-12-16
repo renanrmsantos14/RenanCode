@@ -37,6 +37,7 @@ import { AndroidWorkspaceSidebar } from "./AndroidWorkspaceSidebar.android";
 import { workspaceUsesColumns, type WorkspaceTab } from "./workspace-tabs-state";
 import { useSelectWorkspaceTab } from "./useSelectWorkspaceTab";
 import { useHardwareBack } from "../../../lib/backHandler";
+import { useStartNewTask } from "../../threads/chatMode";
 
 const TABS: readonly WorkspaceTab[] = NAVIGATION_TAB_ORDER;
 
@@ -47,7 +48,8 @@ export function WorkspaceRootScreen() {
 function WorkspaceRoot() {
   const gt = useGT();
   const floatingTabsEnabled = useAndroidFloatingTabs();
-  const { layout, startNewTask, workspacePageWidth } = useAdaptiveWorkspaceLayout();
+  const { layout, workspacePageWidth } = useAdaptiveWorkspaceLayout();
+  const startNewTask = useStartNewTask();
   const controls = useWorkspaceTabControls()!;
   const tab = useWorkspaceTabsSelector((state) => state.selectedTab)!;
   const searchResting = useWorkspaceTabsSelector(

@@ -119,7 +119,7 @@ import {
   extendReplacementRangeForTrailingSpace,
   replaceTextRange,
 } from "../../composer-logic";
-import { DEFAULT_COMPOSER_PLACEHOLDER } from "../../composerPlaceholder";
+import { CHAT_COMPOSER_PLACEHOLDER, DEFAULT_COMPOSER_PLACEHOLDER } from "../../composerPlaceholder";
 import { deriveComposerSendState, getAntigravitySendBlockReason } from "../ChatView.logic";
 import { threadHasStarted } from "../../lib/chatThreadActions";
 import {
@@ -566,6 +566,7 @@ export interface ChatComposerProps {
   defaultRuntimeMode?: RuntimeMode;
 
   lockedProvider: ProviderDriverKind | null;
+  isChat: boolean;
   providerStatuses: ServerProvider[];
   providerCatalogKnown: boolean;
   activeProjectDefaultModelSelection: ModelSelection | null | undefined;
@@ -794,6 +795,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     respondingRequestIds,
     runtimeMode,
     lockedProvider,
+    isChat,
     providerStatuses,
     providerCatalogKnown,
     activeProjectDefaultModelSelection,
@@ -5120,7 +5122,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                               ? gt`Choose a project above to start a thread`
                               : showProviderUnavailable
                                 ? gt`Enable a provider in Settings to send a message`
-                                : (offeredPromptSuggestion ?? m(DEFAULT_COMPOSER_PLACEHOLDER))
+                                : (offeredPromptSuggestion ??
+                                  (isChat
+                                    ? m(CHAT_COMPOSER_PLACEHOLDER)
+                                    : m(DEFAULT_COMPOSER_PLACEHOLDER)))
                     }
                     placeholderSuffix={
                       offeredPromptSuggestion !== null ? (

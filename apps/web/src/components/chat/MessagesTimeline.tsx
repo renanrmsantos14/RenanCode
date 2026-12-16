@@ -352,7 +352,8 @@ interface MessagesTimelineProps {
   /** The thread that continues this one on another machine, shown under the header. */
   continuedOnLink?: {
     readonly title: string;
-    readonly environmentLabel: string;
+    /** Omitted when it runs on the same environment as this thread. */
+    readonly environmentLabel?: string;
     readonly open?: () => void;
     /** Present while the original is not archived. */
     readonly archive?: () => void;
@@ -1673,7 +1674,11 @@ const ConversationTimeline = memo(function ConversationTimeline({
               label={gt({
                 context: "divider label; the continued thread title follows",
               })`Continued on`}
-              detail={gt`${{ title: continuedOnLink.title }} on ${{ environment: continuedOnLink.environmentLabel }}`}
+              detail={
+                continuedOnLink.environmentLabel === undefined
+                  ? continuedOnLink.title
+                  : gt`${{ title: continuedOnLink.title }} on ${{ environment: continuedOnLink.environmentLabel }}`
+              }
               icon={ArrowRightIcon}
               {...(continuedOnLink.open === undefined
                 ? {}

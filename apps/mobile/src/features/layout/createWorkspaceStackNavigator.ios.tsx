@@ -80,6 +80,7 @@ import {
   WorkspaceSlotOptionsContext,
   slotScreenOptions,
 } from "../../native/v5-workspace-context";
+import { useStartNewTask } from "../threads/chatMode";
 
 type ViewProps = ComponentProps<typeof NativeStackView>;
 type Descriptor = ViewProps["descriptors"][string];
@@ -209,7 +210,6 @@ function WorkspaceColumns(
     layout,
     setPrimarySidebarVisible,
     toggleAuxiliaryPane,
-    startNewTask,
     openWorkspaceTab,
     nativeInspectorWidth,
     setNativeInspectorWidth,
@@ -255,7 +255,7 @@ function WorkspaceColumns(
   const workspaceTabs = useWorkspaceTabs();
   const selectedTab = workspaceTabs?.state.selectedTab;
   const settingsOpen = workspaceTabs?.settingsOpen ?? false;
-  const openNewTask = startNewTask;
+  const openNewTask = useStartNewTask();
   // The cover detail rail needs room for thread tools above the fixed tabs.
   const compose = useWorkspaceCompose();
   // Pages a hidden tab opens as it's shown belong to the tab, so they appear in place.

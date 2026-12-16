@@ -129,7 +129,7 @@ import {
   getSidebarProjectSettingsKey,
   type SidebarProjectSnapshot,
 } from "../sidebarProjectGrouping";
-import { resolveProjectExpanded, useUiStateStore } from "../uiStateStore";
+import { resolveProjectExpanded, type SidebarTab, useUiStateStore } from "../uiStateStore";
 import {
   getThreadKeysToDeselectAfterDelete,
   useThreadSelectionStore,
@@ -279,7 +279,6 @@ import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
 import { onNavigationBlocked } from "../lib/navigationBlockers";
 import { restoreFocusOnThreadReenter } from "../lib/terminalFocus";
 import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
-import { SIDEBAR_CHATS_ROW_ID, SidebarChatsHeader } from "./sidebar/SidebarChatsHeader";
 import { useChatProject } from "../hooks/useChatProject";
 import { SidebarProjectScopeMenu } from "./sidebar/SidebarProjectScopeMenu";
 import {
@@ -374,8 +373,6 @@ const SETTLED_SHELF_EXPANDED_KEY = "t3code:sidebar:settled-expanded";
 const SNOOZED_SHELF_EXPANDED_KEY = "t3code:sidebar:snoozed-expanded";
 const WORKING_SHELF_EXPANDED_KEY = "t3code:sidebar:working-expanded";
 const TESTING_SHELF_EXPANDED_KEY = "t3code:sidebar:testing-expanded";
-const CHATS_SECTION_EXPANDED_KEY = "t3code:sidebar:chats-expanded";
-const CHATS_SECTION_PREVIEW_COUNT = 8;
 
 const inboxReturns = createInboxReturnTracker();
 
@@ -1228,13 +1225,39 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               !delegatedUnderParent.has(threadShellKey(thread)),
           )
           .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  const [chatsExpanded, setChatsExpanded] = useLocalStorage(
-    CHATS_SECTION_EXPANDED_KEY,
-    true,
-    Schema.Boolean,
-  );
-  const [chatsShowAll, setChatsShowAll] = useState(false);
   const { availability: chatAvailability, startChatThread } = useChatProject();
+  const storedSidebarTab = useUiStateStore((store) => store.sidebarTab);
+  const lastChatThreadKey = useUiStateStore((store) => store.lastChatThreadKey);
+  const lastCodeThreadKey = useUiStateStore((store) => store.lastCodeThreadKey);
+  // The open thread decides its tab, so links, the palette and notifications land on the right one.
+  const routeShellThread =
+    routeThreadRef === null
+      ? undefined
+      : shellThreads.find(
+          (thread) =>
+            thread.environmentId === routeThreadRef.environmentId &&
+            thread.id === routeThreadRef.threadId,
+        );
+  const routeProject = routeShellThread
+    ? `${routeShellThread.environmentId}:${routeShellThread.projectId}`
+    : routeDraftThread
+      ? `${routeDraftThread.environmentId}:${routeDraftThread.projectId}`
+      : null;
+  const routeSidebarTab: SidebarTab | null =
+    routeProject === null ? null : chatProjectKeys.has(routeProject) ? "chat" : "code";
+  const sidebarTab: SidebarTab =
+    chatAvailability.status === "hidden"
+      ? "code"
+      : (routeSidebarTab ?? (chatAvailability.status === "ready" ? storedSidebarTab : "code"));
+  const chatsTabActive = sidebarTab === "chat";
+  const recordedThreadKey =
+    routeShellThread && routeThreadRef ? scopedThreadKey(routeThreadRef) : null;
+  // The persisted tab and its last thread follow the route, which only this component can classify.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- writes the open route's tab and last thread to the persisted UI store
+  useEffect(() => {
+    if (routeSidebarTab === null || chatAvailability.status === "hidden") return;
+    useUiStateStore.getState().recordSidebarRoute(routeSidebarTab, recordedThreadKey);
+  }, [chatAvailability.status, recordedThreadKey, routeSidebarTab]);
   const startNewChat =
     chatAvailability.status === "hidden"
       ? undefined
@@ -1329,7 +1352,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         )
       : undefined;
   const threadSearch = useThreadSearch(connectedEnvironmentIds, threadSearchQuery, {
-    ...(scopedProjectGroups.length === 0
+    ...(chatsTabActive || scopedProjectGroups.length === 0
       ? {}
       : { projectIdsByEnvironment: groupProjectIdsByEnvironment(scopedProjectRefs) }),
     ...(searchEnvironmentLabels === undefined
@@ -1545,7 +1568,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // Ranked across environments as the palette ranks them, so one
   // environment's list does not sit above another's better matches; rows
   // lock in place once multi-environment responses settle or the user navigates.
-  const searchableThreads = [...chatThreads, ...sectionSearchableThreads];
+  const searchableThreads = chatsTabActive ? chatThreads : sectionSearchableThreads;
   const searchCandidates = isSearchingThreads
     ? filterSearchableThreads(searchableThreads)
     : searchableThreads;
@@ -1652,15 +1675,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const snoozedThreadKeysRef = useRef(snoozedThreadKeys);
 
   const { draftIds, routeDraftComposer } = useSidebarDrafts(
-    scopedProjectKeys,
+    chatsTabActive ? null : scopedProjectKeys,
     routeDraftIdForRows,
     draftTerminalLabels,
+    (projectKey) => chatProjectKeys.has(projectKey) === chatsTabActive,
   );
   // Draft rows sit above the threads, so jumps and traversal reach them first.
   // Search hides them, so they drop out while it is open.
   const listedDraftIds = isSearchingThreads ? EMPTY_DRAFT_IDS : draftIds;
   const draftIdByRowKey = new Map<string, DraftId>(listedDraftIds.map((id) => [`draft:${id}`, id]));
-  const orderedRowKeys = [...draftIdByRowKey.keys(), ...orderedThreadKeys];
+  const visibleThreadKeys = chatsTabActive ? chatThreads.map(threadShellKey) : orderedThreadKeys;
+  const orderedRowKeys = [...draftIdByRowKey.keys(), ...visibleThreadKeys];
   const routeDraftRowKey = `draft:${routeDraftIdForRows}`;
   const routeRowKey = draftIdByRowKey.has(routeDraftRowKey) ? routeDraftRowKey : routeRowThreadKey;
 
@@ -1744,6 +1769,25 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     setScrollActiveSearchResult(true);
     setIsKeyboardSearchHighlight(false);
     setSearchHighlightKey(null);
+  };
+  const selectSidebarTab = (tab: SidebarTab) => {
+    if (tab === sidebarTab) return;
+    if (isSearchingThreads) clearThreadSearch();
+    useUiStateStore.getState().setSidebarTab(tab);
+    const lastKey = tab === "chat" ? lastChatThreadKey : lastCodeThreadKey;
+    const target =
+      shellThreads.find((thread) => thread.archivedAt === null && threadShellKey(thread) === lastKey) ??
+      (tab === "chat" ? chatThreads[0] : undefined);
+    if (target) {
+      void navigateToThread(scopeThreadRef(target.environmentId, target.id));
+      return;
+    }
+    if (tab === "chat") {
+      startNewChat?.();
+      return;
+    }
+    if (isMobile) setOpenMobile(false);
+    void router.navigate({ to: "/" });
   };
   const selectThreadSearchResult = (thread: EnvironmentThreadShell) => {
     useSearchQueryHistoryStore.getState().remember(threadSearchQuery);
@@ -2234,7 +2278,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes committed list data to refs read by stable drag and sweep callbacks
   useLayoutEffect(() => {
     projectGroupsRef.current = projectGroups;
-    orderedThreadKeysRef.current = orderedThreadKeys;
+    orderedThreadKeysRef.current = visibleThreadKeys;
     threadByKeyRef.current = threadByKey;
     settledThreadKeysRef.current = settledThreadKeys;
     snoozedThreadKeysRef.current = snoozedThreadKeys;
@@ -2473,6 +2517,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const hasProjectFolders = projectFolders !== null && projectFolders.length > 0;
   // Subscribe to draft content only when an otherwise empty sidebar could toggle its empty state.
   const canShowEmptyState =
+    !chatsTabActive &&
     !isSearchingThreads &&
     !hasProjectFolders &&
     pinnedThreads.length + activeThreads.length + workingThreads.length + snoozedThreads.length ===
@@ -2491,6 +2536,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       ),
   );
   const sidebarListItemsFresh = ((): readonly SidebarListItem[] => {
+    if (chatsTabActive) return [];
     const rowsOf = (
       list: readonly EnvironmentThreadShell[],
       section: SidebarSection,
@@ -3776,22 +3822,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const newThreadInProjectShortcutLabel = shortcutLabelForCommand(keybindings, "chat.newLocal");
   return (
     <SidebarFolderDrop>
-      <SidebarChromeHeader isElectron={isElectron} />
-      <SidebarContent
-        ref={sidebarContentRef}
-        className={cn(
-          "min-h-full",
-          // dnd-kit scrolls by the labels that open above the lifted row; a short list must have that room.
-          dragState !== null &&
-            !isContextDrag &&
-            !groupOutlines.has(dragState.activeKey) &&
-            (dragState.activeSection === "pinned"
-              ? "min-h-[calc(100%+1.5rem)]"
-              : "min-h-[calc(100%+3rem)]"),
-        )}
-        fixedHeader={
-          <SidebarGroup className="z-[1]">
+      <SidebarChromeHeader
+        isElectron={isElectron}
+        controls={(onBackdrop) => (
             <SidebarThreadHeader
+              onBackdrop={onBackdrop}
+              tab={sidebarTab}
+              onSelectTab={chatAvailability.status === "hidden" ? undefined : selectSidebarTab}
+              chatTabDisabledReason={
+                chatAvailability.status === "disabled" ? chatAvailability.reason : null
+              }
               hasProjects={projectGroups.length > 0}
               projectScope={
                 <SidebarProjectScopeMenu
@@ -3838,8 +3878,20 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               activeSearchResultIndex={activeSearchResultIndex}
               onClearSearch={clearThreadSearch}
             />
-          </SidebarGroup>
-        }
+        )}
+      />
+      <SidebarContent
+        ref={sidebarContentRef}
+        className={cn(
+          "min-h-full",
+          // dnd-kit scrolls by the labels that open above the lifted row; a short list must have that room.
+          dragState !== null &&
+            !isContextDrag &&
+            !groupOutlines.has(dragState.activeKey) &&
+            (dragState.activeSection === "pinned"
+              ? "min-h-[calc(100%+1.5rem)]"
+              : "min-h-[calc(100%+3rem)]"),
+        )}
       >
         <SidebarGroup className="flex-1" role="presentation">
           {isSearchingThreads ? (
@@ -3928,6 +3980,24 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     : gt`No threads found`}
               </p>
             )
+          ) : null}
+          {chatsTabActive && !isSearchingThreads && chatThreads.length === 0 && draftIds.length === 0 ? (
+            <div className="flex flex-col items-center gap-2 px-2 py-6 text-center text-xs text-muted-foreground/60">
+              <span>
+                <T>No chats yet</T>
+              </span>
+              {startNewChat ? (
+                <button
+                  type="button"
+                  disabled={chatAvailability.status !== "ready"}
+                  onClick={startNewChat}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-sidebar-border px-2.5 py-1 text-2xs font-medium text-sidebar-muted-foreground transition-colors hover:bg-sidebar-row-hover hover:text-sidebar-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <PlusIcon className="-mx-0.5 size-3" />
+                  <T>New chat</T>
+                </button>
+              ) : null}
+            </div>
           ) : null}
           {/* A scope can hide every active thread; say so even when its project still has settled ones. */}
           {showEmptyState ? (
@@ -4179,51 +4249,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         onFileDropDraft={handleFileDrop}
                       />,
                     ];
-                    if (chatThreads.length > 0) {
-                      const hiddenChats = chatsExpanded
-                        ? Math.max(0, chatThreads.length - CHATS_SECTION_PREVIEW_COUNT)
-                        : 0;
-                      items.push(
-                        <SidebarChatsHeader
-                          key="chats-header"
-                          count={chatThreads.length}
-                          expanded={chatsExpanded}
-                          onToggle={() => setChatsExpanded(!chatsExpanded)}
-                        />,
-                      );
-                      if (chatsExpanded) {
-                        for (const thread of chatsShowAll
-                          ? chatThreads
-                          : chatThreads.slice(0, CHATS_SECTION_PREVIEW_COUNT)) {
-                          items.push(renderThreadRow(thread, "active", SIDEBAR_CHATS_ROW_ID));
-                        }
-                        if (hiddenChats > 0 || chatsShowAll) {
-                          items.push(
-                            <li key="chats-more" className="list-none">
-                              <button
-                                type="button"
-                                data-sidebar-row={`${SIDEBAR_CHATS_ROW_ID}:more`}
-                                data-sidebar-parent={SIDEBAR_CHATS_ROW_ID}
-                                onClick={() => setChatsShowAll(!chatsShowAll)}
-                                className={REVEAL_ROW_CLASS_NAME}
-                              >
-                                <ChevronDownIcon
-                                  aria-hidden
-                                  className={cn("size-4 shrink-0", chatsShowAll && "rotate-180")}
-                                />
-                                {chatsShowAll
-                                  ? gt`Show less`
-                                  : gt`${plural(
-                                      { count: hiddenChats },
-                                      {
-                                        one: part`Show ${{ count: hiddenChats }} more`,
-                                        other: part`Show ${{ count: hiddenChats }} more`,
-                                      },
-                                    )}`}
-                              </button>
-                            </li>,
-                          );
-                        }
+                    if (chatsTabActive) {
+                      for (const thread of chatThreads) {
+                        items.push(renderThreadRow(thread, "active"));
                       }
                     }
                     for (const item of sidebarListItems) {
@@ -4507,7 +4535,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     }
                     return items;
                   })()}
-                  {settledShelfExpanded && hiddenSettledCount > 0 ? (
+                  {!chatsTabActive && settledShelfExpanded && hiddenSettledCount > 0 ? (
                     <li className="list-none">
                       <button
                         type="button"
