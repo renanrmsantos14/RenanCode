@@ -1689,7 +1689,7 @@ function OpenCommandPaletteDialog(props: {
       title: gt`Go to Chat`,
       icon: <MessageSquareIcon className={ITEM_ICON_CLASS} />,
       shortcutCommand: "sidebar.tabChat",
-      run: () => {
+      run: async () => {
         requestSidebarTab("chat");
       },
     });
@@ -1700,7 +1700,7 @@ function OpenCommandPaletteDialog(props: {
       title: gt`Go to Code`,
       icon: <SquarePenIcon className={ITEM_ICON_CLASS} />,
       shortcutCommand: "sidebar.tabCode",
-      run: () => {
+      run: async () => {
         requestSidebarTab("code");
       },
     });

@@ -3844,6 +3844,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     <SidebarFolderDrop>
       <SidebarChromeHeader
         isElectron={isElectron}
+        // oxlint-disable-next-line react/no-unstable-nested-components -- a render function the header calls with its backdrop state, not a component
         controls={(onBackdrop) => (
           <SidebarThreadHeader
             onBackdrop={onBackdrop}

@@ -92,8 +92,7 @@ export function SidebarThreadHeader({
     <div
       className={cn(
         "@container isolate flex min-w-0 flex-1 items-center gap-1.5 [-webkit-app-region:no-drag] md:ml-[var(--workspace-titlebar-content-left)]",
-        onBackdrop &&
-          "[--color-sidebar-foreground:white] [--color-sidebar-muted-foreground:rgb(255_255_255/0.78)] [--color-sidebar-row-hover:rgb(255_255_255/0.2)] [--sidebar-icon-color:rgb(255_255_255/0.85)]",
+        onBackdrop && "sidebar-on-backdrop",
       )}
     >
       {onSelectTab ? (
@@ -254,7 +253,7 @@ function SidebarTabSwitch({
                   if (disabledReason === null) onSelect(id);
                 }}
                 className={cn(
-                  "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                  "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                   selected
                     ? cn("text-primary shadow-xs", onBackdrop ? "bg-white" : "bg-background")
                     : onBackdrop
