@@ -12,6 +12,7 @@ export default Effect.gen(function* () {
       CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.lineage.parentThreadId') END
     )
     WHERE deleted_at IS NULL
+      AND CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.lineage.parentThreadId') END IS NOT NULL
   `;
   // Rebuild 144's active shell index so listActiveShellIndex reads $.lineage.subsession from it.
   yield* sql`DROP INDEX IF EXISTS orchestration_v2_projection_threads_active_shell_idx`;
