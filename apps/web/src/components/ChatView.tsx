@@ -4402,13 +4402,12 @@ export default function ChatView(props: ChatViewProps) {
     keybindings,
     "rightPanel.toggleMaximized",
   );
+  // The popover anchors on its toggle, and an open card needs a visible way to close it.
+  const showThreadPanelToggle = threadPanelOpen || threadPanelPresentation === "popover";
   const panelToggleControls = (
     <PanelLayoutControls
       {...panelToggleControlProps}
-      // The popover needs its trigger as an anchor; the inline panel stays on its shortcut.
-      showThreadPanelControl={
-        !inlineRightPanelOwnsTitleBar && threadPanelPresentation === "popover"
-      }
+      showThreadPanelControl={!inlineRightPanelOwnsTitleBar && showThreadPanelToggle}
       showTerminalControl={terminalPlacement !== "side"}
     />
   );
@@ -4527,9 +4526,7 @@ export default function ChatView(props: ChatViewProps) {
               />
             ) : null}
             {!rightPanelControlsAtRoot && !rightPanelControlsInPanel ? panelLayoutControls : null}
-            {inlineRightPanelOwnsTitleBar && threadPanelPresentation === "popover"
-              ? threadPanelHeaderControl
-              : null}
+            {inlineRightPanelOwnsTitleBar && showThreadPanelToggle ? threadPanelHeaderControl : null}
             <ChatHeader
               activeThreadEnvironmentId={activeThread.environmentId}
               activeThreadId={activeThread.id}
