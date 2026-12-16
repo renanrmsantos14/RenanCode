@@ -3939,9 +3939,9 @@
   "3b3bb975cf5238bf": "Impossible de répondre à la session locale.",
   "2bd25a5d972de95c": "Ouvrir une session locale ?",
   "ba7861eef3505203": "La session cloud demande un travail qui nécessite cette machine.",
-  "97d3ac831b3b29ee": "En attente d'une machine Windows",
-  "c6c3e79951b6eaa0": "En attente d'un Mac",
-  "d5839568d766cd61": "En attente d'une machine Linux",
+  "b17ab831c42ef1fa": "En attente d'une machine Windows avec ce projet. Ajoutez-y le projet et la tâche démarrera d'elle-même.",
+  "0b5475a31705e47f": "En attente d'un Mac avec ce projet. Ajoutez-y le projet et la tâche démarrera d'elle-même.",
+  "a6109b58af6987fb": "En attente d'une machine Linux avec ce projet. Ajoutez-y le projet et la tâche démarrera d'elle-même.",
   "f1c7c508a44214ea": "Seule une personne pouvant exécuter des agents sur cette machine peut approuver ou refuser.",
   "87bf5fac913854c3": "Approbation…",
   "b3b64259d6648e1d": "Refuser",
@@ -14851,5 +14851,15 @@
     " »."
   ],
   "1d39176684bf17b3": "Impossible d'insérer les instructions de la compétence. Choisissez un fichier de compétence local complet et lisible.",
-  "184a922d82984a2b": "Ces instructions de la compétence rendraient le message trop long pour être envoyé. Raccourcissez le brouillon ou choisissez une compétence plus courte."
+  "184a922d82984a2b": "Ces instructions de la compétence rendraient le message trop long pour être envoyé. Raccourcissez le brouillon ou choisissez une compétence plus courte.",
+  "cdcdbb270f7001a9": "Hors ligne, système non vérifié",
+  "d2b41815fec1beea": "Ce projet est absent",
+  "a9040b9c218bf5e7": "Ajouter le projet là-bas",
+  "2f835921b93e17a9": "Claude n’est pas connecté là-bas",
+  "40b5d65dc54be79f": "Prête, elle démarrera toute seule",
+  "8fbefe2f3adc4d5d": "Aucune machine Windows liée. Liez-en une dans les Réglages.",
+  "5ae360bfa4cf822f": "Aucun Mac lié. Liez-en un dans les Réglages.",
+  "a011953c5b4aaa5a": "Aucune machine Linux liée. Liez-en une dans les Réglages.",
+  "1954c89f2fced52c": "Impossible de vérifier les machines.",
+  "611258b3cf1f976f": "Impossible d’ajouter le projet."
 }

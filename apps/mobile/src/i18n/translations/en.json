@@ -3864,9 +3864,9 @@
   "3b3bb975cf5238bf": "The local session could not be answered.",
   "2bd25a5d972de95c": "Open a local session?",
   "ba7861eef3505203": "The cloud session asks for work that needs this machine.",
-  "97d3ac831b3b29ee": "Waiting for a Windows machine",
-  "c6c3e79951b6eaa0": "Waiting for a Mac",
-  "d5839568d766cd61": "Waiting for a Linux machine",
+  "b17ab831c42ef1fa": "Waiting for a Windows machine with this project. Add the project there and it starts on its own.",
+  "0b5475a31705e47f": "Waiting for a Mac with this project. Add the project there and it starts on its own.",
+  "a6109b58af6987fb": "Waiting for a Linux machine with this project. Add the project there and it starts on its own.",
   "f1c7c508a44214ea": "Only someone who can run agents on this machine can approve or decline.",
   "87bf5fac913854c3": "Approving…",
   "b3b64259d6648e1d": "Decline",
@@ -14573,5 +14573,15 @@
     "”."
   ],
   "1d39176684bf17b3": "Couldn't insert skill instructions. Choose a complete, readable local skill file.",
-  "184a922d82984a2b": "These skill instructions would make the message too long to send. Shorten the draft or choose a shorter skill."
+  "184a922d82984a2b": "These skill instructions would make the message too long to send. Shorten the draft or choose a shorter skill.",
+  "cdcdbb270f7001a9": "Offline, system not checked",
+  "d2b41815fec1beea": "Missing this project",
+  "a9040b9c218bf5e7": "Add project there",
+  "2f835921b93e17a9": "Claude is not signed in there",
+  "40b5d65dc54be79f": "Ready, it will start on its own",
+  "8fbefe2f3adc4d5d": "No linked Windows machine. Link one in Settings.",
+  "5ae360bfa4cf822f": "No linked Mac. Link one in Settings.",
+  "a011953c5b4aaa5a": "No linked Linux machine. Link one in Settings.",
+  "1954c89f2fced52c": "The machines could not be checked.",
+  "611258b3cf1f976f": "The project could not be added."
 }

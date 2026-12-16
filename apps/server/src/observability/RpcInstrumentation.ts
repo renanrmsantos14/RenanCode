@@ -172,6 +172,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.claudeCloudStartSession]: "orchestration",
   [WS_METHODS.claudeCloudSuggestPlacement]: "orchestration",
   [WS_METHODS.claudeCloudAnswerLocalSessionRequest]: "orchestration",
+  [WS_METHODS.claudeCloudDiagnoseLocalSessionRequest]: "orchestration",
+  [WS_METHODS.claudeCloudAddLocalSessionProject]: "orchestration",
   [WS_METHODS.pullRequestsThreadComments]: "pull-requests",
   [WS_METHODS.pullRequestsDiffFileContents]: "pull-requests",
   [WS_METHODS.pullRequestsFilesViewed]: "pull-requests",

@@ -982,18 +982,45 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
     (input) =>
       Effect.gen(function* () {
         const repositories = yield* Repositories.SourceControlRepositoryService;
+        const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
+        const { destinationPath: requestedPath, ...rest } = input;
+        let destinationPath = requestedPath;
+        if (destinationPath === undefined) {
+          const name = repositoryFolderName(input.repository ?? input.remoteUrl);
+          if (name === null)
+            return yield* new OrchestratorMcpFailure({
+              code: "invalid_request",
+              message: "Pass `destinationPath`: the repository name could not be derived.",
+            });
+          const root = folders.namedProjectsRoot;
+          // MCP handlers cannot require Path; the root is already absolute in the host's format.
+          destinationPath = `${root}${root.includes("\\") ? "\\" : "/"}${name}`;
+        }
         // Agents' MCP calls have their own long budget, and an aborted call interrupts git.
-        return yield* repositories.cloneRepository(input, { timeoutMs: null }).pipe(
-          Effect.mapError(
-            (error) =>
-              new OrchestratorMcpFailure({
-                code: "orchestration_error",
-                message: error.detail,
-              }),
-          ),
-        );
+        return yield* repositories
+          .cloneRepository({ ...rest, destinationPath }, { timeoutMs: null })
+          .pipe(
+            Effect.mapError(
+              (error) =>
+                new OrchestratorMcpFailure({
+                  code: "orchestration_error",
+                  message: error.detail,
+                }),
+            ),
+          );
       }),
     // An existing destination is never adopted.
     { linkedCallers: "allowed" },
   ),
 });
+
+/** Last path segment of `owner/name` or a clone URL, minus `.git`; null when unusable. */
+function repositoryFolderName(source: string | undefined): string | null {
+  const segment = source
+    ?.trim()
+    .replace(/[/\\]+$/, "")
+    .split(/[/\\:]/)
+    .pop()
+    ?.replace(/\.git$/i, "");
+  return segment && /^[\w][\w.-]*$/.test(segment) && segment !== ".." ? segment : null;
+}

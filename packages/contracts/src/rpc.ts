@@ -293,6 +293,10 @@ import {
 import {
   ClaudeCloudAnswerLocalSessionRequestInput,
   ClaudeCloudAnswerLocalSessionRequestResult,
+  ClaudeCloudAddLocalSessionProjectInput,
+  ClaudeCloudAddLocalSessionProjectResult,
+  ClaudeCloudDiagnoseLocalSessionRequestInput,
+  ClaudeCloudDiagnoseLocalSessionRequestResult,
   ClaudeCloudLocalSessionRequestError,
   ClaudeCloudPlacementInput,
   ClaudeCloudPlacementResult,
@@ -609,6 +613,8 @@ export const WS_METHODS = {
   claudeCloudStartSession: "claudeCloud.startSession",
   claudeCloudSuggestPlacement: "claudeCloud.suggestPlacement",
   claudeCloudAnswerLocalSessionRequest: "claudeCloud.answerLocalSessionRequest",
+  claudeCloudDiagnoseLocalSessionRequest: "claudeCloud.diagnoseLocalSessionRequest",
+  claudeCloudAddLocalSessionProject: "claudeCloud.addLocalSessionProject",
   threadsMoveWorkspace: "threads.moveWorkspace",
 
   shellOpenInEditor: "shell.openInEditor",
@@ -2031,6 +2037,24 @@ const WsClaudeCloudAnswerLocalSessionRequestRpc = Rpc.make(
   },
 );
 
+const WsClaudeCloudDiagnoseLocalSessionRequestRpc = Rpc.make(
+  WS_METHODS.claudeCloudDiagnoseLocalSessionRequest,
+  {
+    payload: ClaudeCloudDiagnoseLocalSessionRequestInput,
+    success: ClaudeCloudDiagnoseLocalSessionRequestResult,
+    error: Schema.Union([ClaudeCloudLocalSessionRequestError, EnvironmentAuthorizationError]),
+  },
+);
+
+const WsClaudeCloudAddLocalSessionProjectRpc = Rpc.make(
+  WS_METHODS.claudeCloudAddLocalSessionProject,
+  {
+    payload: ClaudeCloudAddLocalSessionProjectInput,
+    success: ClaudeCloudAddLocalSessionProjectResult,
+    error: Schema.Union([ClaudeCloudLocalSessionRequestError, EnvironmentAuthorizationError]),
+  },
+);
+
 const WsServerEstimateInputCostRpc = Rpc.make(WS_METHODS.serverEstimateInputCost, {
   payload: EstimateInputCostInput,
   success: EstimateInputCostResult,
@@ -3182,6 +3206,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsClaudeCloudStartSessionRpc,
   WsClaudeCloudSuggestPlacementRpc,
   WsClaudeCloudAnswerLocalSessionRequestRpc,
+  WsClaudeCloudDiagnoseLocalSessionRequestRpc,
+  WsClaudeCloudAddLocalSessionProjectRpc,
   WsServerEstimateInputCostRpc,
   WsThreadsMoveWorkspaceRpc,
   WsProjectsWriteFileRpc,

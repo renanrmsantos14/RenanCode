@@ -3897,9 +3897,9 @@
   "3b3bb975cf5238bf": "Die lokale Sitzung konnte nicht beantwortet werden.",
   "2bd25a5d972de95c": "Lokale Sitzung öffnen?",
   "ba7861eef3505203": "Die Cloud-Sitzung bittet um Arbeit, die dieses Gerät braucht.",
-  "97d3ac831b3b29ee": "Warte auf einen Windows-Rechner",
-  "c6c3e79951b6eaa0": "Warte auf einen Mac",
-  "d5839568d766cd61": "Warte auf einen Linux-Rechner",
+  "b17ab831c42ef1fa": "Warte auf einen Windows-Rechner mit diesem Projekt. Füge das Projekt dort hinzu, dann startet es von selbst.",
+  "0b5475a31705e47f": "Warte auf einen Mac mit diesem Projekt. Füge das Projekt dort hinzu, dann startet es von selbst.",
+  "a6109b58af6987fb": "Warte auf einen Linux-Rechner mit diesem Projekt. Füge das Projekt dort hinzu, dann startet es von selbst.",
   "f1c7c508a44214ea": "Nur wer auf diesem Gerät Agenten ausführen darf, kann genehmigen oder ablehnen.",
   "87bf5fac913854c3": "Wird genehmigt…",
   "b3b64259d6648e1d": "Ablehnen",
@@ -14846,5 +14846,15 @@
     "“."
   ],
   "1d39176684bf17b3": "Die Skill-Anweisungen konnten nicht eingefügt werden. Wähle eine vollständige, lesbare lokale Skill-Datei.",
-  "184a922d82984a2b": "Diese Skill-Anweisungen würden die Nachricht zu lang zum Senden machen. Kürze den Entwurf oder wähle einen kürzeren Skill."
+  "184a922d82984a2b": "Diese Skill-Anweisungen würden die Nachricht zu lang zum Senden machen. Kürze den Entwurf oder wähle einen kürzeren Skill.",
+  "cdcdbb270f7001a9": "Offline, System nicht geprüft",
+  "d2b41815fec1beea": "Dieses Projekt fehlt",
+  "a9040b9c218bf5e7": "Projekt dort hinzufügen",
+  "2f835921b93e17a9": "Claude ist dort nicht angemeldet",
+  "40b5d65dc54be79f": "Bereit, startet von selbst",
+  "8fbefe2f3adc4d5d": "Keine verknüpfte Windows-Maschine. Verknüpfe in den Einstellungen eine.",
+  "5ae360bfa4cf822f": "Kein verknüpfter Mac. Verknüpfe in den Einstellungen einen.",
+  "a011953c5b4aaa5a": "Keine verknüpfte Linux-Maschine. Verknüpfe in den Einstellungen eine.",
+  "1954c89f2fced52c": "Die Maschinen konnten nicht geprüft werden.",
+  "611258b3cf1f976f": "Das Projekt konnte nicht hinzugefügt werden."
 }

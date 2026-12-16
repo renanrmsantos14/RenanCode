@@ -4071,9 +4071,9 @@
   "3b3bb975cf5238bf": "Nie udało się odpowiedzieć na sesję lokalną.",
   "2bd25a5d972de95c": "Otworzyć sesję lokalną?",
   "ba7861eef3505203": "Sesja w chmurze prosi o pracę, która wymaga tego komputera.",
-  "97d3ac831b3b29ee": "Oczekiwanie na komputer z Windows",
-  "c6c3e79951b6eaa0": "Oczekiwanie na Maca",
-  "d5839568d766cd61": "Oczekiwanie na komputer z Linuksem",
+  "b17ab831c42ef1fa": "Oczekiwanie na komputer z Windows z tym projektem. Dodaj tam projekt, a zadanie uruchomi się samo.",
+  "0b5475a31705e47f": "Oczekiwanie na Maca z tym projektem. Dodaj tam projekt, a zadanie uruchomi się samo.",
+  "a6109b58af6987fb": "Oczekiwanie na komputer z Linuksem z tym projektem. Dodaj tam projekt, a zadanie uruchomi się samo.",
   "f1c7c508a44214ea": "Tylko osoba, która może uruchamiać agentów na tym komputerze, może zatwierdzić lub odrzucić.",
   "87bf5fac913854c3": "Zatwierdzanie…",
   "b3b64259d6648e1d": "Odrzuć",
@@ -15930,5 +15930,15 @@
     "”."
   ],
   "1d39176684bf17b3": "Nie udało się wstawić instrukcji umiejętności. Wybierz kompletny, czytelny lokalny plik umiejętności.",
-  "184a922d82984a2b": "Te instrukcje umiejętności sprawiłyby, że wiadomość byłaby zbyt długa do wysłania. Skróć wersję roboczą lub wybierz krótszą umiejętność."
+  "184a922d82984a2b": "Te instrukcje umiejętności sprawiłyby, że wiadomość byłaby zbyt długa do wysłania. Skróć wersję roboczą lub wybierz krótszą umiejętność.",
+  "cdcdbb270f7001a9": "Offline, system niesprawdzony",
+  "d2b41815fec1beea": "Brak tego projektu",
+  "a9040b9c218bf5e7": "Dodaj projekt tam",
+  "2f835921b93e17a9": "Claude nie jest tam zalogowany",
+  "40b5d65dc54be79f": "Gotowa, uruchomi się sama",
+  "8fbefe2f3adc4d5d": "Brak połączonej maszyny z Windows. Połącz ją w Ustawieniach.",
+  "5ae360bfa4cf822f": "Brak połączonego komputera Mac. Połącz go w Ustawieniach.",
+  "a011953c5b4aaa5a": "Brak połączonej maszyny z Linuksem. Połącz ją w Ustawieniach.",
+  "1954c89f2fced52c": "Nie udało się sprawdzić maszyn.",
+  "611258b3cf1f976f": "Nie udało się dodać projektu."
 }

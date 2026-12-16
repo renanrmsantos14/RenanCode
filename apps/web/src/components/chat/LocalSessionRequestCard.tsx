@@ -1,11 +1,13 @@
-import { useAtomValue } from "@effect/atom-react";
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
   isAtomCommandInterrupted,
+  runAtomCommand,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   ThreadId,
+  type ClaudeCloudLocalSessionMachineState,
   type EnvironmentId,
   type OrchestrationV2LocalSessionPlatform,
   type OrchestrationV2LocalSessionProgress,
@@ -14,7 +16,7 @@ import {
 } from "@t3tools/contracts";
 import { T, msg, useGT, useMessages } from "gt-react";
 import { ChevronRightIcon, LockIcon, MonitorIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 
 import { claudeCloudEnvironment } from "~/state/claudeCloud";
 import { useLinkedThreadOpener } from "~/state/linkedThreadView";
@@ -32,10 +34,190 @@ type LocalSessionRequestItem = Extract<
 const TITLE = msg("Run a local session?");
 
 const WAITING_FOR_PLATFORM: Record<OrchestrationV2LocalSessionPlatform, string> = {
-  windows: msg("Waiting for a Windows machine"),
-  darwin: msg("Waiting for a Mac"),
-  linux: msg("Waiting for a Linux machine"),
+  // Only machines with a project for this repo mirror the session, so only they can claim it.
+  windows: msg(
+    "Waiting for a Windows machine with this project. Add the project there and it starts on its own.",
+  ),
+  darwin: msg(
+    "Waiting for a Mac with this project. Add the project there and it starts on its own.",
+  ),
+  linux: msg(
+    "Waiting for a Linux machine with this project. Add the project there and it starts on its own.",
+  ),
 };
+
+const NO_LINKED_MACHINE: Record<OrchestrationV2LocalSessionPlatform, string> = {
+  windows: msg("No linked Windows machine. Link one in Settings."),
+  darwin: msg("No linked Mac. Link one in Settings."),
+  linux: msg("No linked Linux machine. Link one in Settings."),
+};
+
+const MACHINE_STATE: Record<ClaudeCloudLocalSessionMachineState, string> = {
+  offline: msg("Offline, system not checked"),
+  missing_project: msg("Missing this project"),
+  provider_signed_out: msg("Claude is not signed in there"),
+  ready: msg("Ready, it will start on its own"),
+};
+
+type MachineDiagnosis =
+  | { readonly status: "loading" }
+  | { readonly status: "error"; readonly message: string | null }
+  | {
+      readonly status: "ready";
+      readonly machines: ReadonlyArray<{
+        readonly environmentId: EnvironmentId;
+        readonly label: string;
+        readonly state: ClaudeCloudLocalSessionMachineState;
+      }>;
+    };
+
+/** Why no machine has taken a request that needs another system, with a way to add the project where it is missing. */
+function LocalSessionMachines(props: {
+  readonly environmentId: EnvironmentId;
+  readonly item: LocalSessionRequestItem;
+  readonly platform: OrchestrationV2LocalSessionPlatform;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const { item } = props;
+  const registry = useContext(RegistryContext);
+  const addProject = useAtomCommand(claudeCloudEnvironment.addLocalSessionProject, {
+    reportFailure: false,
+  });
+  const [diagnosis, setDiagnosis] = useState<MachineDiagnosis>({ status: "loading" });
+  const loading = diagnosis.status === "loading";
+  const [adding, setAdding] = useState<EnvironmentId | null>(null);
+  const [addError, setAddError] = useState<{
+    readonly environmentId: EnvironmentId;
+    readonly message: string;
+  } | null>(null);
+  const addInFlight = useRef(false);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Asks the server which linked machines can take this request; the answer lives outside React.
+  useEffect(() => {
+    if (!loading) return;
+    let current = true;
+    void runAtomCommand(
+      registry,
+      claudeCloudEnvironment.diagnoseLocalSessionRequest,
+      {
+        environmentId: props.environmentId,
+        input: { threadId: item.threadId, turnItemId: item.id },
+      },
+      { reportFailure: false },
+    ).then((result) => {
+      if (!current || isAtomCommandInterrupted(result)) return;
+      if (result._tag === "Success") {
+        setDiagnosis({ status: "ready", machines: result.value.machines });
+        return;
+      }
+      const failure = squashAtomCommandFailure(result);
+      setDiagnosis({
+        status: "error",
+        message: failure instanceof Error ? failure.message : null,
+      });
+    });
+    return () => {
+      current = false;
+    };
+  }, [loading, registry, props.environmentId, item.threadId, item.id]);
+
+  const recheck = () => {
+    setDiagnosis({ status: "loading" });
+  };
+
+  const add = async (machineEnvironmentId: EnvironmentId) => {
+    if (addInFlight.current) return;
+    addInFlight.current = true;
+    setAdding(machineEnvironmentId);
+    setAddError(null);
+    const result = await addProject({
+      environmentId: props.environmentId,
+      input: { threadId: item.threadId, turnItemId: item.id, environmentId: machineEnvironmentId },
+    }).finally(() => {
+      addInFlight.current = false;
+      setAdding(null);
+    });
+    if (isAtomCommandInterrupted(result)) return;
+    if (result._tag === "Success") {
+      recheck();
+      return;
+    }
+    const failure = squashAtomCommandFailure(result);
+    setAddError({
+      environmentId: machineEnvironmentId,
+      message: failure instanceof Error ? failure.message : gt`The project could not be added.`,
+    });
+  };
+
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        <p aria-live="polite" className="min-w-0 text-xs text-muted-foreground">
+          {diagnosis.status === "loading"
+            ? gt`Checking machines…`
+            : diagnosis.status === "ready" && diagnosis.machines.length === 0
+              ? m(NO_LINKED_MACHINE[props.platform])
+              : null}
+        </p>
+        <Button
+          type="button"
+          size="xs"
+          variant="ghost-muted"
+          className="shrink-0"
+          disabled={diagnosis.status === "loading" || adding !== null}
+          onClick={recheck}
+        >
+          {gt`Check again`}
+        </Button>
+      </div>
+      {diagnosis.status === "error" ? (
+        <p role="alert" className="text-xs text-destructive">
+          {diagnosis.message ?? gt`The machines could not be checked.`}
+        </p>
+      ) : null}
+      {diagnosis.status === "ready" && diagnosis.machines.length > 0 ? (
+        <ul className="flex min-w-0 flex-col gap-1">
+          {diagnosis.machines.map((machine) => (
+            <li key={machine.environmentId} className="flex min-w-0 flex-col gap-0.5">
+              <div className="flex min-w-0 items-center gap-2 text-xs">
+                <MonitorIcon className="size-3.5 shrink-0 text-icon-muted" aria-hidden />
+                <span className="min-w-0 truncate font-medium text-foreground">
+                  {machine.label}
+                </span>
+                <span
+                  className={cn(
+                    "min-w-0 flex-1 truncate",
+                    machine.state === "ready" ? "text-success-foreground" : "text-muted-foreground",
+                  )}
+                >
+                  {m(MACHINE_STATE[machine.state])}
+                </span>
+                {machine.state === "missing_project" ? (
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    className="shrink-0"
+                    disabled={adding !== null}
+                    onClick={() => void add(machine.environmentId)}
+                  >
+                    {adding === machine.environmentId ? gt`Adding…` : gt`Add project there`}
+                  </Button>
+                ) : null}
+              </div>
+              {addError?.environmentId === machine.environmentId ? (
+                <p role="alert" className="ps-5.5 text-xs text-destructive">
+                  {addError.message}
+                </p>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
 
 const PROGRESS_COLORS: Record<OrchestrationV2LocalSessionProgress, string> = {
   running: "text-info-foreground",
@@ -252,6 +434,13 @@ function PendingLocalSessionRequest(props: {
         <p className="text-xs text-muted-foreground">
           {m(WAITING_FOR_PLATFORM[waitingForPlatform])}
         </p>
+      ) : null}
+      {waitingForPlatform !== undefined && canAnswer ? (
+        <LocalSessionMachines
+          environmentId={props.environmentId}
+          item={item}
+          platform={waitingForPlatform}
+        />
       ) : null}
       {error !== null ? (
         <p role="alert" className="text-xs text-destructive">

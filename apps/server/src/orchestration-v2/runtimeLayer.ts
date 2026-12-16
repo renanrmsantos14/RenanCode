@@ -393,8 +393,11 @@ const layerCloudLocalSessionRequestsProvided = CloudLocalSessionRequests.layer.p
       layerOrchestratorProvided,
       layerThreadLaunchProvided,
       layerClaudeCloudSessionsProvided,
+      layerProjectService,
     ),
   ),
+  // Layers memoize by reference, so these are the links Settings and agents use.
+  Layer.provide(PeerMcpClient.layer.pipe(Layer.provideMerge(PeerLinks.layer))),
 );
 const layerEffectExecutorProvided = EffectWorker.layerExecutor.pipe(
   Layer.provide(
