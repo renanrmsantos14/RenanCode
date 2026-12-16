@@ -1,5 +1,5 @@
 import { OrchestrationV2RuntimeRequestJson } from "./orchestrationV2.ts";
-import { claudeCloudSessionUrl } from "./orchestrationV2.ts";
+import { claudeCloudSessionUrl, isSubsessionLineage } from "./orchestrationV2.ts";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
@@ -566,6 +566,29 @@ describe("claudeCloudSessionUrl", () => {
       "https://claude.ai/code/session_01abc",
     );
     expect(claudeCloudSessionUrl("thread-1")).toBeNull();
+  });
+});
+
+describe("isSubsessionLineage", () => {
+  it("nests forks by default, honors the flag, and never nests roots or in-parent threads", () => {
+    const parentThreadId = ThreadId.make("thread:parent");
+    const lineage = {
+      parentThreadId,
+      relationshipToParent: null,
+      rootThreadId: ThreadId.make("thread:child"),
+    } as const;
+    expect(isSubsessionLineage(lineage)).toBe(false);
+    expect(isSubsessionLineage({ ...lineage, subsession: true })).toBe(true);
+    expect(isSubsessionLineage({ ...lineage, relationshipToParent: "fork" })).toBe(true);
+    expect(
+      isSubsessionLineage({ ...lineage, relationshipToParent: "fork", subsession: false }),
+    ).toBe(false);
+    expect(isSubsessionLineage({ ...lineage, parentThreadId: null, subsession: true })).toBe(false);
+    expect(
+      isSubsessionLineage({ ...lineage, relationshipToParent: "subagent", subsession: true }),
+    ).toBe(false);
+    expect(isSubsessionLineage({ ...lineage, sideChat: true, subsession: true })).toBe(false);
+    expect(isSubsessionLineage({ ...lineage, workflowStep: true, subsession: true })).toBe(false);
   });
 });
 

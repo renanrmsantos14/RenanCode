@@ -270,6 +270,8 @@ export const OrchestrationV2AppThreadLineage = Schema.Struct({
   sideChat: Schema.optional(Schema.Boolean),
   /** An agent step of a workflow run, which the thread's `workflowRun` names. */
   workflowStep: Schema.optional(Schema.Boolean),
+  /** true nests the thread under its parent, false detaches it, absent leaves it to `isSubsessionLineage`. */
+  subsession: Schema.optional(Schema.Boolean),
 });
 export type OrchestrationV2AppThreadLineage = typeof OrchestrationV2AppThreadLineage.Type;
 
@@ -281,6 +283,12 @@ export const isListedThreadLineage = (lineage: OrchestrationV2AppThreadLineage):
   lineage.relationshipToParent !== "subagent" &&
   lineage.sideChat !== true &&
   lineage.workflowStep !== true;
+
+/** A listed thread nested under its parent. Forks are subsessions unless detached. */
+export const isSubsessionLineage = (lineage: OrchestrationV2AppThreadLineage): boolean =>
+  lineage.parentThreadId !== null &&
+  isListedThreadLineage(lineage) &&
+  (lineage.subsession ?? lineage.relationshipToParent === "fork");
 
 export const OrchestrationV2ContextTransferType = Schema.Literals([
   "fork",
@@ -3870,6 +3878,14 @@ export const OrchestrationV2Command = Schema.Union([
     threadId: ThreadId,
     group: Schema.NullOr(ThreadGroup),
     expectedGroup: Schema.optional(Schema.NullOr(ThreadGroup)),
+  }),
+  Schema.Struct({
+    /** Nests the thread under a parent in its project, or detaches it. A fork keeps its parent. */
+    type: Schema.Literal("thread.lineage.set"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    parentThreadId: Schema.NullOr(ThreadId),
+    subsession: Schema.Boolean,
   }),
   Schema.Struct({
     /** Replaces the thread's tool switches; the next turn starts a session with them. */

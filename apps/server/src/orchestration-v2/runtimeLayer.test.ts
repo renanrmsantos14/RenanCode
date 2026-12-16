@@ -1,4 +1,4 @@
-import { ProviderTeamId } from "@t3tools/contracts";
+import { ProviderTeamId, isSubsessionLineage } from "@t3tools/contracts";
 import { FetchHttpClient } from "effect/http";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
@@ -3244,6 +3244,114 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       assert.isNotNull((yield* orchestrator.getThreadProjection(childId)).thread.deletedAt);
       assert.isNotNull((yield* orchestrator.getThreadProjection(grandchildId)).thread.deletedAt);
       assert.isNull((yield* orchestrator.getThreadProjection(otherId)).thread.deletedAt);
+    }),
+  );
+
+  it.effect("nests a thread under a parent in its project and detaches a fork in place", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const parentId = ThreadId.make("runtime-lineage-parent");
+      const childId = ThreadId.make("runtime-lineage-child");
+      const outsiderId = ThreadId.make("runtime-lineage-outsider");
+      const forkId = ThreadId.make("runtime-lineage-fork");
+      for (const [threadId, project] of [
+        [parentId, "runtime-lineage-project"],
+        [childId, "runtime-lineage-project"],
+        [outsiderId, "runtime-lineage-other-project"],
+      ] as const) {
+        yield* orchestrator.dispatch({
+          type: "thread.create",
+          commandId: CommandId.make(`${threadId}-create`),
+          createdBy: "user",
+          creationSource: "web",
+          threadId,
+          projectId: ProjectId.make(project),
+          title: threadId,
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: null,
+        });
+      }
+      const parent = (yield* orchestrator.getThreadProjection(parentId)).thread;
+      yield* (yield* EventSink.EventSinkV2).write({
+        events: [
+          {
+            id: EventId.make("runtime-lineage-fork-created"),
+            type: "thread.created",
+            threadId: forkId,
+            occurredAt: yield* DateTime.now,
+            payload: {
+              ...parent,
+              id: forkId,
+              lineage: {
+                parentThreadId: parentId,
+                rootThreadId: parentId,
+                relationshipToParent: "fork",
+              },
+            },
+          },
+        ],
+      });
+      const setLineage = (
+        step: string,
+        threadId: ThreadId,
+        parentThreadId: ThreadId | null,
+        subsession: boolean,
+      ) =>
+        orchestrator.dispatch({
+          type: "thread.lineage.set",
+          commandId: CommandId.make(`runtime-lineage-${step}`),
+          threadId,
+          parentThreadId,
+          subsession,
+        });
+      const shellLineage = (threadId: ThreadId) =>
+        orchestrator
+          .getShellSnapshot()
+          .pipe(
+            Effect.map(
+              (snapshot) => snapshot.threads.find((thread) => thread.id === threadId)!.lineage,
+            ),
+          );
+
+      assert.isTrue(isSubsessionLineage(yield* shellLineage(forkId)));
+      yield* setLineage("promote", childId, parentId, true);
+      const promoted = yield* shellLineage(childId);
+      assert.deepEqual(promoted, {
+        parentThreadId: parentId,
+        relationshipToParent: null,
+        rootThreadId: childId,
+        subsession: true,
+      });
+      assert.isTrue(isSubsessionLineage(promoted));
+
+      // Detaching keeps the fork's parent, which fork and merge-back read.
+      yield* setLineage("detach-fork", forkId, parentId, false);
+      const detached = yield* shellLineage(forkId);
+      assert.deepEqual(detached, {
+        parentThreadId: parentId,
+        relationshipToParent: "fork",
+        rootThreadId: parentId,
+        subsession: false,
+      });
+      assert.isFalse(isSubsessionLineage(detached));
+
+      for (const [step, threadId, parentThreadId] of [
+        ["other-project", outsiderId, parentId],
+        ["cycle", parentId, childId],
+        ["self", childId, childId],
+        ["fork-new-parent", forkId, childId],
+      ] as const) {
+        assert.instanceOf(
+          yield* setLineage(step, threadId, parentThreadId, true).pipe(Effect.flip),
+          Orchestrator.OrchestratorDispatchError,
+          step,
+        );
+      }
+      assert.isNull((yield* shellLineage(outsiderId)).parentThreadId);
+      assert.isNull((yield* shellLineage(parentId)).parentThreadId);
     }),
   );
 

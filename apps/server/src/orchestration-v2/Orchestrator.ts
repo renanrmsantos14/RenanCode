@@ -796,6 +796,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "thread.active.reorder":
     case "thread.tag.set":
     case "thread.group.set":
+    case "thread.lineage.set":
     case "thread.tool-overrides.set":
     case "thread.visit":
     case "thread.mark-unread":
@@ -5056,6 +5057,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           | "thread.pin.reorder"
           | "thread.tag.set"
           | "thread.group.set"
+          | "thread.lineage.set"
           | "thread.tool-overrides.set"
           | "thread.active.reorder"
           | "thread.mark-unread"
@@ -5182,6 +5184,65 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         });
       }
       if (sameThreadGroup(command.group, thread.group)) return;
+    }
+    if (command.type === "thread.lineage.set") {
+      const reject = (cause: string) =>
+        new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause,
+        });
+      if (!isListedThreadLineage(thread.lineage)) {
+        return yield* reject(
+          `Thread ${command.threadId} is a subagent, side chat or workflow step; its parent is fixed.`,
+        );
+      }
+      // Fork and merge-back read the fork's parent, so only its subsession flag can change.
+      if (
+        thread.lineage.relationshipToParent === "fork" &&
+        command.parentThreadId !== thread.lineage.parentThreadId
+      ) {
+        return yield* reject(`Thread ${command.threadId} is a fork and keeps its parent.`);
+      }
+      if (command.subsession && command.parentThreadId === null) {
+        return yield* reject("A subsession needs a parent thread.");
+      }
+      if (command.parentThreadId !== null) {
+        const parent = yield* findThread(command.parentThreadId);
+        if (parent === null || parent.deletedAt !== null) {
+          return yield* reject(`Parent thread ${command.parentThreadId} does not exist.`);
+        }
+        if (parent.projectId !== thread.projectId) {
+          return yield* reject(
+            `Parent thread ${command.parentThreadId} is in another project than thread ${command.threadId}.`,
+          );
+        }
+        if (!isListedThreadLineage(parent.lineage)) {
+          return yield* reject(
+            `Parent thread ${command.parentThreadId} is a subagent, side chat or workflow step.`,
+          );
+        }
+        const visited = new Set<ThreadId>();
+        let ancestor: OrchestrationV2AppThread | null = parent;
+        while (ancestor !== null && !visited.has(ancestor.id)) {
+          if (ancestor.id === thread.id) {
+            return yield* reject(
+              `Thread ${command.threadId} cannot be nested under its own subsession.`,
+            );
+          }
+          visited.add(ancestor.id);
+          ancestor =
+            ancestor.lineage.parentThreadId === null
+              ? null
+              : yield* findThread(ancestor.lineage.parentThreadId);
+        }
+      }
+      if (
+        command.parentThreadId === thread.lineage.parentThreadId &&
+        command.subsession === thread.lineage.subsession
+      ) {
+        return;
+      }
     }
     if (
       command.type === "thread.metadata.update" &&
@@ -5934,6 +5995,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         }
         case "thread.tool-overrides.set":
           return { ...thread, toolOverrides: command.toolOverrides };
+        case "thread.lineage.set":
+          return {
+            ...thread,
+            lineage: {
+              ...thread.lineage,
+              parentThreadId: command.parentThreadId,
+              subsession: command.subsession,
+            },
+          };
         case "thread.group.set":
           return groupSnoozedUntil === null
             ? { ...thread, group: command.group }
@@ -6499,6 +6569,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           return "thread.tags-updated" as const;
         // Like a tag, a group is organization and not activity. Older clients decode this event.
         case "thread.group.set":
+          return "thread.tags-updated" as const;
+        // Older clients decode this event and drop the lineage key they do not know.
+        case "thread.lineage.set":
           return "thread.tags-updated" as const;
         case "thread.tool-overrides.set":
           return "thread.tool-overrides-updated" as const;
@@ -18808,6 +18881,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       case "thread.active.reorder":
       case "thread.tag.set":
       case "thread.group.set":
+      case "thread.lineage.set":
       case "thread.tool-overrides.set":
       case "thread.mark-unread":
       case "thread.pull-request.link":
@@ -19331,6 +19405,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           command.type === "queued-run.reorder" ||
           // A group the thread already has changes nothing; a launch claims its command id this way.
           command.type === "thread.group.set" ||
+          // Setting the lineage a thread already has changes nothing.
+          command.type === "thread.lineage.set" ||
           // A late claim or progress for an answered local session card is ignored by design.
           command.type === "local_session_request.record" ||
           (command.type === "thread.delete" && command.onlyIfUnused === true),

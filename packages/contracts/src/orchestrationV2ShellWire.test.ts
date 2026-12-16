@@ -473,17 +473,40 @@ describe("compact shell wire codec", () => {
         workflowStep: true,
       },
     });
+    const promotedThread = makeFullThreadShell("thread:promoted", {
+      lineage: {
+        parentThreadId: ThreadId.make("thread:side-chat"),
+        relationshipToParent: null,
+        rootThreadId: ThreadId.make("thread:promoted"),
+        subsession: true,
+      },
+    });
+    const detachedForkThread = makeFullThreadShell("thread:detached-fork", {
+      lineage: {
+        parentThreadId: ThreadId.make("thread:side-chat"),
+        relationshipToParent: "fork",
+        rootThreadId: ThreadId.make("thread:side-chat"),
+        subsession: false,
+      },
+    });
     const snapshot: OrchestrationV2ShellHttpSnapshot = {
       schemaVersion: 1,
       snapshotSequence: 3,
       projects: [makeProjectShell(projectA)],
-      threads: [sideChatThread, workflowThread],
+      threads: [sideChatThread, workflowThread, promotedThread, detachedForkThread],
       archivedThreads: [],
     };
     const wire = JSON.parse(
       JSON.stringify(encodeHttp({ ...snapshot, compactShell: true, idTable: true })),
     ) as Record<string, unknown>;
-    expect(decodeHttp(wire)).toEqual(snapshot);
+    const decoded = decodeHttp(wire);
+    expect(decoded).toEqual(snapshot);
+    expect(decoded.threads.map((thread) => thread.lineage.subsession)).toEqual([
+      undefined,
+      undefined,
+      true,
+      false,
+    ]);
 
     // Unsupported future compactShell marker must fail schema decoding rather than silently mis-expanding.
     const futureWire = JSON.parse(

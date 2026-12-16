@@ -72,6 +72,7 @@ import {
   ThreadId,
   isClaudeCloudThreadId,
   isOrchestrationV2WorkActive,
+  isSubsessionLineage,
   latestProviderTurnForAttempt,
   orchestratorMcpThreadReadOnly,
   resolveClaudeMcpAtStart,
@@ -1167,6 +1168,7 @@ function listItemFromShell(
     waitingForInput: shell.pendingRuntimeRequest !== null,
     parentThreadId: shell.lineage.parentThreadId,
     relationshipToParent: shell.lineage.relationshipToParent,
+    ...(isSubsessionLineage(shell.lineage) ? { subsession: true as const } : {}),
     ...orchestratorMcpThreadReadOnly(shell),
     ...(shell.delegatedFrom == null ? {} : { delegatedFrom: shell.delegatedFrom }),
     itemCount: shell.visibleItemCount,
@@ -1252,6 +1254,7 @@ function threadDetail(
     worktreePath: projection.thread.worktreePath,
     parentThreadId: projection.thread.lineage.parentThreadId,
     relationshipToParent: projection.thread.lineage.relationshipToParent,
+    ...(isSubsessionLineage(projection.thread.lineage) ? { subsession: true as const } : {}),
     ...orchestratorMcpThreadReadOnly(projection.thread),
     ...(projection.thread.delegatedFrom == null
       ? {}
