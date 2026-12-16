@@ -15,7 +15,7 @@ import {
   FILE_TEXT_PREVIEW_MAX_BYTES,
 } from "@t3tools/shared/filePreview";
 import {
-  ChevronRightIcon,
+  EllipsisIcon,
   DownloadIcon,
   ExternalLinkIcon,
   FolderOpenIcon,
@@ -41,6 +41,7 @@ import { textDirection } from "~/textDirection";
 import ChatMarkdown from "~/components/ChatMarkdown";
 import { maskMarkdownFrontmatter } from "@t3tools/shared/markdownFrontmatter";
 import { Button } from "~/components/ui/button";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "~/components/ui/menu";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { toastManager } from "~/components/ui/toast";
 import { namedClipboardTarget, useCopyToClipboard } from "~/hooks/useCopyToClipboard";
@@ -141,7 +142,6 @@ export function AttachmentFilePreview(props: {
   /** Shows the source only, for a host that owns the rendered view and its toggle. */
   sourceOnly?: boolean;
   threadRef?: ScopedThreadRef;
-  origin?: string;
   onAttachFile?: AttachPreviewFile | undefined;
   onRemove?: () => void;
   onClose?: () => void;
@@ -534,10 +534,6 @@ export function AttachmentFilePreview(props: {
   const title = voiceMessageDuration(props) === null ? props.name : gt`Audio preview`;
   const breadcrumb = (
     <div className="flex min-w-0 flex-1 items-center text-xs">
-      <span className="shrink-0 px-0.5 text-muted-foreground">
-        {props.origin ?? gt`Attachment`}
-      </span>
-      <ChevronRightIcon className="mx-1 size-3.5 shrink-0 text-muted-foreground/60" />
       <span
         aria-current="page"
         dir={textDirection(title)}
@@ -553,41 +549,15 @@ export function AttachmentFilePreview(props: {
     </div>
   );
   const showsZoom = props.htmlRender === true && kind === "html" && rendered && url !== null;
+  const showsReveal = Boolean(revealLabel) && !embedded;
+  const canAttach = props.onAttachFile !== undefined && url !== null;
+  const copiesRenderedHtml = kind === "html" && rendered && url !== null;
+  const hasMoreActions =
+    renderedMode !== null || showsRawText || showsZoom || showsReveal || canAttach;
   const actions = (
     <>
-      {showsZoom ? (
-        <>
-          <HtmlZoomControls zoom={zoom} onZoomChange={setZoom} />
-          <FileSurfaceAction label={gt`Open in a new tab`} onPress={() => void openInNewTab()}>
-            <ExternalLinkIcon className="size-3.5" />
-          </FileSurfaceAction>
-        </>
-      ) : null}
-      {showsRawText ? (
-        <FileSurfaceAction
-          label={wordWrap ? gt`Disable word wrap` : gt`Enable word wrap`}
-          pressed={wordWrap}
-          onPress={() => setWordWrapOverride(!wordWrap)}
-        >
-          <WrapTextIcon className="size-3.5" />
-        </FileSurfaceAction>
-      ) : null}
-      {renderedMode ? (
-        <FileSurfaceAction
-          label={renderedToggleLabel(renderedMode, rendered, messages)}
-          pressed={rendered}
-          onPress={() => setRendered((value) => !value)}
-        >
-          {rendered ? (
-            <Code2Icon className="size-3.5" />
-          ) : renderedMode === "table" ? (
-            <Table2Icon className="size-3.5" />
-          ) : (
-            <EyeIcon className="size-3.5" />
-          )}
-        </FileSurfaceAction>
-      ) : null}
-      {failure === null && (visibleContent || streamsText) ? (
+      {showsZoom ? <HtmlZoomControls zoom={zoom} onZoomChange={setZoom} /> : null}
+      {failure === null && (visibleContent || streamsText || copiesRenderedHtml) ? (
         <FileSurfaceAction
           label={
             isCopied ? gt`Copied` : visibleContent?.truncated ? gt`Copy preview` : gt`Copy contents`
@@ -597,7 +567,9 @@ export function AttachmentFilePreview(props: {
               void copyToClipboard(visibleContent.text, undefined);
               return;
             }
-            const copy = copyContents.current;
+            const copy = copiesRenderedHtml
+              ? () => readFile().then((blob) => blob.text())
+              : copyContents.current;
             if (!copy) {
               toastManager.add({
                 type: "error",
@@ -624,11 +596,6 @@ export function AttachmentFilePreview(props: {
           )}
         </FileSurfaceAction>
       ) : null}
-      {revealLabel && !embedded ? (
-        <FileSurfaceAction label={revealLabel} onPress={reveal}>
-          <FolderOpenIcon className="size-3.5" />
-        </FileSurfaceAction>
-      ) : null}
       {url ? (
         <FileSurfaceAction
           label={saving ? gt`Preparing file…` : gt`Save file`}
@@ -638,22 +605,65 @@ export function AttachmentFilePreview(props: {
           <DownloadIcon className="size-3.5" />
         </FileSurfaceAction>
       ) : null}
-      {props.onAttachFile && url ? (
-        <FileSurfaceAction
-          label={gt`Add to chat`}
-          disabled={attaching}
-          onPress={() => {
-            setAttaching(true);
-            void props
-              .onAttachFile?.(async () => {
-                const blob = await readFile();
-                return new File([blob], props.name, { type: props.mimeType });
-              })
-              .finally(() => setAttaching(false));
-          }}
-        >
-          <MessageSquarePlusIcon className="size-3.5" />
-        </FileSurfaceAction>
+      {hasMoreActions ? (
+        <Menu>
+          <MenuTrigger
+            render={
+              <Button
+                type="button"
+                className="shrink-0"
+                variant="ghost"
+                size="icon-sm"
+                aria-label={gt`More`}
+              />
+            }
+          >
+            <EllipsisIcon className="size-3.5" />
+          </MenuTrigger>
+          <MenuPopup align="end" side="bottom" sideOffset={6}>
+            {renderedMode ? (
+              <MenuItem onClick={() => setRendered((value) => !value)}>
+                {rendered ? <Code2Icon /> : renderedMode === "table" ? <Table2Icon /> : <EyeIcon />}
+                {renderedToggleLabel(renderedMode, rendered, messages)}
+              </MenuItem>
+            ) : null}
+            {showsRawText ? (
+              <MenuItem onClick={() => setWordWrapOverride(!wordWrap)}>
+                <WrapTextIcon />
+                {wordWrap ? gt`Disable word wrap` : gt`Enable word wrap`}
+              </MenuItem>
+            ) : null}
+            {showsZoom ? (
+              <MenuItem onClick={() => void openInNewTab()}>
+                <ExternalLinkIcon />
+                {gt`Open in a new tab`}
+              </MenuItem>
+            ) : null}
+            {showsReveal ? (
+              <MenuItem onClick={reveal}>
+                <FolderOpenIcon />
+                {revealLabel}
+              </MenuItem>
+            ) : null}
+            {canAttach ? (
+              <MenuItem
+                disabled={attaching}
+                onClick={() => {
+                  setAttaching(true);
+                  void props
+                    .onAttachFile?.(async () => {
+                      const blob = await readFile();
+                      return new File([blob], props.name, { type: props.mimeType });
+                    })
+                    .finally(() => setAttaching(false));
+                }}
+              >
+                <MessageSquarePlusIcon />
+                {gt`Add to chat`}
+              </MenuItem>
+            ) : null}
+          </MenuPopup>
+        </Menu>
       ) : null}
       {props.onRemove ? (
         <FileSurfaceAction label={gt`Remove from draft`} onPress={props.onRemove}>

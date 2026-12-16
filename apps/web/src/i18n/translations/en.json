@@ -9627,7 +9627,6 @@
   "144142ac0ee6dd52": ["Play ", ["name"]],
   "d02690dfa6033e39": "Attach again",
   "96519fc477521468": "Remove to send",
-  "b25366e1da67a99e": "Draft",
   "a86d0533b83a8d96": [
     [
       "count",
@@ -12536,7 +12535,6 @@
   "cde589a75b36d8bb": "File copied",
   "e274c08be3f8a92b": "Unable to load audio.",
   "54e576947cb7f528": "Unable to load video.",
-  "516b62bc2668a2d5": "Attachment",
   "2986641f41a54a69": "Disable word wrap",
   "cd5b9b44450869c0": "Enable word wrap",
   "ee361b7450085f83": "Copy preview",
@@ -12671,7 +12669,6 @@
   "d4f11bddd5433567": "File password",
   "51cbb1c3dc221ce0": "Unlock",
   "d3712f31ab236465": "This file is unavailable.",
-  "7cf00bd57f039338": "File",
   "d78cfeb7477ba03b": "This connection cannot read host files.",
   "9fff0b93f46f5dc7": "Open file in preview browser",
   "66d2a0e6e11d4d16": "Hide file explorer",

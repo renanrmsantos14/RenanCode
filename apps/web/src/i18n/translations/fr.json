@@ -9832,7 +9832,6 @@
   "144142ac0ee6dd52": ["Lire ", ["name"]],
   "d02690dfa6033e39": "Joindre à nouveau",
   "96519fc477521468": "Retirez pour envoyer",
-  "b25366e1da67a99e": "Brouillon",
   "a86d0533b83a8d96": [
     [
       "count",
@@ -12813,7 +12812,6 @@
   "cde589a75b36d8bb": "Fichier copié",
   "e274c08be3f8a92b": "Impossible de charger l’audio.",
   "54e576947cb7f528": "Impossible de charger la vidéo.",
-  "516b62bc2668a2d5": "Pièce jointe",
   "2986641f41a54a69": "Désactiver le retour à la ligne",
   "cd5b9b44450869c0": "Activer le retour à la ligne",
   "ee361b7450085f83": "Copier l’aperçu",
@@ -12948,7 +12946,6 @@
   "d4f11bddd5433567": "Mot de passe du fichier",
   "51cbb1c3dc221ce0": "Déverrouiller",
   "d3712f31ab236465": "Ce fichier n’est pas disponible.",
-  "7cf00bd57f039338": "Fichier",
   "d78cfeb7477ba03b": "Cette connexion ne peut pas lire les fichiers de l’hôte.",
   "9fff0b93f46f5dc7": "Ouvrir le fichier dans le navigateur d’aperçu",
   "66d2a0e6e11d4d16": "Masquer l’explorateur de fichiers",
