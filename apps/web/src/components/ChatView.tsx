@@ -75,7 +75,7 @@ import { subagentRequest } from "@t3tools/client-runtime/state/threads";
 import { usePendingThreadRequests } from "./chat/usePendingThreadRequests";
 import { QuestionsSidePanel } from "./chat/QuestionsSidePanel";
 import { useQuestionPlacementOverrides } from "../questionAttachments";
-import { isScratchProject } from "@t3tools/client-runtime/state/projects";
+import { isChatProject, isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { resolveWorktreeRepositorySelection } from "@t3tools/client-runtime/state/thread-repositories";
 import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
 import type {
@@ -1654,6 +1654,12 @@ export default function ChatView(props: ChatViewProps) {
       activeProject,
       environmentById.get(activeProject.environmentId)?.serverConfig?.scratchWorkspaceRoot ?? null,
     );
+  const activeProjectIsChat =
+    activeProject !== null &&
+    isChatProject(
+      activeProject,
+      environmentById.get(activeProject.environmentId)?.serverConfig?.chatWorkspaceRoot ?? null,
+    );
   const logicalProjectEnvironments = useLogicalProjectEnvironments(
     activeProject,
     activeProjectIsScratch && draftId !== null,
@@ -3020,7 +3026,7 @@ export default function ChatView(props: ChatViewProps) {
     revalidateOnReturn: isLocalDraftThread || canOverrideServerThreadEnvMode,
   });
   const workspaceModesOffered = offersWorkspaceModes({
-    isScratchProject: activeProjectIsScratch,
+    isScratchProject: activeProjectIsScratch || activeProjectIsChat,
     isGitRepo,
     tracksGitRepositories: worktreeRepositoryChoices.tracksGitRepositories,
   });
@@ -3842,7 +3848,8 @@ export default function ChatView(props: ChatViewProps) {
   const coldCache = useColdCache({
     environmentId,
     threadId: isServerThread ? threadId : null,
-    driver: selectedProvider,
+    // Chats are short and cheap; no cold-cache warning or keep-warm control.
+    driver: activeProjectIsChat ? null : selectedProvider,
     model: activeThread?.modelSelection.model,
     usage: activeThreadLiveTokenUsage,
     nowMinute,
@@ -4533,6 +4540,7 @@ export default function ChatView(props: ChatViewProps) {
                   : (delegatedFromEnvironment?.label ?? activeThreadShell.linkOrigin.label)
               }
               activeProject={activeProject ?? null}
+              isChat={activeProjectIsChat}
               parentThreadLink={headerParentThreadLink}
               onOpenThread={onOpenRelatedThreadStable}
               rightPanelOpen={inlineRightPanelOwnsTitleBar}

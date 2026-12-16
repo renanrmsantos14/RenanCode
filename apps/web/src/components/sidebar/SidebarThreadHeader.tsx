@@ -1,5 +1,5 @@
 import { useGT } from "gt-react";
-import { HistoryIcon, SearchIcon, SquarePenIcon, XIcon } from "lucide-react";
+import { HistoryIcon, MessageSquareIcon, SearchIcon, SquarePenIcon, XIcon } from "lucide-react";
 import {
   type ComponentProps,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -24,6 +24,9 @@ export interface SidebarThreadHeaderProps {
   newThreadShortcutLabel: string | null | undefined;
   newThreadInProjectShortcutLabel: string | null | undefined;
   showNewThreadInProjectHint: boolean;
+  /** Absent when the server offers no chats; `newChatDisabledReason` greys the button with a tooltip. */
+  onNewChat?: (() => void) | undefined;
+  newChatDisabledReason?: string | null | undefined;
   searchInputRef: RefObject<HTMLInputElement | null>;
   searchQuery: string;
   onSearchQueryChange: (value: string) => void;
@@ -42,6 +45,8 @@ export function SidebarThreadHeader({
   newThreadShortcutLabel,
   newThreadInProjectShortcutLabel,
   showNewThreadInProjectHint,
+  onNewChat,
+  newChatDisabledReason,
   searchInputRef,
   searchQuery,
   onSearchQueryChange,
@@ -151,6 +156,16 @@ export function SidebarThreadHeader({
         >
           <SquarePenIcon />
         </SidebarHeaderIconButton>
+        {onNewChat ? (
+          <SidebarHeaderIconButton
+            label={gt`New chat`}
+            tooltip={newChatDisabledReason ?? gt`New chat`}
+            disabled={newChatDisabledReason != null}
+            onClick={onNewChat}
+          >
+            <MessageSquareIcon />
+          </SidebarHeaderIconButton>
+        ) : null}
       </div>
     </div>
   );
