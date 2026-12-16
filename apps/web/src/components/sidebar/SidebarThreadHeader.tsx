@@ -204,7 +204,7 @@ export function SidebarThreadHeader({
             onClick={(event) => {
               event.stopPropagation();
               onClearSearch();
-              setSearchOpen(false);
+              searchInputRef.current?.focus();
             }}
           >
             <XIcon className="size-3" />
