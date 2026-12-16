@@ -1374,7 +1374,14 @@ describe("sidebar thread card layout", () => {
       });
     const parent = fixture("thread-parent", "Subsessions in the sidebar");
     const subsession = fixture("thread-subsession", "Fork: compare with OpenCode");
-    const subagent = fixture("thread-subagent", "Explore: lineage");
+    const subagent = {
+      ...fixture("thread-subagent", "Explore: lineage"),
+      lineage: {
+        rootThreadId: parent.id,
+        parentThreadId: parent.id,
+        relationshipToParent: "subagent" as const,
+      },
+    };
     const asV2Shell = (shell: typeof parent) =>
       ({ ...shell, pendingRuntimeRequest: null }) as unknown as OrchestrationV2ThreadShell;
     vi.mocked(useProjects).mockReturnValue([proj]);
