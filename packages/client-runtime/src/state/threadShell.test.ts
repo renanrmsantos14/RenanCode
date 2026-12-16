@@ -1348,7 +1348,7 @@ describe("subsessions under their parent", () => {
       child("detached", { subsession: false }),
       child("plain", { relationshipToParent: null }),
     ]);
-    expect(nested().map((entry) => entry.split(":").at(-1))).toEqual(["fork", "promoted"]);
+    expect(nested().map((entry) => entry.split("\u0000").at(-1))).toEqual(["fork", "promoted"]);
   });
 
   it("keeps a subsession as a root when its parent is archived or in another project", () => {
