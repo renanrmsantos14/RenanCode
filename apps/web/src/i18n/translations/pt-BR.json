@@ -11184,9 +11184,9 @@
     }
   ],
   "5c8196f0929039c5": "Executar uma sessão local?",
-  "97d3ac831b3b29ee": "Aguardando uma máquina Windows",
-  "c6c3e79951b6eaa0": "Aguardando um Mac",
-  "d5839568d766cd61": "Aguardando uma máquina Linux",
+  "b17ab831c42ef1fa": "Aguardando uma máquina Windows com este projeto. Adicione o projeto lá e ele começa sozinho.",
+  "0b5475a31705e47f": "Aguardando um Mac com este projeto. Adicione o projeto lá e ele começa sozinho.",
+  "a6109b58af6987fb": "Aguardando uma máquina Linux com este projeto. Adicione o projeto lá e ele começa sozinho.",
   "b18e3e588eda37c4": "Aprovado",
   "0945f0aa3d4fb4b1": "Respondido em outra máquina",
   "e4353c9df1c13f66": ["Em execução em ", ["label"]],

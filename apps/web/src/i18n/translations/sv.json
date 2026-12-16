@@ -11109,9 +11109,9 @@
     }
   ],
   "5c8196f0929039c5": "Köra en lokal session?",
-  "97d3ac831b3b29ee": "Väntar på en Windows-dator",
-  "c6c3e79951b6eaa0": "Väntar på en Mac",
-  "d5839568d766cd61": "Väntar på en Linux-dator",
+  "b17ab831c42ef1fa": "Väntar på en Windows-dator med det här projektet. Lägg till projektet där så startar det av sig självt.",
+  "0b5475a31705e47f": "Väntar på en Mac med det här projektet. Lägg till projektet där så startar det av sig självt.",
+  "a6109b58af6987fb": "Väntar på en Linux-dator med det här projektet. Lägg till projektet där så startar det av sig självt.",
   "b18e3e588eda37c4": "Godkänd",
   "0945f0aa3d4fb4b1": "Besvarad på en annan dator",
   "e4353c9df1c13f66": ["Körs på ", ["label"]],

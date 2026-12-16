@@ -32,9 +32,16 @@ type LocalSessionRequestItem = Extract<
 const TITLE = msg("Run a local session?");
 
 const WAITING_FOR_PLATFORM: Record<OrchestrationV2LocalSessionPlatform, string> = {
-  windows: msg("Waiting for a Windows machine"),
-  darwin: msg("Waiting for a Mac"),
-  linux: msg("Waiting for a Linux machine"),
+  // Only machines with a project for this repo mirror the session, so only they can claim it.
+  windows: msg(
+    "Waiting for a Windows machine with this project. Add the project there and it starts on its own.",
+  ),
+  darwin: msg(
+    "Waiting for a Mac with this project. Add the project there and it starts on its own.",
+  ),
+  linux: msg(
+    "Waiting for a Linux machine with this project. Add the project there and it starts on its own.",
+  ),
 };
 
 const PROGRESS_COLORS: Record<OrchestrationV2LocalSessionProgress, string> = {

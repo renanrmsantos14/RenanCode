@@ -11274,9 +11274,9 @@
     }
   ],
   "5c8196f0929039c5": "Eine lokale Sitzung ausführen?",
-  "97d3ac831b3b29ee": "Warte auf einen Windows-Rechner",
-  "c6c3e79951b6eaa0": "Warte auf einen Mac",
-  "d5839568d766cd61": "Warte auf einen Linux-Rechner",
+  "b17ab831c42ef1fa": "Warte auf einen Windows-Rechner mit diesem Projekt. Füge das Projekt dort hinzu, dann startet es von selbst.",
+  "0b5475a31705e47f": "Warte auf einen Mac mit diesem Projekt. Füge das Projekt dort hinzu, dann startet es von selbst.",
+  "a6109b58af6987fb": "Warte auf einen Linux-Rechner mit diesem Projekt. Füge das Projekt dort hinzu, dann startet es von selbst.",
   "b18e3e588eda37c4": "Genehmigt",
   "0945f0aa3d4fb4b1": "Auf einem anderen Computer beantwortet",
   "e4353c9df1c13f66": ["Läuft auf ", ["label"]],

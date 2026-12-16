@@ -10983,9 +10983,9 @@
     }
   ],
   "5c8196f0929039c5": "Run a local session?",
-  "97d3ac831b3b29ee": "Waiting for a Windows machine",
-  "c6c3e79951b6eaa0": "Waiting for a Mac",
-  "d5839568d766cd61": "Waiting for a Linux machine",
+  "b17ab831c42ef1fa": "Waiting for a Windows machine with this project. Add the project there and it starts on its own.",
+  "0b5475a31705e47f": "Waiting for a Mac with this project. Add the project there and it starts on its own.",
+  "a6109b58af6987fb": "Waiting for a Linux machine with this project. Add the project there and it starts on its own.",
   "b18e3e588eda37c4": "Approved",
   "0945f0aa3d4fb4b1": "Answered on another machine",
   "e4353c9df1c13f66": ["Running on ", ["label"]],
