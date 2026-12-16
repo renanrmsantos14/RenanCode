@@ -183,6 +183,7 @@ import { continuationKey, continuationOfAtom } from "./chat/continuationLinks";
 import { canContinueElsewhereAtom } from "./chat/continueThreadAvailability";
 import { openContinueThreadDialog } from "./chat/continueThreadDialogState";
 import { openGuestShareDialog } from "./chat/guestShareDialogState";
+import { openWhatsAppLinkDialog, readCanAskViaWhatsApp } from "./chat/whatsappLinkState";
 import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
 import { canMoveThreadWorkspace, openThreadWorkspaceDialog } from "../state/threadWorkspace";
 import { openThreadHandoffDialog, readCanMoveThreads } from "../state/threadHandoff";
@@ -3416,6 +3417,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 canShareWithGuest: appAtomRegistry.get(
                   canShareWithGuestAtom(threadRef.environmentId),
                 ),
+                canAskViaWhatsApp: readCanAskViaWhatsApp(threadRef),
                 canContinueOffline: appAtomRegistry.get(
                   canContinueElsewhereAtom(threadRef.environmentId),
                 ),
@@ -3534,6 +3536,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             return;
           case "share-guest":
             openGuestShareDialog(threadRef);
+            return;
+          case "ask-whatsapp":
+            openWhatsAppLinkDialog(threadRef);
             return;
           case "move-workspace":
             openThreadWorkspaceDialog(threadRef, "project");

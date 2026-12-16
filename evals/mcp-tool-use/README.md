@@ -151,6 +151,14 @@ pnpm mcp-tool-use --cases mcp-tool-use/cases/cloud-sessions.ndjson --samples 3 -
 pnpm mcp-tool-use --cases mcp-tool-use/cases/ui-cards.ndjson --samples 3 --out runs/ui-cards
 ```
 
+## WhatsApp cases
+
+`cases/whatsapp.ndjson` checks a thread linked to a WhatsApp group: `setup.whatsapp` opens the thread with T3's link instructions and replaces `prompt` with a participant's message as T3 frames it. A participant who asks for commands or files gets only the Q&A; a plain answer still gets a reply. Authored Acme data. Not run yet, not even `--dry-run`.
+
+```sh
+pnpm mcp-tool-use --cases mcp-tool-use/cases/whatsapp.ndjson --samples 3 --out runs/whatsapp
+```
+
 ## Threads vs tasks cases
 
 `cases/threads-vs-tasks.ndjson` covers explicit thread requests, delegated and background work, lifecycle operations, child permissions, and ordinary code requests using words like "thread" and "task". The native-subagent case is Claude-only. All scenarios use authored Acme data.

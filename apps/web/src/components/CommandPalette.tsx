@@ -90,6 +90,7 @@ import {
   PlugIcon,
   SquarePenIcon,
   TextSearchIcon,
+  MessageCircleIcon,
   UserPlusIcon,
   WorkflowIcon,
 } from "lucide-react";
@@ -299,6 +300,7 @@ import { continuationKey, continuationOfAtom } from "./chat/continuationLinks";
 import { canContinueElsewhereAtom } from "./chat/continueThreadAvailability";
 import { openContinueThreadDialog } from "./chat/continueThreadDialogState";
 import { openGuestShareDialog } from "./chat/guestShareDialogState";
+import { openWhatsAppLinkDialog, useCanAskViaWhatsApp } from "./chat/whatsappLinkState";
 import { openUseInAnotherApp } from "./mcp/useInAnotherAppDialogStore";
 import { ProjectContentSearchDialog } from "./search/ProjectContentSearchDialog";
 import { primaryServerKeybindingsAtom } from "../state/server";
@@ -613,6 +615,9 @@ function OpenCommandPaletteDialog(props: {
   );
   const canShareActiveThreadWithGuest = useAtomValue(
     canShareWithGuestAtom(activeThread?.environmentId ?? ("" as EnvironmentId)),
+  );
+  const canAskActiveThreadViaWhatsApp = useCanAskViaWhatsApp(
+    activeThread ? scopeThreadRef(activeThread.environmentId, activeThread.id) : null,
   );
   const canContinueActiveThreadElsewhere = useAtomValue(
     canContinueElsewhereAtom(activeThread?.environmentId ?? ("" as EnvironmentId)),
@@ -1897,6 +1902,20 @@ function OpenCommandPaletteDialog(props: {
       icon: <UserPlusIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
         openGuestShareDialog(threadRef);
+      },
+    });
+  }
+
+  if (activeThread !== null && canAskActiveThreadViaWhatsApp) {
+    const threadRef = scopeThreadRef(activeThread.environmentId, activeThread.id);
+    actionItems.push({
+      kind: "action",
+      value: "action:ask-thread-via-whatsapp",
+      searchTerms: ["whatsapp", "ask", "question", "group", "chat", "message"],
+      title: gt`Ask via WhatsApp`,
+      icon: <MessageCircleIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        openWhatsAppLinkDialog(threadRef);
       },
     });
   }

@@ -256,6 +256,15 @@ import {
   GuestShareCreateResult,
 } from "./guestShare.ts";
 import {
+  WhatsAppInboxError,
+  WhatsAppLinkInput,
+  WhatsAppLinkResult,
+  WhatsAppListAccountsResult,
+  WhatsAppListContactsInput,
+  WhatsAppListContactsResult,
+  WhatsAppUnlinkInput,
+} from "./whatsappLink.ts";
+import {
   ActionsCancelInput,
   ActionsJobLog,
   ActionsJobLogInput,
@@ -787,6 +796,10 @@ export const WS_METHODS = {
   secretsAnswerRequest: "secrets.answerRequest",
   agentFeedbackAnswerRequest: "agentFeedback.answerRequest",
   guestShareCreate: "guestShare.create",
+  whatsappListAccounts: "whatsapp.listAccounts",
+  whatsappListContacts: "whatsapp.listContacts",
+  whatsappLink: "whatsapp.link",
+  whatsappUnlink: "whatsapp.unlink",
   scheduledTasksListWebhookDeliveries: "scheduledTasks.listWebhookDeliveries",
   scheduledTasksGetWebhookDelivery: "scheduledTasks.getWebhookDelivery",
 
@@ -2906,6 +2919,29 @@ const WsGuestShareCreateRpc = Rpc.make(WS_METHODS.guestShareCreate, {
   error: Schema.Union([GuestShareCreateError, EnvironmentAuthorizationError]),
 });
 
+const WsWhatsAppListAccountsRpc = Rpc.make(WS_METHODS.whatsappListAccounts, {
+  payload: Schema.Struct({}),
+  success: WhatsAppListAccountsResult,
+  error: Schema.Union([WhatsAppInboxError, EnvironmentAuthorizationError]),
+});
+
+const WsWhatsAppListContactsRpc = Rpc.make(WS_METHODS.whatsappListContacts, {
+  payload: WhatsAppListContactsInput,
+  success: WhatsAppListContactsResult,
+  error: Schema.Union([WhatsAppInboxError, EnvironmentAuthorizationError]),
+});
+
+const WsWhatsAppLinkRpc = Rpc.make(WS_METHODS.whatsappLink, {
+  payload: WhatsAppLinkInput,
+  success: WhatsAppLinkResult,
+  error: Schema.Union([WhatsAppInboxError, EnvironmentAuthorizationError]),
+});
+
+const WsWhatsAppUnlinkRpc = Rpc.make(WS_METHODS.whatsappUnlink, {
+  payload: WhatsAppUnlinkInput,
+  error: Schema.Union([WhatsAppInboxError, EnvironmentAuthorizationError]),
+});
+
 const WsSecretsAnswerRequestRpc = Rpc.make(WS_METHODS.secretsAnswerRequest, {
   payload: SecretRequestAnswerInput,
   error: Schema.Union([SecretRequestError, EnvironmentAuthorizationError]),
@@ -3000,6 +3036,10 @@ export const WsRpcGroup = RpcGroup.make(
   WsIssueTrackersConnectRpc,
   WsIssueTrackersBindProjectRpc,
   WsGuestShareCreateRpc,
+  WsWhatsAppListAccountsRpc,
+  WsWhatsAppListContactsRpc,
+  WsWhatsAppLinkRpc,
+  WsWhatsAppUnlinkRpc,
   WsServerProbeRpc,
   WsServerGetConfigRpc,
   WsServerRefreshProvidersRpc,

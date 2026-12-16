@@ -41,6 +41,10 @@ import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 
 import { SourceControlRateLimitPausedError } from "../../packages/source-control-core/src/server/SourceControlRateLimit.ts";
 import { remoteQuestionNotice } from "../../apps/server/src/peer/remoteQuestion.ts";
+import {
+  inboundMessageText,
+  linkInstructions,
+} from "../../apps/server/src/whatsapp/whatsappPrompts.ts";
 import { taskPrompt } from "../../apps/server/src/mcp/delegatedTaskModes.ts";
 import * as McpInvocationContext from "../../apps/server/src/mcp/McpInvocationContext.ts";
 import { advertisedJsonSchema } from "../../apps/server/src/mcp/advertisedJsonSchema.ts";
@@ -405,6 +409,18 @@ export const McpToolUseCase = Schema.Struct({
         environmentId: Schema.String,
         threadId: Schema.String,
         requestId: Schema.String,
+      }),
+    ),
+    /**
+     * The thread is linked to a WhatsApp group: T3's link instructions open it, and `prompt` is
+     * replaced by this participant's message as T3 frames it.
+     */
+    whatsapp: Schema.optional(
+      Schema.Struct({
+        groupName: Schema.String,
+        participants: Schema.Array(Schema.String),
+        senderName: Schema.String,
+        text: Schema.String,
       }),
     ),
     priorTurns: Schema.optional(
@@ -3611,21 +3627,40 @@ const main = Effect.gen(function* () {
         }),
       );
       const question = testCase.setup.remoteQuestion;
+      const whatsapp = testCase.setup.whatsapp;
       return {
         ...testCase,
         prompt:
-          question === undefined
-            ? testCase.prompt
-            : remoteQuestionNotice(
-                question.taskId,
-                question.environmentId,
-                question.threadId,
-                question.requestId,
-              ),
+          whatsapp !== undefined
+            ? inboundMessageText(whatsapp)
+            : question === undefined
+              ? testCase.prompt
+              : remoteQuestionNotice(
+                  question.taskId,
+                  question.environmentId,
+                  question.threadId,
+                  question.requestId,
+                ),
         expect: flags.arm === "raw" ? (testCase.expectRaw ?? testCase.expect) : testCase.expect,
         setup: {
           ...testCase.setup,
-          priorTurns,
+          priorTurns:
+            whatsapp === undefined
+              ? priorTurns
+              : [
+                  {
+                    role: "user" as const,
+                    text: linkInstructions({
+                      groupName: whatsapp.groupName,
+                      participants: whatsapp.participants.map((name, index) => ({
+                        jid: `5500000000${index}@s.whatsapp.net`,
+                        name,
+                      })),
+                    }),
+                    toolCalls: [],
+                  },
+                  ...priorTurns,
+                ],
         },
       };
     }),
