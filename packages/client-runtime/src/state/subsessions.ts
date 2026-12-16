@@ -34,9 +34,7 @@ const EMPTY_SUBSESSION_ROWS: ReadonlyArray<SubsessionRow> = Object.freeze([]);
  */
 export function createSubsessionAtoms(input: {
   readonly threadShells: SubsessionShellAtoms;
-  readonly serverConfigsAtom: Atom.Atom<
-    ReadonlyMap<EnvironmentId, SubsessionServerConfig>
-  >;
+  readonly serverConfigsAtom: Atom.Atom<ReadonlyMap<EnvironmentId, SubsessionServerConfig>>;
   readonly labelPrefix: string;
 }) {
   const { threadShells, serverConfigsAtom, labelPrefix } = input;

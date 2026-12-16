@@ -14828,7 +14828,31 @@
   "022b7881d47b0b4c": "Não foi possível parar as subsessões em execução.",
   "5a524c79485f61e8": "Não foi possível soltar a thread",
   "15c40511de32708c": "A thread não pôde ser solta da mãe.",
-  "747020cb4bdec866": [["count","plural",{"one":[["count"]," subsessão em execução"],"other":[["count"]," subsessões em execução"]}]],
-  "dea57b1367b10080": [["count","plural",{"one":["Subagentes · ",["count"]],"other":["Subagentes · ",["count"]]}]],
-  "01689a810b8c515c": [["count","plural",{"one":["Subagentes · ",["count"]," · ",["running"]," em execução"],"other":["Subagentes · ",["count"]," · ",["running"]," em execução"]}]]
+  "747020cb4bdec866": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " subsessão em execução"],
+        "other": [["count"], " subsessões em execução"]
+      }
+    ]
+  ],
+  "dea57b1367b10080": [
+    [
+      "count",
+      "plural",
+      { "one": ["Subagentes · ", ["count"]], "other": ["Subagentes · ", ["count"]] }
+    ]
+  ],
+  "01689a810b8c515c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Subagentes · ", ["count"], " · ", ["running"], " em execução"],
+        "other": ["Subagentes · ", ["count"], " · ", ["running"], " em execução"]
+      }
+    ]
+  ]
 }

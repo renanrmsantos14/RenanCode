@@ -15968,7 +15968,28 @@
   "022b7881d47b0b4c": "Nie udało się zatrzymać działających podsesji.",
   "5a524c79485f61e8": "Nie udało się odłączyć wątku",
   "15c40511de32708c": "Nie udało się odłączyć wątku od nadrzędnego.",
-  "747020cb4bdec866": [["count","plural",{"one":[["count"]," podsesja działa"],"other":[["count"]," podsesje działają"]}]],
-  "dea57b1367b10080": [["count","plural",{"one":["Podagenci · ",["count"]],"other":["Podagenci · ",["count"]]}]],
-  "01689a810b8c515c": [["count","plural",{"one":["Podagenci · ",["count"]," · ",["running"]," działa"],"other":["Podagenci · ",["count"]," · ",["running"]," działa"]}]]
+  "747020cb4bdec866": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " podsesja działa"], "other": [["count"], " podsesje działają"] }
+    ]
+  ],
+  "dea57b1367b10080": [
+    [
+      "count",
+      "plural",
+      { "one": ["Podagenci · ", ["count"]], "other": ["Podagenci · ", ["count"]] }
+    ]
+  ],
+  "01689a810b8c515c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Podagenci · ", ["count"], " · ", ["running"], " działa"],
+        "other": ["Podagenci · ", ["count"], " · ", ["running"], " działa"]
+      }
+    ]
+  ]
 }

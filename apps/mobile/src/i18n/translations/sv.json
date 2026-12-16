@@ -14697,7 +14697,28 @@
   "022b7881d47b0b4c": "Det gick inte att stoppa de undersessioner som körs.",
   "5a524c79485f61e8": "Det gick inte att koppla loss tråden",
   "15c40511de32708c": "Tråden kunde inte kopplas loss från sin överordnade.",
-  "747020cb4bdec866": [["count","plural",{"one":[["count"]," undersession körs"],"other":[["count"]," undersessioner körs"]}]],
-  "dea57b1367b10080": [["count","plural",{"one":["Underagenter · ",["count"]],"other":["Underagenter · ",["count"]]}]],
-  "01689a810b8c515c": [["count","plural",{"one":["Underagenter · ",["count"]," · ",["running"]," körs"],"other":["Underagenter · ",["count"]," · ",["running"]," körs"]}]]
+  "747020cb4bdec866": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " undersession körs"], "other": [["count"], " undersessioner körs"] }
+    ]
+  ],
+  "dea57b1367b10080": [
+    [
+      "count",
+      "plural",
+      { "one": ["Underagenter · ", ["count"]], "other": ["Underagenter · ", ["count"]] }
+    ]
+  ],
+  "01689a810b8c515c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Underagenter · ", ["count"], " · ", ["running"], " körs"],
+        "other": ["Underagenter · ", ["count"], " · ", ["running"], " körs"]
+      }
+    ]
+  ]
 }

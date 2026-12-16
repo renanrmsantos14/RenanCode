@@ -14884,7 +14884,28 @@
   "022b7881d47b0b4c": "Die laufenden Untersitzungen konnten nicht gestoppt werden.",
   "5a524c79485f61e8": "Thread konnte nicht gelöst werden",
   "15c40511de32708c": "Der Thread konnte nicht von seinem übergeordneten Thread gelöst werden.",
-  "747020cb4bdec866": [["count","plural",{"one":[["count"]," Untersitzung läuft"],"other":[["count"]," Untersitzungen laufen"]}]],
-  "dea57b1367b10080": [["count","plural",{"one":["Subagenten · ",["count"]],"other":["Subagenten · ",["count"]]}]],
-  "01689a810b8c515c": [["count","plural",{"one":["Subagenten · ",["count"]," · ",["running"]," laufen"],"other":["Subagenten · ",["count"]," · ",["running"]," laufen"]}]]
+  "747020cb4bdec866": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " Untersitzung läuft"], "other": [["count"], " Untersitzungen laufen"] }
+    ]
+  ],
+  "dea57b1367b10080": [
+    [
+      "count",
+      "plural",
+      { "one": ["Subagenten · ", ["count"]], "other": ["Subagenten · ", ["count"]] }
+    ]
+  ],
+  "01689a810b8c515c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Subagenten · ", ["count"], " · ", ["running"], " laufen"],
+        "other": ["Subagenten · ", ["count"], " · ", ["running"], " laufen"]
+      }
+    ]
+  ]
 }

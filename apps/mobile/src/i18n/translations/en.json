@@ -14611,7 +14611,28 @@
   "022b7881d47b0b4c": "The running subsessions could not be stopped.",
   "5a524c79485f61e8": "Could not detach thread",
   "15c40511de32708c": "The thread could not be detached from its parent.",
-  "747020cb4bdec866": [["count","plural",{"one":[["count"]," subsession running"],"other":[["count"]," subsessions running"]}]],
-  "dea57b1367b10080": [["count","plural",{"one":["Subagents · ",["count"]],"other":["Subagents · ",["count"]]}]],
-  "01689a810b8c515c": [["count","plural",{"one":["Subagents · ",["count"]," · ",["running"]," running"],"other":["Subagents · ",["count"]," · ",["running"]," running"]}]]
+  "747020cb4bdec866": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " subsession running"], "other": [["count"], " subsessions running"] }
+    ]
+  ],
+  "dea57b1367b10080": [
+    [
+      "count",
+      "plural",
+      { "one": ["Subagents · ", ["count"]], "other": ["Subagents · ", ["count"]] }
+    ]
+  ],
+  "01689a810b8c515c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Subagents · ", ["count"], " · ", ["running"], " running"],
+        "other": ["Subagents · ", ["count"], " · ", ["running"], " running"]
+      }
+    ]
+  ]
 }

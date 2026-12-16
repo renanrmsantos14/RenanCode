@@ -14840,7 +14840,31 @@
   "022b7881d47b0b4c": "No se pudieron detener las subsesiones en ejecución.",
   "5a524c79485f61e8": "No se pudo separar el hilo",
   "15c40511de32708c": "No se pudo separar el hilo de su hilo principal.",
-  "747020cb4bdec866": [["count","plural",{"one":[["count"]," subsesión en ejecución"],"other":[["count"]," subsesiones en ejecución"]}]],
-  "dea57b1367b10080": [["count","plural",{"one":["Subagentes · ",["count"]],"other":["Subagentes · ",["count"]]}]],
-  "01689a810b8c515c": [["count","plural",{"one":["Subagentes · ",["count"]," · ",["running"]," en ejecución"],"other":["Subagentes · ",["count"]," · ",["running"]," en ejecución"]}]]
+  "747020cb4bdec866": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " subsesión en ejecución"],
+        "other": [["count"], " subsesiones en ejecución"]
+      }
+    ]
+  ],
+  "dea57b1367b10080": [
+    [
+      "count",
+      "plural",
+      { "one": ["Subagentes · ", ["count"]], "other": ["Subagentes · ", ["count"]] }
+    ]
+  ],
+  "01689a810b8c515c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Subagentes · ", ["count"], " · ", ["running"], " en ejecución"],
+        "other": ["Subagentes · ", ["count"], " · ", ["running"], " en ejecución"]
+      }
+    ]
+  ]
 }
