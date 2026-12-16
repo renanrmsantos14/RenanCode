@@ -20775,8 +20775,6 @@
   "9648647691fbd9e4": "更改快捷键",
   "5d79960ab601b701": "选择快捷键",
   "a5bc2cfec96b5b4a": "新建 RenanCode 会话",
-  "2fbd421139ce3c29": "后退",
-  "c4828c33d09ed09c": "前进",
   "aba2fe3ecdb4e1ed": [
     [
       "count",
@@ -22947,7 +22945,6 @@
   "1954c89f2fced52c": "无法检查机器。",
   "611258b3cf1f976f": "无法添加项目。",
   "a959d634705a5dc5": "New chat",
-  "102b9b80aea4d98b": "Chats",
   "c45e7e0ebee1005f": "Become agent",
   "231ec628ab3f4847": "Could not become an agent",
   "d79555ce7d4a58a4": "No saved copy of this chat on this device.",
@@ -22981,5 +22978,19 @@
   "cbc7f8f7f510030d": "No contacts found.",
   "5db3ae1d78d3ae95": ["WhatsApp group ", ["group"]],
   "e47619d6e1f17c30": ["WhatsApp · ", ["group"]],
-  "c692c133fd042255": "Disconnect"
+  "c692c133fd042255": "Disconnect",
+  "c36c23be384f23a0": "随便问",
+  "99890f143826286c": "还没有聊天",
+  "da9ea5b042584463": "新聊天",
+  "7e49e4852ef9f4f9": "想聊些什么？",
+  "7a79432cc2fef2ad": "快速回答，不访问文件。",
+  "85d1e138d6740fe8": "侧边栏：前往 Chat",
+  "0d95563be92daa67": "侧边栏：前往 Code",
+  "30c41e21bd8c338b": "搜索聊天",
+  "144d73af25abf48b": "清除聊天搜索",
+  "c8da952a1d13590c": "侧边栏视图",
+  "113ddb3730d4a8ee": "前往 Chat",
+  "234686f74ecaca16": "前往 Code",
+  "a93bb79eb7a48276": "以智能体身份继续",
+  "d16fc285455463ae": "选择智能体工作的项目。此聊天保留在 Chat 中。"
 }

@@ -14871,7 +14871,13 @@
   "91b8ecf47dec0db5": "Chat",
   "231ec628ab3f4847": "Could not become an agent",
   "c718c72f8748b2a8": "There is no conversation to continue yet.",
-  "9526b0fb275ff856": "Chats",
   "b21cbcb7160c1f17": "New chat",
-  "c45458479459e3f9": "Chat"
+  "c45458479459e3f9": "Chat",
+  "5ca42ea19960616d": ["Aucun chat ne correspond à « ", ["query"], " »."],
+  "e2e94c7ac24d6da6": "Aucun chat pour l’instant",
+  "ac2f00da88d2b934": "Commencez une conversation avec Claude.",
+  "98d17df42b6a9ad0": "Les chats nécessitent Claude",
+  "242036b5957e0593": "Claude n’est pas disponible sur cette machine, les chats ne peuvent donc pas démarrer.",
+  "cf9e2409e1d4ca3a": "Chat",
+  "173d4ea9b73a3687": "Code"
 }
