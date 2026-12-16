@@ -942,6 +942,8 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
         user: { type: "stdio", command: "user-server" },
       },
       environment: { CLAUDE_CODE_ENABLE_CFC: "1", PATH: "/bin" },
+      sdkSettings: { env: { LAUNCH_ONLY: "1" }, outputStyle: "Explanatory" },
+      toolSearchOverride: "true",
       onStop: () => Promise.resolve({}),
     });
     const chat = ClaudeAdapter.leanChatQueryOptions(agent);
@@ -975,7 +977,12 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
     );
     assert.isUndefined(chat.hooks);
     assert.isUndefined(chat.plugins);
-    assert.deepEqual(chat.env, { PATH: "/bin" });
+    assert.deepEqual(chat.env, { PATH: "/bin", ENABLE_TOOL_SEARCH: "false" });
+    assert.include(encodeJsonString(agent.settings), "LAUNCH_ONLY");
+    assert.notInclude(encodeJsonString(chat.settings), "LAUNCH_ONLY");
+    assert.notInclude(encodeJsonString(chat.settings), "outputStyle");
+    assert.notInclude(encodeJsonString(chat.settings), "ENABLE_TOOL_SEARCH");
+    assert.deepEqual(chat.extraArgs, { "thinking-display": "summarized" });
     assert.equal(chat.resume, "native-thread-claude-chat");
   });
 

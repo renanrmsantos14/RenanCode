@@ -3400,13 +3400,25 @@ const CLAUDE_CHAT_T3_MCP_TOOLS: ReadonlyArray<string> = [
 const CLAUDE_CHAT_SYSTEM_PROMPT = `You are Claude, a helpful assistant in a T3 Code chat.
 Answer in the language the user writes in. Be concise and direct; use Markdown when it helps.
 You can search and read the web; cite the sources you used.
-To show a chart, table, diagram or other visual, render it with html_render (html_preview or html_variants for alternatives).
+To show a chart, table, diagram or other visual, render it with html_render (html_preview or
+html_variants for alternatives).
 To ask the user to pick between a few options, use ui_card.
 You have no access to the user's files, terminal or projects in this chat.`;
 
+// The model's own query settings; launch-arg `--settings`, skill overrides and the compact
+// window stay out of a chat.
+const CLAUDE_CHAT_SETTING_KEYS: ReadonlyArray<string> = [
+  "alwaysThinkingEnabled",
+  "fastMode",
+  "ultracode",
+  "showThinkingSummaries",
+];
+const CLAUDE_CHAT_EXTRA_ARGS: ReadonlyArray<string> = ["thinking-display"];
+
 /**
  * The Chats project's profile: a short prompt, web tools, and only T3's chat tools.
- * Every other option (model, identity, resume, permissions) passes through.
+ * The model, identity, resume and permissions pass through; launch arguments and skill
+ * settings do not.
  */
 export function leanChatQueryOptions(
   options: ClaudeAgentSdkQueryOptions,
@@ -3418,17 +3430,40 @@ export function leanChatQueryOptions(
     allowedTools: _allowedTools,
     disallowedTools: _disallowedTools,
     extraArgs,
+    settings,
     env,
     ...rest
   } = options;
   const t3Server = mcpServers?.[CLAUDE_T3_MCP_SERVER];
   const chatExtraArgs = Object.fromEntries(
-    Object.entries(extraArgs ?? {}).filter(([flag]) => flag !== "mcp-config"),
+    Object.entries(extraArgs ?? {}).filter(([flag]) => CLAUDE_CHAT_EXTRA_ARGS.includes(flag)),
   );
-  // Claude in Chrome brings its own browser tools.
-  const chatEnv = Object.fromEntries(
-    Object.entries(env ?? {}).filter(([name]) => name !== "CLAUDE_CODE_ENABLE_CFC"),
-  );
+  const chatSettings =
+    typeof settings === "object" && settings !== null
+      ? {
+          ...Object.fromEntries(
+            Object.entries(settings).filter(([key]) => CLAUDE_CHAT_SETTING_KEYS.includes(key)),
+          ),
+          // Claude Code expands a bare alias to its own model; a pinned alias keeps the choice.
+          ...(settings.env === undefined
+            ? {}
+            : {
+                env: Object.fromEntries(
+                  Object.entries(settings.env).filter(([name]) =>
+                    /^ANTHROPIC_DEFAULT_[A-Z]+_MODEL$/.test(name),
+                  ),
+                ),
+              }),
+        }
+      : undefined;
+  // Claude in Chrome brings its own browser tools, and the T3 tools must not wait behind
+  // ToolSearch.
+  const chatEnv = {
+    ...Object.fromEntries(
+      Object.entries(env ?? process.env).filter(([name]) => name !== "CLAUDE_CODE_ENABLE_CFC"),
+    ),
+    ENABLE_TOOL_SEARCH: "false",
+  };
   return {
     ...rest,
     systemPrompt: CLAUDE_CHAT_SYSTEM_PROMPT,
@@ -3454,7 +3489,10 @@ export function leanChatQueryOptions(
           }
         : {},
     ...(Object.keys(chatExtraArgs).length === 0 ? {} : { extraArgs: chatExtraArgs }),
-    ...(env === undefined ? {} : { env: chatEnv }),
+    ...(chatSettings === undefined || Object.keys(chatSettings).length === 0
+      ? {}
+      : { settings: chatSettings as ClaudeSdkSettings }),
+    env: chatEnv,
   };
 }
 
