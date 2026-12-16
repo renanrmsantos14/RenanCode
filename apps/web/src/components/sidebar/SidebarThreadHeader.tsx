@@ -90,7 +90,7 @@ export function SidebarThreadHeader({
   const searchLabel = tab === "chat" ? gt`Search chats` : gt`Search threads`;
   const [searchOpen, setSearchOpen] = useState(false);
   const searchExpanded = searchOpen || isSearching;
-  // Wide headers keep the field inline; below 20rem it folds into the magnifier until opened.
+  // Wide headers keep the field inline; below 18rem it folds into the magnifier until opened.
   const collapsedWhenNarrow = !searchExpanded;
 
   return (
@@ -102,7 +102,7 @@ export function SidebarThreadHeader({
     >
       {onSelectTab ? (
         <SidebarTabSwitch
-          className={searchExpanded ? "@max-[20rem]:hidden" : undefined}
+          className={searchExpanded ? "@max-[18rem]:hidden" : undefined}
           tab={tab}
           onBackdrop={onBackdrop}
           onSelect={onSelectTab}
@@ -117,8 +117,8 @@ export function SidebarThreadHeader({
             ? "sidebar-off-backdrop bg-background text-sidebar-muted-foreground shadow-xs focus-within:text-sidebar-foreground"
             : "bg-sidebar-row-hover/60 text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-within:bg-sidebar-row-hover focus-within:text-sidebar-foreground focus-within:ring-1 focus-within:ring-inset focus-within:ring-ring/70",
           collapsedWhenNarrow &&
-            "@max-[20rem]:ms-auto @max-[20rem]:size-7 @max-[20rem]:flex-none @max-[20rem]:cursor-pointer @max-[20rem]:justify-center @max-[20rem]:bg-transparent @max-[20rem]:p-0 @max-[20rem]:shadow-none @max-[20rem]:hover:bg-transparent",
-          collapsedWhenNarrow && onBackdrop && "@max-[20rem]:sidebar-on-backdrop",
+            "@max-[18rem]:ms-auto @max-[18rem]:size-7 @max-[18rem]:flex-none @max-[18rem]:cursor-pointer @max-[18rem]:justify-center @max-[18rem]:bg-transparent @max-[18rem]:p-0 @max-[18rem]:shadow-none @max-[18rem]:hover:bg-transparent",
+          collapsedWhenNarrow && onBackdrop && "@max-[18rem]:sidebar-on-backdrop",
         )}
         onClick={() => searchInputRef.current?.focus()}
         onBlur={(event) => {
@@ -159,7 +159,7 @@ export function SidebarThreadHeader({
           }
           className={cn(
             "min-w-0 flex-1",
-            collapsedWhenNarrow && "@max-[20rem]:w-px @max-[20rem]:flex-none",
+            collapsedWhenNarrow && "@max-[18rem]:w-px @max-[18rem]:flex-none",
           )}
         />
         {history.queries.length > 0 ? (
@@ -170,7 +170,7 @@ export function SidebarThreadHeader({
                   size="icon-micro"
                   variant="ghost-muted"
                   aria-label={gt`Recent searches`}
-                  className={cn(collapsedWhenNarrow && "@max-[20rem]:hidden")}
+                  className={cn(collapsedWhenNarrow && "@max-[18rem]:hidden")}
                 />
               }
             >
