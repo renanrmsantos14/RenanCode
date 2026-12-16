@@ -148,35 +148,6 @@ export function readRunningSubsessionRefs(ref: ScopedThreadRef): ScopedThreadRef
   );
 }
 
-/**
- * A subsession whose parent the list does not draw (folded shelf, past the settled page, closed
- * folder) keeps its own root row; deeper ones follow the subsession that draws them.
- */
-export function keepSubsessionsOfUnrenderedParents(input: {
-  readonly hidden: ReadonlySet<string>;
-  readonly nested: ReadonlySet<string>;
-  readonly threads: ReadonlyArray<{
-    readonly environmentId: ScopedThreadRef["environmentId"];
-    readonly id: ThreadId;
-    readonly lineage: { readonly parentThreadId: ThreadId | null };
-  }>;
-  readonly renderedKeys: ReadonlySet<string>;
-}): ReadonlySet<string> {
-  const { hidden, nested, threads, renderedKeys } = input;
-  let next: Set<string> | null = null;
-  for (const thread of threads) {
-    const parentId = thread.lineage.parentThreadId;
-    if (parentId === null) continue;
-    const key = threadKey({ environmentId: thread.environmentId, threadId: thread.id });
-    if (!nested.has(key) || !hidden.has(key)) continue;
-    const parentKey = threadKey({ environmentId: thread.environmentId, threadId: parentId });
-    if (nested.has(parentKey) || renderedKeys.has(parentKey)) continue;
-    next ??= new Set(hidden);
-    next.delete(key);
-  }
-  return next ?? hidden;
-}
-
 /** Whether the thread is nested under a parent in the list, so it can be detached. */
 export function readIsNestedSubsession(ref: ScopedThreadRef): boolean {
   return appAtomRegistry.get(environmentThreadShells.subsessionUnderParentAtom).has(threadKey(ref));

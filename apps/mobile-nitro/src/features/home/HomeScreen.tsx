@@ -1,6 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
-import { subsessionsOpenThemselves } from "@t3tools/client-runtime/state/subsessions";
+import {
+  keepSubsessionsOfUnrenderedParents,
+  subsessionsOpenThemselves,
+} from "@t3tools/client-runtime/state/subsessions";
 import type {
   EnvironmentProject,
   EnvironmentThreadShell,
@@ -133,7 +136,6 @@ import {
 } from "../../state/threadOutbox.ts";
 import { pendingThreadOrderAtom } from "../../state/threadOrder.ts";
 import {
-  keepSubsessionsOfUnrenderedParents,
   listedUnderParentAtom,
   subsessionChoicesAtom,
   subsessionTreesAtom,
@@ -979,8 +981,8 @@ function ChatsContent() {
       ),
     );
     const kept = keepSubsessionsOfUnrenderedParents({
-      hidden: listedUnderParent,
-      nested: nestedSubsessions,
+      underParent: listedUnderParent,
+      nestedSubsessions,
       threads,
       renderedKeys,
     });
