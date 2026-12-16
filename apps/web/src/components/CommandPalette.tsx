@@ -614,7 +614,7 @@ function OpenCommandPaletteDialog(props: {
     canShareWithGuestAtom(activeThread?.environmentId ?? ("" as EnvironmentId)),
   );
   const canAskActiveThreadViaWhatsApp = useCanAskViaWhatsApp(
-    activeThread === null ? null : scopeThreadRef(activeThread.environmentId, activeThread.id),
+    activeThread ? scopeThreadRef(activeThread.environmentId, activeThread.id) : null,
   );
   const canContinueActiveThreadElsewhere = useAtomValue(
     canContinueElsewhereAtom(activeThread?.environmentId ?? ("" as EnvironmentId)),
