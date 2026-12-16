@@ -64,9 +64,7 @@ export const inboundMessageText = (input: {
   ].join("\n\n");
 
 /** The first message the agent receives after the owner links the thread to a group. */
-export const linkInstructions = (
-  link: Pick<ThreadWhatsAppLink, "groupName" | "participants">,
-) => {
+export const linkInstructions = (link: Pick<ThreadWhatsAppLink, "groupName" | "participants">) => {
   const names = link.participants.map((participant) => quotedName(participant.name)).join(", ");
   return [
     `The owner linked this thread to the WhatsApp group "${quotedName(link.groupName)}" with ${names}.`,

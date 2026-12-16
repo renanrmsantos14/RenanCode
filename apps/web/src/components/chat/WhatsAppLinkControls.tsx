@@ -267,9 +267,7 @@ function WhatsAppLinkDialog({
     >
       <DialogPopup className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>
-            {gt`Ask via WhatsApp`}
-          </DialogTitle>
+          <DialogTitle>{gt`Ask via WhatsApp`}</DialogTitle>
           <DialogDescription>
             {gt`Creates a WhatsApp group for this thread. The agent asks its questions there and the answers come back into the thread.`}
           </DialogDescription>
@@ -298,9 +296,7 @@ function WhatsAppLinkDialog({
           ) : (
             <div className="flex flex-col gap-3">
               <label className="flex flex-col gap-1 text-sm">
-                <span>
-                  {gt`Account`}
-                </span>
+                <span>{gt`Account`}</span>
                 <Select
                   value={accountId}
                   onValueChange={(value) => {
@@ -338,9 +334,7 @@ function WhatsAppLinkDialog({
                 </Select>
               </label>
               <label className="flex flex-col gap-1 text-sm">
-                <span>
-                  {gt`Group name`}
-                </span>
+                <span>{gt`Group name`}</span>
                 <Input
                   value={groupName}
                   maxLength={WHATSAPP_GROUP_NAME_MAX_LENGTH}
@@ -349,9 +343,7 @@ function WhatsAppLinkDialog({
                 />
               </label>
               <div className="flex flex-col gap-1.5 text-sm">
-                <span>
-                  {gt`Participants`}
-                </span>
+                <span>{gt`Participants`}</span>
                 {selected.length > 0 ? (
                   <ul className="flex flex-wrap gap-1" aria-label={gt`Selected participants`}>
                     {selected.map((participant) => (
@@ -394,9 +386,7 @@ function WhatsAppLinkDialog({
                       {contacts.message}
                     </p>
                   ) : visibleContacts.length === 0 ? (
-                    <p className="p-3 text-muted-foreground text-xs">
-                      {gt`No contacts found.`}
-                    </p>
+                    <p className="p-3 text-muted-foreground text-xs">{gt`No contacts found.`}</p>
                   ) : (
                     visibleContacts.map((contact) => (
                       <label
@@ -467,9 +457,7 @@ export function WhatsAppLinkIndicator({ threadRef }: { readonly threadRef: Scope
         }
       >
         <MessageCircleIcon aria-hidden className="size-3.5" />
-        <span className="max-w-40 truncate">
-          {gt`WhatsApp · ${{ group: link.groupName }}`}
-        </span>
+        <span className="max-w-40 truncate">{gt`WhatsApp · ${{ group: link.groupName }}`}</span>
       </PopoverTrigger>
       <PopoverPopup align="end" width="md">
         <div className="flex flex-col gap-2 text-sm">

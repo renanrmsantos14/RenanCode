@@ -20613,7 +20613,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         .pipe(Effect.mapError(shellProjectionError));
     }),
     listWhatsAppLinkThreadIds: Effect.fn("OrchestratorV2.listWhatsAppLinkThreadIds")(function () {
-      return projectionStore.listWhatsAppLinkThreadIds().pipe(Effect.mapError(shellProjectionError));
+      return projectionStore
+        .listWhatsAppLinkThreadIds()
+        .pipe(Effect.mapError(shellProjectionError));
     }),
     getThreadLinkMetadata: Effect.fn("OrchestratorV2.getThreadLinkMetadata")(function (threadIds) {
       return projectionStore

@@ -102,7 +102,9 @@ const InboxMessageEvent = Schema.Struct({
 });
 export type InboxMessageEvent = typeof InboxMessageEvent.Type;
 type InboxMessage = InboxMessageEvent["message"];
-const decodeInboxMessageEvent = Schema.decodeUnknownOption(Schema.fromJsonString(InboxMessageEvent));
+const decodeInboxMessageEvent = Schema.decodeUnknownOption(
+  Schema.fromJsonString(InboxMessageEvent),
+);
 
 /** Where the Inbox writes `mcp.json`, most specific first; the first that exists wins. */
 const inboxFileCandidates = (host: {
@@ -276,7 +278,9 @@ const make = Effect.gen(function* () {
       )
       .pipe(
         Effect.flatMap((response) =>
-          response.status >= 400 ? refusal(response) : HttpClientResponse.schemaBodyJson(schema)(response),
+          response.status >= 400
+            ? refusal(response)
+            : HttpClientResponse.schemaBodyJson(schema)(response),
         ),
         Effect.timeout(timeout),
         Effect.mapError(toInboxError),
@@ -388,7 +392,8 @@ const make = Effect.gen(function* () {
     message: InboxMessage,
   ) {
     const text = message.text?.trim() ?? "";
-    if (message.kind !== "audio") return text === "" ? `[${message.kind ?? "empty"} message]` : text;
+    if (message.kind !== "audio")
+      return text === "" ? `[${message.kind ?? "empty"} message]` : text;
     const route = `/api/transcribe/${encodeURIComponent(message.chatJid)}/${encodeURIComponent(message.id)}`;
     const cached = yield* call(account, HttpClientRequest.get(route), InboxTranscription).pipe(
       Effect.map((result) => result.text ?? null),
@@ -701,23 +706,26 @@ const make = Effect.gen(function* () {
     );
   });
 
-  const start = Effect.fn("WhatsAppInbox.start")(function* () {
-    const threadIds = yield* orchestrator.listWhatsAppLinkThreadIds();
-    yield* Effect.forEach(
-      threadIds,
-      (threadId) =>
-        readThread(threadId).pipe(
-          Effect.map((thread) => {
-            if (thread.deletedAt === null && thread.whatsappLink?.active) {
-              links.set(threadId, thread.whatsappLink);
-            }
-          }),
-          Effect.ignore,
-        ),
-      { discard: true },
-    );
-    yield* syncListeners;
-  }, Effect.catchCause((cause) => Effect.logWarning("WhatsApp links did not resume", { cause })));
+  const start = Effect.fn("WhatsAppInbox.start")(
+    function* () {
+      const threadIds = yield* orchestrator.listWhatsAppLinkThreadIds();
+      yield* Effect.forEach(
+        threadIds,
+        (threadId) =>
+          readThread(threadId).pipe(
+            Effect.map((thread) => {
+              if (thread.deletedAt === null && thread.whatsappLink?.active) {
+                links.set(threadId, thread.whatsappLink);
+              }
+            }),
+            Effect.ignore,
+          ),
+        { discard: true },
+      );
+      yield* syncListeners;
+    },
+    Effect.catchCause((cause) => Effect.logWarning("WhatsApp links did not resume", { cause })),
+  );
 
   return WhatsAppInbox.of({ listAccounts, listContacts, link, unlink, send, start });
 });
