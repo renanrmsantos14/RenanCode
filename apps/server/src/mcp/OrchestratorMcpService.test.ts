@@ -5136,6 +5136,7 @@ describe("OrchestratorMcpService subsession promotion", () => {
     environmentId: EnvironmentId.make("environment:subsession"),
     requestNamespace: `thread:${threadId}`,
     thread: { threadId, providerSessionId: `session:${threadId}`, providerInstanceId: instanceId },
+    client: undefined,
     capabilities: new Set(["orchestration"]),
     issuedAt: 1,
   });

@@ -1872,15 +1872,15 @@ const make = Effect.gen(function* () {
   // A caller that reads or waits on a root thread it launched needs that thread's result, so the
   // thread nests under it. Best effort: the read or wait never fails because of it. It is a
   // cross-thread write, so only a live caller (see assertLiveCaller) makes it.
-  const promoteLaunchedSubsession = (
-    scope: McpInvocationScope,
-    caller: Pick<OrchestrationV2ThreadProjection["thread"], "id" | "projectId"> | undefined,
-    target: Pick<
-      OrchestrationV2ThreadProjection["thread"],
-      "id" | "projectId" | "lineage" | "creationSource"
-    >,
-  ) =>
-    Effect.gen(function* () {
+  const promoteLaunchedSubsession = Effect.fn("OrchestratorMcpService.promoteLaunchedSubsession")(
+    function* (
+      scope: McpInvocationScope,
+      caller: Pick<OrchestrationV2ThreadProjection["thread"], "id" | "projectId"> | undefined,
+      target: Pick<
+        OrchestrationV2ThreadProjection["thread"],
+        "id" | "projectId" | "lineage" | "creationSource"
+      >,
+    ) {
       if (
         caller === undefined ||
         target.id === caller.id ||
@@ -1911,15 +1911,18 @@ const make = Effect.gen(function* () {
         parentThreadId: caller.id,
         subsession: true,
       });
-    }).pipe(
-      // Wait slices repeat this call, so a lasting refusal (a cycle) must not flood the warnings.
-      Effect.catchCause((cause) =>
-        Effect.logDebug("orchestrator-mcp.subsession-promote-failed", {
-          threadId: target.id,
-          cause,
-        }),
+    },
+    // Wait slices repeat this call, so a lasting refusal (a cycle) must not flood the warnings.
+    (effect, _scope, _caller, target) =>
+      effect.pipe(
+        Effect.catchCause((cause) =>
+          Effect.logDebug("orchestrator-mcp.subsession-promote-failed", {
+            threadId: target.id,
+            cause,
+          }),
+        ),
       ),
-    );
+  );
 
   const loadReadableThread = Effect.fn("OrchestratorMcpService.loadReadableThread")(function* (
     scope: McpInvocationScope,

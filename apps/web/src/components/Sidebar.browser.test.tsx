@@ -24,6 +24,7 @@ import {
   SourceControlProviderKind,
   RunId,
   ThreadId,
+  type OrchestrationV2ThreadShell,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
 import { resolveSidebarRowLayout } from "./sidebar/sidebarRowLayout";
@@ -1373,13 +1374,14 @@ describe("sidebar thread card layout", () => {
     const parent = fixture("thread-parent", "Subsessions in the sidebar");
     const subsession = fixture("thread-subsession", "Fork: compare with OpenCode");
     const subagent = fixture("thread-subagent", "Explore: lineage");
+    const asV2Shell = (shell: typeof parent) => shell as unknown as OrchestrationV2ThreadShell;
     vi.mocked(useProjects).mockReturnValue([proj]);
     vi.mocked(useQuietThreadShells).mockReturnValue([parent]);
     vi.mocked(useSubsessionRows).mockImplementation((ref) =>
-      ref?.threadId === parent.id ? [{ thread: subsession, depth: 1 }] : [],
+      ref?.threadId === parent.id ? [{ thread: asV2Shell(subsession), depth: 1 }] : [],
     );
     vi.mocked(useDescendantSubagentShells).mockImplementation((ref) =>
-      ref?.threadId === parent.id ? [subagent] : [],
+      ref?.threadId === parent.id ? [asV2Shell(subagent)] : [],
     );
     vi.mocked(useThreadShell).mockImplementation((ref) =>
       ref?.threadId === subsession.id ? subsession : null,

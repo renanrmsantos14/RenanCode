@@ -43,6 +43,7 @@ import {
   type EnvironmentMachineKind,
   type ProjectIconColor,
   type ScopedThreadRef,
+  ThreadId,
 } from "@t3tools/contracts";
 
 import type { TimestampFormat } from "@t3tools/contracts/settings";
@@ -1087,7 +1088,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const subsessionsChoice = useSubsessionsExpandedChoice(hasSubsessions ? threadRef : null);
   const [subagentsExpanded, setSubagentsExpanded] = useState(false);
   const expanded = hasSubsessions
-    ? (subsessionsChoice ?? subsessionsOpenThemselves(subsessionRows, standInForThreadId))
+    ? (subsessionsChoice ??
+      subsessionsOpenThemselves(
+        subsessionRows,
+        standInForThreadId === null ? null : ThreadId.make(standInForThreadId),
+      ))
     : subagentsExpanded;
   const [subagentGroupExpanded, setSubagentGroupExpanded] = useState(false);
   // Under subsessions, subagents sit in their own folded group; alone, the arrow shows them.
