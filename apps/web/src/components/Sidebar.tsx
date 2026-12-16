@@ -129,6 +129,7 @@ import {
   getSidebarProjectSettingsKey,
   type SidebarProjectSnapshot,
 } from "../sidebarProjectGrouping";
+import { registerSidebarTabSwitch } from "../sidebarTabBus";
 import { resolveProjectExpanded, type SidebarTab, useUiStateStore } from "../uiStateStore";
 import {
   getThreadKeysToDeselectAfterDelete,
@@ -1789,6 +1790,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     if (isMobile) setOpenMobile(false);
     void router.navigate({ to: "/" });
   };
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hands the current tab switch to shortcuts and the palette
+  useEffect(
+    () =>
+      registerSidebarTabSwitch((tab) => {
+        if (chatAvailability.status === "hidden") return;
+        if (tab === "chat" && chatAvailability.status !== "ready") return;
+        selectSidebarTab(tab);
+      }),
+  );
   const selectThreadSearchResult = (thread: EnvironmentThreadShell) => {
     useSearchQueryHistoryStore.getState().remember(threadSearchQuery);
     const ref = scopeThreadRef(thread.environmentId, thread.id);
