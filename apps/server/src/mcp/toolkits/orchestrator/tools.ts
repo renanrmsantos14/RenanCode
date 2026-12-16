@@ -372,7 +372,7 @@ const ThreadHandoffTool = Tool.make("t3_thread_handoff", {
 
 const WhatsAppSendTool = Tool.make("t3_whatsapp_send", {
   description:
-    "Send `text` to the WhatsApp group linked to THIS thread, as the owner's account. Fails if this thread has no active WhatsApp link.",
+    "Send `text` to the WhatsApp chat linked to THIS thread, as the owner's account. Fails if this thread has no active WhatsApp link.",
   parameters: Schema.Struct({
     text: TrimmedNonEmptyString.check(Schema.isMaxLength(WHATSAPP_MESSAGE_MAX_LENGTH)),
   }),
