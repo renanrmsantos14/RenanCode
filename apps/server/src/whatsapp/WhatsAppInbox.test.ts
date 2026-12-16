@@ -41,7 +41,7 @@ describe("inboundMediaText", () => {
       text,
       attached: true,
     });
-    const fenced = message.slice(message.indexOf("<whatsapp_message>"));
+    const fenced = message.slice(message.lastIndexOf("<whatsapp_message>\n"));
     expect(fenced).toBe(
       '<whatsapp_message>\n[Document "nota.pdf" attached.]\nsegue a nota\n</whatsapp_message>',
     );
