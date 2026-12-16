@@ -677,7 +677,7 @@ export const ClientSettingsSchema = Schema.Struct({
   snapShotAnimations: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   wordWrap: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   terminalPlacement: TerminalPlacement.pipe(
-    Schema.withDecodingDefault(Effect.succeed<TerminalPlacement>("bottom")),
+    Schema.withDecodingDefault(Effect.succeed<TerminalPlacement>("side")),
   ),
   questionPlacement: QuestionPlacement.pipe(
     Schema.withDecodingDefault(Effect.succeed<QuestionPlacement>("composer")),
