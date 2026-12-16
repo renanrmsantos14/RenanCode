@@ -62,6 +62,7 @@ import {
   Volume2Icon,
   VolumeOffIcon,
   WorkflowIcon,
+  XIcon,
 } from "lucide-react";
 import {
   type ComponentType,
@@ -1338,6 +1339,14 @@ const SIMPLE_PANEL_PRUNABLE_KINDS: ReadonlySet<RightPanelSurface["kind"]> = new 
   "issue",
 ]);
 
+// The pressed view button already names these, so the header skips their title.
+const SIMPLE_PANEL_BUTTON_KINDS: ReadonlySet<RightPanelSurface["kind"]> = new Set([
+  "pull-request",
+  "pull-requests",
+  "terminal",
+  "subagents",
+]);
+
 const SIMPLE_PANEL_EXTRA_KINDS: readonly RightPanelSurface["kind"][] = [
   "diff",
   "files",
@@ -1412,8 +1421,10 @@ function SimplePanelHeader(props: {
   primary: readonly SimplePanelView[];
   extras: readonly SimplePanelView[];
   title: string | null;
+  onCloseTitle: (() => void) | null;
 }) {
   const gt = useGT();
+  const title = props.title;
   return (
     <>
       <div
@@ -1424,13 +1435,15 @@ function SimplePanelHeader(props: {
         role="group"
         aria-label={gt`Panel views`}
       >
-        {props.primary.map((view, index) => (
-          <SimplePanelViewButton
-            key={view.key}
-            view={view}
-            labelClass={view.compact ? undefined : SIMPLE_PANEL_LABEL_REVEAL_CLASSES[index]}
-          />
-        ))}
+        {props.primary
+          .filter((view) => view.enabled || view.active)
+          .map((view, index) => (
+            <SimplePanelViewButton
+              key={view.key}
+              view={view}
+              labelClass={view.compact ? undefined : SIMPLE_PANEL_LABEL_REVEAL_CLASSES[index]}
+            />
+          ))}
         {props.extras.map((view, index) => (
           <SimplePanelViewButton
             key={view.key}
@@ -1444,9 +1457,29 @@ function SimplePanelHeader(props: {
         ))}
         {props.menu}
       </div>
-      {props.title ? (
-        <span className="min-w-0 flex-1 truncate px-1 text-xs text-muted-foreground">
-          {props.title}
+      {title && props.onCloseTitle ? (
+        <span
+          className={cn(
+            "ml-1 flex h-6 min-w-0 items-center gap-0.5 rounded-md bg-accent pr-0.5 pl-2 text-xs text-foreground",
+            props.ownsDesktopTitleBar && NO_DRAG_CLASS,
+          )}
+        >
+          <span className="min-w-0 truncate" title={title}>
+            {title}
+          </span>
+          <SharedTooltipTrigger
+            render={
+              <Button
+                size="icon-xs"
+                variant="ghost-muted"
+                aria-label={gt`Close ${{ title }}`}
+                onClick={props.onCloseTitle}
+              >
+                <XIcon className="size-3.5" />
+              </Button>
+            }
+            label={gt`Close`}
+          />
         </span>
       ) : null}
     </>
@@ -2167,6 +2200,11 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                       props.terminalLabelsById,
                       messages,
                     )
+                  : null
+              }
+              onCloseTitle={
+                focusedSurface && !SIMPLE_PANEL_BUTTON_KINDS.has(focusedSurface.kind)
+                  ? () => props.onCloseSurface(focusedSurface)
                   : null
               }
             />

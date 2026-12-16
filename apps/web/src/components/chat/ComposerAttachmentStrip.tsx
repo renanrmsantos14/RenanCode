@@ -574,7 +574,6 @@ export function ComposerFilePreviewDialog({
   readonly onRemove: (fileId: string) => void;
   readonly onPreviewFileIdChange: (fileId: string | null) => void;
 }) {
-  const gt = useGT();
   const onClose = () => onPreviewFileIdChange(null);
   const openMedia = use(MediaReviewContext);
   return (
@@ -611,7 +610,6 @@ export function ComposerFilePreviewDialog({
             mimeType={file.mimeType}
             sizeBytes={file.sizeBytes}
             file={file.file}
-            origin={gt({ context: "where an attachment comes from: the unsent message" })`Draft`}
             {...(file.uploadedAttachmentId && file.uploadEnvironmentId
               ? {
                   asset: {
