@@ -1144,7 +1144,10 @@ const make = Effect.gen(function* () {
       const missing = `No WhatsApp group is named "${singleLine(input.groupName, 80)}".`;
       return yield* refuse(
         similar.length > 0
-          ? `${missing} Groups with a similar name: ${quotedList(similar.map((group) => group.name), 5)}. If the owner's words name one of them, link it by that exact name; otherwise ask the owner which group they meant. Do not create a new group while a similar one exists.`
+          ? `${missing} Groups with a similar name: ${quotedList(
+              similar.map((group) => group.name),
+              5,
+            )}. If the owner's words name one of them, link it by that exact name; otherwise ask the owner which group they meant. Do not create a new group while a similar one exists.`
           : `${missing} If the owner said who to ask, call again with \`contacts\` set to those people's names to create this group with them. Otherwise ask the owner for the exact group name.`,
       );
     }
