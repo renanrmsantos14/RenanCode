@@ -1086,9 +1086,10 @@ export function resolveWindowsServerAsarIgnoreGlobs(arch: typeof BuildArch.Type)
 
 // Native Windows builds ship server-compile-cache (one file per server chunk) and Linux cross builds
 // skip it, so the cache has its own budget and grows with the server without tripping the payload one.
+// Every SQL migration is a lazily imported chunk, so the cache grows by one file per migration.
 export const WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 90;
 export const WINDOWS_SERVER_COMPILE_CACHE_DIR = "server-compile-cache";
-export const WINDOWS_SERVER_COMPILE_CACHE_FILE_LIMIT = 100;
+export const WINDOWS_SERVER_COMPILE_CACHE_FILE_LIMIT = 350;
 export const WINDOWS_SERVER_RESOURCE_SOURCE_DIR = "apps/desktop/prod-resources/windows-server";
 export const WINDOWS_SERVER_EXTRA_RESOURCES = [
   {
