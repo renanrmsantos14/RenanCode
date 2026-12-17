@@ -1,7 +1,7 @@
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { CheckIcon, ChevronRightIcon, CircleDashedIcon, CircleDotIcon, XIcon } from "lucide-react";
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useEffectEvent, useState } from "react";
 import { cn } from "~/lib/utils";
 import { projectEnvironment } from "../../state/projects";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
@@ -51,8 +51,7 @@ function useSpecSnapshot(environmentId: EnvironmentId, cwd: string | null): Spec
   });
   const key = cwd === null ? null : `${environmentId}\u0000${cwd}`;
   const [loaded, setLoaded] = useState<{ key: string; snapshot: SpecSnapshot | null } | null>(null);
-  const loadRef = useRef<() => Promise<void>>(() => Promise.resolve());
-  loadRef.current = async () => {
+  const load = useEffectEvent(async () => {
     if (key === null || cwd === null) return;
     const read = async (relativePath: string) => {
       const result = await readFile({
@@ -126,7 +125,7 @@ function useSpecSnapshot(environmentId: EnvironmentId, cwd: string | null): Spec
       : null;
     snapshotCache.set(key, snapshot);
     setLoaded({ key, snapshot });
-  };
+  });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the workspace's spec files over RPC when the thread changes and again when the window regains focus (no polling)
   useEffect(() => {
     if (key === null) return;
@@ -135,7 +134,7 @@ function useSpecSnapshot(environmentId: EnvironmentId, cwd: string | null): Spec
       const now = Date.now();
       if (now - lastRun < REFETCH_MIN_INTERVAL_MS) return;
       lastRun = now;
-      void loadRef.current().catch(() => undefined);
+      void load().catch(() => undefined);
     };
     run();
     const onVisible = () => {
@@ -213,14 +212,13 @@ function ScenarioRow({ scenario }: { scenario: SpecScenario }) {
       <span className="min-w-0 flex-1">{scenario.text}</span>
       <span
         className={cn(
-          "max-w-28 shrink-0 truncate text-right",
+          "max-w-40 shrink-0 text-right break-words",
           state === "em andamento"
             ? "text-warning-foreground font-medium"
             : "text-muted-foreground",
         )}
-        title={passed ? scenario.proof : state}
       >
-        {passed && scenario.proof !== "" && scenario.proof !== "—"
+        {passed && scenario.proof !== "" && scenario.proof !== "\u2014"
           ? scenario.proof.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
           : state}
       </span>
@@ -286,7 +284,9 @@ function SpecTree({ snapshot }: { snapshot: SpecSnapshot }) {
                 <span className="min-w-0 flex-1 truncate">{module.name}</span>
                 <ProgressBar progress={module.progress ?? { passed: 0, total: 0 }} />
                 <span className="text-muted-foreground w-9 shrink-0 text-right text-xs tabular-nums">
-                  {module.progress ? `${module.progress.passed}/${module.progress.total}` : "0/—"}
+                  {module.progress
+                    ? `${module.progress.passed}/${module.progress.total}`
+                    : "0/\u2014"}
                 </span>
               </button>
               {open && module.scenarios ? (
@@ -318,7 +318,12 @@ export const SpecCoverageChip = memo(function SpecCoverageChip({
   return (
     <Popover>
       <PopoverTrigger
-        className="text-muted-foreground hover:bg-accent hover:text-foreground inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full border px-2 text-xs tabular-nums"
+        render={
+          <button
+            type="button"
+            className="text-muted-foreground hover:bg-accent hover:text-foreground inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full border px-2 text-xs tabular-nums"
+          />
+        }
         aria-label={label}
       >
         <ProgressRing progress={snapshot.total} />
