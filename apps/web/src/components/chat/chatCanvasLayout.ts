@@ -43,8 +43,8 @@ export function resolveChatCanvasLayout({
     ? detailsCard.left - DETAILS_CARD_CLEARANCE
     : container.width - padding;
   const normalWidth = Math.max(0, Math.min(centeredWidth, laneRight - padding));
-  const canvasCenterLeft = (container.width - normalWidth) / 2;
-  const normalLeft = Math.max(padding, Math.min(canvasCenterLeft, laneRight - normalWidth));
+  // Centered in the lane the card leaves free, so an open card does not push the chat against it.
+  const normalLeft = Math.max(padding, (padding + laneRight - normalWidth) / 2);
   let chat = {
     left: normalLeft,
     width: normalWidth,
