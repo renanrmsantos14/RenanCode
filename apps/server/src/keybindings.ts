@@ -556,6 +556,9 @@ const make = Effect.gen(function* () {
       const reassignedConfig = customConfig.some(
         (entry, index) => entry !== runtimeConfig.keybindings[index],
       );
+      // A reassigned rule is written as its new default; every other entry keeps its raw fields.
+      const persistedEntry = (entry: KeybindingRule, index: number) =>
+        entry === runtimeConfig.keybindings[index] ? runtimeConfig.entries[index] : entry;
       const existingCommands = new Set(customConfig.map((entry) => entry.command));
       const missingDefaults: KeybindingRule[] = [];
       const shortcutConflictWarnings: Array<{
@@ -637,11 +640,11 @@ const make = Effect.gen(function* () {
         const updatedConfig = customConfig.map(
           (entry, index) =>
             appendedReplacements.find((late) => isSameKeybindingRule(entry, late.alongside))
-              ?.replaceAlongsideWith ?? runtimeConfig.entries[index],
+              ?.replaceAlongsideWith ?? persistedEntry(entry, index),
         );
         yield* writeConfigAtomically([...defaultsToAppend, ...updatedConfig]);
       } else if (reassignedConfig) {
-        yield* writeConfigAtomically(customConfig);
+        yield* writeConfigAtomically(customConfig.map(persistedEntry));
       }
       const settledLateDefaults = pendingLateDefaults.filter(
         (late) => !skippedDefaults.includes(late.rule),
