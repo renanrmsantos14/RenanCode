@@ -24505,5 +24505,8 @@
   "d9ff5371d62f565d": "Undersessioner",
   "de1d5f56bcb6719e": "Några delsessioner arbetar fortfarande",
   "0c194777b3564085": "De förblir oarkiverade som egna trådar tills deras bakgrundsarbete är klart.",
-  "8c832a04815bdfdd": "Chattar"
+  "8c832a04815bdfdd": "Chattar",
+  "be41848fa9d8cf13": ["Spec ", ["done"], "/", ["total"]],
+  "8951030a0e80f42c": "projektspec → moduler → acceptansscenarier",
+  "8534da3db6973172": [["count"], " krav utan scenario"]
 }
