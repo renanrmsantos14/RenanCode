@@ -100,7 +100,6 @@ import {
   useEffect,
   useEffectEvent,
   useId,
-  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -515,7 +514,7 @@ function ThreadTimelineFeed(
       : environmentThreadDetails.sequenceAtom(feedProps.detailRef),
   );
   // Kept per thread, so reopening a thread reuses the rows built the last time.
-  const feedCache = useMemo(() => retainedThreadFeedCache(threadKey), [threadKey]);
+  const feedCache = retainedThreadFeedCache(threadKey);
   const projectedMessages = structure?.projection.messages;
   const pendingCreation =
     pendingCreationMessage !== null &&
