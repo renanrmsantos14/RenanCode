@@ -345,8 +345,11 @@ describe("HtmlRenderDocument", () => {
     window.addEventListener("message", (event) => reported(event.data), {
       signal: listener.signal,
     });
+    const openMedia = vi.fn<OpenMedia>();
     await using screen = await render(
-      <HtmlRenderDocument src={src} title="Zoom" className="h-72 w-60" />,
+      <MediaReviewContext value={openMedia}>
+        <HtmlRenderDocument src={src} title="Zoom" className="h-72 w-60" />
+      </MediaReviewContext>,
     );
 
     const frame = page.frameLocator(screen.getByTitle("Zoom"));
@@ -354,10 +357,11 @@ describe("HtmlRenderDocument", () => {
     await vi.waitFor(() => expect(reported).toHaveBeenCalledWith("zoomed resized"));
     await frame.getByAltText("Eased").click();
     await vi.waitFor(() => expect(reported).toHaveBeenCalledWith("zoomed eased"));
+    expect(openMedia).not.toHaveBeenCalled();
     await frame.getByAltText("Faded").click();
-    await expect
-      .element(page.getByRole("dialog").getByRole("img", { name: "Faded" }))
-      .toBeVisible();
+    await vi.waitFor(() => expect(openMedia).toHaveBeenCalledTimes(1));
+    const [preview] = openMedia.mock.calls[0]!;
+    expect(preview.images[preview.index]?.name).toBe("Faded");
   });
 });
 
