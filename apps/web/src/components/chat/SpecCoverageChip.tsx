@@ -151,6 +151,9 @@ function useSpecSnapshot(environmentId: EnvironmentId, cwd: string | null): Spec
   return loaded?.key === key ? loaded.snapshot : (snapshotCache.get(key) ?? null);
 }
 
+// The spec template writes an em dash for "no proof yet".
+const EMPTY_PROOF = /^\s*[\u2014-]?\s*$/;
+
 function ratio({ passed, total }: SpecProgress): number {
   return total === 0 ? 0 : passed / total;
 }
@@ -218,7 +221,7 @@ function ScenarioRow({ scenario }: { scenario: SpecScenario }) {
             : "text-muted-foreground",
         )}
       >
-        {passed && scenario.proof !== "" && scenario.proof !== "\u2014"
+        {passed && !EMPTY_PROOF.test(scenario.proof)
           ? scenario.proof.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
           : state}
       </span>
@@ -284,9 +287,7 @@ function SpecTree({ snapshot }: { snapshot: SpecSnapshot }) {
                 <span className="min-w-0 flex-1 truncate">{module.name}</span>
                 <ProgressBar progress={module.progress ?? { passed: 0, total: 0 }} />
                 <span className="text-muted-foreground w-9 shrink-0 text-right text-xs tabular-nums">
-                  {module.progress
-                    ? `${module.progress.passed}/${module.progress.total}`
-                    : "0/\u2014"}
+                  {module.progress ? `${module.progress.passed}/${module.progress.total}` : "0/0"}
                 </span>
               </button>
               {open && module.scenarios ? (
