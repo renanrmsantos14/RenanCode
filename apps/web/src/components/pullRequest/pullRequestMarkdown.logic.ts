@@ -1,3 +1,5 @@
+import { projectChangeRequestUrl } from "@t3tools/client-runtime/change-request-links";
+import type { RepositoryIdentity } from "@t3tools/contracts";
 import { changeRequestReferenceAutolinker } from "@t3tools/client-runtime/pull-request-references";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import type { Nodes } from "hast";
@@ -224,4 +226,37 @@ function commentPreviewText(node: Nodes): string {
 export function pullRequestCommentPreview(body: string, provider: string): string {
   const options = provider === "github" ? GITHUB_PREVIEW_MARKDOWN : PREVIEW_MARKDOWN;
   return commentPreviewText(wordsHast(body, options)).replace(/\s+/gu, " ").trim();
+}
+
+const chatReferenceExtensions = new WeakMap<MarkdownExtensions, Map<string, MarkdownExtensions>>();
+
+/**
+ * Adds the thread repository's `#N` links to a chat message's extensions. Only `#N` (and `GH-N`)
+ * links: SHAs and `@mentions` in prose stay text. One object per base and repository, because
+ * renderers cache by it.
+ */
+export function chatReferenceMarkdownExtensions(
+  base: MarkdownExtensions,
+  identity: RepositoryIdentity | null | undefined,
+): MarkdownExtensions {
+  if (base.changeRequest !== undefined || identity?.provider === undefined) return base;
+  const key = `${identity.provider}\u0000${identity.canonicalKey}\u0000${identity.webUrl ?? ""}`;
+  let byRepository = chatReferenceExtensions.get(base);
+  if (byRepository === undefined) chatReferenceExtensions.set(base, (byRepository = new Map()));
+  let extensions = byRepository.get(key);
+  if (extensions === undefined) {
+    const repository = sourceControlClients.repositorySelector(identity);
+    const url = repository === null ? null : projectChangeRequestUrl(identity, repository, 1);
+    const find = changeRequestReferenceAutolinker(
+      url === null ? null : { provider: identity.provider, url },
+    );
+    extensions = find
+      ? {
+          ...base,
+          referenceAutolinks: (text) => find(text).filter((link) => link.kind === "reference"),
+        }
+      : base;
+    byRepository.set(key, extensions);
+  }
+  return extensions;
 }

@@ -103,7 +103,7 @@ function LazyChecksBody({
   );
 }
 
-function ChecksBody({
+export function ChecksBody({
   checks,
   threadRef,
   environmentId,

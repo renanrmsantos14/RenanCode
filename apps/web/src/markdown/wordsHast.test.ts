@@ -428,6 +428,22 @@ describe("wordsHast", () => {
     expect(html).toContain('src="https://forge.dev/api/attachments/1"');
   });
 
+  it("links a chat message's references without rewriting its root-relative media", () => {
+    const referenceAutolinks = (text: string) =>
+      [...text.matchAll(/#(\d+)/g)].map((match) => ({
+        index: match.index,
+        text: match[0],
+        label: match[0],
+        url: `https://forge.dev/o/r/issues/${match[1]}`,
+        kind: "reference" as const,
+      }));
+    const html = wordsHtml("See #12.\n\n![shot](/tmp/a.png)", {
+      extensions: { referenceAutolinks },
+    });
+    expect(html).toContain('data-pull-request-autolink="reference">#12</a>');
+    expect(html).toContain('src="/tmp/a.png"');
+  });
+
   it("renders math as SVG, and keeps money as text", () => {
     const html = toHtml(
       wordsHast("Costs $34.58 and $15.00, and $x^2 \\text{ for } n$ is math.\n\n$$\na\n$$", {

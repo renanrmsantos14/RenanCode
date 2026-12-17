@@ -173,7 +173,14 @@ import {
 } from "./chat/rightPanelSurfacePreload";
 import { issueTrackerEnvironment } from "../state/issueTrackers";
 import { useEnvironmentQuery } from "../state/query";
-import { readThreadCheckpointSummaries, readThreadShell, useProjects } from "../state/entities";
+import {
+  readThreadCheckpointSummaries,
+  readThreadShell,
+  useProject,
+  useProjects,
+} from "../state/entities";
+import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { chatReferenceMarkdownExtensions } from "./pullRequest/pullRequestMarkdown.logic";
 import { environmentServerConfigsAtom, serverEnvironment } from "../state/server";
 import { shellEnvironment } from "../state/shell";
 import { assetEnvironment } from "../state/assets";
@@ -222,6 +229,7 @@ import {
 } from "../browser/openFileInPreview";
 import { resolveLinkTarget } from "../browser/browserLinkTarget";
 import { PullRequestLinkPreview } from "./pullRequest/PullRequestLinkPreview";
+import { PullRequestStatusChip } from "./pullRequest/PullRequestStatusChip";
 import { IssueLinkPreview, IssueLinkPreviewFallback } from "./issue/IssueLinkPreview";
 import { MarkdownCodeBlock, SuspenseShikiCodeBlock } from "./chat/MarkdownCodeBlock";
 import { createMarkdownRenderer } from "./chat/markdownRenderer";
@@ -1989,8 +1997,9 @@ const CHAT_MARKDOWN_COMPONENTS = {
         return link;
       }
       if (pullRequestPreviewTarget !== null) {
+        const PreviewComponent = confirmBeforeOpen ? PullRequestStatusChip : PullRequestLinkPreview;
         return (
-          <PullRequestLinkPreview
+          <PreviewComponent
             link={link}
             originalUrl={href}
             target={pullRequestPreviewTarget}
@@ -2631,11 +2640,21 @@ function ChatMarkdown({
   inline = false,
   lineBreaks = false,
   parseRawHtml = true,
-  extensions = NO_EXTENSIONS,
+  extensions: requestedExtensions = NO_EXTENSIONS,
   renderInsights = false,
   ...props
 }: ChatMarkdownProps) {
   const { isStreaming, streamingId } = props;
+  const threadShell = props.threadRef ? readThreadShell(props.threadRef) : null;
+  const threadProject = useProject(
+    props.threadRef && threadShell
+      ? scopeProjectRef(props.threadRef.environmentId, threadShell.projectId)
+      : null,
+  );
+  const extensions = chatReferenceMarkdownExtensions(
+    requestedExtensions,
+    threadProject?.repositoryIdentity,
+  );
   // Merging the blocks at completion would clear the reader's selection and reset code wrapping.
   const [streamedId, setStreamedId] = useState(isStreaming ? streamingId : undefined);
   const keepBlocks = isStreaming || (streamingId !== undefined && streamedId === streamingId);
@@ -2652,7 +2671,7 @@ function ChatMarkdown({
   // Streaming re-renders only the last block; offsets for task edits, and extensions that read
   // the whole message, need the whole text.
   const canSplitStreamingBlocks =
-    keepBlocks && !inline && extensions === NO_EXTENSIONS && !props.onTaskListChange;
+    keepBlocks && !inline && requestedExtensions === NO_EXTENSIONS && !props.onTaskListChange;
   const streamingBlocks = canSplitStreamingBlocks ? splitMarkdownStreamBlocks(text) : null;
   const { componentState, handleCopy, markdownRef } = useChatMarkdownState(
     { text, inline, ...props },
