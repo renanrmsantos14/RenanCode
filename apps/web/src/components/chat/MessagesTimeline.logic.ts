@@ -2074,6 +2074,7 @@ export function deriveMessagesTimelineRows(
   const plan = planEventTurnGroups(input.timelineEntries, blocked);
   if (plan === null) return deriveBaseTimelineRows(input, resolve);
   const groups = new Map(plan.groups.map((group) => [group.id, group]));
+  const { pendingApprovalRequestIds: _pendingApprovals, ...eventInput } = input;
   return deriveBaseTimelineRows({ ...input, timelineEntries: plan.rest }, resolve).map(
     (row): MessagesTimelineRow => {
       const group = row.kind === "sent-message" ? groups.get(row.id) : undefined;
@@ -2086,7 +2087,7 @@ export function deriveMessagesTimelineRows(
         endedAt: event.endedAt,
         rows: deriveBaseTimelineRows(
           {
-            ...input,
+            ...eventInput,
             timelineEntries: event.entries,
             isWorking: false,
             latestRun: null,
@@ -2094,7 +2095,6 @@ export function deriveMessagesTimelineRows(
             runlessWorkActive: false,
             historyGaps: undefined,
             worktreeSetup: null,
-            pendingApprovalRequestIds: undefined,
           },
           resolve,
         ),

@@ -4191,6 +4191,7 @@ describe("event turn groups", () => {
       id: MessageId.make(id),
       role: "user",
       text: id,
+      runId: null,
       streaming: false,
       createdAt: time(second),
       updatedAt: time(second),

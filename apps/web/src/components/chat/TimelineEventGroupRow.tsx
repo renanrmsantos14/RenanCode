@@ -65,7 +65,7 @@ function EventItem({
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-start text-[12.5px] text-muted-foreground outline-none transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
+        className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-start text-xs text-muted-foreground outline-none transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
       >
         <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", DOT_CLASS[event.kind])} />
         <span className="min-w-0 flex-1 truncate">{label}</span>
@@ -146,7 +146,7 @@ export function TimelineEventGroupRow({
         aria-expanded={open}
         data-scroll-anchor-ignore
         onClick={() => setOpen((value) => !value)}
-        className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-start text-[12.5px] text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
+        className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-start text-xs text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
       >
         <span aria-hidden className="flex shrink-0 items-center gap-1">
           {row.events.map((event) => (
