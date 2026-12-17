@@ -36,7 +36,11 @@ import { Fragment, type ReactNode } from "react";
 import type { MessageResolver } from "~/i18n/messages";
 import { tickLiveDuration } from "~/lib/tickTextContent";
 import { isMacPlatform } from "~/lib/utils";
-import { BackgroundWorkDetails, backgroundTaskItem } from "./BackgroundWorkDetails";
+import {
+  backgroundTaskItem,
+  BackgroundWorkDetailsPanel,
+  BackgroundWorkDetailsTrigger,
+} from "./BackgroundWorkDetails";
 import { UserExclamationIcon } from "../UserExclamationIcon";
 import { Button, InlineButton } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
@@ -69,6 +73,8 @@ export function childInputNowItem(
     ) => void;
     /** The work line's actions, when that line would only repeat this one. */
     readonly workActions?: ReactNode;
+    /** The work line's details panel, opened by `workActions`. */
+    readonly workDetails?: ReactNode;
   },
   resolve: MessageResolver = mSource,
 ): (ThreadNowItem & { readonly waitingLabel: string }) | null {
@@ -147,6 +153,7 @@ export function childInputNowItem(
         {input.workActions}
       </span>
     ),
+    ...(input.workDetails === undefined ? {} : { details: input.workDetails }),
   };
 }
 
@@ -408,12 +415,11 @@ function backgroundWorkNowItem(
         {startedAtMs === null ? null : (
           <span ref={tickLiveDuration(startedAtMs, resolve)} className="tabular-nums" />
         )}
-        <BackgroundWorkDetails
+        <BackgroundWorkDetailsTrigger
           environmentId={input.environmentId}
           threadId={input.threadId}
           tasks={input.tasks}
           turnItems={input.turnItems}
-          onOpenThread={onOpenThread}
           lineLabel={forUser ? undefined : only?.task.label}
         />
         {input.showStop ? (
@@ -426,6 +432,16 @@ function backgroundWorkNowItem(
           </InlineButton>
         ) : null}
       </>
+    ),
+    details: (
+      <BackgroundWorkDetailsPanel
+        environmentId={input.environmentId}
+        threadId={input.threadId}
+        tasks={input.tasks}
+        turnItems={input.turnItems}
+        onOpenThread={onOpenThread}
+        lineLabel={forUser ? undefined : only?.task.label}
+      />
     ),
   };
 }

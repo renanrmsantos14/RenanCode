@@ -21,12 +21,9 @@ interface NavigatorWithWindowControlsOverlay extends Navigator {
   readonly windowControlsOverlay?: WindowControlsOverlayLike;
 }
 
-function getWindowControlsOverlay(): WindowControlsOverlayLike | null {
-  if (typeof navigator === "undefined") {
-    return null;
-  }
-
-  return (navigator as NavigatorWithWindowControlsOverlay).windowControlsOverlay ?? null;
+function getWindowControlsOverlay(view?: Window): WindowControlsOverlayLike | null {
+  const nav = view?.navigator ?? (typeof navigator === "undefined" ? undefined : navigator);
+  return (nav as NavigatorWithWindowControlsOverlay | undefined)?.windowControlsOverlay ?? null;
 }
 
 function onWindowControlsOverlayGeometryChange(listener: () => void): () => void {

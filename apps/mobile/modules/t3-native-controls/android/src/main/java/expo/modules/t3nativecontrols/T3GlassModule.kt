@@ -319,7 +319,9 @@ class T3GlassView(context: Context, appContext: AppContext) : ExpoView(context, 
 
 internal interface T3GlassRenderer {
   fun invalidateConfig()
+
   fun canDraw(recorder: T3GlassRecorder): Boolean
+
   fun draw(canvas: Canvas, glass: T3GlassView, recorder: T3GlassRecorder, dx: Float, dy: Float)
 }
 

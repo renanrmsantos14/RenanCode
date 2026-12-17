@@ -1,5 +1,5 @@
 import {
-  resolveProjectProviderInstanceEnabled,
+  resolveReportedProviderEnabled,
   type HostPressure,
   type HostResourcesSnapshot,
   type ProjectId,
@@ -53,11 +53,7 @@ export function loadBalancingCandidateEnvironments<Id extends string>(input: {
                 provider.instanceId === input.activeProviderInstanceId) &&
               provider.driver === input.selectedDriver &&
               (state.settings
-                ? resolveProjectProviderInstanceEnabled(
-                    state.settings,
-                    candidate.projectId,
-                    provider.instanceId,
-                  )
+                ? resolveReportedProviderEnabled(state.settings, candidate.projectId, provider)
                 : provider.enabled) &&
               provider.installed &&
               provider.status !== "error" &&
