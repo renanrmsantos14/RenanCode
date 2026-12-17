@@ -102,7 +102,7 @@ export function createSubsessionAtoms(input: {
 }
 
 /** Drops settled subsessions and the rows nested beneath them, which their own row draws. */
-export function withoutSettledSubsessions(
+function withoutSettledSubsessions(
   rows: ReadonlyArray<SubsessionRow>,
 ): ReadonlyArray<SubsessionRow> {
   if (!rows.some(({ thread }) => thread.settledOverride === "settled")) return rows;
