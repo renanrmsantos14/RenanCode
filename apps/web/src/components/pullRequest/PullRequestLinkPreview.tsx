@@ -121,9 +121,7 @@ export function PullRequestLinkPreview({
   const preview = previewQuery.data;
   const card = preview ?? summary;
   const showCard =
-    popup !== undefined ||
-    card !== null ||
-    (previewQuery.error !== null && fallback !== undefined);
+    popup !== undefined || card !== null || (previewQuery.error !== null && fallback !== undefined);
   const showUrlTooltip = open && previewQuery.error !== null && !showCard;
   const state =
     card === null
