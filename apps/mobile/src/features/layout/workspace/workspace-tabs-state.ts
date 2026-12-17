@@ -47,12 +47,6 @@ function emptyTab(): WorkspaceTabState {
   return { query: "", searchMode: "resting", scrollOffset: 0, searchEntryOffset: 0 };
 }
 
-/** The list a workspace page belongs to. */
-export function workspaceTabOf(routeName: string | undefined): WorkspaceTab {
-  if (routeName === "Issue") return "issues";
-  return routeName === "PullRequest" ? "pullRequests" : "threads";
-}
-
 export function initialWorkspaceTabsState(
   selectedTab: WorkspaceTab = "threads",
 ): WorkspaceTabsState {

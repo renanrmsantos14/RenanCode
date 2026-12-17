@@ -1,28 +1,22 @@
 import { describe, expect, it } from "vite-plus/test";
-import { effectiveHiddenNavigationTabs, visibleNavigationTabs } from "./navigation-tab-order";
+import {
+  effectiveHiddenNavigationTabs,
+  resolveSelectedNavigationTab,
+  visibleNavigationTabs,
+} from "./navigation-tab-order";
 
 describe("navigation tab order", () => {
-  it("keeps the other shared entry available when its remembered holder is hidden", () => {
-    const hidden = effectiveHiddenNavigationTabs(
-      ["usage", "pullRequests"],
-      "threads",
-      "pullRequests",
-    );
-    expect(visibleNavigationTabs(undefined, hidden)).toEqual(["threads", "issues"]);
-    const activeHidden = effectiveHiddenNavigationTabs(["issues"], "issues", "issues");
-    expect(visibleNavigationTabs(undefined, activeHidden)).toEqual([
-      "threads",
-      "pullRequests",
+  it("keeps pull requests and issues out of the tab bar", () => {
+    const hidden = effectiveHiddenNavigationTabs(undefined, "threads", "pullRequests");
+    expect(visibleNavigationTabs(undefined, hidden)).toEqual(["threads", "usage"]);
+    expect(visibleNavigationTabs(["pullRequests", "usage", "issues", "threads"], hidden)).toEqual([
       "usage",
+      "threads",
     ]);
-    expect(
-      visibleNavigationTabs(
-        undefined,
-        effectiveHiddenNavigationTabs(["issues", "pullRequests"], "threads", "issues"),
-      ),
-    ).toEqual(["threads", "usage"]);
-    expect(
-      visibleNavigationTabs(undefined, effectiveHiddenNavigationTabs([], "threads", "issues")),
-    ).toEqual(["threads", "issues", "usage"]);
+  });
+
+  it("falls back to Threads when a pull request or issue page selects its old tab", () => {
+    expect(resolveSelectedNavigationTab(undefined, [], "pullRequests")).toBe("threads");
+    expect(resolveSelectedNavigationTab(undefined, [], "issues")).toBe("threads");
   });
 });
