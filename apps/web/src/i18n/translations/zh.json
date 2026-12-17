@@ -23044,6 +23044,71 @@
   "5e520b0b6ee98911": "确认 · 合并",
   "2bcdbb3f934355c8": "合并到 main？",
   "68b8ac2bcf6bea50": "合并到 main 会发布新版本。要继续吗？",
+  "10cca6cc0338f68c": "上下文压缩后继续",
+  "ee3539e0f99ad603": "后台事件",
+  "147eb8f7d3b714ac": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 次 CI 通过"]
+      }
+    ]
+  ],
+  "fb558a90e7c80a41": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 个 PR 已更新"]
+      }
+    ]
+  ],
+  "9df7d88f0635b42f": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 个任务已完成"]
+      }
+    ]
+  ],
+  "cb44f5ae8f39f45d": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 次压缩后继续"]
+      }
+    ]
+  ],
+  "43dab839aed4114f": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 次失败"]
+      }
+    ]
+  ],
+  "59386a262079fb1e": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 条通知"]
+      }
+    ]
+  ],
+  "9c24dcc59cee8d76": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 个事件"]
+      }
+    ]
+  ],
   "be41848fa9d8cf13": ["Spec ", ["done"], "/", ["total"]],
   "8951030a0e80f42c": "项目规格 → 模块 → 验收场景",
   "8534da3db6973172": [["count"], " 项没有场景的需求"]

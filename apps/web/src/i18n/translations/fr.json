@@ -24804,6 +24804,78 @@
   "5e520b0b6ee98911": "ok · fusionner",
   "2bcdbb3f934355c8": "Fusionner dans main ?",
   "68b8ac2bcf6bea50": "Fusionner dans main publie une version. Continuer ?",
+  "10cca6cc0338f68c": "Reprise après compactage du contexte",
+  "ee3539e0f99ad603": "Événement en arrière-plan",
+  "147eb8f7d3b714ac": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " CI verte"],
+        "other": [["count"], " CI vertes"]
+      }
+    ]
+  ],
+  "fb558a90e7c80a41": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " PR mise à jour"],
+        "other": [["count"], " PR mises à jour"]
+      }
+    ]
+  ],
+  "9df7d88f0635b42f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tâche terminée"],
+        "other": [["count"], " tâches terminées"]
+      }
+    ]
+  ],
+  "cb44f5ae8f39f45d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " reprise après compactage"],
+        "other": [["count"], " reprises après compactage"]
+      }
+    ]
+  ],
+  "43dab839aed4114f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " échec"],
+        "other": [["count"], " échecs"]
+      }
+    ]
+  ],
+  "59386a262079fb1e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " notification"],
+        "other": [["count"], " notifications"]
+      }
+    ]
+  ],
+  "9c24dcc59cee8d76": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " événement"],
+        "other": [["count"], " événements"]
+      }
+    ]
+  ],
   "be41848fa9d8cf13": ["Spec ", ["done"], "/", ["total"]],
   "8951030a0e80f42c": "spec du projet → modules → scénarios d'acceptation",
   "8534da3db6973172": [["count"], " exigences sans scénario"]

@@ -373,7 +373,7 @@ const ThreadHandoffTool = Tool.make("t3_thread_handoff", {
 
 const WhatsAppLinkTool = Tool.make("t3_whatsapp_link", {
   description:
-    "Link THIS thread to a WhatsApp group so you can talk to it with `t3_whatsapp_send` and its replies come back here. Use it when your task asks you to write to a WhatsApp group and this thread has no link, instead of asking the owner to link it. Links the existing group named `groupName` (moving it from any other thread); if none exists and you pass `contacts` (contact names), creates that group with them. Only for groups the owner's task names.",
+    "Link THIS thread to a WhatsApp group so you can talk to it with `t3_whatsapp_send` and its replies come back here. Use it when your task asks you to write to a WhatsApp group and this thread has no link, instead of asking the owner to link it. Links the existing group named `groupName` (moving it from any other thread); if none exists and you pass `contacts` (contact names), creates that group with them. When the owner names who to ask, such as Joe for the questions group, pass them in `contacts` so a missing group is created instead of stopping to ask for its name. Only for groups the owner's task names.",
   parameters: Schema.Struct({
     groupName: TrimmedNonEmptyString.check(Schema.isMaxLength(WHATSAPP_GROUP_NAME_MAX_LENGTH)),
     contacts: Schema.optional(

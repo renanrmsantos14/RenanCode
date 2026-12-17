@@ -24752,6 +24752,78 @@
   "5e520b0b6ee98911": "ok · mergen",
   "2bcdbb3f934355c8": "In main mergen?",
   "68b8ac2bcf6bea50": "Ein Merge in main veröffentlicht eine Version. Fortfahren?",
+  "10cca6cc0338f68c": "Nach Kontextkomprimierung fortgesetzt",
+  "ee3539e0f99ad603": "Hintergrundereignis",
+  "147eb8f7d3b714ac": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " grüner CI-Lauf"],
+        "other": [["count"], " grüne CI-Läufe"]
+      }
+    ]
+  ],
+  "fb558a90e7c80a41": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " PR aktualisiert"],
+        "other": [["count"], " PRs aktualisiert"]
+      }
+    ]
+  ],
+  "9df7d88f0635b42f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Aufgabe abgeschlossen"],
+        "other": [["count"], " Aufgaben abgeschlossen"]
+      }
+    ]
+  ],
+  "cb44f5ae8f39f45d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Fortsetzung nach Komprimierung"],
+        "other": [["count"], " Fortsetzungen nach Komprimierung"]
+      }
+    ]
+  ],
+  "43dab839aed4114f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Fehler"],
+        "other": [["count"], " Fehler"]
+      }
+    ]
+  ],
+  "59386a262079fb1e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Hinweis"],
+        "other": [["count"], " Hinweise"]
+      }
+    ]
+  ],
+  "9c24dcc59cee8d76": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Ereignis"],
+        "other": [["count"], " Ereignisse"]
+      }
+    ]
+  ],
   "be41848fa9d8cf13": ["Spec ", ["done"], "/", ["total"]],
   "8951030a0e80f42c": "Projekt-Spec → Module → Abnahmeszenarien",
   "8534da3db6973172": [["count"], " Anforderungen ohne Szenario"]

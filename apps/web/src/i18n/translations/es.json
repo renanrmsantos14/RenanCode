@@ -24691,6 +24691,78 @@
   "5e520b0b6ee98911": "ok · fusionar",
   "2bcdbb3f934355c8": "¿Fusionar en main?",
   "68b8ac2bcf6bea50": "Fusionar en main publica una versión. ¿Continuar?",
+  "10cca6cc0338f68c": "Reanudado tras compactar el contexto",
+  "ee3539e0f99ad603": "Evento en segundo plano",
+  "147eb8f7d3b714ac": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " CI en verde"],
+        "other": [["count"], " CI en verde"]
+      }
+    ]
+  ],
+  "fb558a90e7c80a41": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " PR actualizado"],
+        "other": [["count"], " PR actualizados"]
+      }
+    ]
+  ],
+  "9df7d88f0635b42f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tarea terminada"],
+        "other": [["count"], " tareas terminadas"]
+      }
+    ]
+  ],
+  "cb44f5ae8f39f45d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " reanudación tras compactar"],
+        "other": [["count"], " reanudaciones tras compactar"]
+      }
+    ]
+  ],
+  "43dab839aed4114f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fallo"],
+        "other": [["count"], " fallos"]
+      }
+    ]
+  ],
+  "59386a262079fb1e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " aviso"],
+        "other": [["count"], " avisos"]
+      }
+    ]
+  ],
+  "9c24dcc59cee8d76": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " evento"],
+        "other": [["count"], " eventos"]
+      }
+    ]
+  ],
   "be41848fa9d8cf13": ["Spec ", ["done"], "/", ["total"]],
   "8951030a0e80f42c": "spec del proyecto → módulos → escenarios de aceptación",
   "8534da3db6973172": [["count"], " requisitos sin escenario"]
