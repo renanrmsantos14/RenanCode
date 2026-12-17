@@ -63,7 +63,10 @@ function useSpecSnapshot(environmentId: EnvironmentId, cwd: string | null): Spec
         ? result.value.contents
         : null;
     };
-    const listed = await listEntries({ environmentId, input: { cwd, directoryPath: FEATURES_DIR } });
+    const listed = await listEntries({
+      environmentId,
+      input: { cwd, directoryPath: FEATURES_DIR },
+    });
     const listedSpecs =
       listed._tag === "Success"
         ? listed.value.entries
@@ -98,7 +101,12 @@ function useSpecSnapshot(environmentId: EnvironmentId, cwd: string | null): Spec
       const view = module.specPath ? viewOf(module.specPath, module.name) : null;
       if (module.specPath) used.add(module.specPath);
       modules.push(
-        view ?? { key: `module:${module.name}`, name: module.name, scenarios: null, progress: null },
+        view ?? {
+          key: `module:${module.name}`,
+          name: module.name,
+          scenarios: null,
+          progress: null,
+        },
       );
     }
     for (const path of specPaths) {
@@ -111,7 +119,9 @@ function useSpecSnapshot(environmentId: EnvironmentId, cwd: string | null): Spec
       ? {
           modules,
           project,
-          total: sumProgress(modules.flatMap((module) => (module.progress ? [module.progress] : []))),
+          total: sumProgress(
+            modules.flatMap((module) => (module.progress ? [module.progress] : [])),
+          ),
         }
       : null;
     snapshotCache.set(key, snapshot);
@@ -204,7 +214,9 @@ function ScenarioRow({ scenario }: { scenario: SpecScenario }) {
       <span
         className={cn(
           "max-w-28 shrink-0 truncate text-right",
-          state === "em andamento" ? "text-warning-foreground font-medium" : "text-muted-foreground",
+          state === "em andamento"
+            ? "text-warning-foreground font-medium"
+            : "text-muted-foreground",
         )}
         title={passed ? scenario.proof : state}
       >
