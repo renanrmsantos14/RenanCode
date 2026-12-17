@@ -24361,6 +24361,78 @@
   "de1d5f56bcb6719e": "Some subsessions are still working",
   "0c194777b3564085": "They stay unarchived as their own threads until their background work ends.",
   "8c832a04815bdfdd": "Chats",
+  "10cca6cc0338f68c": "Resumed after context compaction",
+  "ee3539e0f99ad603": "Background event",
+  "147eb8f7d3b714ac": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " green CI"],
+        "other": [["count"], " green CIs"]
+      }
+    ]
+  ],
+  "fb558a90e7c80a41": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " PR updated"],
+        "other": [["count"], " PRs updated"]
+      }
+    ]
+  ],
+  "9df7d88f0635b42f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " task finished"],
+        "other": [["count"], " tasks finished"]
+      }
+    ]
+  ],
+  "cb44f5ae8f39f45d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " resumption after compaction"],
+        "other": [["count"], " resumptions after compaction"]
+      }
+    ]
+  ],
+  "43dab839aed4114f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " failure"],
+        "other": [["count"], " failures"]
+      }
+    ]
+  ],
+  "59386a262079fb1e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " notice"],
+        "other": [["count"], " notices"]
+      }
+    ]
+  ],
+  "9c24dcc59cee8d76": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " event"],
+        "other": [["count"], " events"]
+      }
+    ]
+  ],
   "be41848fa9d8cf13": ["Spec ", ["done"], "/", ["total"]],
   "8951030a0e80f42c": "project spec → modules → acceptance scenarios",
   "8534da3db6973172": [["count"], " requirements without a scenario"]

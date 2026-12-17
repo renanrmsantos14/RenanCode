@@ -142,6 +142,7 @@ import {
   type TimelineRow,
 } from "./timelineRowContext";
 import { McpServerIconsProvider } from "./McpServerIconsContext";
+import { TimelineEventGroupRow } from "./TimelineEventGroupRow";
 import { TimelineRowTimestamp, ActivityShimmerOverlay } from "./TimelineRowParts";
 import {
   WorkGroupSection,
@@ -2294,6 +2295,7 @@ const TimelineRowContent = memo(function TimelineRowContent({
                   row.kind === "html-variants" ||
                   row.kind === "ui-card" ||
                   row.kind === "sent-message" ||
+                  row.kind === "event-group" ||
                   row.kind === "home-widget" ||
                   row.kind === "mcp-app" ||
                   row.kind === "viewed-images"
@@ -2362,9 +2364,21 @@ const TimelineRowContent = memo(function TimelineRowContent({
       {row.kind === "working" ? <WorkingTimelineRow row={row} /> : null}
       {row.kind === "worktree-setup" ? <WorktreeSetupTimelineRow row={row} /> : null}
       {row.kind === "event" ? <V2EventTimelineRow row={row} /> : null}
+      {row.kind === "event-group" ? <EventGroupTimelineRow row={row} /> : null}
     </div>
   );
 });
+
+function EventGroupTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "event-group" }> }) {
+  const ctx = use(TimelineRowCtx);
+  return (
+    <TimelineEventGroupRow
+      row={row}
+      timestampFormat={ctx.timestampFormat}
+      renderRow={(nested) => <TimelineRowContent row={nested} />}
+    />
+  );
+}
 
 function WorktreeSetupTimelineRow({
   row,
