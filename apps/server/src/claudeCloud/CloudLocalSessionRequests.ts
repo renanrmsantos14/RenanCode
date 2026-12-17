@@ -218,7 +218,7 @@ const make = Effect.gen(function* () {
     threadId: ThreadId,
     request: Pick<
       LocalSessionRequestItem,
-      "requestId" | "title" | "task" | "reason" | "model" | "platform"
+      "requestId" | "summary" | "task" | "reason" | "model" | "platform"
     >,
     status: OrchestrationV2LocalSessionRequestStatus,
     options: RecordOptions = {},
@@ -235,7 +235,7 @@ const make = Effect.gen(function* () {
       ...(askedIn?.nodeId == null ? {} : { nodeId: askedIn.nodeId }),
       turnItemId: localSessionRequestTurnItemId(threadId, request.requestId),
       requestId: request.requestId,
-      ...(request.title === undefined ? {} : { title: request.title }),
+      ...(request.summary === undefined ? {} : { summary: request.summary }),
       task: request.task,
       reason: request.reason,
       ...(request.model === undefined ? {} : { model: request.model }),
@@ -321,7 +321,7 @@ const make = Effect.gen(function* () {
         commandId: CommandId.make(`server:local-session-launch:${cloud.id}:${card.requestId}`),
         threadId: localSessionThreadId(card.requestId),
         projectId: cloud.projectId,
-        title: `Local: ${(card.title ?? card.task).split("\n")[0]!.trim().slice(0, 72) || card.requestId}`,
+        title: `Local: ${(card.summary ?? card.task).split("\n")[0]!.trim().slice(0, 72) || card.requestId}`,
         modelSelection,
         // Nobody watches this session, so it runs without asking; the user opted into this.
         runtimeMode: "full-access",

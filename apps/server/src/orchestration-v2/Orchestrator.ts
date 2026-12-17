@@ -7324,7 +7324,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             : contextSourcePointForRun(sourceProjection, sourceRun),
         transferId,
         targetThreadId: command.targetThreadId,
-        ...(command.title === undefined ? {} : { title: command.title }),
+        ...(command.summary === undefined ? {} : { summary: command.summary }),
         ...(command.sideChat ? { sideChat: true } : {}),
         ...(group === undefined ? {} : { group }),
         createdBy: command.createdBy,
@@ -11497,7 +11497,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const taskTitle = subagentThreadTitle({
         parentTitle: parentProjection.thread.title,
         prompt: command.task,
-        ...(command.title === undefined ? {} : { title: command.title }),
+        ...(command.summary === undefined ? {} : { summary: command.summary }),
         ordinal: (yield* subagentCount(command.parentThreadId)) + 1,
       });
       const childThread: OrchestrationV2AppThread = {
@@ -12174,7 +12174,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     const taskTitle = subagentThreadTitle({
       parentTitle: parentProjection.thread.title,
       prompt: command.task,
-      ...(command.title === undefined ? {} : { title: command.title }),
+      ...(command.summary === undefined ? {} : { summary: command.summary }),
       ordinal: (yield* subagentCount(command.parentThreadId)) + 1,
     });
     const common = {
@@ -13420,7 +13420,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         updatedAt: now,
         type: "local_session_request",
         requestId: command.requestId,
-        ...(command.title === undefined ? {} : { title: command.title }),
+        ...(command.summary === undefined ? {} : { summary: command.summary }),
         task: command.task,
         reason: command.reason,
         ...(command.model === undefined ? {} : { model: command.model }),

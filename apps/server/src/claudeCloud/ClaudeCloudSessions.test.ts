@@ -1431,7 +1431,7 @@ describe("cloud requests for a local session", () => {
       '{"title":" Test the login ","task":" Sign in and test ","reason":"Needs a real login","model":""}',
     );
     expect(parseLocalSessionRequest(`${block("{not json")}\n${valid}`)).toEqual({
-      title: "Test the login",
+      summary: "Test the login",
       task: "Sign in and test",
       reason: "Needs a real login",
     });
