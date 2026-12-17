@@ -101,7 +101,9 @@ const make = Effect.gen(function* () {
     }
     const found = yield* targetOf(host, repository);
     if (found === undefined) {
-      outcomes.set(key, polling("unsupported-host"));
+      // github.com without the GitHub driver or hook secrets is a setup failure, not another forge.
+      const github = host.trim().toLowerCase() === "github.com";
+      outcomes.set(key, polling(github ? "failed" : "unsupported-host"));
       return false;
     }
     const ensured = yield* found.hooks.ensure({

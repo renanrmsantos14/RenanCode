@@ -24601,6 +24601,6 @@
   "07c4fbf91a8f61ec": "Webhooks är avstängda på den här datorn.",
   "29478462ce2979a4": "Den här värden skickar inga webhooks till T3 Code.",
   "682a6e7c463c09f0": "Ingen bevakar denna PR ännu.",
-  "19adfa5ffcc2e235": "GitHub avvisade webhooken för det här repot.",
+  "94f7b1c4cf96cdea": "Det gick inte att konfigurera GitHub-webhooken för det här repot.",
   "8fdd3c7f6782a72e": ["Avfrågning: kollar GitHub med några minuters mellanrum. ", ["reason"]]
 }

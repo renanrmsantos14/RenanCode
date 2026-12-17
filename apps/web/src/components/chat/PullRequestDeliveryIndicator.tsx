@@ -39,7 +39,8 @@ export function PullRequestDeliveryIndicator({
     return (
       <SharedTooltipTrigger
         label={label}
-        render={<span role="img" aria-label={label} className="shrink-0 px-1" />}
+        side="bottom"
+        render={<span role="img" aria-label={label} className="flex shrink-0" />}
       >
         <RadioIcon aria-hidden className="size-3.5 text-muted-foreground/70" />
       </SharedTooltipTrigger>
@@ -51,13 +52,14 @@ export function PullRequestDeliveryIndicator({
     policy: gt`Webhooks are turned off for this machine.`,
     "unsupported-host": gt`This host doesn't send webhooks to T3 Code.`,
     "not-watched": gt`No one is watching this PR yet.`,
-    failed: gt`GitHub refused the webhook for this repository.`,
+    failed: gt`Couldn't set up the GitHub webhook for this repository.`,
   };
   const label = gt`Polling: checking GitHub every few minutes. ${{ reason: reasons[delivery.reason] }}`;
   return (
     <SharedTooltipTrigger
       label={label}
-      render={<span role="img" aria-label={label} className="shrink-0 px-1" />}
+      side="bottom"
+      render={<span role="img" aria-label={label} className="flex shrink-0" />}
     >
       <TimerIcon aria-hidden className="size-3.5 text-warning" />
     </SharedTooltipTrigger>

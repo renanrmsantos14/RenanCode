@@ -23677,6 +23677,6 @@
   "07c4fbf91a8f61ec": "このマシンでは Webhook がオフです。",
   "29478462ce2979a4": "このホストは T3 Code に Webhook を送信しません。",
   "682a6e7c463c09f0": "この PR はまだ誰も監視していません。",
-  "19adfa5ffcc2e235": "GitHub がこのリポジトリの Webhook を拒否しました。",
+  "94f7b1c4cf96cdea": "このリポジトリの GitHub Webhook を設定できませんでした。",
   "8fdd3c7f6782a72e": ["ポーリング: 数分ごとに GitHub を確認しています。", ["reason"]]
 }

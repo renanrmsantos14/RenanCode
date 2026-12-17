@@ -23117,6 +23117,6 @@
   "07c4fbf91a8f61ec": "这台机器已关闭 Webhook。",
   "29478462ce2979a4": "此主机不会向 T3 Code 发送 Webhook。",
   "682a6e7c463c09f0": "还没有人关注此 PR。",
-  "19adfa5ffcc2e235": "GitHub 拒绝了此仓库的 Webhook。",
+  "94f7b1c4cf96cdea": "无法为此仓库设置 GitHub Webhook。",
   "8fdd3c7f6782a72e": ["轮询：每隔几分钟检查一次 GitHub。", ["reason"]]
 }

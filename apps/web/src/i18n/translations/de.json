@@ -24832,6 +24832,6 @@
   "07c4fbf91a8f61ec": "Webhooks sind für diesen Rechner ausgeschaltet.",
   "29478462ce2979a4": "Dieser Host sendet keine Webhooks an T3 Code.",
   "682a6e7c463c09f0": "Noch niemand beobachtet diesen PR.",
-  "19adfa5ffcc2e235": "GitHub hat den Webhook für dieses Repository abgelehnt.",
+  "94f7b1c4cf96cdea": "Der GitHub-Webhook für dieses Repository konnte nicht eingerichtet werden.",
   "8fdd3c7f6782a72e": ["Abfrage: GitHub wird alle paar Minuten geprüft. ", ["reason"]]
 }
