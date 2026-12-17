@@ -8,6 +8,7 @@ import type {
   EnvironmentProject,
   EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/shell";
+import { keepSubsessionsOfUnrenderedParents } from "@t3tools/client-runtime/state/subsessions";
 import {
   resolveOlderSettledScopes,
   type ThreadListProjectFolders,
@@ -30,6 +31,11 @@ import {
   type ThreadListItem,
 } from "./threadList";
 import { computeThreadMoveAvailability } from "./threadOrder";
+import {
+  shellThreadKey,
+  useSubsessionBlocks,
+  withoutListedUnderParent,
+} from "./useSubsessionBlocks";
 
 /**
  * Screens' select handlers read the content-only key set; a fresh one per list rebuild gave
@@ -160,11 +166,7 @@ function observeInbox(
   return threadListInboxReturns.observe(threads);
 }
 
-/**
- * Shelf callbacks prevent compiler caching across the whole derivation, so each stage keeps
- * its own memo boundary to preserve the list's identity during unrelated navigation renders.
- */
-export function useThreadList(input: {
+interface ThreadListInput {
   readonly threads: LayoutInput["threads"];
   readonly pendingTasks: ReadonlyArray<PendingNewTask>;
   readonly environmentId: EnvironmentId | null;
@@ -190,24 +192,32 @@ export function useThreadList(input: {
   readonly snoozedShelfExpanded: boolean;
   readonly settledShelfExpanded: boolean;
   readonly selectedThreadKey: string | null;
-}) {
-  // Rows hold resolved text, so two builds of an unchanged row compare equal; a language switch rebuilds them.
-  const messages = useMessages();
-  const { threads, workingShelfEnabled, projectFolders = null } = input;
+}
+
+type ThreadListShared = {
+  readonly messages: ReturnType<typeof useMessages>;
+  readonly subsessions: ReturnType<typeof useSubsessionBlocks>["subsessions"];
+  readonly inbox: ReturnType<typeof observeInbox>;
+  readonly scopes: ReturnType<typeof resolveOlderSettledScopes>;
+  readonly olderSettledShelf: ReturnType<typeof useOlderSettledShelf>;
+  readonly pendingTasks: ReadonlyArray<PendingNewTask>;
+};
+
+const NO_THREADS: LayoutInput["threads"] = [];
+
+/** Everything derived from one set of root threads; the list builds it once or twice. */
+function useThreadListPass(
+  input: ThreadListInput,
+  shared: ThreadListShared,
+  threads: LayoutInput["threads"],
+) {
+  const { workingShelfEnabled, projectFolders = null } = input;
+  const { messages, subsessions, inbox, scopes, olderSettledShelf, pendingTasks } = shared;
+  const { isListed, unloadedCount } = olderSettledShelf;
   const activeReorderDisabled = workingShelfEnabled || projectFolders !== null;
   const layoutTime = useMemo(
     () => threadListLayoutTime({ threads, now: input.now, searchQuery: input.searchQuery }),
     [threads, input.now, input.searchQuery],
-  );
-  // A thread can stop working when the threads change, or when its exit grace expires.
-  const inboxVersion = useSyncExternalStore(
-    threadListInboxReturns.subscribe,
-    threadListInboxReturns.getSnapshot,
-  );
-  const inbox = useMemo(
-    () =>
-      observeInbox(workingShelfEnabled && projectFolders === null ? threads : null, inboxVersion),
-    [threads, workingShelfEnabled, projectFolders, inboxVersion],
   );
   // Section order does not depend on reorder permissions, so host readiness updates skip re-sorting.
   const orderedReorderSections = useMemo(
@@ -281,25 +291,6 @@ export function useThreadList(input: {
     activeReorderMask,
     activeReorderDisabled,
   ]);
-  // Older settled threads load in pages; the shelf lists them only as far as they are loaded.
-  const scopes = useMemo(
-    () =>
-      resolveOlderSettledScopes({
-        environmentIds:
-          input.environmentId === null
-            ? [...input.settlementEnvironmentIds]
-            : [input.environmentId],
-        projectRefs: input.projectRefs,
-      }),
-    [input.environmentId, input.projectRefs, input.settlementEnvironmentIds],
-  );
-  const olderSettledShelf = useOlderSettledShelf({
-    scopes,
-    expanded: input.settledShelfExpanded,
-    // A search lists only matches, so the shelf would page forever; loaded pages stay.
-    visibleCount: input.searchQuery.trim().length === 0 ? input.settledLimit : 0,
-  });
-  const { isListed, unloadedCount } = olderSettledShelf;
   const layout = useMemo(
     () =>
       buildThreadListItems({
@@ -370,29 +361,6 @@ export function useThreadList(input: {
       scopes,
     ],
   );
-  const olderSettledFailed = useOlderSettledShelfGrowth(
-    olderSettledShelf,
-    layout.listedSettledThreads,
-  );
-  const contentOnlyThreadKeys = useKeySet([...layout.contentOnlyThreadKeys].sort().join("\n"));
-  const pendingTasks = useMemo(() => {
-    const scopedProjectKeys =
-      input.projectRefs == null
-        ? null
-        : new Set(
-            input.projectRefs.map((ref) => scopedProjectKey(ref.environmentId, ref.projectId)),
-          );
-    const searchQuery = input.searchQuery.trim().toLocaleLowerCase();
-    return input.pendingTasks.filter(
-      (pendingTask) =>
-        (input.environmentId === null || pendingTask.environmentId === input.environmentId) &&
-        (scopedProjectKeys === null ||
-          scopedProjectKeys.has(
-            scopedProjectKey(pendingTask.environmentId, pendingTask.projectId),
-          )) &&
-        (searchQuery.length === 0 || pendingTask.title.toLocaleLowerCase().includes(searchQuery)),
-    );
-  }, [input.projectRefs, input.searchQuery, input.pendingTasks, input.environmentId]);
   const visibleReorderMask = visibleReorderSupportMask(
     layout.items,
     input.pinReorderEnvironmentIds,
@@ -426,10 +394,12 @@ export function useThreadList(input: {
       moveAvailability,
       shelfPreferencesLoading: !input.shelfPreferencesLoaded,
       groupHeadings: layout.groupHeadings,
+      subsessions,
       resolve: messages,
     });
   }, [
     layout,
+    subsessions,
     pendingTasks,
     input.workingShelfExpanded,
     input.snoozedShelfExpanded,
@@ -443,6 +413,108 @@ export function useThreadList(input: {
     input.shelfPreferencesLoaded,
     messages,
   ]);
+  return { layout, items };
+}
+
+/**
+ * Shelf callbacks prevent compiler caching across the whole derivation, so each stage keeps
+ * its own memo boundary to preserve the list's identity during unrelated navigation renders.
+ */
+export function useThreadList(input: ThreadListInput) {
+  // Rows hold resolved text, so two builds of an unchanged row compare equal; a language switch rebuilds them.
+  const messages = useMessages();
+  const { workingShelfEnabled, projectFolders = null } = input;
+  const nesting = useSubsessionBlocks({
+    threads: input.threads,
+    nestingEnabled: input.searchQuery.trim().length === 0,
+    selectedThreadKey: input.selectedThreadKey,
+  });
+  // A thread can stop working when the threads change, or when its exit grace expires.
+  const inboxVersion = useSyncExternalStore(
+    threadListInboxReturns.subscribe,
+    threadListInboxReturns.getSnapshot,
+  );
+  const inbox = useMemo(
+    () =>
+      observeInbox(
+        workingShelfEnabled && projectFolders === null ? input.threads : null,
+        inboxVersion,
+      ),
+    [input.threads, workingShelfEnabled, projectFolders, inboxVersion],
+  );
+  // Older settled threads load in pages; the shelf lists them only as far as they are loaded.
+  const scopes = useMemo(
+    () =>
+      resolveOlderSettledScopes({
+        environmentIds:
+          input.environmentId === null
+            ? [...input.settlementEnvironmentIds]
+            : [input.environmentId],
+        projectRefs: input.projectRefs,
+      }),
+    [input.environmentId, input.projectRefs, input.settlementEnvironmentIds],
+  );
+  const olderSettledShelf = useOlderSettledShelf({
+    scopes,
+    expanded: input.settledShelfExpanded,
+    // A search lists only matches, so the shelf would page forever; loaded pages stay.
+    visibleCount: input.searchQuery.trim().length === 0 ? input.settledLimit : 0,
+  });
+  const pendingTasks = useMemo(() => {
+    const scopedProjectKeys =
+      input.projectRefs == null
+        ? null
+        : new Set(
+            input.projectRefs.map((ref) => scopedProjectKey(ref.environmentId, ref.projectId)),
+          );
+    const searchQuery = input.searchQuery.trim().toLocaleLowerCase();
+    return input.pendingTasks.filter(
+      (pendingTask) =>
+        (input.environmentId === null || pendingTask.environmentId === input.environmentId) &&
+        (scopedProjectKeys === null ||
+          scopedProjectKeys.has(
+            scopedProjectKey(pendingTask.environmentId, pendingTask.projectId),
+          )) &&
+        (searchQuery.length === 0 || pendingTask.title.toLocaleLowerCase().includes(searchQuery)),
+    );
+  }, [input.projectRefs, input.searchQuery, input.pendingTasks, input.environmentId]);
+  const shared = {
+    messages,
+    subsessions: nesting.subsessions,
+    inbox,
+    scopes,
+    olderSettledShelf,
+    pendingTasks,
+  };
+  const first = useThreadListPass(input, shared, nesting.rootThreads);
+  // A nested subsession keeps its own row when its parent's row does not render (a folded shelf,
+  // a closed folder, past the settled page), which only the first pass can tell.
+  const returned = useMemo(
+    () =>
+      keepSubsessionsOfUnrenderedParents({
+        underParent: nesting.underParent,
+        nestedSubsessions: nesting.nested,
+        threads: input.threads,
+        renderedKeys: new Set(
+          first.items.flatMap((row) =>
+            row.type === "list-thread" ? [shellThreadKey(row.item.thread)] : [],
+          ),
+        ),
+      }),
+    [nesting.underParent, nesting.nested, input.threads, first.items],
+  );
+  const returnsChildren = returned !== nesting.underParent;
+  const returnedRoots = useMemo(
+    () => (returnsChildren ? withoutListedUnderParent(input.threads, returned) : NO_THREADS),
+    [returnsChildren, input.threads, returned],
+  );
+  const second = useThreadListPass(input, shared, returnedRoots);
+  const { layout, items } = returnsChildren ? second : first;
+  const olderSettledFailed = useOlderSettledShelfGrowth(
+    olderSettledShelf,
+    layout.listedSettledThreads,
+  );
+  const contentOnlyThreadKeys = useKeySet([...layout.contentOnlyThreadKeys].sort().join("\n"));
   return { layout, items, contentOnlyThreadKeys, olderSettledShelf, olderSettledFailed };
 }
 

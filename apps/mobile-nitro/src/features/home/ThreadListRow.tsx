@@ -73,6 +73,7 @@ import { threadHandoffEnvironment } from "../../state/peerLinks.ts";
 import { projectEnvironment } from "../../state/projects.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { serverEnvironment } from "../../state/server.ts";
+import { setSubsessionsExpanded } from "../../state/subsessions.ts";
 import { environmentServerConfigsAtom, useNowAfter } from "../../state/threadList.ts";
 import { environmentThreadShells, warmThread } from "../../state/threads.ts";
 import { type MenuEntry, ContextMenu } from "../../ui/ContextMenu.tsx";
@@ -262,6 +263,13 @@ const SEARCH_INSET_LAYOUT = { marginTop: 4, paddingLeft: TITLE_INSET } as const;
 const SEARCH_FLUSH_LAYOUT = { marginTop: 4, paddingLeft: 0 } as const;
 const HISTORY_ICON_LAYOUT = { marginRight: -4 } as const;
 const PROVIDER_NAME_LAYOUT = { marginLeft: 6, maxWidth: 140 } as const;
+const SUBSESSION_INDENT = 16;
+const SUBSESSION_TOGGLE_HEIGHT = 44;
+const SUBSESSION_GUTTERS = {
+  card: { screen: 20, sidebar: 12 },
+  slim: { screen: 20, sidebar: 10.5 },
+  folder: { screen: 48, sidebar: 38.5 },
+} as const;
 const DIVIDER_LAYOUT = { height: 1, marginLeft: 20 } as const;
 const SELECTION_WRAP_LAYOUT = {
   flexDirection: "row" as const,
@@ -394,6 +402,10 @@ export interface ThreadRowContext {
   readonly sidebarPane: boolean;
   /** The thread's environment is checking in, so the row can be out of date. */
   readonly syncing?: boolean;
+  /** Levels under a parent thread; 0 for a root row. */
+  readonly subsessionDepth: number;
+  /** Whether the row owns an arrow for the subsessions listed below it. */
+  readonly subsessionToggle: "none" | "open" | "closed";
 }
 
 export function sameProjects(
@@ -1343,6 +1355,14 @@ function ThreadListRowView(props: ThreadRowData) {
         return Actions.unsnoozeThread(thread);
       case "archive":
         return Actions.archiveThread(thread);
+      case "toggle-subsessions":
+        setSubsessionsExpanded(
+          { environmentId: thread.environmentId, threadId: thread.id },
+          context.subsessionToggle === "closed",
+        );
+        return;
+      case "detach-subsession":
+        return Actions.detachSubsession(thread);
       case "delete":
         return Actions.confirmDeleteThread(thread);
       case "pin":
@@ -1501,6 +1521,23 @@ function ThreadListRowView(props: ThreadRowData) {
       threadGroups,
       resolve: m,
     });
+    if (context.subsessionToggle !== "none") {
+      menu.push({
+        id: "toggle-subsessions",
+        title:
+          context.subsessionToggle === "open"
+            ? m(msg("Hide subsessions"))
+            : m(msg("Show subsessions")),
+        systemImage: context.subsessionToggle === "open" ? "chevron.down" : "chevron.right",
+      });
+    }
+    if (context.subsessionDepth > 0 && canOperate) {
+      menu.push({
+        id: "detach-subsession",
+        title: m(msg("Detach from parent")),
+        systemImage: "arrow.up.left.and.arrow.down.right",
+      });
+    }
     return triageOnly ? filterMenu(menu, (id) => TRIAGE_ACTION_IDS.has(id)) : menu;
   };
 
@@ -1853,7 +1890,38 @@ function ThreadListRowView(props: ThreadRowData) {
           theme={theme}
         />
       ) : null}
-      {bodyWithSelection}
+      {context.subsessionDepth > 0 ? (
+        <View layout={{ paddingLeft: context.subsessionDepth * SUBSESSION_INDENT }}>
+          {bodyWithSelection}
+        </View>
+      ) : (
+        bodyWithSelection
+      )}
+      {context.subsessionToggle === "none" ? null : (
+        <Pressable
+          onPress={() =>
+            setSubsessionsExpanded(
+              { environmentId: thread.environmentId, threadId: thread.id },
+              context.subsessionToggle === "closed",
+            )
+          }
+          layout={{
+            position: "absolute",
+            top: 0,
+            left: context.subsessionDepth * SUBSESSION_INDENT,
+            width: SUBSESSION_GUTTERS[variant][sidebarPane ? "sidebar" : "screen"],
+            height: SUBSESSION_TOGGLE_HEIGHT,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Icon
+            name={context.subsessionToggle === "open" ? "chevron.down" : "chevron.right"}
+            size={11}
+            color={theme.muted}
+          />
+        </Pressable>
+      )}
       {((variant === "card" && !grouped) || item.item.groupEnd === true) &&
       item.showTrailingDivider &&
       !sidebarPane ? (

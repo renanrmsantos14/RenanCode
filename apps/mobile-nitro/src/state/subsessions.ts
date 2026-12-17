@@ -1,0 +1,183 @@
+import {
+  arrayElementsEqual,
+  parseThreadKey,
+  threadKey,
+} from "@t3tools/client-runtime/state/entities";
+import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
+import {
+  createSubsessionAtoms,
+  pendingSubagentIds,
+  runningSubsessionRefs,
+} from "@t3tools/client-runtime/state/subsessions";
+import { isSubagentShellActive } from "@t3tools/client-runtime/state/thread-subagents";
+import type { SubsessionRow } from "@t3tools/client-runtime/state/threads";
+import type { OrchestrationV2ThreadShell, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import { Atom } from "effect/reactivity";
+
+import { appAtomRegistry } from "./registry.ts";
+import { environmentServerConfigsAtom } from "./threadList.ts";
+import { environmentThreadShells } from "./threads.ts";
+
+const subsessionAtoms = createSubsessionAtoms({
+  threadShells: environmentThreadShells,
+  serverConfigsAtom: environmentServerConfigsAtom,
+  labelPrefix: "nitro",
+});
+
+/** What root lists hide: delegated tasks and subsessions nested under a listed parent. */
+export const listedUnderParentAtom = subsessionAtoms.listedUnderParentAtom;
+
+/** Subsessions nested under a parent, only on servers that advertise the capability. */
+export const nestedSubsessionsAtom = subsessionAtoms.nestedSubsessionsAtom;
+
+export interface SubsessionTree {
+  readonly rows: ReadonlyArray<SubsessionRow>;
+  /** The parent's subagents (not subsessions), newest first as the runtime orders them. */
+  readonly subagents: ReadonlyArray<OrchestrationV2ThreadShell>;
+  /** Subagents with work in flight, a background task of the parent included. */
+  readonly activeSubagentIds: ReadonlyArray<ThreadId>;
+}
+
+export const EMPTY_TREES: ReadonlyMap<string, SubsessionTree> = new Map();
+
+function treesEqual(
+  left: ReadonlyMap<string, SubsessionTree>,
+  right: ReadonlyMap<string, SubsessionTree>,
+): boolean {
+  if (left === right) return true;
+  if (left.size !== right.size) return false;
+  for (const [key, tree] of left) {
+    const other = right.get(key);
+    if (
+      other === undefined ||
+      tree.rows !== other.rows ||
+      !arrayElementsEqual(tree.subagents, other.subagents) ||
+      !arrayElementsEqual(tree.activeSubagentIds, other.activeSubagentIds)
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Subsessions, and the subagents shown beside them, by parent thread key. One subscription holds
+ * every parent that has subsessions; a list without any never reads a per-row atom.
+ */
+export const subsessionTreesAtom = Atom.make((get): ReadonlyMap<string, SubsessionTree> => {
+  const nested = get(nestedSubsessionsAtom);
+  if (nested.size === 0) return EMPTY_TREES;
+  const parents = new Set<string>();
+  for (const key of nested) {
+    const ref = parseThreadKey(key);
+    const parentId = get(environmentThreadShells.threadShellAtom(ref))?.lineage.parentThreadId;
+    if (parentId == null) continue;
+    parents.add(threadKey({ environmentId: ref.environmentId, threadId: parentId }));
+  }
+  const trees = new Map<string, SubsessionTree>();
+  for (const key of parents) {
+    const ref = parseThreadKey(key);
+    const rows = get(subsessionAtoms.subsessionRowsAtom(ref));
+    if (rows.length === 0) continue;
+    const subagents = get(environmentThreadShells.descendantSubagentsAtom(ref));
+    const pending = pendingSubagentIds(
+      get(environmentThreadShells.threadShellAtom(ref))?.pendingBackgroundTasks,
+      subagents,
+    );
+    trees.set(key, {
+      rows,
+      subagents,
+      activeSubagentIds: subagents
+        .filter((shell) => isSubagentShellActive(shell) || pending.has(shell.id))
+        .map((shell) => shell.id),
+    });
+  }
+  return trees.size === 0 ? EMPTY_TREES : trees;
+}).pipe(Atom.withEquality(treesEqual), Atom.withLabel("nitro-subsession-trees"));
+
+/** The user's open or closed choice per parent, in memory; null follows what needs the rows shown. */
+const expandedChoiceAtomFamily = Atom.family((key: string) =>
+  Atom.make<boolean | null>(null).pipe(
+    Atom.keepAlive,
+    Atom.withLabel(`nitro-subsessions-expanded:${key}`),
+  ),
+);
+
+const subagentsChoiceAtomFamily = Atom.family((key: string) =>
+  Atom.make<boolean | null>(null).pipe(
+    Atom.keepAlive,
+    Atom.withLabel(`nitro-subagents-expanded:${key}`),
+  ),
+);
+
+type Choices = ReadonlyMap<string, boolean>;
+
+function choicesEqual(left: Choices, right: Choices): boolean {
+  return left.size === right.size && [...left].every(([key, value]) => right.get(key) === value);
+}
+
+/** Every parent's choice at once, so the list reads one atom instead of one per row. */
+export const subsessionChoicesAtom = Atom.make((get) => {
+  const choices = new Map<string, boolean>();
+  const subagents = new Map<string, boolean>();
+  for (const key of get(subsessionTreesAtom).keys()) {
+    const choice = get(expandedChoiceAtomFamily(key));
+    if (choice !== null) choices.set(key, choice);
+    const subagentsChoice = get(subagentsChoiceAtomFamily(key));
+    if (subagentsChoice !== null) subagents.set(key, subagentsChoice);
+  }
+  return { choices, subagents };
+}).pipe(
+  Atom.withEquality(
+    (
+      left: { choices: Choices; subagents: Choices },
+      right: { choices: Choices; subagents: Choices },
+    ) => choicesEqual(left.choices, right.choices) && choicesEqual(left.subagents, right.subagents),
+  ),
+  Atom.withLabel("nitro-subsession-choices"),
+);
+
+export function setSubsessionsExpanded(ref: ScopedThreadRef, expanded: boolean): void {
+  appAtomRegistry.set(expandedChoiceAtomFamily(threadKey(ref)), expanded);
+}
+
+export function setSubagentsExpanded(ref: ScopedThreadRef, expanded: boolean): void {
+  appAtomRegistry.set(subagentsChoiceAtomFamily(threadKey(ref)), expanded);
+}
+
+/** Subsessions under `ref`, nested ones included, with a run or a background subagent in flight. */
+export function readRunningSubsessionRefs(ref: ScopedThreadRef): ScopedThreadRef[] {
+  return runningSubsessionRefs(
+    ref.environmentId,
+    appAtomRegistry.get(subsessionAtoms.subsessionRowsAtom(ref)),
+  );
+}
+
+/** Whether the thread is nested under a parent in the list, so it can be detached. */
+export function readIsNestedSubsession(ref: ScopedThreadRef): boolean {
+  return appAtomRegistry.get(nestedSubsessionsAtom).has(threadKey(ref));
+}
+
+/** Waits for the thread's runtime to settle, or for the thread to leave the live store. */
+export function waitForThreadIdle(ref: ScopedThreadRef, timeoutMs = 15_000): Promise<boolean> {
+  const atom = environmentThreadShells.threadShellAtom(ref);
+  return new Promise((resolve) => {
+    let done = false;
+    let release = () => {};
+    const finish = (result: boolean) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      queueMicrotask(() => release());
+      resolve(result);
+    };
+    const timer = setTimeout(() => finish(false), timeoutMs);
+    release = appAtomRegistry.subscribe(
+      atom,
+      (thread) => {
+        if (thread === null || threadRuntimeCanArchive(thread.runtime)) finish(true);
+      },
+      { immediate: true },
+    );
+  });
+}

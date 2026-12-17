@@ -61,9 +61,11 @@ import {
   readThreadShell,
   readThreadShells,
   readRunningSubsessionRefs,
+  readSubsessionRows,
   waitForThreadIdle,
   waitForThreadShell,
 } from "../state/entities";
+import { archiveThreadCount } from "@t3tools/client-runtime/state/subsessions";
 import { useUiStateStore } from "../uiStateStore";
 import { useDiffPanelStore } from "../diffPanelStore";
 import { usePreviewMiniPlayerStore } from "../previewMiniPlayerStore";
@@ -559,6 +561,7 @@ export function useThreadActions() {
     const stopWatchingHistory = router.history.subscribe(({ action }) => {
       if (action.type !== "REPLACE") navigatedDuringArchive = true;
     });
+    const archivedThreadCount = archiveThreadCount(readSubsessionRows(threadRef));
     const action = ThreadUndo.begin("archive", scopedThreadKey(threadRef));
     const archiveResult = await archiveThreadMutation({
       environmentId: threadRef.environmentId,
@@ -589,6 +592,7 @@ export function useThreadActions() {
     showThreadUndoNotice({
       action: "Archived",
       claim: action,
+      threadCount: archivedThreadCount,
       undo: () => unarchiveThread(threadRef, { navigate: shouldNavigateToDraft }),
       failureTitle: msg("Failed to undo archive"),
     });

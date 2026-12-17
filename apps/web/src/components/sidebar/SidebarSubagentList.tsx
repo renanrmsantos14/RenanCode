@@ -1,4 +1,5 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { pendingSubagentIds } from "@t3tools/client-runtime/state/subsessions";
 import { isSubagentShellActive } from "@t3tools/client-runtime/state/thread-subagents";
 import type {
   EnvironmentId,
@@ -17,26 +18,6 @@ import { Spinner } from "../ui/spinner";
 
 // Title prefix the server gives a local session a cloud agent asked for.
 const LOCAL_SESSION_TITLE_PREFIX = "Local: ";
-
-/** A provider-native child has no run of its own; its parent lists it as pending work while it runs. */
-function pendingSubagentIds(
-  rootPendingBackgroundTasks: OrchestrationV2ThreadShell["pendingBackgroundTasks"],
-  shells: ReadonlyArray<OrchestrationV2ThreadShell>,
-): ReadonlySet<ThreadId> {
-  const pending = new Set<ThreadId>();
-  const taskLists = [
-    rootPendingBackgroundTasks,
-    ...shells.map((shell) => shell.pendingBackgroundTasks),
-  ];
-  for (const tasks of taskLists) {
-    for (const task of tasks ?? []) {
-      if (task.kind === "subagent" && task.childThreadId !== undefined) {
-        pending.add(task.childThreadId);
-      }
-    }
-  }
-  return pending;
-}
 
 function subagentRank(shell: OrchestrationV2ThreadShell, pending: ReadonlySet<ThreadId>) {
   return isSubagentShellActive(shell) || pending.has(shell.id) ? 1 : 0;

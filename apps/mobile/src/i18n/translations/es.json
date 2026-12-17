@@ -14830,5 +14830,42 @@
   "98d17df42b6a9ad0": "Los chats necesitan Claude",
   "242036b5957e0593": "Claude no está disponible en esta máquina, así que no se pueden iniciar chats.",
   "cf9e2409e1d4ca3a": "Chat",
-  "173d4ea9b73a3687": "Code"
+  "173d4ea9b73a3687": "Code",
+  "d9ff5371d62f565d": "Subsesiones",
+  "d97440c2d0a48945": "Mostrar subsesiones",
+  "0ebb13b75fa3ac1d": "Ocultar subsesiones",
+  "bdc9e40e7b9c8e3f": "Separar del hilo principal",
+  "ff4be44b1fd94640": "Detener y archivar",
+  "268873a34ad34158": "Archivar este hilo también archiva sus subsesiones. Las que están en ejecución se detienen antes.",
+  "022b7881d47b0b4c": "No se pudieron detener las subsesiones en ejecución.",
+  "5a524c79485f61e8": "No se pudo separar el hilo",
+  "15c40511de32708c": "No se pudo separar el hilo de su hilo principal.",
+  "747020cb4bdec866": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " subsesión en ejecución"],
+        "other": [["count"], " subsesiones en ejecución"]
+      }
+    ]
+  ],
+  "dea57b1367b10080": [
+    [
+      "count",
+      "plural",
+      { "one": ["Subagentes · ", ["count"]], "other": ["Subagentes · ", ["count"]] }
+    ]
+  ],
+  "01689a810b8c515c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Subagentes · ", ["count"], " · ", ["running"], " en ejecución"],
+        "other": ["Subagentes · ", ["count"], " · ", ["running"], " en ejecución"]
+      }
+    ]
+  ],
+  "983ead12dff8d7cd": ["Subagentes · ", ["count"], " · ", ["running"], " en ejecución"]
 }

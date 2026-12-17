@@ -21,6 +21,8 @@ type UndoOptions = {
   failureTitle: string;
   claim: ReturnType<typeof ThreadUndo.begin>;
   commit?: () => void;
+  /** Threads this action took with it, such as an archive that cascades to subsessions. */
+  threadCount?: number;
 };
 
 type UndoNotice = {
@@ -179,7 +181,7 @@ function refreshNotice() {
   }
   setNotice({
     action: latest.action,
-    count: group.length,
+    count: group.reduce((total, entry) => total + (entry.threadCount ?? 1), 0),
     undo: async () => {
       const current = group.filter((entry) => liveUndos.includes(entry) && entry.claim.isCurrent());
       liveUndos = liveUndos.filter((entry) => !group.includes(entry));
