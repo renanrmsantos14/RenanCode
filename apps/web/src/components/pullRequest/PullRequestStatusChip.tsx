@@ -28,7 +28,6 @@ import {
 } from "../ui/alert-dialog";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
-import { changeRequestTermKind } from "./changeRequestTerm";
 import {
   allowedPullRequestMergeMethods,
   resolvePullRequestMergeMethod,
@@ -137,7 +136,9 @@ export function PullRequestStatusChip(props: ComponentProps<typeof PullRequestLi
     tone === "merged" ? (
       <merged.Icon aria-hidden className={cn("size-3 shrink-0", merged.toneClassName)} />
     ) : tone === "running" ? (
-      <Spinner aria-hidden size="xs" className="shrink-0 text-amber-600 dark:text-amber-400/90" />
+      <span aria-hidden className="text-warning-foreground inline-flex shrink-0">
+        <Spinner size="xs" />
+      </span>
     ) : (
       <span aria-hidden className={cn("size-[7px] shrink-0 rounded-full", DOT_CLASS[tone])} />
     );
@@ -147,7 +148,7 @@ export function PullRequestStatusChip(props: ComponentProps<typeof PullRequestLi
     {
       className: cn(
         link.props.className,
-        "inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2 py-px align-baseline text-[12.5px] font-semibold leading-snug no-underline hover:no-underline",
+        "inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2 py-px align-baseline text-xs font-semibold leading-snug no-underline hover:no-underline",
       ),
     },
     indicator,
