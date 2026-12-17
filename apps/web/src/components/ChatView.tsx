@@ -1919,6 +1919,7 @@ export default function ChatView(props: ChatViewProps) {
     // A side chat lives in the right panel already, and review mode hides that panel, so
     // their questions stay in the composer.
     questionPlacement: embedded || review.active ? "composer" : settings.questionPlacement,
+    ignorePlacementOverrides: embedded || review.active,
   });
   const openQuestionsPanel = useStableCallback(() => {
     if (activeThreadRef) useRightPanelStore.getState().open(activeThreadRef, "questions");
@@ -4616,6 +4617,7 @@ export default function ChatView(props: ChatViewProps) {
             <ChatHeader
               activeThreadEnvironmentId={activeThread.environmentId}
               activeThreadId={activeThread.id}
+              activeThreadCwd={gitCwd}
               isServerThread={isServerThread}
               activeThreadTitle={activeThread.title}
               activeThreadLinkOrigin={
@@ -5015,7 +5017,7 @@ export default function ChatView(props: ChatViewProps) {
                                 pendingUserInputs={pendingUserInputs}
                                 pendingUserInputInSidePanel={activeQuestionInSidePanel}
                                 onOpenQuestionsPanel={openQuestionsPanel}
-                                {...(embedded
+                                {...(embedded || review.active
                                   ? {}
                                   : { onMovePendingUserInput: movePendingUserInput })}
                                 activePendingIsResponding={activePendingIsResponding}

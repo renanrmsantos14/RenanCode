@@ -24520,5 +24520,8 @@
   ],
   "5e520b0b6ee98911": "ok · sammanfoga",
   "2bcdbb3f934355c8": "Sammanfoga med main?",
-  "68b8ac2bcf6bea50": "Sammanfogning med main publicerar en version. Fortsätta?"
+  "68b8ac2bcf6bea50": "Sammanfogning med main publicerar en version. Fortsätta?",
+  "be41848fa9d8cf13": ["Spec ", ["done"], "/", ["total"]],
+  "8951030a0e80f42c": "projektspec → moduler → acceptansscenarier",
+  "8534da3db6973172": [["count"], " krav utan scenario"]
 }

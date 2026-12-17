@@ -24375,5 +24375,8 @@
   ],
   "5e520b0b6ee98911": "ok · merge",
   "2bcdbb3f934355c8": "Merge into main?",
-  "68b8ac2bcf6bea50": "Merging into main publishes a release. Continue?"
+  "68b8ac2bcf6bea50": "Merging into main publishes a release. Continue?",
+  "be41848fa9d8cf13": ["Spec ", ["done"], "/", ["total"]],
+  "8951030a0e80f42c": "project spec → modules → acceptance scenarios",
+  "8534da3db6973172": [["count"], " requirements without a scenario"]
 }

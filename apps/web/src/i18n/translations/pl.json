@@ -26424,5 +26424,8 @@
   ],
   "5e520b0b6ee98911": "ok · scal",
   "2bcdbb3f934355c8": "Scalić z main?",
-  "68b8ac2bcf6bea50": "Scalenie z main publikuje wersję. Kontynuować?"
+  "68b8ac2bcf6bea50": "Scalenie z main publikuje wersję. Kontynuować?",
+  "be41848fa9d8cf13": ["Spec ", ["done"], "/", ["total"]],
+  "8951030a0e80f42c": "spec projektu → moduły → scenariusze akceptacyjne",
+  "8534da3db6973172": [["count"], " wymagań bez scenariusza"]
 }

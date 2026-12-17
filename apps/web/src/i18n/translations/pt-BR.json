@@ -24688,5 +24688,8 @@
   ],
   "5e520b0b6ee98911": "ok · merge",
   "2bcdbb3f934355c8": "Fazer merge na main?",
-  "68b8ac2bcf6bea50": "Merge na main publica uma versão. Continuar?"
+  "68b8ac2bcf6bea50": "Merge na main publica uma versão. Continuar?",
+  "be41848fa9d8cf13": ["Spec ", ["done"], "/", ["total"]],
+  "8951030a0e80f42c": "spec do projeto → módulos → cenários de aceite",
+  "8534da3db6973172": [["count"], " requisitos sem cenário"]
 }

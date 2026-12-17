@@ -24803,5 +24803,8 @@
   ],
   "5e520b0b6ee98911": "ok · fusionner",
   "2bcdbb3f934355c8": "Fusionner dans main ?",
-  "68b8ac2bcf6bea50": "Fusionner dans main publie une version. Continuer ?"
+  "68b8ac2bcf6bea50": "Fusionner dans main publie une version. Continuer ?",
+  "be41848fa9d8cf13": ["Spec ", ["done"], "/", ["total"]],
+  "8951030a0e80f42c": "spec du projet → modules → scénarios d'acceptation",
+  "8534da3db6973172": [["count"], " exigences sans scénario"]
 }

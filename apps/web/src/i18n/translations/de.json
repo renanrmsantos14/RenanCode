@@ -24751,5 +24751,8 @@
   ],
   "5e520b0b6ee98911": "ok · mergen",
   "2bcdbb3f934355c8": "In main mergen?",
-  "68b8ac2bcf6bea50": "Ein Merge in main veröffentlicht eine Version. Fortfahren?"
+  "68b8ac2bcf6bea50": "Ein Merge in main veröffentlicht eine Version. Fortfahren?",
+  "be41848fa9d8cf13": ["Spec ", ["done"], "/", ["total"]],
+  "8951030a0e80f42c": "Projekt-Spec → Module → Abnahmeszenarien",
+  "8534da3db6973172": [["count"], " Anforderungen ohne Szenario"]
 }
