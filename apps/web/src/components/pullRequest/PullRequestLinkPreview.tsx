@@ -58,7 +58,7 @@ export function PullRequestLinkPreview({
   onOpenFallback?: (url: string) => Promise<void>;
   fallback?: ReactNode;
   /** Replaces the preview card, for a caller that shows its own state for the pull request. */
-  popup?: ReactNode;
+  popup?: ReactNode | ((close: () => void) => ReactNode);
 }) {
   const messages = useMessages();
   const [open, setOpen] = useState(false);
@@ -154,7 +154,11 @@ export function PullRequestLinkPreview({
         <PreviewCardPopup align="center" className="w-80 max-w-[calc(100vw-2rem)]">
           <div className="p-3">
             {popup !== undefined ? (
-              popup
+              typeof popup === "function" ? (
+                popup(() => setOpen(false))
+              ) : (
+                popup
+              )
             ) : card === null ? (
               fallback
             ) : (

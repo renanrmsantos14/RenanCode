@@ -157,8 +157,10 @@ export function PullRequestStatusChip(props: ComponentProps<typeof PullRequestLi
     toneLabel === null ? null : <span className="sr-only">{toneLabel}</span>,
   );
 
-  const requestMerge = () => {
+  const requestMerge = (closePreview: () => void) => {
     if (mergeNeedsConfirmation(detail.baseBranch)) {
+      // The preview card stays open under the pointer and would cover the dialog's buttons.
+      closePreview();
       setConfirmingMerge(true);
       return;
     }
@@ -170,7 +172,7 @@ export function PullRequestStatusChip(props: ComponentProps<typeof PullRequestLi
       <PullRequestLinkPreview
         {...props}
         link={chipLink}
-        popup={
+        popup={(closePreview) => (
           <div className="grid min-w-0 gap-2">
             <p className="min-w-0 text-pretty text-sm font-medium leading-snug">
               {gt`#${{ number: detail.number }} · ${{ title: detail.title }} · ${{ passed }}/${{ total }} checks`}
@@ -181,14 +183,14 @@ export function PullRequestStatusChip(props: ComponentProps<typeof PullRequestLi
                 size="xs"
                 className="justify-self-start"
                 disabled={actionPending}
-                onClick={requestMerge}
+                onClick={() => requestMerge(closePreview)}
               >
                 {actionPending ? <Spinner size="xs" /> : null}
                 {gt`ok · merge`}
               </Button>
             ) : null}
           </div>
-        }
+        )}
       />
       {canMerge ? (
         <AlertDialog open={confirmingMerge} onOpenChange={setConfirmingMerge}>
