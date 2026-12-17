@@ -1084,24 +1084,21 @@ const make = Effect.gen(function* () {
       );
     }
     const accounts = yield* connectedAccounts();
-    const found = (yield* Effect.forEach(
+    const groups = (yield* Effect.forEach(
       accounts,
       (account) =>
         call(account, HttpClientRequest.get("/api/chats"), InboxChats).pipe(
           Effect.map((chats) =>
-            chats
-              .filter(
-                (chat) =>
-                  chat.isGroup === true &&
-                  chat.name !== undefined &&
-                  chat.name !== null &&
-                  sameName(chat.name, input.groupName),
-              )
-              .map((chat) => ({ account, jid: chat.jid, name: chat.name ?? input.groupName })),
+            chats.flatMap((chat) =>
+              chat.isGroup === true && typeof chat.name === "string" && chat.name.trim() !== ""
+                ? [{ account, jid: chat.jid, name: chat.name }]
+                : [],
+            ),
           ),
         ),
       { concurrency: "unbounded" },
     )).flat();
+    const found = groups.filter((group) => sameName(group.name, input.groupName));
     if (found.length > 1) {
       return yield* refuse(
         `Several WhatsApp groups are named "${singleLine(input.groupName, 80)}" (accounts: ${quotedList(found.map((group) => group.account.name))}). Ask the owner to rename one or link it from the thread header.`,
@@ -1137,8 +1134,20 @@ const make = Effect.gen(function* () {
       return { link: linked, created: false, instructions: linkInstructions(linked, "agent") };
     }
     if (input.contactNames.length === 0) {
+      const similar = groups.filter((group) => {
+        const name = foldName(group.name);
+        return name.includes(wanted) || wanted.includes(name);
+      });
       return yield* refuse(
-        `No WhatsApp group is named "${singleLine(input.groupName, 80)}". Check the exact name, or pass \`contacts\` to create the group with them.`,
+        [
+          `No WhatsApp group is named "${singleLine(input.groupName, 80)}".`,
+          similar.length > 0
+            ? `Groups with a similar name: ${quotedList(similar.map((group) => group.name), 5)}. Link one only if the owner named it.`
+            : "",
+          "If the owner said who to ask, call again with `contacts` set to those people's names to create this group with them. Otherwise ask the owner for the exact group name.",
+        ]
+          .filter((line) => line !== "")
+          .join(" "),
       );
     }
     const [account] = accounts;
