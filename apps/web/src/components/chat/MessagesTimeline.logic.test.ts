@@ -35,6 +35,7 @@ import {
   liveAnswerPreview,
   deriveMessagesTimelineRowsWithState,
   type MessagesTimelineRow,
+  type MessagesTimelineRowsInput,
   workEntryDisplayLabel,
   workEntryIsVisibleInGroup,
 } from "./MessagesTimeline.logic";
@@ -4178,4 +4179,186 @@ describe("deferredTurn anchors under toolCallVisibility", () => {
       expect(legacyCollapsed.some((row) => row.kind === "turn-fold")).toBe(false);
     },
   );
+});
+
+describe("event turn groups", () => {
+  const time = (second: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, second)).toISOString();
+  const user = (id: string, second: number): TimelineEntry => ({
+    kind: "message",
+    id,
+    createdAt: time(second),
+    message: {
+      id: MessageId.make(id),
+      role: "user",
+      text: id,
+      streaming: false,
+      createdAt: time(second),
+      updatedAt: time(second),
+    },
+  });
+  const answer = (id: string, run: string, second: number): TimelineEntry => ({
+    kind: "message",
+    id,
+    createdAt: time(second),
+    message: {
+      id: MessageId.make(id),
+      role: "assistant",
+      text: id,
+      runId: RunId.make(run),
+      streaming: false,
+      createdAt: time(second),
+      updatedAt: time(second),
+    },
+  });
+  const wake = (
+    run: string,
+    second: number,
+    source: Record<string, unknown>,
+    outcome = "completed",
+  ): TimelineEntry => ({
+    kind: "work",
+    id: `wake-${run}`,
+    createdAt: time(second),
+    entry: {
+      id: `wake-${run}`,
+      runId: RunId.make(run),
+      createdAt: time(second),
+      label: run,
+      tone: "info",
+      itemType: "notification",
+      structuredPayload: {
+        type: "notification",
+        source,
+        outcome,
+        summary: `resumo ${run}`,
+      } as never,
+    },
+  });
+  const monitor = { kind: "monitor", pullRequest: { number: 1 } };
+  const derive = (
+    timelineEntries: TimelineEntry[],
+    extra: Partial<MessagesTimelineRowsInput> = {},
+  ) =>
+    deriveMessagesTimelineRows({
+      timelineEntries,
+      isWorking: false,
+      turnDiffSummaries: [],
+      supportsConversationRollback: false,
+      ...extra,
+    });
+  const groupsOf = (rows: MessagesTimelineRow[]) =>
+    rows.flatMap((row) => (row.kind === "event-group" ? [row] : []));
+
+  it("folds consecutive event turns into one block that keeps each turn's rows", () => {
+    const rows = derive([
+      user("u1", 1),
+      answer("a1", "run-1", 2),
+      wake("w1", 10, monitor),
+      answer("ack-1", "w1", 11),
+      wake("w2", 20, monitor, "updated"),
+      answer("ack-2", "w2", 21),
+      wake("w3", 30, { kind: "delegated_task", taskIds: [] }),
+      answer("ack-3", "w3", 31),
+    ]);
+    const [group] = groupsOf(rows);
+    expect(groupsOf(rows)).toHaveLength(1);
+    expect(group!.events.map((event) => event.kind)).toEqual(["ci-ok", "pr-updated", "delegated"]);
+    expect(group!.events[0]!.summary).toBe("resumo w1");
+    expect(group!.events[0]!.rows.some((row) => row.id === "ack-1")).toBe(true);
+    expect(group!.createdAt).toBe(time(10));
+    expect(group!.endedAt).toBe(time(31));
+    const ids = rows.map((row) => row.id);
+    expect(ids).toContain("a1");
+    expect(ids).not.toContain("ack-1");
+    expect(ids.indexOf("a1")).toBeLessThan(ids.indexOf(group!.id));
+  });
+
+  it("shows a single event turn as a one-event block", () => {
+    const rows = derive([
+      user("u1", 1),
+      answer("a1", "run-1", 2),
+      wake("w1", 10, monitor),
+      answer("ack", "w1", 11),
+    ]);
+    expect(groupsOf(rows).map((group) => group.events.length)).toEqual([1]);
+  });
+
+  it("stops at a user message and never groups the turn that answers one", () => {
+    const rows = derive([
+      wake("w1", 10, monitor),
+      answer("ack-1", "w1", 11),
+      user("u2", 20),
+      answer("a2", "run-2", 21),
+      wake("w3", 30, monitor),
+      answer("ack-3", "w3", 31),
+    ]);
+    expect(groupsOf(rows).map((group) => group.events.length)).toEqual([1, 1]);
+    expect(rows.map((row) => row.id)).toContain("a2");
+  });
+
+  it("leaves subagent and command reports, unanswered wakes and running turns alone", () => {
+    const rows = derive([
+      wake("w1", 10, { kind: "subagent" }),
+      answer("ack-1", "w1", 11),
+      wake("w2", 20, { kind: "command" }),
+      answer("ack-2", "w2", 21),
+      wake("w3", 30, monitor),
+    ]);
+    expect(groupsOf(rows)).toHaveLength(0);
+    const running = derive([wake("w4", 40, monitor), answer("ack-4", "w4", 41)], {
+      isWorking: true,
+      runningRunId: RunId.make("w4"),
+      latestRun: {
+        runId: RunId.make("w4"),
+        status: "running",
+        startedAt: time(40),
+        completedAt: null,
+      },
+    });
+    expect(groupsOf(running)).toHaveLength(0);
+  });
+
+  it("keeps a turn that asks the person something visible", () => {
+    const ask: TimelineEntry = {
+      kind: "work",
+      id: "ask",
+      createdAt: time(12),
+      entry: {
+        id: "ask",
+        runId: RunId.make("w1"),
+        createdAt: time(12),
+        label: "ask",
+        tone: "info",
+        itemType: "user_input_request",
+      },
+    };
+    const rows = derive([wake("w1", 10, monitor), ask, answer("ack", "w1", 13)]);
+    expect(groupsOf(rows)).toHaveLength(0);
+  });
+
+  it("groups the answer that follows a compaction no one asked for", () => {
+    const compaction: TimelineEntry = {
+      kind: "work",
+      id: "compact",
+      createdAt: time(10),
+      entry: {
+        id: "compact",
+        runId: RunId.make("resume"),
+        createdAt: time(10),
+        label: "Context compacted",
+        tone: "info",
+        sourceActivityKind: "context-compaction",
+      },
+    };
+    const rows = derive([
+      user("u1", 1),
+      answer("a1", "run-1", 2),
+      compaction,
+      answer("ack", "resume", 11),
+    ]);
+    expect(groupsOf(rows)[0]?.events[0]?.kind).toBe("compaction");
+    expect(groupsOf(derive([user("u1", 1), compaction, answer("a1", "resume", 11)]))).toHaveLength(
+      0,
+    );
+  });
 });

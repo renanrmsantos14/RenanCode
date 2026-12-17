@@ -24675,5 +24675,147 @@
   "d9ff5371d62f565d": "Subsesiones",
   "de1d5f56bcb6719e": "Algunas subsesiones siguen trabajando",
   "0c194777b3564085": "Quedan sin archivar como hilos propios hasta que termine su trabajo en segundo plano.",
-  "8c832a04815bdfdd": "Chats"
+  "8c832a04815bdfdd": "Chats",
+  "10cca6cc0338f68c": "Reanudado tras compactar el contexto",
+  "ee3539e0f99ad603": "Evento en segundo plano",
+  "147eb8f7d3b714ac": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " CI en verde"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " CI en verde"
+        ]
+      }
+    ]
+  ],
+  "fb558a90e7c80a41": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " PR actualizado"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " PR actualizados"
+        ]
+      }
+    ]
+  ],
+  "9df7d88f0635b42f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " tarea terminada"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " tareas terminadas"
+        ]
+      }
+    ]
+  ],
+  "cb44f5ae8f39f45d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " reanudación tras compactar"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " reanudaciones tras compactar"
+        ]
+      }
+    ]
+  ],
+  "43dab839aed4114f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " fallo"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " fallos"
+        ]
+      }
+    ]
+  ],
+  "59386a262079fb1e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " aviso"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " avisos"
+        ]
+      }
+    ]
+  ],
+  "9c24dcc59cee8d76": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " evento"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " eventos"
+        ]
+      }
+    ]
+  ]
 }

@@ -24505,5 +24505,147 @@
   "d9ff5371d62f565d": "Undersessioner",
   "de1d5f56bcb6719e": "Några delsessioner arbetar fortfarande",
   "0c194777b3564085": "De förblir oarkiverade som egna trådar tills deras bakgrundsarbete är klart.",
-  "8c832a04815bdfdd": "Chattar"
+  "8c832a04815bdfdd": "Chattar",
+  "10cca6cc0338f68c": "Återupptogs efter kontextkomprimering",
+  "ee3539e0f99ad603": "Bakgrundshändelse",
+  "147eb8f7d3b714ac": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " grön CI"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " gröna CI"
+        ]
+      }
+    ]
+  ],
+  "fb558a90e7c80a41": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " PR uppdaterad"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " PR uppdaterade"
+        ]
+      }
+    ]
+  ],
+  "9df7d88f0635b42f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " uppgift klar"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " uppgifter klara"
+        ]
+      }
+    ]
+  ],
+  "cb44f5ae8f39f45d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " återupptagning efter komprimering"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " återupptagningar efter komprimering"
+        ]
+      }
+    ]
+  ],
+  "43dab839aed4114f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " fel"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " fel"
+        ]
+      }
+    ]
+  ],
+  "59386a262079fb1e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " avisering"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " aviseringar"
+        ]
+      }
+    ]
+  ],
+  "9c24dcc59cee8d76": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " händelse"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " händelser"
+        ]
+      }
+    ]
+  ]
 }

@@ -115,6 +115,7 @@ import {
 import { readLocalSessionReply } from "@t3tools/shared/localSession";
 import { isHostPath } from "@t3tools/shared/path";
 import { KEEP_WARM_PING_TEXT } from "@t3tools/shared/promptCache";
+import { type EventTurnKind, planEventTurnGroups } from "./timelineEventGroups";
 
 /** Keep-warm pings are real turns, but they stay out of the conversation view. */
 function withoutKeepWarmPings(entries: ReadonlyArray<TimelineEntry>): ReadonlyArray<TimelineEntry> {
@@ -665,6 +666,16 @@ function timelineEntryHistoryOrdinal(entry: TimelineEntry | undefined): number |
   return entry?.historyOrdinal;
 }
 
+export interface TimelineEventTurn {
+  readonly id: string;
+  readonly kind: EventTurnKind;
+  readonly summary: string | null;
+  readonly createdAt: string;
+  readonly endedAt: string;
+  /** The turn's own rows, shown when the event is opened so nothing it said is lost. */
+  readonly rows: ReadonlyArray<MessagesTimelineRow>;
+}
+
 type MessagesTimelineRowContent =
   | {
       kind: "worktree-setup";
@@ -841,6 +852,14 @@ type MessagesTimelineRowContent =
       id: string;
       createdAt: string;
       text: string;
+    }
+  | {
+      /** Settled turns the agent started on its own (CI, delegates, compaction), shown as one line. */
+      kind: "event-group";
+      id: string;
+      createdAt: string;
+      endedAt: string;
+      events: ReadonlyArray<TimelineEventTurn>;
     }
   | {
       kind: "home-widget";
@@ -2035,7 +2054,69 @@ function deriveTimelineTurnFolds(
   });
 }
 
+export type MessagesTimelineRowsInput = Parameters<typeof deriveBaseTimelineRows>[0];
+
 export function deriveMessagesTimelineRows(
+  input: MessagesTimelineRowsInput,
+  resolve: MessageResolver = mSource,
+): MessagesTimelineRow[] {
+  if (input.toolCallVisibility === "zen") return deriveBaseTimelineRows(input, resolve);
+  const unsettledRunId = deriveUnsettledRunId(input.latestRun ?? null, input.runningRunId ?? null);
+  const blocked = new Set<RunId>([
+    ...deriveActiveVisualResponseRunIds({
+      timelineEntries: input.timelineEntries,
+      unsettledRunId,
+      isWorking: input.isWorking,
+    }),
+    ...failedTimelineRunIds(input.timelineEntries, input.latestRun ?? null),
+  ]);
+  if (unsettledRunId !== null) blocked.add(unsettledRunId);
+  const plan = planEventTurnGroups(input.timelineEntries, blocked);
+  if (plan === null) return deriveBaseTimelineRows(input, resolve);
+  const groups = new Map(plan.groups.map((group) => [group.id, group]));
+  return deriveBaseTimelineRows({ ...input, timelineEntries: plan.rest }, resolve).map(
+    (row): MessagesTimelineRow => {
+      const group = row.kind === "sent-message" ? groups.get(row.id) : undefined;
+      if (!group) return row;
+      const events = group.events.map((event): TimelineEventTurn => ({
+        id: event.runId,
+        kind: event.kind,
+        summary: event.summary,
+        createdAt: event.createdAt,
+        endedAt: event.endedAt,
+        rows: deriveBaseTimelineRows(
+          {
+            ...input,
+            timelineEntries: event.entries,
+            isWorking: false,
+            latestRun: null,
+            runningRunId: null,
+            runlessWorkActive: false,
+            historyGaps: undefined,
+            worktreeSetup: null,
+            pendingApprovalRequestIds: undefined,
+          },
+          resolve,
+        ),
+      }));
+      return {
+        kind: "event-group",
+        id: group.id,
+        createdAt: group.sentinel.createdAt,
+        endedAt: events.reduce(
+          (latest, event) => (event.endedAt > latest ? event.endedAt : latest),
+          "",
+        ),
+        events,
+        ...(row.historyEndOrdinal === undefined
+          ? {}
+          : { historyEndOrdinal: row.historyEndOrdinal }),
+      };
+    },
+  );
+}
+
+function deriveBaseTimelineRows(
   input: {
     locale?: string;
     timelineEntries: ReadonlyArray<TimelineEntry>;
@@ -3182,8 +3263,6 @@ function attachCreatedThreadSummaries(
 
 const WORKTREE_SETUP_ROW_ID = "worktree-setup-row";
 
-export type MessagesTimelineRowsInput = Parameters<typeof deriveMessagesTimelineRows>[0];
-
 interface MessagesTimelineRowsProjection {
   readonly input: MessagesTimelineRowsInput;
   readonly rows: MessagesTimelineRow[];
@@ -3612,6 +3691,27 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.toolSurface === bw.toolSurface &&
         Equal.equals(a.toolIcon, bw.toolIcon) &&
         a.hasFailure === bw.hasFailure
+      );
+    }
+
+    case "event-group": {
+      const be = b as typeof a;
+      return (
+        a.createdAt === be.createdAt &&
+        a.endedAt === be.endedAt &&
+        a.historyEndOrdinal === be.historyEndOrdinal &&
+        a.events.length === be.events.length &&
+        a.events.every((event, index) => {
+          const next = be.events[index]!;
+          return (
+            event.id === next.id &&
+            event.kind === next.kind &&
+            event.summary === next.summary &&
+            event.createdAt === next.createdAt &&
+            event.rows.length === next.rows.length &&
+            event.rows.every((row, rowIndex) => isRowUnchanged(row, next.rows[rowIndex]!))
+          );
+        })
       );
     }
 

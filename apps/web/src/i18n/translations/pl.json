@@ -26409,5 +26409,231 @@
   "d9ff5371d62f565d": "Podsesje",
   "de1d5f56bcb6719e": "Niektóre podsesje nadal pracują",
   "0c194777b3564085": "Pozostają niezarchiwizowane jako osobne wątki, dopóki ich praca w tle się nie skończy.",
-  "8c832a04815bdfdd": "Czaty"
+  "8c832a04815bdfdd": "Czaty",
+  "10cca6cc0338f68c": "Wznowiono po kompaktowaniu kontekstu",
+  "ee3539e0f99ad603": "Zdarzenie w tle",
+  "147eb8f7d3b714ac": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [
+          [
+            "count"
+          ],
+          " zielone przebiegi CI"
+        ],
+        "many": [
+          [
+            "count"
+          ],
+          " zielonych przebiegów CI"
+        ],
+        "one": [
+          [
+            "count"
+          ],
+          " zielony przebieg CI"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " zielonych przebiegów CI"
+        ]
+      }
+    ]
+  ],
+  "fb558a90e7c80a41": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [
+          [
+            "count"
+          ],
+          " PR zaktualizowane"
+        ],
+        "many": [
+          [
+            "count"
+          ],
+          " PR zaktualizowanych"
+        ],
+        "one": [
+          [
+            "count"
+          ],
+          " PR zaktualizowany"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " PR zaktualizowanych"
+        ]
+      }
+    ]
+  ],
+  "9df7d88f0635b42f": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [
+          [
+            "count"
+          ],
+          " zadania zakończone"
+        ],
+        "many": [
+          [
+            "count"
+          ],
+          " zadań zakończonych"
+        ],
+        "one": [
+          [
+            "count"
+          ],
+          " zadanie zakończone"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " zadań zakończonych"
+        ]
+      }
+    ]
+  ],
+  "cb44f5ae8f39f45d": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [
+          [
+            "count"
+          ],
+          " wznowienia po kompaktowaniu"
+        ],
+        "many": [
+          [
+            "count"
+          ],
+          " wznowień po kompaktowaniu"
+        ],
+        "one": [
+          [
+            "count"
+          ],
+          " wznowienie po kompaktowaniu"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " wznowień po kompaktowaniu"
+        ]
+      }
+    ]
+  ],
+  "43dab839aed4114f": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [
+          [
+            "count"
+          ],
+          " błędy"
+        ],
+        "many": [
+          [
+            "count"
+          ],
+          " błędów"
+        ],
+        "one": [
+          [
+            "count"
+          ],
+          " błąd"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " błędów"
+        ]
+      }
+    ]
+  ],
+  "59386a262079fb1e": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [
+          [
+            "count"
+          ],
+          " powiadomienia"
+        ],
+        "many": [
+          [
+            "count"
+          ],
+          " powiadomień"
+        ],
+        "one": [
+          [
+            "count"
+          ],
+          " powiadomienie"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " powiadomień"
+        ]
+      }
+    ]
+  ],
+  "9c24dcc59cee8d76": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [
+          [
+            "count"
+          ],
+          " zdarzenia"
+        ],
+        "many": [
+          [
+            "count"
+          ],
+          " zdarzeń"
+        ],
+        "one": [
+          [
+            "count"
+          ],
+          " zdarzenie"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " zdarzeń"
+        ]
+      }
+    ]
+  ]
 }
