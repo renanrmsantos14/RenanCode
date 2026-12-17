@@ -63,8 +63,7 @@ function classify(first: TimelineEntry): { kind: EventTurnKind; summary: string 
   const summary = item.summary.trim() || null;
   switch (source.kind) {
     case "subagent":
-    case "command":
-      // Subagent reports fold into the turn that launched them; a command report belongs to its turn.
+      // Subagent reports fold into the turn that launched them.
       return null;
     case "monitor": {
       const aboutPullRequest =
@@ -77,6 +76,8 @@ function classify(first: TimelineEntry): { kind: EventTurnKind; summary: string 
     }
     case "delegated_task":
     case "background_task":
+    // Reached only when the report opens a run: a finished background command woke the agent.
+    case "command":
       return { kind: item.outcome === "failed" ? "failed" : "delegated", summary };
     default:
       return { kind: "other", summary };
