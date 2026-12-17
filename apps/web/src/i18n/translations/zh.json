@@ -23036,12 +23036,7 @@
       "count",
       "plural",
       {
-        "other": [
-          [
-            "count"
-          ],
-          " 次 CI 通过"
-        ]
+        "other": [["count"], " 次 CI 通过"]
       }
     ]
   ],
@@ -23050,12 +23045,7 @@
       "count",
       "plural",
       {
-        "other": [
-          [
-            "count"
-          ],
-          " 个 PR 已更新"
-        ]
+        "other": [["count"], " 个 PR 已更新"]
       }
     ]
   ],
@@ -23064,12 +23054,7 @@
       "count",
       "plural",
       {
-        "other": [
-          [
-            "count"
-          ],
-          " 个任务已完成"
-        ]
+        "other": [["count"], " 个任务已完成"]
       }
     ]
   ],
@@ -23078,12 +23063,7 @@
       "count",
       "plural",
       {
-        "other": [
-          [
-            "count"
-          ],
-          " 次压缩后继续"
-        ]
+        "other": [["count"], " 次压缩后继续"]
       }
     ]
   ],
@@ -23092,12 +23072,7 @@
       "count",
       "plural",
       {
-        "other": [
-          [
-            "count"
-          ],
-          " 次失败"
-        ]
+        "other": [["count"], " 次失败"]
       }
     ]
   ],
@@ -23106,12 +23081,7 @@
       "count",
       "plural",
       {
-        "other": [
-          [
-            "count"
-          ],
-          " 条通知"
-        ]
+        "other": [["count"], " 条通知"]
       }
     ]
   ],
@@ -23120,12 +23090,7 @@
       "count",
       "plural",
       {
-        "other": [
-          [
-            "count"
-          ],
-          " 个事件"
-        ]
+        "other": [["count"], " 个事件"]
       }
     ]
   ]

@@ -24744,18 +24744,8 @@
       "count",
       "plural",
       {
-        "one": [
-          [
-            "count"
-          ],
-          " grüner CI-Lauf"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " grüne CI-Läufe"
-        ]
+        "one": [["count"], " grüner CI-Lauf"],
+        "other": [["count"], " grüne CI-Läufe"]
       }
     ]
   ],
@@ -24764,18 +24754,8 @@
       "count",
       "plural",
       {
-        "one": [
-          [
-            "count"
-          ],
-          " PR aktualisiert"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " PRs aktualisiert"
-        ]
+        "one": [["count"], " PR aktualisiert"],
+        "other": [["count"], " PRs aktualisiert"]
       }
     ]
   ],
@@ -24784,18 +24764,8 @@
       "count",
       "plural",
       {
-        "one": [
-          [
-            "count"
-          ],
-          " Aufgabe abgeschlossen"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " Aufgaben abgeschlossen"
-        ]
+        "one": [["count"], " Aufgabe abgeschlossen"],
+        "other": [["count"], " Aufgaben abgeschlossen"]
       }
     ]
   ],
@@ -24804,18 +24774,8 @@
       "count",
       "plural",
       {
-        "one": [
-          [
-            "count"
-          ],
-          " Fortsetzung nach Komprimierung"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " Fortsetzungen nach Komprimierung"
-        ]
+        "one": [["count"], " Fortsetzung nach Komprimierung"],
+        "other": [["count"], " Fortsetzungen nach Komprimierung"]
       }
     ]
   ],
@@ -24824,18 +24784,8 @@
       "count",
       "plural",
       {
-        "one": [
-          [
-            "count"
-          ],
-          " Fehler"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " Fehler"
-        ]
+        "one": [["count"], " Fehler"],
+        "other": [["count"], " Fehler"]
       }
     ]
   ],
@@ -24844,18 +24794,8 @@
       "count",
       "plural",
       {
-        "one": [
-          [
-            "count"
-          ],
-          " Hinweis"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " Hinweise"
-        ]
+        "one": [["count"], " Hinweis"],
+        "other": [["count"], " Hinweise"]
       }
     ]
   ],
@@ -24864,18 +24804,8 @@
       "count",
       "plural",
       {
-        "one": [
-          [
-            "count"
-          ],
-          " Ereignis"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " Ereignisse"
-        ]
+        "one": [["count"], " Ereignis"],
+        "other": [["count"], " Ereignisse"]
       }
     ]
   ]

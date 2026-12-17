@@ -26417,30 +26417,10 @@
       "count",
       "plural",
       {
-        "few": [
-          [
-            "count"
-          ],
-          " zielone przebiegi CI"
-        ],
-        "many": [
-          [
-            "count"
-          ],
-          " zielonych przebiegów CI"
-        ],
-        "one": [
-          [
-            "count"
-          ],
-          " zielony przebieg CI"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " zielonych przebiegów CI"
-        ]
+        "few": [["count"], " zielone przebiegi CI"],
+        "many": [["count"], " zielonych przebiegów CI"],
+        "one": [["count"], " zielony przebieg CI"],
+        "other": [["count"], " zielonych przebiegów CI"]
       }
     ]
   ],
@@ -26449,30 +26429,10 @@
       "count",
       "plural",
       {
-        "few": [
-          [
-            "count"
-          ],
-          " PR zaktualizowane"
-        ],
-        "many": [
-          [
-            "count"
-          ],
-          " PR zaktualizowanych"
-        ],
-        "one": [
-          [
-            "count"
-          ],
-          " PR zaktualizowany"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " PR zaktualizowanych"
-        ]
+        "few": [["count"], " PR zaktualizowane"],
+        "many": [["count"], " PR zaktualizowanych"],
+        "one": [["count"], " PR zaktualizowany"],
+        "other": [["count"], " PR zaktualizowanych"]
       }
     ]
   ],
@@ -26481,30 +26441,10 @@
       "count",
       "plural",
       {
-        "few": [
-          [
-            "count"
-          ],
-          " zadania zakończone"
-        ],
-        "many": [
-          [
-            "count"
-          ],
-          " zadań zakończonych"
-        ],
-        "one": [
-          [
-            "count"
-          ],
-          " zadanie zakończone"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " zadań zakończonych"
-        ]
+        "few": [["count"], " zadania zakończone"],
+        "many": [["count"], " zadań zakończonych"],
+        "one": [["count"], " zadanie zakończone"],
+        "other": [["count"], " zadań zakończonych"]
       }
     ]
   ],
@@ -26513,30 +26453,10 @@
       "count",
       "plural",
       {
-        "few": [
-          [
-            "count"
-          ],
-          " wznowienia po kompaktowaniu"
-        ],
-        "many": [
-          [
-            "count"
-          ],
-          " wznowień po kompaktowaniu"
-        ],
-        "one": [
-          [
-            "count"
-          ],
-          " wznowienie po kompaktowaniu"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " wznowień po kompaktowaniu"
-        ]
+        "few": [["count"], " wznowienia po kompaktowaniu"],
+        "many": [["count"], " wznowień po kompaktowaniu"],
+        "one": [["count"], " wznowienie po kompaktowaniu"],
+        "other": [["count"], " wznowień po kompaktowaniu"]
       }
     ]
   ],
@@ -26545,30 +26465,10 @@
       "count",
       "plural",
       {
-        "few": [
-          [
-            "count"
-          ],
-          " błędy"
-        ],
-        "many": [
-          [
-            "count"
-          ],
-          " błędów"
-        ],
-        "one": [
-          [
-            "count"
-          ],
-          " błąd"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " błędów"
-        ]
+        "few": [["count"], " błędy"],
+        "many": [["count"], " błędów"],
+        "one": [["count"], " błąd"],
+        "other": [["count"], " błędów"]
       }
     ]
   ],
@@ -26577,30 +26477,10 @@
       "count",
       "plural",
       {
-        "few": [
-          [
-            "count"
-          ],
-          " powiadomienia"
-        ],
-        "many": [
-          [
-            "count"
-          ],
-          " powiadomień"
-        ],
-        "one": [
-          [
-            "count"
-          ],
-          " powiadomienie"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " powiadomień"
-        ]
+        "few": [["count"], " powiadomienia"],
+        "many": [["count"], " powiadomień"],
+        "one": [["count"], " powiadomienie"],
+        "other": [["count"], " powiadomień"]
       }
     ]
   ],
@@ -26609,30 +26489,10 @@
       "count",
       "plural",
       {
-        "few": [
-          [
-            "count"
-          ],
-          " zdarzenia"
-        ],
-        "many": [
-          [
-            "count"
-          ],
-          " zdarzeń"
-        ],
-        "one": [
-          [
-            "count"
-          ],
-          " zdarzenie"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " zdarzeń"
-        ]
+        "few": [["count"], " zdarzenia"],
+        "many": [["count"], " zdarzeń"],
+        "one": [["count"], " zdarzenie"],
+        "other": [["count"], " zdarzeń"]
       }
     ]
   ]

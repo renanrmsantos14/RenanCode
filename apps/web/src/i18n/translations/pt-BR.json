@@ -24681,18 +24681,8 @@
       "count",
       "plural",
       {
-        "one": [
-          [
-            "count"
-          ],
-          " CI verde"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " CIs verdes"
-        ]
+        "one": [["count"], " CI verde"],
+        "other": [["count"], " CIs verdes"]
       }
     ]
   ],
@@ -24701,18 +24691,8 @@
       "count",
       "plural",
       {
-        "one": [
-          [
-            "count"
-          ],
-          " PR atualizado"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " PRs atualizados"
-        ]
+        "one": [["count"], " PR atualizado"],
+        "other": [["count"], " PRs atualizados"]
       }
     ]
   ],
@@ -24721,18 +24701,8 @@
       "count",
       "plural",
       {
-        "one": [
-          [
-            "count"
-          ],
-          " tarefa terminou"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " tarefas terminaram"
-        ]
+        "one": [["count"], " tarefa terminou"],
+        "other": [["count"], " tarefas terminaram"]
       }
     ]
   ],
@@ -24741,18 +24711,8 @@
       "count",
       "plural",
       {
-        "one": [
-          [
-            "count"
-          ],
-          " retomada após compactação"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " retomadas após compactação"
-        ]
+        "one": [["count"], " retomada após compactação"],
+        "other": [["count"], " retomadas após compactação"]
       }
     ]
   ],
@@ -24761,18 +24721,8 @@
       "count",
       "plural",
       {
-        "one": [
-          [
-            "count"
-          ],
-          " falha"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " falhas"
-        ]
+        "one": [["count"], " falha"],
+        "other": [["count"], " falhas"]
       }
     ]
   ],
@@ -24781,18 +24731,8 @@
       "count",
       "plural",
       {
-        "one": [
-          [
-            "count"
-          ],
-          " aviso"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " avisos"
-        ]
+        "one": [["count"], " aviso"],
+        "other": [["count"], " avisos"]
       }
     ]
   ],
@@ -24801,18 +24741,8 @@
       "count",
       "plural",
       {
-        "one": [
-          [
-            "count"
-          ],
-          " evento"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " eventos"
-        ]
+        "one": [["count"], " evento"],
+        "other": [["count"], " eventos"]
       }
     ]
   ]

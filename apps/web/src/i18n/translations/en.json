@@ -24368,18 +24368,8 @@
       "count",
       "plural",
       {
-        "one": [
-          [
-            "count"
-          ],
-          " green CI"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " green CIs"
-        ]
+        "one": [["count"], " green CI"],
+        "other": [["count"], " green CIs"]
       }
     ]
   ],
@@ -24388,18 +24378,8 @@
       "count",
       "plural",
       {
-        "one": [
-          [
-            "count"
-          ],
-          " PR updated"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " PRs updated"
-        ]
+        "one": [["count"], " PR updated"],
+        "other": [["count"], " PRs updated"]
       }
     ]
   ],
@@ -24408,18 +24388,8 @@
       "count",
       "plural",
       {
-        "one": [
-          [
-            "count"
-          ],
-          " task finished"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " tasks finished"
-        ]
+        "one": [["count"], " task finished"],
+        "other": [["count"], " tasks finished"]
       }
     ]
   ],
@@ -24428,18 +24398,8 @@
       "count",
       "plural",
       {
-        "one": [
-          [
-            "count"
-          ],
-          " resumption after compaction"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " resumptions after compaction"
-        ]
+        "one": [["count"], " resumption after compaction"],
+        "other": [["count"], " resumptions after compaction"]
       }
     ]
   ],
@@ -24448,18 +24408,8 @@
       "count",
       "plural",
       {
-        "one": [
-          [
-            "count"
-          ],
-          " failure"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " failures"
-        ]
+        "one": [["count"], " failure"],
+        "other": [["count"], " failures"]
       }
     ]
   ],
@@ -24468,18 +24418,8 @@
       "count",
       "plural",
       {
-        "one": [
-          [
-            "count"
-          ],
-          " notice"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " notices"
-        ]
+        "one": [["count"], " notice"],
+        "other": [["count"], " notices"]
       }
     ]
   ],
@@ -24488,18 +24428,8 @@
       "count",
       "plural",
       {
-        "one": [
-          [
-            "count"
-          ],
-          " event"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " events"
-        ]
+        "one": [["count"], " event"],
+        "other": [["count"], " events"]
       }
     ]
   ]

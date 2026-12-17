@@ -24796,18 +24796,8 @@
       "count",
       "plural",
       {
-        "one": [
-          [
-            "count"
-          ],
-          " CI verte"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " CI vertes"
-        ]
+        "one": [["count"], " CI verte"],
+        "other": [["count"], " CI vertes"]
       }
     ]
   ],
@@ -24816,18 +24806,8 @@
       "count",
       "plural",
       {
-        "one": [
-          [
-            "count"
-          ],
-          " PR mise à jour"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " PR mises à jour"
-        ]
+        "one": [["count"], " PR mise à jour"],
+        "other": [["count"], " PR mises à jour"]
       }
     ]
   ],
@@ -24836,18 +24816,8 @@
       "count",
       "plural",
       {
-        "one": [
-          [
-            "count"
-          ],
-          " tâche terminée"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " tâches terminées"
-        ]
+        "one": [["count"], " tâche terminée"],
+        "other": [["count"], " tâches terminées"]
       }
     ]
   ],
@@ -24856,18 +24826,8 @@
       "count",
       "plural",
       {
-        "one": [
-          [
-            "count"
-          ],
-          " reprise après compactage"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " reprises après compactage"
-        ]
+        "one": [["count"], " reprise après compactage"],
+        "other": [["count"], " reprises après compactage"]
       }
     ]
   ],
@@ -24876,18 +24836,8 @@
       "count",
       "plural",
       {
-        "one": [
-          [
-            "count"
-          ],
-          " échec"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " échecs"
-        ]
+        "one": [["count"], " échec"],
+        "other": [["count"], " échecs"]
       }
     ]
   ],
@@ -24896,18 +24846,8 @@
       "count",
       "plural",
       {
-        "one": [
-          [
-            "count"
-          ],
-          " notification"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " notifications"
-        ]
+        "one": [["count"], " notification"],
+        "other": [["count"], " notifications"]
       }
     ]
   ],
@@ -24916,18 +24856,8 @@
       "count",
       "plural",
       {
-        "one": [
-          [
-            "count"
-          ],
-          " événement"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " événements"
-        ]
+        "one": [["count"], " événement"],
+        "other": [["count"], " événements"]
       }
     ]
   ]

@@ -24513,18 +24513,8 @@
       "count",
       "plural",
       {
-        "one": [
-          [
-            "count"
-          ],
-          " grön CI"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " gröna CI"
-        ]
+        "one": [["count"], " grön CI"],
+        "other": [["count"], " gröna CI"]
       }
     ]
   ],
@@ -24533,18 +24523,8 @@
       "count",
       "plural",
       {
-        "one": [
-          [
-            "count"
-          ],
-          " PR uppdaterad"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " PR uppdaterade"
-        ]
+        "one": [["count"], " PR uppdaterad"],
+        "other": [["count"], " PR uppdaterade"]
       }
     ]
   ],
@@ -24553,18 +24533,8 @@
       "count",
       "plural",
       {
-        "one": [
-          [
-            "count"
-          ],
-          " uppgift klar"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " uppgifter klara"
-        ]
+        "one": [["count"], " uppgift klar"],
+        "other": [["count"], " uppgifter klara"]
       }
     ]
   ],
@@ -24573,18 +24543,8 @@
       "count",
       "plural",
       {
-        "one": [
-          [
-            "count"
-          ],
-          " återupptagning efter komprimering"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " återupptagningar efter komprimering"
-        ]
+        "one": [["count"], " återupptagning efter komprimering"],
+        "other": [["count"], " återupptagningar efter komprimering"]
       }
     ]
   ],
@@ -24593,18 +24553,8 @@
       "count",
       "plural",
       {
-        "one": [
-          [
-            "count"
-          ],
-          " fel"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " fel"
-        ]
+        "one": [["count"], " fel"],
+        "other": [["count"], " fel"]
       }
     ]
   ],
@@ -24613,18 +24563,8 @@
       "count",
       "plural",
       {
-        "one": [
-          [
-            "count"
-          ],
-          " avisering"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " aviseringar"
-        ]
+        "one": [["count"], " avisering"],
+        "other": [["count"], " aviseringar"]
       }
     ]
   ],
@@ -24633,18 +24573,8 @@
       "count",
       "plural",
       {
-        "one": [
-          [
-            "count"
-          ],
-          " händelse"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " händelser"
-        ]
+        "one": [["count"], " händelse"],
+        "other": [["count"], " händelser"]
       }
     ]
   ]
