@@ -24432,5 +24432,8 @@
         "other": [["count"], " events"]
       }
     ]
-  ]
+  ],
+  "be41848fa9d8cf13": ["Spec ", ["done"], "/", ["total"]],
+  "8951030a0e80f42c": "project spec → modules → acceptance scenarios",
+  "8534da3db6973172": [["count"], " requirements without a scenario"]
 }

@@ -24745,5 +24745,8 @@
         "other": [["count"], " eventos"]
       }
     ]
-  ]
+  ],
+  "be41848fa9d8cf13": ["Spec ", ["done"], "/", ["total"]],
+  "8951030a0e80f42c": "spec do projeto → módulos → cenários de aceite",
+  "8534da3db6973172": [["count"], " requisitos sem cenário"]
 }

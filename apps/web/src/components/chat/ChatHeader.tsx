@@ -57,6 +57,7 @@ import { useClientSettings } from "../../hooks/useSettings";
 import { BecomeAgentMenu } from "./BecomeAgentMenu";
 import { GuestShareIndicator } from "./GuestShareControls";
 import { WhatsAppLinkIndicator } from "./WhatsAppLinkControls";
+import { SpecCoverageChip } from "./SpecCoverageChip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 interface ChatHeaderProps {
@@ -64,6 +65,8 @@ interface ChatHeaderProps {
   activeThreadId: ThreadId;
   activeThreadTitle: string;
   activeThreadLinkOrigin?: string | null | undefined;
+  /** Workspace of the thread (worktree when it has one); the spec files are read from here over RPC. */
+  activeThreadCwd?: string | null | undefined;
   isServerThread: boolean;
   activeProject: EnvironmentProject | null;
   isChat?: boolean | undefined;
@@ -91,6 +94,7 @@ export const ChatHeader = memo(function ChatHeader({
   activeThreadId,
   activeThreadTitle,
   activeThreadLinkOrigin,
+  activeThreadCwd = null,
   isServerThread,
   activeProject,
   isChat = false,
@@ -479,6 +483,9 @@ export const ChatHeader = memo(function ChatHeader({
                 From <Var>{activeThreadLinkOrigin}</Var>
               </T>
             </SharedTooltipTrigger>
+          ) : null}
+          {isServerThread && !isChat ? (
+            <SpecCoverageChip environmentId={activeThreadEnvironmentId} cwd={activeThreadCwd} />
           ) : null}
         </WorkspaceBreadcrumbItem>
       </WorkspaceBreadcrumb>
