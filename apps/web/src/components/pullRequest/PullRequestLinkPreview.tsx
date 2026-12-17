@@ -46,6 +46,7 @@ export function PullRequestLinkPreview({
   onOpenPullRequest,
   onOpenFallback,
   fallback,
+  popup,
 }: {
   link: PullRequestLinkElement;
   originalUrl: string;
@@ -56,13 +57,15 @@ export function PullRequestLinkPreview({
   onOpenPullRequest?: (url: string) => boolean;
   onOpenFallback?: (url: string) => Promise<void>;
   fallback?: ReactNode;
+  /** Replaces the preview card, for a caller that shows its own state for the pull request. */
+  popup?: ReactNode;
 }) {
   const messages = useMessages();
   const [open, setOpen] = useState(false);
   const previewActionsRef = useRef<PreviewCardPrimitive.Root.Actions | null>(null);
   const [resolvingClick, setResolvingClick] = useState(false);
   const previewQuery = useEnvironmentQuery(
-    open
+    open && popup === undefined
       ? pullRequestEnvironment.previewCard({
           environmentId: target.environmentId,
           input: target.input,
@@ -117,7 +120,10 @@ export function PullRequestLinkPreview({
       : link;
   const preview = previewQuery.data;
   const card = preview ?? summary;
-  const showCard = card !== null || (previewQuery.error !== null && fallback !== undefined);
+  const showCard =
+    popup !== undefined ||
+    card !== null ||
+    (previewQuery.error !== null && fallback !== undefined);
   const showUrlTooltip = open && previewQuery.error !== null && !showCard;
   const state =
     card === null
@@ -149,7 +155,9 @@ export function PullRequestLinkPreview({
       {showCard ? (
         <PreviewCardPopup align="center" className="w-80 max-w-[calc(100vw-2rem)]">
           <div className="p-3">
-            {card === null ? (
+            {popup !== undefined ? (
+              popup
+            ) : card === null ? (
               fallback
             ) : (
               <div className="min-w-0">

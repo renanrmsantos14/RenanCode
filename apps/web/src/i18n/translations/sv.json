@@ -24505,5 +24505,10 @@
   "d9ff5371d62f565d": "Undersessioner",
   "de1d5f56bcb6719e": "Några delsessioner arbetar fortfarande",
   "0c194777b3564085": "De förblir oarkiverade som egna trådar tills deras bakgrundsarbete är klart.",
-  "8c832a04815bdfdd": "Chattar"
+  "8c832a04815bdfdd": "Chattar",
+  "7694774f30bd06d2": "sammanfogad",
+  "e82a91a1226c27c5": ["#", ["number"], " · ", ["title"], " · ", ["passed"], "/", ["total"], " kontroller"],
+  "5e520b0b6ee98911": "ok · sammanfoga",
+  "2bcdbb3f934355c8": "Sammanfoga med main?",
+  "68b8ac2bcf6bea50": "Sammanfogning med main publicerar en version. Fortsätta?"
 }

@@ -222,6 +222,7 @@ import {
 } from "../browser/openFileInPreview";
 import { resolveLinkTarget } from "../browser/browserLinkTarget";
 import { PullRequestLinkPreview } from "./pullRequest/PullRequestLinkPreview";
+import { PullRequestStatusChip } from "./pullRequest/PullRequestStatusChip";
 import { IssueLinkPreview, IssueLinkPreviewFallback } from "./issue/IssueLinkPreview";
 import { MarkdownCodeBlock, SuspenseShikiCodeBlock } from "./chat/MarkdownCodeBlock";
 import { createMarkdownRenderer } from "./chat/markdownRenderer";
@@ -1989,8 +1990,9 @@ const CHAT_MARKDOWN_COMPONENTS = {
         return link;
       }
       if (pullRequestPreviewTarget !== null) {
+        const PreviewComponent = confirmBeforeOpen ? PullRequestStatusChip : PullRequestLinkPreview;
         return (
-          <PullRequestLinkPreview
+          <PreviewComponent
             link={link}
             originalUrl={href}
             target={pullRequestPreviewTarget}

@@ -24675,5 +24675,10 @@
   "d9ff5371d62f565d": "Subsesiones",
   "de1d5f56bcb6719e": "Algunas subsesiones siguen trabajando",
   "0c194777b3564085": "Quedan sin archivar como hilos propios hasta que termine su trabajo en segundo plano.",
-  "8c832a04815bdfdd": "Chats"
+  "8c832a04815bdfdd": "Chats",
+  "7694774f30bd06d2": "fusionado",
+  "e82a91a1226c27c5": ["#", ["number"], " · ", ["title"], " · ", ["passed"], "/", ["total"], " checks"],
+  "5e520b0b6ee98911": "ok · fusionar",
+  "2bcdbb3f934355c8": "¿Fusionar en main?",
+  "68b8ac2bcf6bea50": "Fusionar en main publica una versión. ¿Continuar?"
 }

@@ -24673,5 +24673,10 @@
   "d9ff5371d62f565d": "Subsessões",
   "de1d5f56bcb6719e": "Algumas subsessões ainda estão trabalhando",
   "0c194777b3564085": "Elas ficam fora do arquivo, como threads próprias, até o trabalho em segundo plano terminar.",
-  "8c832a04815bdfdd": "Conversas"
+  "8c832a04815bdfdd": "Conversas",
+  "7694774f30bd06d2": "mergeado",
+  "e82a91a1226c27c5": ["#", ["number"], " · ", ["title"], " · ", ["passed"], "/", ["total"], " checks"],
+  "5e520b0b6ee98911": "ok · merge",
+  "2bcdbb3f934355c8": "Fazer merge na main?",
+  "68b8ac2bcf6bea50": "Merge na main publica uma versão. Continuar?"
 }
