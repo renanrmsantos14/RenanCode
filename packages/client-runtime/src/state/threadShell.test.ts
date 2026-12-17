@@ -1407,9 +1407,7 @@ describe("subsessions under their parent", () => {
   });
 
   it("keeps a settled subsession as a root so it shelves with settled threads", () => {
-    expect(setup([parent, child("fork", {}, { settledOverride: "settled" })]).nested()).toEqual(
-      [],
-    );
+    expect(setup([parent, child("fork", {}, { settledOverride: "settled" })]).nested()).toEqual([]);
   });
 
   it("orders working subsessions first, then newest, with depth for nested ones", () => {
