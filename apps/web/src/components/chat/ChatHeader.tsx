@@ -57,6 +57,7 @@ import { useClientSettings } from "../../hooks/useSettings";
 import { BecomeAgentMenu } from "./BecomeAgentMenu";
 import { GuestShareIndicator } from "./GuestShareControls";
 import { WhatsAppLinkIndicator } from "./WhatsAppLinkControls";
+import { PullRequestDeliveryIndicator } from "./PullRequestDeliveryIndicator";
 import { SpecCoverageChip } from "./SpecCoverageChip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
@@ -491,6 +492,9 @@ export const ChatHeader = memo(function ChatHeader({
       </WorkspaceBreadcrumb>
       {isChat && isServerThread ? <BecomeAgentMenu threadRef={activeThreadRef} /> : null}
       {isServerThread ? <GuestShareIndicator threadRef={activeThreadRef} /> : null}
+      {isServerThread && !isChat ? (
+        <PullRequestDeliveryIndicator threadRef={activeThreadRef} />
+      ) : null}
       {isServerThread ? <WhatsAppLinkIndicator threadRef={activeThreadRef} /> : null}
     </div>
   );

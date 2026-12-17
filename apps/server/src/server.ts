@@ -1075,6 +1075,7 @@ const layerMakeRoutes = Layer.mergeAll(
       layerPullRequestService,
       layerPullRequestWatchReactor,
       layerPullRequestSyncReactor,
+      layerGitHubRepositoryWebhooks,
       layerActionsService,
       layerActionsRefreshes,
     ),

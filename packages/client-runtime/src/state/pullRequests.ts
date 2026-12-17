@@ -1975,6 +1975,13 @@ export function createPullRequestEnvironmentAtoms<R, E>(
       tag: WS_METHODS.pullRequestsFilterOptions,
       staleTimeMs: 5 * 60_000,
     }),
+    /** Whether the host pushes a repository's changes here or the server polls them. */
+    delivery: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:pull-requests:delivery",
+      tag: WS_METHODS.pullRequestsDelivery,
+      staleTimeMs: 60_000,
+      refreshIntervalMs: 60_000,
+    }),
     detail,
     detailReadVersion,
     preview,

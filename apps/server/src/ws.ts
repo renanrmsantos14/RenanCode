@@ -333,6 +333,7 @@ import { listLinkedPullRequestThreads } from "./pullRequest/linkedThreads.ts";
 import { pullRequestSyncKey } from "./pullRequest/pullRequestSyncKey.ts";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as PullRequestSyncReactor from "./orchestration-v2/PullRequestSyncReactor.ts";
+import * as GitHubRepositoryWebhooks from "./pullRequest/GitHubRepositoryWebhooks.ts";
 import * as SourceControlDiscovery from "./sourceControl/SourceControlDiscovery.ts";
 import * as OtlpEndpointCheck from "./observability/OtlpEndpointCheck.ts";
 import * as TextGenerators from "./textGeneration/TextGenerators.ts";
@@ -3425,6 +3426,9 @@ const layerWsRpc = (
         const issueTrackers = yield* IssueTrackerConnections.IssueTrackerConnections;
         const reviewGuides = yield* PullRequestReviewGuideService.PullRequestReviewGuideService;
         const pullRequestSync = yield* PullRequestSyncReactor.PullRequestSyncReactor;
+        const repositoryWebhooks = yield* Effect.serviceOption(
+          GitHubRepositoryWebhooks.GitHubRepositoryWebhooks,
+        );
         const deviceService = yield* DeviceService.DeviceService;
         const orchestrationEngine = yield* Orchestrator.OrchestratorV2;
         const random = yield* SecureRandom.SecureRandom;
@@ -4458,6 +4462,12 @@ const layerWsRpc = (
           [WS_METHODS.pullRequestsRouting]: (input) => pullRequests.routing(input),
           [WS_METHODS.pullRequestsSummary]: (input) =>
             withPullRequestViewer(input, pullRequests.summary(input)),
+          [WS_METHODS.pullRequestsDelivery]: (input) =>
+            Option.match(repositoryWebhooks, {
+              onNone: () =>
+                Effect.succeed({ mode: "polling", reason: "unsupported-host" } as const),
+              onSome: (webhooks) => webhooks.deliveryOf(input.host, input.repository),
+            }),
           [WS_METHODS.pullRequestsStack]: (input) =>
             withPullRequestViewer(input, pullRequests.stack(input)),
           [WS_METHODS.pullRequestsLinkedThreads]: (input) =>

@@ -26513,5 +26513,12 @@
   ],
   "be41848fa9d8cf13": ["Spec ", ["done"], "/", ["total"]],
   "8534da3db6973172": [["count"], " wymagań bez scenariusza"],
-  "ed0e83be5c4c238b": "Pokaż"
+  "ed0e83be5c4c238b": "Pokaż",
+  "f8ee163999ff335f": "Na żywo: GitHub powiadamia ten komputer o tym PR",
+  "f517745f281ab6d1": "T3 Connect jest wyłączony, więc GitHub nie może dotrzeć do tego komputera.",
+  "07c4fbf91a8f61ec": "Webhooki są wyłączone na tym komputerze.",
+  "29478462ce2979a4": "Ten host nie wysyła webhooków do T3 Code.",
+  "682a6e7c463c09f0": "Nikt jeszcze nie obserwuje tego PR.",
+  "19adfa5ffcc2e235": "GitHub odrzucił webhook dla tego repozytorium.",
+  "8fdd3c7f6782a72e": ["Odpytywanie: sprawdzanie GitHuba co kilka minut. ", ["reason"]]
 }

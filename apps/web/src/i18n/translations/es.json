@@ -24765,5 +24765,12 @@
   ],
   "be41848fa9d8cf13": ["Spec ", ["done"], "/", ["total"]],
   "8534da3db6973172": [["count"], " requisitos sin escenario"],
-  "ed0e83be5c4c238b": "Mostrar"
+  "ed0e83be5c4c238b": "Mostrar",
+  "f8ee163999ff335f": "En vivo: GitHub avisa a esta máquina sobre este PR",
+  "f517745f281ab6d1": "T3 Connect está desactivado, así que GitHub no puede llegar a esta máquina.",
+  "07c4fbf91a8f61ec": "Los webhooks están desactivados en esta máquina.",
+  "29478462ce2979a4": "Este host no envía webhooks a T3 Code.",
+  "682a6e7c463c09f0": "Nadie sigue este PR todavía.",
+  "19adfa5ffcc2e235": "GitHub rechazó el webhook de este repositorio.",
+  "8fdd3c7f6782a72e": ["Consultando: revisando GitHub cada pocos minutos. ", ["reason"]]
 }
