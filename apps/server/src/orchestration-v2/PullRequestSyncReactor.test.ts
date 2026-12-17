@@ -34,6 +34,7 @@ import * as Ref from "effect/Ref";
 import { TestClock } from "effect/testing";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as GitHubRepositoryWebhooks from "../pullRequest/GitHubRepositoryWebhooks.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import * as ServerActivation from "../serverActivation.ts";
 import * as EventSink from "./EventSink.ts";
@@ -176,6 +177,8 @@ function makeSummary(
 }
 
 interface HarnessOptions {
+  /** Whether the repository's webhook points here. */
+  readonly hooked?: boolean;
   readonly invalidate?: PullRequestService.PullRequestService["Service"]["invalidate"];
   readonly batchesReads?: (input: PullRequestRef) => boolean;
   readonly threads: ReadonlyArray<PullRequestTestThread>;
@@ -324,6 +327,13 @@ const makeHarness = Effect.fn("makePullRequestSyncHarness")(function* (options: 
     gitManagerTestLayer(),
     Layer.succeed(ServerActivation.ServerActivation, Deferred.await(activation)),
     Layer.succeed(SecureRandom.SecureRandom, testCrypto),
+    ...(options.hooked
+      ? [
+          Layer.mock(GitHubRepositoryWebhooks.GitHubRepositoryWebhooks)({
+            isHooked: () => Effect.succeed(true),
+          }),
+        ]
+      : []),
   );
 
   const seededReactor = Layer.effectDiscard(seedThreads(options.threads)).pipe(
@@ -715,6 +725,42 @@ describe("PullRequestSyncReactor", () => {
           }).pipe(Effect.provide(fixture.layer));
         }),
       ),
+  );
+
+  it.effect("leaves a hooked repository's merge checks to its webhook instead of polling", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(Date.parse(NOW));
+        const pending = { state: "merged", mergedAt: NOW, mergeCommitChecksState: "pending" } as const;
+        const host = yield* Ref.make<Partial<PullRequestSummary>>(pending);
+        const fixture = yield* makeHarness({
+          hooked: true,
+          threads: [makeThread("release", { pullRequests: [makeLink(1, pending)] })],
+          summary: (input) =>
+            Ref.get(host).pipe(Effect.map((fields) => makeSummary(input, fields))),
+        });
+        const reads = Ref.get(fixture.summaryCalls).pipe(Effect.map((calls) => calls.length));
+
+        yield* Effect.gen(function* () {
+          const reactor = yield* startAndSweep(fixture);
+          assert.strictEqual(yield* reads, 1);
+          // Neither the 15-second loop nor the sweep reads it while the webhook is live.
+          yield* sweepAgain(fixture, reactor);
+          assert.strictEqual(yield* reads, 1);
+
+          yield* Ref.set(host, { ...pending, mergeCommitChecksState: "passing" });
+          // A push's check delivery names no pull request.
+          yield* reactor.refreshFromHost({ host: "github.com", repository: "Owner/Repository" });
+          yield* Queue.take(fixture.snapshotReads);
+          yield* reactor.drain;
+          assert.strictEqual(yield* reads, 2);
+          assert.strictEqual(
+            (yield* Ref.get(fixture.syncCommands)).at(-1)?.snapshot.mergeCommitChecksState,
+            "passing",
+          );
+        }).pipe(Effect.provide(fixture.layer));
+      }),
+    ),
   );
 
   it.effect(

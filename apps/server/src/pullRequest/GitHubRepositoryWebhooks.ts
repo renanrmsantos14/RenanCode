@@ -13,6 +13,12 @@ import { HOOK_ID, hookSigningSecret, hookToken } from "./gitHubWebhookSecrets.ts
 
 const GITHUB_KIND = SourceControlProviderKind.make("github");
 
+/**
+ * How often polling still reads a hooked repository: a delivery lost while the relay or this
+ * machine was down is caught here, and everything else arrives with the delivery.
+ */
+export const HOOKED_FALLBACK_MS = 10 * 60 * 1000;
+
 /** Who keeps a repository's hook: watched pull requests, or the Execuções page's projects. */
 export type WebhookHolder = "pull-request-watch" | "actions";
 
@@ -38,6 +44,8 @@ export class GitHubRepositoryWebhooks extends Context.Service<
       repository: string,
       holder: WebhookHolder,
     ) => Effect.Effect<boolean>;
+    /** Whether the repository's last ensure pointed its hook here, so its changes arrive pushed. */
+    readonly isHooked: (host: string, repository: string) => Effect.Effect<boolean>;
   }
 >()("t3/pullRequest/GitHubRepositoryWebhooks") {}
 
@@ -47,6 +55,7 @@ const make = Effect.gen(function* () {
   const readOrigin = yield* RelayHookOrigin.RelayHookOrigin;
   const managedPolicy = yield* ManagedPolicy.ManagedPolicy;
   const holders = new Map<string, Set<WebhookHolder>>();
+  const hooked = new Set<string>();
   // One call at a time, so a release never deletes a hook another holder is claiming meanwhile.
   const lock = yield* Semaphore.make(1);
   const keyOf = (host: string, repository: string) =>
@@ -76,16 +85,19 @@ const make = Effect.gen(function* () {
   )(function* (host, repository, holder) {
     const key = keyOf(host, repository);
     holders.set(key, (holders.get(key) ?? new Set()).add(holder));
+    hooked.delete(key);
     if (ManagedPolicy.deniedBy(managedPolicy, "webhookTasks") !== undefined) return false;
     const { relayHookBaseUrl } = yield* readOrigin;
     if (relayHookBaseUrl === null) return false;
     const found = yield* targetOf(host, repository);
     if (found === undefined) return false;
-    return yield* found.hooks.ensure({
+    const ensured = yield* found.hooks.ensure({
       ...found.target,
       url: `${relayHookBaseUrl}${found.target.urlSuffix}`,
       secret: found.secret,
     });
+    if (ensured) hooked.add(key);
+    return ensured;
   }, lock.withPermits(1));
 
   const remove: GitHubRepositoryWebhooks["Service"]["remove"] = Effect.fn(
@@ -96,11 +108,15 @@ const make = Effect.gen(function* () {
     held?.delete(holder);
     if (held !== undefined && held.size > 0) return true;
     holders.delete(key);
+    hooked.delete(key);
     const found = yield* targetOf(host, repository);
     return found === undefined ? true : yield* found.hooks.remove(found.target);
   }, lock.withPermits(1));
 
-  return { ensure, remove } satisfies GitHubRepositoryWebhooks["Service"];
+  const isHooked: GitHubRepositoryWebhooks["Service"]["isHooked"] = (host, repository) =>
+    Effect.sync(() => hooked.has(keyOf(host, repository)));
+
+  return { ensure, remove, isHooked } satisfies GitHubRepositoryWebhooks["Service"];
 });
 
 export const layer = Layer.effect(GitHubRepositoryWebhooks, make);
