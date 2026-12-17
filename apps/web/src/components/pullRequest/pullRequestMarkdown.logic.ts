@@ -245,11 +245,8 @@ export function chatReferenceMarkdownExtensions(
   if (byRepository === undefined) chatReferenceExtensions.set(base, (byRepository = new Map()));
   let extensions = byRepository.get(key);
   if (extensions === undefined) {
-    const url = projectChangeRequestUrl(
-      identity,
-      sourceControlClients.repositorySelector(identity),
-      1,
-    );
+    const repository = sourceControlClients.repositorySelector(identity);
+    const url = repository === null ? null : projectChangeRequestUrl(identity, repository, 1);
     const find = changeRequestReferenceAutolinker(
       url === null ? null : { provider: identity.provider, url },
     );
