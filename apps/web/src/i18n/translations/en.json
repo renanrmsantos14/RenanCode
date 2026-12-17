@@ -24362,7 +24362,17 @@
   "0c194777b3564085": "They stay unarchived as their own threads until their background work ends.",
   "8c832a04815bdfdd": "Chats",
   "7694774f30bd06d2": "merged",
-  "e82a91a1226c27c5": ["#", ["number"], " · ", ["title"], " · ", ["passed"], "/", ["total"], " checks"],
+  "e82a91a1226c27c5": [
+    "#",
+    ["number"],
+    " · ",
+    ["title"],
+    " · ",
+    ["passed"],
+    "/",
+    ["total"],
+    " checks"
+  ],
   "5e520b0b6ee98911": "ok · merge",
   "2bcdbb3f934355c8": "Merge into main?",
   "68b8ac2bcf6bea50": "Merging into main publishes a release. Continue?"

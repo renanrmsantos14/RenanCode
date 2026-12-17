@@ -24790,7 +24790,17 @@
   "0c194777b3564085": "Elles restent non archivées, comme fils à part entière, jusqu'à la fin de leur travail en arrière-plan.",
   "8c832a04815bdfdd": "Discussions",
   "7694774f30bd06d2": "fusionnée",
-  "e82a91a1226c27c5": ["#", ["number"], " · ", ["title"], " · ", ["passed"], "/", ["total"], " vérifications"],
+  "e82a91a1226c27c5": [
+    "#",
+    ["number"],
+    " · ",
+    ["title"],
+    " · ",
+    ["passed"],
+    "/",
+    ["total"],
+    " vérifications"
+  ],
   "5e520b0b6ee98911": "ok · fusionner",
   "2bcdbb3f934355c8": "Fusionner dans main ?",
   "68b8ac2bcf6bea50": "Fusionner dans main publie une version. Continuer ?"
