@@ -654,6 +654,11 @@ export function readSubsessionRows(ref: ScopedThreadRef): ReadonlyArray<Subsessi
   return appAtomRegistry.get(subsessionAtoms.subsessionRowsAtom(ref));
 }
 
+/** Every subsession under `ref`, settled ones included: what archiving or stopping it reaches. */
+export function readAllSubsessionRows(ref: ScopedThreadRef): ReadonlyArray<SubsessionRow> {
+  return appAtomRegistry.get(subsessionAtoms.allSubsessionRowsAtom(ref));
+}
+
 /** The user's open or closed choice for a row's subsessions; null follows what needs them shown. */
 const subsessionsExpandedChoiceAtomFamily = Atom.family((key: string) =>
   Atom.make<boolean | null>(null).pipe(
@@ -686,7 +691,7 @@ export { subsessionsOpenThemselves };
 
 /** Subsessions under `ref`, nested ones included, with a run or a background subagent in flight. */
 export function readRunningSubsessionRefs(ref: ScopedThreadRef): ScopedThreadRef[] {
-  return runningSubsessionRefs(ref.environmentId, readSubsessionRows(ref));
+  return runningSubsessionRefs(ref.environmentId, readAllSubsessionRows(ref));
 }
 
 const NO_SUBAGENTS_ATOM = Atom.make(false);

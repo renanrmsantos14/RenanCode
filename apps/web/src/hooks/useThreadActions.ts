@@ -61,7 +61,7 @@ import {
   readThreadShell,
   readThreadShells,
   readRunningSubsessionRefs,
-  readSubsessionRows,
+  readAllSubsessionRows,
   waitForThreadIdle,
   waitForThreadShell,
 } from "../state/entities";
@@ -561,7 +561,7 @@ export function useThreadActions() {
     const stopWatchingHistory = router.history.subscribe(({ action }) => {
       if (action.type !== "REPLACE") navigatedDuringArchive = true;
     });
-    const archivedThreadCount = archiveThreadCount(readSubsessionRows(threadRef));
+    const archivedThreadCount = archiveThreadCount(readAllSubsessionRows(threadRef));
     const action = ThreadUndo.begin("archive", scopedThreadKey(threadRef));
     const archiveResult = await archiveThreadMutation({
       environmentId: threadRef.environmentId,

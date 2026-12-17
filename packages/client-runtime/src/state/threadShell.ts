@@ -1357,14 +1357,19 @@ export function createEnvironmentThreadShellAtoms(input: {
   }).pipe(Atom.withLabel("environment-delegated-under-parent"));
 
   // Web lists nest a subsession under its parent. Without a visible parent (missing, archived,
-  // another project, or itself not listed) the subsession keeps its own root row.
+  // another project, or itself not listed) or once settled, the subsession keeps its own root row.
   const subsessionUnderParentAtom = Atom.make((get) => {
     const next = new Set<string>();
     for (const environmentId of enabledEnvironmentIds(get(input.catalogValueAtom))) {
       let index: ReadonlyMap<ThreadId, OrchestrationV2ThreadShell> | undefined;
       for (const thread of get(environmentThreadsAtom(environmentId))) {
         const parentId = thread.lineage.parentThreadId;
-        if (parentId === null || parentId === thread.id || !isSubsessionLineage(thread.lineage)) {
+        if (
+          parentId === null ||
+          parentId === thread.id ||
+          !isSubsessionLineage(thread.lineage) ||
+          thread.settledOverride === "settled"
+        ) {
           continue;
         }
         index ??= get(environmentThreadIndexAtom(environmentId));
