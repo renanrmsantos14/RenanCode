@@ -22,6 +22,7 @@ export function threadJumpTarget(
   if (index < 0) return null;
   for (const item of items) {
     if (item.type !== "list-thread" && item.type !== "list-pending") continue;
+    if (item.type === "list-thread" && item.subsessionDepth !== undefined) continue;
     if (index-- === 0) return item;
   }
   return null;

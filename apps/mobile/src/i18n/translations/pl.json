@@ -15958,5 +15958,39 @@
   "98d17df42b6a9ad0": "Czaty wymagają Claude",
   "242036b5957e0593": "Claude nie jest dostępny na tym urządzeniu, więc nie można rozpocząć czatów.",
   "cf9e2409e1d4ca3a": "Czat",
-  "173d4ea9b73a3687": "Kod"
+  "173d4ea9b73a3687": "Kod",
+  "d9ff5371d62f565d": "Podsesje",
+  "d97440c2d0a48945": "Pokaż podsesje",
+  "0ebb13b75fa3ac1d": "Ukryj podsesje",
+  "bdc9e40e7b9c8e3f": "Odłącz od nadrzędnego",
+  "ff4be44b1fd94640": "Zatrzymaj i archiwizuj",
+  "268873a34ad34158": "Archiwizacja tego wątku archiwizuje też jego podsesje. Działające zostaną najpierw zatrzymane.",
+  "022b7881d47b0b4c": "Nie udało się zatrzymać działających podsesji.",
+  "5a524c79485f61e8": "Nie udało się odłączyć wątku",
+  "15c40511de32708c": "Nie udało się odłączyć wątku od nadrzędnego.",
+  "747020cb4bdec866": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " podsesja działa"], "other": [["count"], " podsesje działają"] }
+    ]
+  ],
+  "dea57b1367b10080": [
+    [
+      "count",
+      "plural",
+      { "one": ["Podagenci · ", ["count"]], "other": ["Podagenci · ", ["count"]] }
+    ]
+  ],
+  "01689a810b8c515c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Podagenci · ", ["count"], " · ", ["running"], " działa"],
+        "other": ["Podagenci · ", ["count"], " · ", ["running"], " działa"]
+      }
+    ]
+  ],
+  "983ead12dff8d7cd": ["Podagenci · ", ["count"], " · ", ["running"], " działa"]
 }

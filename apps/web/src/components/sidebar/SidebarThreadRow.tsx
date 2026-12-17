@@ -911,7 +911,7 @@ type SidebarThreadRowProps = {
   activeGroup?: boolean | undefined;
   /** Outline rows: the group's color, drawn behind the row. */
   groupTint?: ProjectIconColor | undefined;
-  /** Outline rows: the group sits inside a boring sidebar project folder, one step in. */
+  /** Folder rows in a thread group: they keep the folder row's look and add the group's rail. */
   inProjectFolder?: boolean | undefined;
   layout: SidebarRowLayout;
   navigationParent?: string | undefined;
@@ -2047,6 +2047,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     const outline = variant === "outline";
     const multiline = variant === "folder-multiline" || outline;
     const inFolder = variant === "folder" || multiline;
+    const folderGroupRow = props.inProjectFolder === true && !outline;
+    const grouped = outline || folderGroupRow;
     // content-visibility clips a box's contents to that box, and an outline row's connector crosses
     // the 1px gap above the row. So an outline row skips its surface, not the whole item. The hint
     // sizes the content box, so the surface's hint leaves out its own block padding.
@@ -2078,14 +2080,14 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         className={cn(
           "list-none",
           // Open nested rows have no size hint, so that row always renders.
-          !outline && !(showsToggle && expanded) && skipOffscreenClassName,
+          !grouped && !(showsToggle && expanded) && skipOffscreenClassName,
           sortable?.isDragging && "relative z-20",
           props.followsGroupDrag && "z-20 bg-sidebar",
           // A dragged row sits at the depth the drop gives it.
-          (props.dragInGroup ?? outline) && (props.inProjectFolder ? "ps-12" : "ps-5"),
-          (outline || showsToggle) && "relative",
+          (props.dragInGroup ?? grouped) && (props.inProjectFolder ? "ps-12" : "ps-5"),
+          (grouped || showsToggle) && "relative",
           // A thread dragged on its own can land in another group, so it drops its tint.
-          outline &&
+          grouped &&
             props.groupTint &&
             props.dragInGroup == null &&
             cn(
@@ -2097,8 +2099,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       >
         {/* Folder rows have an empty gutter left of the title, where the disclosure fits; the
             others make room for it. */}
-        {toggle(outline ? (props.inProjectFolder ? "start-14" : "start-7") : undefined)}
-        {outline && props.dragInGroup !== false ? (
+        {toggle(grouped ? (props.inProjectFolder ? "start-14" : "start-7") : undefined)}
+        {grouped && props.dragInGroup !== false ? (
           // One opacity group: the rail and the branch share pixels where they meet, and two
           // translucent lines add up there. It ends at the row surface.
           <span
@@ -2139,12 +2141,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               aria-busy={isRegeneratingTitle || undefined}
               className={cn(
                 rowSurfaceClassName,
-                outline && skipOffscreenClassName,
+                grouped && skipOffscreenClassName,
                 multiline
                   ? "flex flex-col justify-center px-2.5 py-1.5"
                   : "flex h-9 items-center gap-2.5 px-2.5",
                 // Lines titles up with the folder name, past its chevron and icon.
-                outline
+                grouped
                   ? showsToggle
                     ? "ps-8"
                     : "ps-3"

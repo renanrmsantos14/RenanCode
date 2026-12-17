@@ -14601,5 +14601,39 @@
   "98d17df42b6a9ad0": "Chats need Claude",
   "242036b5957e0593": "Claude is not available on this machine, so chats cannot start.",
   "cf9e2409e1d4ca3a": "Chat",
-  "173d4ea9b73a3687": "Code"
+  "173d4ea9b73a3687": "Code",
+  "d9ff5371d62f565d": "Subsessions",
+  "d97440c2d0a48945": "Show subsessions",
+  "0ebb13b75fa3ac1d": "Hide subsessions",
+  "bdc9e40e7b9c8e3f": "Detach from parent",
+  "ff4be44b1fd94640": "Stop and archive",
+  "268873a34ad34158": "Archiving this thread also archives its subsessions. The running ones are stopped first.",
+  "022b7881d47b0b4c": "The running subsessions could not be stopped.",
+  "5a524c79485f61e8": "Could not detach thread",
+  "15c40511de32708c": "The thread could not be detached from its parent.",
+  "747020cb4bdec866": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " subsession running"], "other": [["count"], " subsessions running"] }
+    ]
+  ],
+  "dea57b1367b10080": [
+    [
+      "count",
+      "plural",
+      { "one": ["Subagents · ", ["count"]], "other": ["Subagents · ", ["count"]] }
+    ]
+  ],
+  "01689a810b8c515c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Subagents · ", ["count"], " · ", ["running"], " running"],
+        "other": ["Subagents · ", ["count"], " · ", ["running"], " running"]
+      }
+    ]
+  ],
+  "983ead12dff8d7cd": ["Subagents · ", ["count"], " · ", ["running"], " running"]
 }

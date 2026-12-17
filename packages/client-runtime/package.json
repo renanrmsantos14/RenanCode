@@ -335,6 +335,10 @@
       "types": "./src/state/connections.ts",
       "default": "./src/state/connections.ts"
     },
+    "./state/subsessions": {
+      "types": "./src/state/subsessions.ts",
+      "default": "./src/state/subsessions.ts"
+    },
     "./state/entities": {
       "types": "./src/state/entities.ts",
       "default": "./src/state/entities.ts"

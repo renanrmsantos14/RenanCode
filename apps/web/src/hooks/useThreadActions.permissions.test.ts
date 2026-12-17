@@ -169,6 +169,7 @@ vi.mock("../state/entities", () => ({
     ) ?? null,
   readThreadShells: () => state.threads,
   readRunningSubsessionRefs: () => [],
+  readSubsessionRows: () => [],
   readEnvironmentThreadRefs: (environmentId: EnvironmentId) =>
     state.threads
       .filter((thread) => thread.environmentId === environmentId)

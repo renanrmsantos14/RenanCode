@@ -1,4 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
+import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
+import {
+  keepSubsessionsOfUnrenderedParents,
+  subsessionsOpenThemselves,
+} from "@t3tools/client-runtime/state/subsessions";
+import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import type {
   EnvironmentProject,
   EnvironmentThreadShell,
@@ -131,6 +137,13 @@ import {
 } from "../../state/threadOutbox.ts";
 import { pendingThreadOrderAtom } from "../../state/threadOrder.ts";
 import {
+  EMPTY_TREES,
+  listedUnderParentAtom,
+  nestedSubsessionsAtom,
+  subsessionChoicesAtom,
+  subsessionTreesAtom,
+} from "../../state/subsessions.ts";
+import {
   environmentProjects,
   environmentThreadShells,
   steadyNavigationThreadShellsAtom,
@@ -190,6 +203,7 @@ import {
   type ThreadRowContext,
   type ThreadRowData,
 } from "./ThreadListRow.tsx";
+import { SubsessionSubagents, type SubsessionSubagentsData } from "./SubsessionSubagents.tsx";
 import { useSafeArea } from "../../ui/safeArea.ts";
 
 type ShelfKind = "working" | "snoozed" | "settled";
@@ -215,6 +229,7 @@ type Rows = {
   thread: ThreadRowData;
   threadGroup: ThreadRowData;
   threadSlim: ThreadRowData;
+  subagents: SubsessionSubagentsData;
   pending: {
     readonly task: PendingTask;
     readonly showDivider: boolean;
@@ -267,6 +282,7 @@ const chatRenderers: ListRenderers<Rows> = {
   thread: ({ item }) => <ThreadListRow {...item.data} />,
   threadGroup: ({ item }) => <ThreadListRow {...item.data} />,
   threadSlim: ({ item }) => <ThreadListRow {...item.data} />,
+  subagents: ({ item }) => <SubsessionSubagents {...item.data} />,
   pending: ({ item }) => (
     <PendingTaskRow
       task={item.data.task}
@@ -352,6 +368,7 @@ function measureChatRows(
     thread: measured("thread"),
     threadGroup: measured("threadGroup"),
     threadSlim: measured("threadSlim"),
+    subagents: measured("subagents"),
     pending: measured("pending"),
     projectFolder: measured("projectFolder"),
     projectFolderMore: measured("projectFolderMore"),
@@ -373,6 +390,11 @@ function measureChatRows(
 const sameThreadRow = (left: { data: ThreadRowData }, right: { data: ThreadRowData }) =>
   threadRowsEqual(left.data, right.data);
 
+function subsessionToggleFor(expanded: boolean | undefined): "none" | "open" | "closed" {
+  if (expanded === undefined) return "none";
+  return expanded ? "open" : "closed";
+}
+
 function threadRowCellType(
   item: ThreadListThreadRow["item"],
 ): "thread" | "threadGroup" | "threadSlim" {
@@ -391,6 +413,13 @@ const rowContent: NonNullable<ListDataSourceConfig<Rows>["isContentEqualByType"]
   thread: sameThreadRow,
   threadGroup: sameThreadRow,
   threadSlim: sameThreadRow,
+  subagents: (left, right) =>
+    left.data.environmentId === right.data.environmentId &&
+    left.data.parentId === right.data.parentId &&
+    left.data.subagents === right.data.subagents &&
+    left.data.activeIds === right.data.activeIds &&
+    left.data.expanded === right.data.expanded &&
+    left.data.sidebarPane === right.data.sidebarPane,
   pending: (left, right) =>
     left.data.task === right.data.task &&
     left.data.showDivider === right.data.showDivider &&
@@ -438,6 +467,7 @@ function sameListItem<Key extends keyof Rows & string>(
 
 const NO_MATCHES: ReadonlyMap<string, EnvironmentThreadSearchMatch> = new Map();
 const NO_PROJECT_TITLES: ReadonlyMap<string, string> = new Map();
+const NO_THREAD_KEYS: ReadonlySet<string> = new Set();
 const labelCollator = new Intl.Collator();
 
 /**
@@ -914,9 +944,16 @@ function ChatsContent() {
       ),
     [countUnloadedSettled, threads, olderSettledScopes],
   );
-  const layout = useMemo(
-    () =>
+  const listedUnderParent = useAtomValue(listedUnderParentAtom);
+  const nestedSubsessions = useAtomValue(nestedSubsessionsAtom);
+  const allSubsessionTrees = useAtomValue(subsessionTreesAtom);
+  // Like apps/mobile, a search lists its matches flat instead of behind a parent's arrow.
+  const subsessionTrees = searching ? EMPTY_TREES : allSubsessionTrees;
+  const subsessionChoices = useAtomValue(subsessionChoicesAtom);
+  const layout = useMemo(() => {
+    const build = (delegatedUnderParent: ReadonlySet<string>) =>
       buildThreadListItems({
+        delegatedUnderParent,
         pendingOrder,
         threads,
         environmentId: environmentFilter === "all" ? null : environmentFilter,
@@ -942,32 +979,49 @@ function ChatsContent() {
         toggledGroupKeys,
         isListedSettled,
         unloadedSettledCount,
-      }),
-    [
-      pendingOrder,
+      });
+    if (searching) return build(NO_THREAD_KEYS);
+    const first = build(listedUnderParent);
+    if (nestedSubsessions.size === 0) return first;
+    const renderedKeys = new Set(
+      first.items.map(({ thread }) =>
+        threadKey({ environmentId: thread.environmentId, threadId: thread.id }),
+      ),
+    );
+    const kept = keepSubsessionsOfUnrenderedParents({
+      underParent: listedUnderParent,
+      nestedSubsessions,
       threads,
-      environmentFilter,
-      projectRefs,
-      query,
-      searchMatches,
-      searchProjectTitleByKey,
-      searchEnvironmentLabelById,
-      selectedThreadKey,
-      settlementEnvironmentIds,
-      snoozeEnvironmentIds,
-      settledVisibleCount,
-      layoutTime,
-      workingShelfEnabled,
-      workingShelfExpanded,
-      projectFolders,
-      inbox,
-      snoozedShelfExpanded,
-      settledShelfExpanded,
-      toggledGroupKeys,
-      isListedSettled,
-      unloadedSettledCount,
-    ],
-  );
+      renderedKeys,
+    });
+    return kept === listedUnderParent ? first : build(kept);
+  }, [
+    searching,
+    listedUnderParent,
+    nestedSubsessions,
+    pendingOrder,
+    threads,
+    environmentFilter,
+    projectRefs,
+    query,
+    searchMatches,
+    searchProjectTitleByKey,
+    searchEnvironmentLabelById,
+    selectedThreadKey,
+    settlementEnvironmentIds,
+    snoozeEnvironmentIds,
+    settledVisibleCount,
+    layoutTime,
+    workingShelfEnabled,
+    workingShelfExpanded,
+    projectFolders,
+    inbox,
+    snoozedShelfExpanded,
+    settledShelfExpanded,
+    toggledGroupKeys,
+    isListedSettled,
+    unloadedSettledCount,
+  ]);
   const olderSettledFailed = useOlderSettledShelfGrowth(
     olderSettledShelf,
     layout.listedSettledThreads,
@@ -1168,8 +1222,48 @@ function ChatsContent() {
     [preferences.threadRowLayout],
   );
   const syncingEnvironmentIds = useAtomValueWhileVisible(staleThreadRowEnvironmentIdsAtom, focused);
+  const threadByKey = useMemo(
+    () =>
+      subsessionTrees.size === 0
+        ? null
+        : new Map(
+            threads.map((thread) => [
+              threadKey({ environmentId: thread.environmentId, threadId: thread.id }),
+              thread,
+            ]),
+          ),
+    [subsessionTrees, threads],
+  );
+  const expandedByParent = useMemo(() => {
+    const openThreadId =
+      selectedThreadKey === null
+        ? null
+        : selectedThreadKey.slice(selectedThreadKey.lastIndexOf(":") + 1);
+    const expanded = new Map<string, boolean>();
+    if (threadByKey === null) return expanded;
+    for (const [key, tree] of subsessionTrees) {
+      const { environmentId } = parseThreadKey(key);
+      // A parent whose subsessions have no row to show gets no arrow.
+      if (
+        !tree.rows.some(({ thread }) =>
+          threadByKey.has(threadKey({ environmentId, threadId: thread.id })),
+        )
+      ) {
+        continue;
+      }
+      expanded.set(
+        key,
+        subsessionChoices.choices.get(key) ??
+          subsessionsOpenThemselves(
+            tree.rows,
+            tree.rows.find(({ thread }) => thread.id === openThreadId)?.thread.id ?? null,
+          ),
+      );
+    }
+    return expanded;
+  }, [subsessionTrees, subsessionChoices, selectedThreadKey, threadByKey]);
   const contextFor = useCallback(
-    (item: ThreadListThreadRow): ThreadRowContext => {
+    (item: ThreadListThreadRow, subsessionDepth = 0): ThreadRowContext => {
       const { thread, pinned } = item.item;
       const environmentId = thread.environmentId;
       const matchKey = threadSearchMatchKey({ environmentId, threadId: thread.id });
@@ -1212,9 +1306,16 @@ function ChatsContent() {
         onToggleMultiSelect: toggleMultiSelect,
         sidebarPane: inSidebar,
         syncing: syncingEnvironmentIds.has(environmentId),
+        subsessionDepth,
+        subsessionToggle: subsessionToggleFor(
+          subsessionDepth === 0
+            ? expandedByParent.get(threadKey({ environmentId, threadId: thread.id }))
+            : undefined,
+        ),
       };
     },
     [
+      expandedByParent,
       projectByKey,
       projectIconFallbacksByKey,
       operateScopes,
@@ -1420,6 +1521,63 @@ function ChatsContent() {
           key: entry.key,
           data: { item: entry, context: contextFor(entry) },
         });
+        const parentKey = threadKey({
+          environmentId: entry.item.thread.environmentId,
+          threadId: entry.item.thread.id,
+        });
+        const tree = subsessionTrees.get(parentKey);
+        if (
+          tree === undefined ||
+          threadByKey === null ||
+          expandedByParent.get(parentKey) !== true
+        ) {
+          continue;
+        }
+        for (const { thread: shell, depth } of tree.rows) {
+          const child = threadByKey.get(
+            threadKey({ environmentId: entry.item.thread.environmentId, threadId: shell.id }),
+          );
+          if (child === undefined) continue;
+          const [row] = buildThreadListRowItems({
+            items: [
+              {
+                thread: child,
+                variant: entry.item.variant,
+                snoozed:
+                  snoozeEnvironmentIds.has(child.environmentId) &&
+                  effectiveSnoozed(child, { now: snoozeLabelNow }),
+                pinned: child.pinnedAt != null,
+                wokeAt: null,
+                isLast: false,
+              },
+            ],
+            pendingTasks: [],
+            snoozeLabelNow,
+            snoozeEnvironmentIds,
+            resolve: m,
+          });
+          if (row?.type !== "list-thread") continue;
+          listRows.push({
+            type: row.item.variant === "slim" ? "threadSlim" : "thread",
+            key: row.key,
+            data: { item: row, context: contextFor(row, depth) },
+          });
+        }
+        if (tree.subagents.length > 0) {
+          listRows.push({
+            type: "subagents",
+            key: `subagents:${parentKey}`,
+            data: {
+              environmentId: entry.item.thread.environmentId,
+              parentId: entry.item.thread.id,
+              subagents: tree.subagents,
+              activeIds: tree.activeSubagentIds,
+              expanded:
+                subsessionChoices.subagents.get(parentKey) ?? tree.activeSubagentIds.length > 0,
+              sidebarPane: inSidebar,
+            },
+          });
+        }
       } else if (entry.type === "list-group") {
         listRows.push({
           type: "group",
@@ -1562,6 +1720,13 @@ function ChatsContent() {
     gap,
     items,
     contextFor,
+    subsessionTrees,
+    subsessionChoices,
+    expandedByParent,
+    threadByKey,
+    snoozeLabelNow,
+    snoozeEnvironmentIds,
+    m,
     labelByEnvironmentId,
     machineByEnvironmentId,
     projectIconFallbacksByKey,

@@ -1383,6 +1383,9 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   readonly onUnsnoozeThread: (thread: EnvironmentThreadShell) => void;
   readonly onUnsettleThread: (thread: EnvironmentThreadShell) => void;
   readonly onArchiveThread: (thread: EnvironmentThreadShell) => void;
+  /** Set on a subsession listed under its parent: its depth, and the way to detach it. */
+  readonly subsessionDepth?: number;
+  readonly onDetachSubsession?: (thread: EnvironmentThreadShell) => void;
   readonly onPinThread: (thread: EnvironmentThreadShell) => void;
   readonly onUnpinThread: (thread: EnvironmentThreadShell) => void;
   readonly onSetThreadAutoSettle: (thread: EnvironmentThreadShell, enabled: boolean) => void;
@@ -1436,6 +1439,8 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     onUnsnoozeThread,
     onUnsettleThread,
     onArchiveThread,
+    subsessionDepth,
+    onDetachSubsession,
     onPinThread,
     onUnpinThread,
     onSetThreadAutoSettle,
@@ -1856,6 +1861,15 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         title: gt({ context: "verb, thread action" })`Rename`,
         image: "square.and.pencil",
       },
+      ...(subsessionDepth !== undefined && onDetachSubsession
+        ? [
+            {
+              id: "detach-subsession",
+              title: gt`Detach from parent`,
+              image: "arrow.up.left.and.arrow.down.right",
+            },
+          ]
+        : []),
     ];
     // iOS MenuView encodes only three menu levels, so More > Organize > group
     // submenu would lose its children there.
@@ -2003,6 +2017,8 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     m,
     swipeActions.secondary,
     thread.branch,
+    subsessionDepth,
+    onDetachSubsession,
   ]);
   const handleMenuAction = useCallback(
     ({ nativeEvent }: { readonly nativeEvent: { readonly event: string } }) => {
@@ -2031,6 +2047,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       if (nativeEvent.event === "move-up") handleMoveUp();
       if (nativeEvent.event === "move-down") handleMoveDown();
       if (nativeEvent.event === "archive") handleArchive();
+      if (nativeEvent.event === "detach-subsession") onDetachSubsession?.(thread);
       if (nativeEvent.event === "rename") handleRename();
       if (nativeEvent.event === "regenerate-title") handleRegenerateTitle();
       if (nativeEvent.event === "turn-into-project") void turnThreadIntoProject(thread);
@@ -2104,6 +2121,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       thread,
       navigation,
       handleArchive,
+      onDetachSubsession,
       handleDelete,
       handleRegenerateTitle,
       handleRename,
@@ -2758,7 +2776,10 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     </Menu>
   );
   return (
-    <View collapsable={false}>
+    <View
+      collapsable={false}
+      style={subsessionDepth === undefined ? undefined : { marginLeft: 8 + subsessionDepth * 12 }}
+    >
       {customSnoozeOpen && (
         <CustomSnoozeSheet onClose={() => setCustomSnoozeOpen(false)} onSnooze={handleSnooze} />
       )}

@@ -14687,5 +14687,39 @@
   "98d17df42b6a9ad0": "Chattar kräver Claude",
   "242036b5957e0593": "Claude är inte tillgängligt på den här datorn, så chattar kan inte startas.",
   "cf9e2409e1d4ca3a": "Chatt",
-  "173d4ea9b73a3687": "Kod"
+  "173d4ea9b73a3687": "Kod",
+  "d9ff5371d62f565d": "Undersessioner",
+  "d97440c2d0a48945": "Visa undersessioner",
+  "0ebb13b75fa3ac1d": "Dölj undersessioner",
+  "bdc9e40e7b9c8e3f": "Koppla loss från överordnad",
+  "ff4be44b1fd94640": "Stoppa och arkivera",
+  "268873a34ad34158": "När den här tråden arkiveras arkiveras även dess undersessioner. De som körs stoppas först.",
+  "022b7881d47b0b4c": "Det gick inte att stoppa de undersessioner som körs.",
+  "5a524c79485f61e8": "Det gick inte att koppla loss tråden",
+  "15c40511de32708c": "Tråden kunde inte kopplas loss från sin överordnade.",
+  "747020cb4bdec866": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " undersession körs"], "other": [["count"], " undersessioner körs"] }
+    ]
+  ],
+  "dea57b1367b10080": [
+    [
+      "count",
+      "plural",
+      { "one": ["Underagenter · ", ["count"]], "other": ["Underagenter · ", ["count"]] }
+    ]
+  ],
+  "01689a810b8c515c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Underagenter · ", ["count"], " · ", ["running"], " körs"],
+        "other": ["Underagenter · ", ["count"], " · ", ["running"], " körs"]
+      }
+    ]
+  ],
+  "983ead12dff8d7cd": ["Underagenter · ", ["count"], " · ", ["running"], " körs"]
 }

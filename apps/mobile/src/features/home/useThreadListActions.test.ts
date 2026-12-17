@@ -86,6 +86,11 @@ vi.mock("../../state/presentation", () => ({
 vi.mock("../../state/server", () => ({
   environmentServerConfigsAtom: "server-configs",
 }));
+vi.mock("../../state/subsessions", () => ({
+  readInterruptibleSubsessionRefs: () => [],
+  readRunningSubsessionRefs: () => [],
+  waitForThreadIdle: async () => true,
+}));
 vi.mock("../../state/atom-registry", async () => {
   const registry = (await import("effect/reactivity")).AtomRegistry.make();
   const stub = {

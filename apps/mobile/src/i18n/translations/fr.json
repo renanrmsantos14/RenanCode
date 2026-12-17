@@ -14879,5 +14879,42 @@
   "98d17df42b6a9ad0": "Les chats nécessitent Claude",
   "242036b5957e0593": "Claude n’est pas disponible sur cette machine, les chats ne peuvent donc pas démarrer.",
   "cf9e2409e1d4ca3a": "Chat",
-  "173d4ea9b73a3687": "Code"
+  "173d4ea9b73a3687": "Code",
+  "d9ff5371d62f565d": "Sous-sessions",
+  "d97440c2d0a48945": "Afficher les sous-sessions",
+  "0ebb13b75fa3ac1d": "Masquer les sous-sessions",
+  "bdc9e40e7b9c8e3f": "Détacher du parent",
+  "ff4be44b1fd94640": "Arrêter et archiver",
+  "268873a34ad34158": "Archiver ce fil archive aussi ses sous-sessions. Celles en cours sont d’abord arrêtées.",
+  "022b7881d47b0b4c": "Impossible d’arrêter les sous-sessions en cours.",
+  "5a524c79485f61e8": "Impossible de détacher le fil",
+  "15c40511de32708c": "Le fil n’a pas pu être détaché de son parent.",
+  "747020cb4bdec866": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " sous-session en cours"],
+        "other": [["count"], " sous-sessions en cours"]
+      }
+    ]
+  ],
+  "dea57b1367b10080": [
+    [
+      "count",
+      "plural",
+      { "one": ["Sous-agents · ", ["count"]], "other": ["Sous-agents · ", ["count"]] }
+    ]
+  ],
+  "01689a810b8c515c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Sous-agents · ", ["count"], " · ", ["running"], " en cours"],
+        "other": ["Sous-agents · ", ["count"], " · ", ["running"], " en cours"]
+      }
+    ]
+  ],
+  "983ead12dff8d7cd": ["Sous-agents · ", ["count"], " · ", ["running"], " en cours"]
 }

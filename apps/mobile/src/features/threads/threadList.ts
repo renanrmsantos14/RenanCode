@@ -61,7 +61,12 @@ import {
   resolveThreadActivityTimestamp,
   sortPinnedThreadsByOrderKey,
 } from "@t3tools/client-runtime/state/thread-sort";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type {
+  EnvironmentId,
+  OrchestrationV2ThreadShell,
+  ProjectId,
+  ThreadId,
+} from "@t3tools/contracts";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 
 import type { ThreadListProvider } from "../../state/thread-list-environments";
@@ -379,6 +384,43 @@ export interface ThreadListThreadRow {
   readonly reorderSupported: boolean;
   readonly canMoveUp: boolean;
   readonly canMoveDown: boolean;
+  /** Set on a subsession listed under its parent: 1 for a direct child, 2 for its own child. */
+  readonly subsessionDepth?: number;
+}
+
+/** What a parent shows under its row: nested subsessions and its provider-native subagents. */
+export interface ThreadListSubsessionBlock {
+  readonly rows: ReadonlyArray<{
+    readonly thread: EnvironmentThreadShell;
+    readonly depth: number;
+  }>;
+  readonly subagents: ReadonlyArray<OrchestrationV2ThreadShell>;
+  readonly runningSubsessions: number;
+  readonly runningSubagents: number;
+  readonly expanded: boolean;
+  readonly subagentsExpanded: boolean;
+}
+
+export interface ThreadListSubsessionsToggleItem {
+  readonly type: "list-subsessions-toggle";
+  readonly key: string;
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly count: number;
+  readonly running: number;
+  readonly expanded: boolean;
+  readonly showTrailingDivider: boolean;
+}
+
+export interface ThreadListSubagentGroupItem {
+  readonly type: "list-subagent-group";
+  readonly key: string;
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly subagents: ReadonlyArray<OrchestrationV2ThreadShell>;
+  readonly running: number;
+  readonly expanded: boolean;
+  readonly showTrailingDivider: boolean;
 }
 
 export interface ThreadListPendingListItem {
@@ -418,6 +460,8 @@ export type ThreadListRowItem =
   | ThreadListThreadRow
   | ThreadListGroupListItem
   | ThreadListPendingListItem
+  | ThreadListSubsessionsToggleItem
+  | ThreadListSubagentGroupItem
   | ThreadListProjectFolderListItem
   | ThreadListProjectFolderMoreListItem
   | ThreadListWorkingShelfListItem
@@ -429,6 +473,8 @@ export function isThreadListRowItem(value: { readonly type: string }): value is 
     value.type === "list-thread" ||
     value.type === "list-group" ||
     value.type === "list-pending" ||
+    value.type === "list-subsessions-toggle" ||
+    value.type === "list-subagent-group" ||
     value.type === "list-project-folder" ||
     value.type === "list-project-folder-more" ||
     value.type === "list-working-shelf" ||
@@ -462,7 +508,27 @@ export function threadListRowsAreEqual(
         previous.hasQueuedMessages === item.hasQueuedMessages &&
         previous.reorderSupported === item.reorderSupported &&
         previous.canMoveUp === item.canMoveUp &&
-        previous.canMoveDown === item.canMoveDown
+        previous.canMoveDown === item.canMoveDown &&
+        previous.subsessionDepth === item.subsessionDepth
+      );
+    case "list-subsessions-toggle":
+      return (
+        previous.type === "list-subsessions-toggle" &&
+        previous.key === item.key &&
+        previous.count === item.count &&
+        previous.running === item.running &&
+        previous.expanded === item.expanded &&
+        previous.showTrailingDivider === item.showTrailingDivider
+      );
+    case "list-subagent-group":
+      return (
+        previous.type === "list-subagent-group" &&
+        previous.key === item.key &&
+        previous.running === item.running &&
+        previous.expanded === item.expanded &&
+        previous.showTrailingDivider === item.showTrailingDivider &&
+        previous.subagents.length === item.subagents.length &&
+        previous.subagents.every((shell, index) => shell === item.subagents[index])
       );
     case "list-group":
       return (
@@ -550,6 +616,8 @@ export function buildThreadListRowItems(input: {
   readonly moveAvailability?: ReadonlyMap<string, ThreadMoveAvailability>;
   readonly shelfPreferencesLoading?: boolean;
   readonly groupHeadings?: ThreadListLayout["groupHeadings"];
+  /** Subsessions listed under their parent, keyed by `environmentId:threadId`. */
+  readonly subsessions?: ReadonlyMap<string, ThreadListSubsessionBlock>;
   readonly resolve?: MessageResolver;
 }): ThreadListRowItem[] {
   const resolve = input.resolve ?? mSource;
@@ -672,11 +740,94 @@ export function buildThreadListRowItems(input: {
     });
     result.push(...section(settledShelfHeaderIndex, threadItems.length, ["settled"]));
   }
-  return result.map((entry, index) => {
-    if (entry.type !== "list-thread" && entry.type !== "list-pending") return entry;
-    const next = result[index + 1];
+  const withSubsessions =
+    input.subsessions === undefined || input.subsessions.size === 0
+      ? result
+      : result.flatMap((entry): ThreadListRowItem[] => {
+          if (entry.type !== "list-thread") return [entry];
+          const { thread } = entry.item;
+          const block = input.subsessions?.get(`${thread.environmentId}:${thread.id}`);
+          if (block === undefined) return [entry];
+          const base = `${thread.environmentId}:${thread.id}`;
+          const nested: ThreadListRowItem[] = [
+            {
+              type: "list-subsessions-toggle",
+              key: `list-subsessions:${base}`,
+              environmentId: thread.environmentId,
+              threadId: thread.id,
+              count: block.rows.length,
+              running: block.runningSubsessions,
+              expanded: block.expanded,
+              showTrailingDivider: false,
+            },
+          ];
+          if (block.expanded) {
+            for (const row of block.rows) {
+              const snoozed =
+                input.snoozeLabelNow !== undefined &&
+                (input.snoozeEnvironmentIds?.has(row.thread.environmentId) ?? true) &&
+                effectiveSnoozed(row.thread, { now: input.snoozeLabelNow });
+              const rowItem: ThreadListItem = {
+                thread: row.thread,
+                variant: "card",
+                snoozed,
+                pinned: row.thread.pinnedAt != null,
+                wokeAt: null,
+                isLast: false,
+              };
+              const snoozeWakeLabelText =
+                snoozed && row.thread.snoozedUntil != null && input.snoozeLabelNow !== undefined
+                  ? snoozeWakeLabel(row.thread.snoozedUntil, { now: input.snoozeLabelNow }, resolve)
+                  : undefined;
+              nested.push({
+                type: "list-thread",
+                key: `list-thread:${row.thread.environmentId}:${row.thread.id}`,
+                item: rowItem,
+                snoozeWakeLabelText,
+                timeLabel: resolveThreadListItemTimeLabel(
+                  rowItem,
+                  snoozeWakeLabelText !== undefined,
+                  resolve,
+                ),
+                snoozePresetMinute: undefined,
+                showTrailingDivider: false,
+                hasQueuedMessages:
+                  queuedThreadKeys?.has(`${row.thread.environmentId}:${row.thread.id}`) === true,
+                reorderSupported: false,
+                canMoveUp: false,
+                canMoveDown: false,
+                subsessionDepth: row.depth,
+              });
+            }
+            if (block.subagents.length > 0) {
+              nested.push({
+                type: "list-subagent-group",
+                key: `list-subagents:${base}`,
+                environmentId: thread.environmentId,
+                threadId: thread.id,
+                subagents: block.subagents,
+                running: block.runningSubagents,
+                expanded: block.subagentsExpanded,
+                showTrailingDivider: false,
+              });
+            }
+          }
+          return [entry, ...nested];
+        });
+  return withSubsessions.map((entry, index) => {
+    if (
+      entry.type !== "list-thread" &&
+      entry.type !== "list-pending" &&
+      entry.type !== "list-subsessions-toggle" &&
+      entry.type !== "list-subagent-group"
+    ) {
+      return entry;
+    }
+    const next = withSubsessions[index + 1];
+    // A parent and its nested rows read as one block; only the next root row earns a divider.
     const showTrailingDivider =
-      next?.type === "list-thread" || (next?.type === "list-pending" && !next.showPendingDivider);
+      (next?.type === "list-thread" && next.subsessionDepth === undefined) ||
+      (next?.type === "list-pending" && !next.showPendingDivider);
     return showTrailingDivider === entry.showTrailingDivider
       ? entry
       : { ...entry, showTrailingDivider };
