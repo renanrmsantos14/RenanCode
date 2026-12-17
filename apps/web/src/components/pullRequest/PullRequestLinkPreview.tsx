@@ -5,6 +5,7 @@ import { parsePullRequestAnchor, pullRequestLinkCommit } from "@t3tools/shared/p
 import type { EnvironmentId, PullRequestRef } from "@t3tools/contracts";
 import {
   cloneElement,
+  createContext,
   useRef,
   useState,
   type ComponentPropsWithoutRef,
@@ -36,6 +37,9 @@ interface PullRequestLinkPreviewTarget {
 type PullRequestLinkElement = ReactElement<
   ComponentPropsWithoutRef<"a"> | ComponentPropsWithoutRef<"button">
 >;
+
+/** Lets a custom `popup` close the card, e.g. before opening a dialog the card would cover. */
+export const PullRequestPreviewCloseContext = createContext<() => void>(() => {});
 
 export function PullRequestLinkPreview({
   link,
@@ -154,7 +158,9 @@ export function PullRequestLinkPreview({
         <PreviewCardPopup align="center" className="w-80 max-w-[calc(100vw-2rem)]">
           <div className="p-3">
             {popup !== undefined ? (
-              popup
+              <PullRequestPreviewCloseContext value={() => setOpen(false)}>
+                {popup}
+              </PullRequestPreviewCloseContext>
             ) : card === null ? (
               fallback
             ) : (

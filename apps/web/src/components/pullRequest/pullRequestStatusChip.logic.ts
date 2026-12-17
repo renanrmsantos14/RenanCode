@@ -22,7 +22,11 @@ export function pullRequestChipTone(
 }
 
 export function pullRequestChipCounts(checks: ReadonlyArray<PullRequestCheck>) {
-  const real = checks.filter((check) => check.placeholder !== true);
+  // Skipped and neutral checks never pass, so counting them reads as unfinished CI.
+  const real = checks.filter(
+    (check) =>
+      check.placeholder !== true && check.status !== "skipped" && check.status !== "neutral",
+  );
   return {
     passed: real.filter((check) => check.status === "success").length,
     total: real.length,
