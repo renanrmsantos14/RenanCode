@@ -1427,8 +1427,11 @@ describe("cloud requests for a local session", () => {
   const block = (json: string) => `Done in the cloud.\n\n\`\`\`t3-local-session\n${json}\n\`\`\``;
 
   it("reads the first valid block and treats malformed ones as no request", () => {
-    const valid = block('{"task":" Sign in and test ","reason":"Needs a real login","model":""}');
+    const valid = block(
+      '{"title":" Test the login ","task":" Sign in and test ","reason":"Needs a real login","model":""}',
+    );
     expect(parseLocalSessionRequest(`${block("{not json")}\n${valid}`)).toEqual({
+      summary: "Test the login",
       task: "Sign in and test",
       reason: "Needs a real login",
     });

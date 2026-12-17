@@ -295,13 +295,15 @@ function AnsweredLocalSessionRequest(props: {
   return (
     <section
       data-v2-item-type={item.type}
-      aria-label={item.task}
+      aria-label={item.summary ?? item.task}
       className="flex min-w-0 flex-col gap-2 rounded-xl border border-border/60 bg-card px-3.5 py-3"
     >
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
         <MonitorIcon className="size-4 shrink-0 text-icon-muted" aria-hidden />
         <div className="flex min-w-0 flex-1 basis-48 flex-col gap-0.5">
-          <p className="truncate text-sm font-medium text-foreground">{item.task}</p>
+          <p className="truncate text-sm font-medium text-foreground">
+            {item.summary ?? item.task}
+          </p>
           <p
             className={cn(
               "flex min-w-0 items-center gap-1.5 text-xs",
@@ -417,13 +419,13 @@ function PendingLocalSessionRequest(props: {
   return (
     <section
       data-v2-item-type={item.type}
-      aria-label={m(TITLE)}
+      aria-label={item.summary ?? m(TITLE)}
       className="flex min-w-0 flex-col gap-3 rounded-xl border border-border/60 bg-card p-4"
     >
       <div className="flex min-w-0 flex-col gap-1">
-        <h3 className="flex items-center gap-1.5 text-sm font-medium text-foreground">
-          <MonitorIcon className="size-3.5 shrink-0 text-icon-muted" aria-hidden />
-          <T>Run a local session?</T>
+        <h3 className="flex items-start gap-1.5 text-sm font-medium text-foreground">
+          <MonitorIcon className="mt-0.5 size-3.5 shrink-0 text-icon-muted" aria-hidden />
+          <span className="min-w-0 break-words">{item.summary ?? <T>Run a local session?</T>}</span>
         </h3>
         <p className="text-xs text-muted-foreground">
           <T>The cloud session asked for work only this machine can do.</T>

@@ -834,7 +834,7 @@ function itemSummary(
     case "handoff_request":
       return resolve(msg("Move this thread"));
     case "local_session_request":
-      return item.task;
+      return item.summary ?? item.task;
     case "link_request":
       return resolve(msg`Link ${{ target: linkRequestTargetName(item, resolve) }}`);
     case "mcp_server_request":

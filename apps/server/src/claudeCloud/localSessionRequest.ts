@@ -37,7 +37,7 @@ export const LOCAL_SESSION_REQUEST_NOTE = `
 Note from T3 Code: you run on a cloud VM, not on the user's machines. When a step needs something only a local machine has (a real login, data or secrets on the user's machine, the desktop/Electron app, a physical device, or several machines at once), do not fake or skip it. Finish what you can, then end your reply with exactly one block in this shape, with each <placeholder> replaced by a JSON string, and end your turn:
 
 \`\`\`${LOCAL_SESSION_FENCE}
-{"task": <what the local session must do, self-contained>, "reason": <why it cannot run in the cloud>, "model": <optional model id>, "platform": <optional "windows", "macos" or "linux">}
+{"title": <one short sentence, in the user's language, saying what the local session will do>, "task": <what the local session must do, self-contained>, "reason": <why it cannot run in the cloud>, "model": <optional model id>, "platform": <optional "windows", "macos" or "linux">}
 \`\`\`
 
 Set "platform" only when the task needs that OS; then only a machine on it runs the task.

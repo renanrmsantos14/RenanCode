@@ -13420,6 +13420,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         updatedAt: now,
         type: "local_session_request",
         requestId: command.requestId,
+        ...(command.summary === undefined ? {} : { summary: command.summary }),
         task: command.task,
         reason: command.reason,
         ...(command.model === undefined ? {} : { model: command.model }),

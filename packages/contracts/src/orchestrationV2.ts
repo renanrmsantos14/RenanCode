@@ -2312,6 +2312,8 @@ const OrchestrationV2LocalSessionProgressFields = {
 const OrchestrationV2LocalSessionRequestFields = {
   type: Schema.Literal("local_session_request"),
   requestId: TrimmedNonEmptyString,
+  /** One short sentence naming the work; older requests have none. */
+  summary: Schema.optional(Schema.String),
   task: Schema.String,
   reason: Schema.String,
   model: Schema.optional(Schema.String),
@@ -4667,6 +4669,7 @@ const OrchestrationV2InternalCommand = Schema.Union([
     nodeId: Schema.optional(NodeId),
     turnItemId: TurnItemId,
     requestId: TrimmedNonEmptyString,
+    summary: Schema.optional(Schema.String),
     task: Schema.String,
     reason: Schema.String,
     model: Schema.optional(Schema.String),
