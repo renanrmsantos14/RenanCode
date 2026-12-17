@@ -1269,6 +1269,21 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
     // clears a watch's checks answer, and its queued wakes wait for the read that sets it again.
     yield* forkParked(
       Stream.runForEach(engine.streamDomainEvents, (event) => {
+        if (event.type === "thread.pull-request-link-updated") {
+          // A published watch skips reads while merge checks run, so the sync that sees them
+          // finish ends it now instead of at the next sweep.
+          const link = event.payload;
+          if (link.watch?.published !== true || link.snapshot?.state !== "merged") {
+            return Effect.void;
+          }
+          return Clock.currentTimeMillis.pipe(
+            Effect.flatMap((now) =>
+              awaitsRunningChecks(link.snapshot, now)
+                ? Effect.void
+                : readOnChange(threadPullRequestKeyOf(link)),
+            ),
+          );
+        }
         if (event.type !== "thread.pull-request-synced") return Effect.void;
         const unread = visibleThreadPullRequests(event.payload.pullRequests ?? []).flatMap((link) =>
           link.watch === undefined ||
