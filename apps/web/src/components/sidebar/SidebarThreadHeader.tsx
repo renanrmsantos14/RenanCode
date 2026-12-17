@@ -100,7 +100,7 @@ export function SidebarThreadHeader({
   return (
     <div
       className={cn(
-        "@container isolate flex min-w-0 flex-1 items-center gap-1 [-webkit-app-region:no-drag] md:ml-[var(--workspace-titlebar-content-left)]",
+        "@container isolate flex min-w-0 flex-1 items-center gap-1 [-webkit-app-region:no-drag] md:ml-[max(var(--sidebar-content-inset),var(--workspace-titlebar-content-left))]",
         onBackdrop && "sidebar-on-backdrop",
       )}
     >
