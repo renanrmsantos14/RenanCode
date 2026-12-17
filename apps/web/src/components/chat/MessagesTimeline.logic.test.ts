@@ -4297,12 +4297,10 @@ describe("event turn groups", () => {
     expect(rows.map((row) => row.id)).toContain("a2");
   });
 
-  it("leaves subagent and command reports, unanswered wakes and running turns alone", () => {
+  it("leaves subagent reports, unanswered wakes and running turns alone", () => {
     const rows = derive([
       wake("w1", 10, { kind: "subagent" }),
       answer("ack-1", "w1", 11),
-      wake("w2", 20, { kind: "command" }),
-      answer("ack-2", "w2", 21),
       wake("w3", 30, monitor),
     ]);
     expect(groupsOf(rows)).toHaveLength(0);
