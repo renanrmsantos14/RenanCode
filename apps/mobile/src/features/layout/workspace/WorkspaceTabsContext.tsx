@@ -78,8 +78,8 @@ function resolveWorkspaceTabsSelection(
 
 // One model per provider. Handlers on frozen screens keep stale closures, so
 // they read the current selection from the registry at call time.
-function createWorkspaceTabsModel(selectedTab?: WorkspaceTab) {
-  const stored = Atom.make(initialWorkspaceTabsState(selectedTab));
+function createWorkspaceTabsModel() {
+  const stored = Atom.make(initialWorkspaceTabsState());
   const scrollOffsets: Record<WorkspaceSearchTab, number> = {
     threads: 0,
     pullRequests: 0,
@@ -103,10 +103,9 @@ function createWorkspaceTabsModel(selectedTab?: WorkspaceTab) {
 export function WorkspaceTabsProvider(props: {
   readonly children: ReactNode;
   readonly settingsOpen?: boolean;
-  readonly initialTab?: WorkspaceTab;
 }) {
   const registry = use(RegistryContext);
-  const [model] = useState(() => createWorkspaceTabsModel(props.initialTab));
+  const [model] = useState(createWorkspaceTabsModel);
   // Keeps the tab state alive without re-rendering this provider on each change.
   useAtomMount(model.resolved);
   const savePreferences = useAtomCommand(saveMobilePreferences);
