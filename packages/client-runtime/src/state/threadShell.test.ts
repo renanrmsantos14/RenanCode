@@ -1406,6 +1406,10 @@ describe("subsessions under their parent", () => {
     expect(setup([{ ...parent, projectId: otherProjectId }, child("fork")]).nested()).toEqual([]);
   });
 
+  it("keeps a settled subsession as a root so it shelves with settled threads", () => {
+    expect(setup([parent, child("fork", {}, { settledOverride: "settled" })]).nested()).toEqual([]);
+  });
+
   it("orders working subsessions first, then newest, with depth for nested ones", () => {
     const at = (iso: string) => DateTime.makeUnsafe(iso);
     const { registry, threads } = setup([

@@ -30,7 +30,7 @@ const { listedUnderParentAtom, nestedSubsessionsAtom } = subsessionAtoms;
 export function readRunningSubsessionRefs(ref: ScopedThreadRef): ScopedThreadRef[] {
   return runningSubsessionRefs(
     ref.environmentId,
-    appAtomRegistry.get(subsessionAtoms.subsessionRowsAtom(ref)),
+    appAtomRegistry.get(subsessionAtoms.allSubsessionRowsAtom(ref)),
   );
 }
 
