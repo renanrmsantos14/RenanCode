@@ -1234,7 +1234,12 @@ export const make = Effect.gen(function* () {
       return Effect.forEach(keys, requestSync, { discard: true });
     });
 
-  return { start, drain: worker.drain, requestSync, refreshFromHost } satisfies PullRequestSyncReactor["Service"];
+  return {
+    start,
+    drain: worker.drain,
+    requestSync,
+    refreshFromHost,
+  } satisfies PullRequestSyncReactor["Service"];
 });
 
 export const layer = Layer.effect(PullRequestSyncReactor, make);

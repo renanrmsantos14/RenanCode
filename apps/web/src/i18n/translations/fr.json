@@ -24885,5 +24885,8 @@
   "29478462ce2979a4": "Cet hôte n'envoie pas de webhooks à T3 Code.",
   "682a6e7c463c09f0": "Personne ne suit encore cette PR.",
   "19adfa5ffcc2e235": "GitHub a refusé le webhook de ce dépôt.",
-  "8fdd3c7f6782a72e": ["Interrogation : vérification de GitHub toutes les quelques minutes. ", ["reason"]]
+  "8fdd3c7f6782a72e": [
+    "Interrogation : vérification de GitHub toutes les quelques minutes. ",
+    ["reason"]
+  ]
 }

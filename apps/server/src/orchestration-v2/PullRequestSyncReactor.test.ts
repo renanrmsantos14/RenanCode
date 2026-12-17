@@ -731,7 +731,11 @@ describe("PullRequestSyncReactor", () => {
     Effect.scoped(
       Effect.gen(function* () {
         yield* TestClock.setTime(Date.parse(NOW));
-        const pending = { state: "merged", mergedAt: NOW, mergeCommitChecksState: "pending" } as const;
+        const pending = {
+          state: "merged",
+          mergedAt: NOW,
+          mergeCommitChecksState: "pending",
+        } as const;
         const host = yield* Ref.make<Partial<PullRequestSummary>>(pending);
         const fixture = yield* makeHarness({
           hooked: true,

@@ -1009,13 +1009,18 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
     const reads = yield* Semaphore.make(GROUP_READS);
     const pushed = (group: WatchGroup) => {
       if (changed !== undefined || webhooks === undefined) return Effect.succeed(false);
-      if (now - (readAt.get(group.key) ?? Number.NEGATIVE_INFINITY) >= GitHubRepositoryWebhooks.HOOKED_FALLBACK_MS) {
+      if (
+        now - (readAt.get(group.key) ?? Number.NEGATIVE_INFINITY) >=
+        GitHubRepositoryWebhooks.HOOKED_FALLBACK_MS
+      ) {
         return Effect.succeed(false);
       }
       const { host, repository } = normalizeThreadPullRequestKey(group.targets[0]!.link);
       return webhooks.isHooked(host, repository);
     };
-    const toRead = yield* Effect.filter(groups, (group) => Effect.map(pushed(group), (isPushed) => !isPushed));
+    const toRead = yield* Effect.filter(groups, (group) =>
+      Effect.map(pushed(group), (isPushed) => !isPushed),
+    );
     for (const group of toRead) readAt.set(group.key, now);
     yield* Effect.forEach(
       toRead,
