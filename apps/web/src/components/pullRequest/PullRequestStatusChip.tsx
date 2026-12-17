@@ -3,7 +3,7 @@ import { sourceControlClients } from "@t3tools/client-runtime/source-control-cli
 import { selectEnvironmentQueryData } from "@t3tools/client-runtime/state/runtime";
 import { AuthSourceControlWriteScope } from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
-import { cloneElement, useState, type ComponentProps } from "react";
+import { cloneElement, use, useState, type ComponentProps } from "react";
 
 import { usePullRequestChecksRefresh } from "~/hooks/usePullRequestChecksRefresh";
 import { cn } from "~/lib/utils";
@@ -45,7 +45,7 @@ import {
   type PullRequestChipTone,
 } from "./pullRequestStatusChip.logic";
 import { ChecksBody } from "./PullRequestChecksPopover";
-import { PullRequestLinkPreview } from "./PullRequestLinkPreview";
+import { PullRequestLinkPreview, PullRequestPreviewCloseContext } from "./PullRequestLinkPreview";
 import {
   usePullRequestActionRunner,
   usePullRequestDefaultMergeMethodResolver,
@@ -159,7 +159,6 @@ export function PullRequestStatusChip(props: ComponentProps<typeof PullRequestLi
 
   const requestMerge = (closePreview: () => void) => {
     if (mergeNeedsConfirmation(detail.baseBranch)) {
-      // The preview card stays open under the pointer and would cover the dialog's buttons.
       closePreview();
       setConfirmingMerge(true);
       return;
@@ -172,25 +171,19 @@ export function PullRequestStatusChip(props: ComponentProps<typeof PullRequestLi
       <PullRequestLinkPreview
         {...props}
         link={chipLink}
-        popup={(closePreview) => (
+        popup={
           <div className="grid min-w-0 gap-2">
             <p className="min-w-0 text-pretty text-sm font-medium leading-snug">
               {gt`#${{ number: detail.number }} · ${{ title: detail.title }} · ${{ passed }}/${{ total }} checks`}
             </p>
             <ChecksBody checks={detail.checks} threadRef={null} environmentId={environmentId} />
             {canMerge ? (
-              <Button
-                size="xs"
-                className="justify-self-start"
-                disabled={actionPending}
-                onClick={() => requestMerge(closePreview)}
-              >
-                {actionPending ? <Spinner size="xs" /> : null}
+              <MergeButton pending={actionPending} onRequest={requestMerge}>
                 {gt`ok · merge`}
-              </Button>
+              </MergeButton>
             ) : null}
           </div>
-        )}
+        }
       />
       {canMerge ? (
         <AlertDialog open={confirmingMerge} onOpenChange={setConfirmingMerge}>
@@ -220,5 +213,25 @@ export function PullRequestStatusChip(props: ComponentProps<typeof PullRequestLi
         </AlertDialog>
       ) : null}
     </>
+  );
+}
+
+function MergeButton(props: {
+  pending: boolean;
+  onRequest: (closePreview: () => void) => void;
+  children: string;
+}) {
+  // The preview card stays open under the pointer and would cover the confirm dialog's buttons.
+  const closePreview = use(PullRequestPreviewCloseContext);
+  return (
+    <Button
+      size="xs"
+      className="justify-self-start"
+      disabled={props.pending}
+      onClick={() => props.onRequest(closePreview)}
+    >
+      {props.pending ? <Spinner size="xs" /> : null}
+      {props.children}
+    </Button>
   );
 }
