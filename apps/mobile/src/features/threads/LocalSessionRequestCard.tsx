@@ -109,7 +109,7 @@ function AnsweredLocalSessionRequest(props: {
         />
         <View className="min-w-0 flex-1 gap-0.5">
           <Text className="font-t3-medium text-sm text-foreground" numberOfLines={1}>
-            {item.task}
+            {item.title ?? item.task}
           </Text>
           <Text
             className={
@@ -388,7 +388,7 @@ function PendingLocalSessionRequest(props: {
     <View className="mb-3 gap-3 rounded-[20px] border border-border bg-card-alt p-4">
       <View className="gap-1">
         <Text className="font-t3-bold text-base text-foreground">
-          <T>Open a local session?</T>
+          {item.title ?? <T>Open a local session?</T>}
         </Text>
         <Text className="font-sans text-xs text-foreground-muted">
           <T>The cloud session asks for work that needs this machine.</T>

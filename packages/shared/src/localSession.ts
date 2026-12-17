@@ -4,6 +4,8 @@ export const LOCAL_SESSION_FENCE = "t3-local-session";
 export const LOCAL_SESSION_RESULT_PREFIX = "t3-local-session-result";
 
 export interface LocalSessionRequestBlock {
+  /** One short sentence naming the work, shown as the card's heading. */
+  readonly title?: string;
   readonly task: string;
   readonly reason: string;
   readonly model?: string;
@@ -59,7 +61,9 @@ function parseBlockBody(body: string): LocalSessionRequestBlock | undefined {
   const platform = requestedPlatform(record.platform);
   if (platform === undefined) return undefined;
   const model = nonEmptyString(record.model);
+  const title = nonEmptyString(record.title);
   return {
+    ...(title === undefined ? {} : { title }),
     task,
     reason,
     ...(model === undefined ? {} : { model }),

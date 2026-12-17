@@ -99,7 +99,7 @@ function AnsweredLocalSessionRequest(props: {
         <Icon name="desktopcomputer" size={18} color={theme.iconSubtle} />
         <View layout={{ flex: 1, gap: 2 }}>
           <Text fontSize={14} fontWeight="medium" color={theme.foreground} numberOfLines={1}>
-            {item.task}
+            {item.title ?? item.task}
           </Text>
           <Text
             fontSize={12}
@@ -363,7 +363,7 @@ function PendingLocalSessionRequest(props: {
     <Card>
       <View layout={{ gap: 4 }}>
         <Text fontSize={16} fontWeight="bold" color={theme.foreground}>
-          {m(msg("Open a local session?"))}
+          {item.title ?? m(msg("Open a local session?"))}
         </Text>
         <RequestNote>
           {m(msg("The cloud session asks for work that needs this machine."))}
