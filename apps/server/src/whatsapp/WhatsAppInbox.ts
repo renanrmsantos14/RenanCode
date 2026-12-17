@@ -1134,20 +1134,18 @@ const make = Effect.gen(function* () {
       return { link: linked, created: false, instructions: linkInstructions(linked, "agent") };
     }
     if (input.contactNames.length === 0) {
-      const similar = groups.filter((group) => {
-        const name = foldName(group.name);
-        return name.includes(wanted) || wanted.includes(name);
-      });
+      const similar =
+        wanted.length < 3
+          ? []
+          : groups.filter((group) => {
+              const name = foldName(group.name);
+              return name.includes(wanted) || wanted.includes(name);
+            });
+      const missing = `No WhatsApp group is named "${singleLine(input.groupName, 80)}".`;
       return yield* refuse(
-        [
-          `No WhatsApp group is named "${singleLine(input.groupName, 80)}".`,
-          similar.length > 0
-            ? `Groups with a similar name: ${quotedList(similar.map((group) => group.name), 5)}. Link one only if the owner named it.`
-            : "",
-          "If the owner said who to ask, call again with `contacts` set to those people's names to create this group with them. Otherwise ask the owner for the exact group name.",
-        ]
-          .filter((line) => line !== "")
-          .join(" "),
+        similar.length > 0
+          ? `${missing} Groups with a similar name: ${quotedList(similar.map((group) => group.name), 5)}. If the owner's words name one of them, link it by that exact name; otherwise ask the owner which group they meant. Do not create a new group while a similar one exists.`
+          : `${missing} If the owner said who to ask, call again with \`contacts\` set to those people's names to create this group with them. Otherwise ask the owner for the exact group name.`,
       );
     }
     const [account] = accounts;
