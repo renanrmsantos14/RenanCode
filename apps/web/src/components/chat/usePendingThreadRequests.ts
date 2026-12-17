@@ -311,6 +311,8 @@ export function usePendingThreadRequests(input: {
   readonly setThreadError: (threadId: ThreadId, error: string | null) => void;
   /** The placement setting; a question moved from its header overrides it. */
   readonly questionPlacement: QuestionPlacement;
+  /** The side panel is out of view, so a question moved there earlier comes back too. */
+  readonly ignorePlacementOverrides?: boolean;
 }) {
   const m = useMessages();
   const {
@@ -324,6 +326,7 @@ export function usePendingThreadRequests(input: {
     composerRef,
     setThreadError,
     questionPlacement,
+    ignorePlacementOverrides = false,
   } = input;
   const respondToThreadApproval = useOrchestrationCommand(threadEnvironment.respondToApproval, {
     reportFailure: false,
@@ -371,7 +374,9 @@ export function usePendingThreadRequests(input: {
       : derivePendingUserInputs(pendingRequests.userInputs);
   const activePendingUserInput = pendingUserInputs[0] ?? null;
   const activeQuestionPlacementOverride = useQuestionPlacementOverrides((state) =>
-    activePendingUserInput ? state[activePendingUserInput.requestId] : undefined,
+    activePendingUserInput && !ignorePlacementOverrides
+      ? state[activePendingUserInput.requestId]
+      : undefined,
   );
   // Answered beside the composer, the question must leave the thread draft and its cursor alone.
   const activeQuestionInSidePanel =
