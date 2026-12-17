@@ -227,8 +227,6 @@ function useThreadListPass(
         section: "pinned",
         pendingOrder: input.pendingOrder,
         now: layoutTime,
-        settlementEnvironmentIds: input.settlementEnvironmentIds,
-        snoozeEnvironmentIds: input.snoozeEnvironmentIds,
         queuedThreadKeys: input.queuedThreadKeys,
       }),
       active: activeReorderDisabled
@@ -238,20 +236,10 @@ function useThreadListPass(
             section: "active",
             pendingOrder: input.pendingOrder,
             now: layoutTime,
-            settlementEnvironmentIds: input.settlementEnvironmentIds,
-            snoozeEnvironmentIds: input.snoozeEnvironmentIds,
             queuedThreadKeys: input.queuedThreadKeys,
           }),
     }),
-    [
-      threads,
-      input.pendingOrder,
-      layoutTime,
-      input.settlementEnvironmentIds,
-      input.snoozeEnvironmentIds,
-      input.queuedThreadKeys,
-      activeReorderDisabled,
-    ],
+    [threads, input.pendingOrder, layoutTime, input.queuedThreadKeys, activeReorderDisabled],
   );
   const pinnedReorderMask =
     input.pendingOrder != null
@@ -306,8 +294,6 @@ function useThreadListPass(
         ...(input.environmentLabelById === undefined
           ? {}
           : { environmentLabelById: input.environmentLabelById }),
-        settlementEnvironmentIds: input.settlementEnvironmentIds,
-        snoozeEnvironmentIds: input.snoozeEnvironmentIds,
         queuedThreadKeys: input.queuedThreadKeys,
         settledLimit: input.settledLimit,
         now: layoutTime,
@@ -342,8 +328,6 @@ function useThreadListPass(
       input.searchMatches,
       input.projectTitleByKey,
       input.environmentLabelById,
-      input.settlementEnvironmentIds,
-      input.snoozeEnvironmentIds,
       input.queuedThreadKeys,
       input.settledLimit,
       layoutTime,
