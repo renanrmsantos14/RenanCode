@@ -53,6 +53,8 @@ export interface MarkdownExtensions {
     readonly repositoryUrl: string;
     readonly autolinks: ((text: string) => ReadonlyArray<ReferenceAutolink>) | null;
   };
+  /** A chat message's `#N` references, linked without the change request's media rewriting. */
+  readonly referenceAutolinks?: ((text: string) => ReadonlyArray<ReferenceAutolink>) | null;
   /** Expand GitHub `:alias:` emoji shortcodes in prose outside code. */
   readonly githubEmoji?: boolean;
   /**
@@ -862,7 +864,8 @@ function linkText(value: string, walk: Walk): ElementContent[] | null {
     offset = index + path.length;
   }
   if (offset < value.length) parts.push({ type: "text", value: value.slice(offset) });
-  const autolinks = walk.options.extensions.changeRequest?.autolinks;
+  const autolinks =
+    walk.options.extensions.changeRequest?.autolinks ?? walk.options.extensions.referenceAutolinks;
   if (autolinks) {
     parts = parts.flatMap((part) => {
       if (part.type !== "text") return [part];
