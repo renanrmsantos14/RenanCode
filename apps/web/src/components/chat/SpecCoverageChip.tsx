@@ -1,6 +1,6 @@
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useGT } from "gt-react";
-import { CheckIcon, ChevronRightIcon, CircleDashedIcon, CircleDotIcon, XIcon } from "lucide-react";
+import { CheckIcon, ChevronRightIcon, CircleDashedIcon, CircleDotIcon } from "lucide-react";
 import { memo, useEffect, useEffectEvent, useState } from "react";
 import { cn } from "~/lib/utils";
 import { projectEnvironment } from "../../state/projects";
@@ -15,6 +15,7 @@ import {
   type ProjectSpec,
   type SpecProgress,
   type SpecScenario,
+  type SpecScenarioState,
 } from "./specCoverage.logic";
 
 const MAX_SPECS = 50;
@@ -192,40 +193,116 @@ function ModuleStatusIcon({ progress }: { progress: SpecProgress | null }) {
   return <CircleDotIcon aria-hidden className={cn(className, "text-warning-foreground")} />;
 }
 
-function ScenarioRow({ scenario }: { scenario: SpecScenario }) {
-  const { state } = scenario;
-  const passed = state === "passou";
+const OPEN_ORDER: ReadonlyArray<SpecScenarioState> = [
+  "em andamento",
+  "falhou",
+  "não provado",
+  "passou (local)",
+  "pendente",
+];
+const DONE_STATE: SpecScenarioState = "passou";
+const SUMMARY_ORDER: ReadonlyArray<SpecScenarioState> = [DONE_STATE, ...OPEN_ORDER];
+
+function stateTone(state: SpecScenarioState): string {
+  if (state === "passou") return "text-success-foreground";
+  if (state === "falhou") return "text-destructive-foreground";
+  if (state === "em andamento") return "text-warning-foreground";
+  return "text-muted-foreground";
+}
+
+function stateBorder(state: SpecScenarioState): string {
+  if (state === "falhou") return "border-l-destructive";
+  if (state === "em andamento") return "border-l-warning";
+  return "border-l-muted-foreground";
+}
+
+function proofText(proof: string): string | null {
+  return EMPTY_PROOF.test(proof) ? null : proof.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1");
+}
+
+function OpenScenario({ scenario }: { scenario: SpecScenario }) {
+  const proof = proofText(scenario.proof);
   return (
     <li
       className={cn(
-        "flex items-baseline gap-2 py-0.5 text-xs",
-        state === "retirado" && "text-muted-foreground line-through",
+        "bg-muted/50 flex gap-2 rounded-md border-l-2 px-2 py-1.5 text-xs",
+        stateBorder(scenario.state),
       )}
     >
-      <span aria-hidden className="w-3 shrink-0 text-center">
-        {passed ? (
-          <CheckIcon className="text-success-foreground inline size-3" />
-        ) : state === "falhou" ? (
-          <XIcon className="text-destructive-foreground inline size-3" />
-        ) : (
-          <span className="text-muted-foreground">○</span>
-        )}
-      </span>
       <span className="text-muted-foreground shrink-0 tabular-nums">{scenario.id}</span>
-      <span className="min-w-0 flex-1">{scenario.text}</span>
-      <span
-        className={cn(
-          "max-w-40 shrink-0 text-right break-words",
-          state === "em andamento"
-            ? "text-warning-foreground font-medium"
-            : "text-muted-foreground",
-        )}
-      >
-        {passed && !EMPTY_PROOF.test(scenario.proof)
-          ? scenario.proof.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-          : state}
-      </span>
+      <div className="min-w-0 flex-1">
+        <div>{scenario.text}</div>
+        <div className={stateTone(scenario.state)}>
+          {proof ? `${scenario.state} · ${proof}` : scenario.state}
+        </div>
+      </div>
     </li>
+  );
+}
+
+function DoneScenario({ scenario }: { scenario: SpecScenario }) {
+  const proof = proofText(scenario.proof);
+  const retired = scenario.state === "retirado";
+  return (
+    <li
+      className={cn("flex gap-2 py-0.5 text-xs", retired && "text-muted-foreground line-through")}
+    >
+      <CheckIcon
+        aria-hidden
+        className={cn("mt-0.5 size-3 shrink-0", retired ? "invisible" : "text-success-foreground")}
+      />
+      <span className="text-muted-foreground shrink-0 tabular-nums">{scenario.id}</span>
+      <div className="min-w-0 flex-1">
+        <div>{scenario.text}</div>
+        {proof ? <div className="text-muted-foreground">{proof}</div> : null}
+      </div>
+    </li>
+  );
+}
+
+function ModuleScenarios({ scenarios }: { scenarios: ReadonlyArray<SpecScenario> }) {
+  const gt = useGT();
+  const [showDone, setShowDone] = useState(false);
+  const open = OPEN_ORDER.flatMap((state) =>
+    scenarios.filter((scenario) => scenario.state === state),
+  );
+  const done = scenarios.filter(
+    (scenario) => scenario.state === DONE_STATE || scenario.state === "retirado",
+  );
+  const passed = done.filter((scenario) => scenario.state === DONE_STATE).length;
+  return (
+    <div className="mb-2 ml-6 flex flex-col gap-1.5">
+      {open.length > 0 ? (
+        <ul className="flex flex-col gap-1.5">
+          {open.map((scenario) => (
+            <OpenScenario key={scenario.id} scenario={scenario} />
+          ))}
+        </ul>
+      ) : null}
+      {done.length > 0 ? (
+        <>
+          <button
+            type="button"
+            aria-expanded={showDone}
+            className="text-muted-foreground hover:bg-accent hover:text-foreground flex items-center gap-1.5 rounded-md px-2 py-1 text-xs"
+            onClick={() => setShowDone((current) => !current)}
+          >
+            <CheckIcon aria-hidden className="text-success-foreground size-3" />
+            <span className="tabular-nums">
+              {passed} {DONE_STATE}
+            </span>
+            <span className="ml-auto">{showDone ? gt`Hide` : gt`Show`}</span>
+          </button>
+          {showDone ? (
+            <ul className="flex flex-col pl-2">
+              {done.map((scenario) => (
+                <DoneScenario key={scenario.id} scenario={scenario} />
+              ))}
+            </ul>
+          ) : null}
+        </>
+      ) : null}
+    </div>
   );
 }
 
@@ -241,6 +318,10 @@ function SpecTree({ snapshot }: { snapshot: SpecSnapshot }) {
     );
   const isOpen = (key: string) => (key === relevant?.key) !== toggled.has(key);
   const missing = snapshot.project?.requirementsWithoutScenario ?? 0;
+  const counts = new Map<SpecScenarioState, number>();
+  for (const scenario of snapshot.modules.flatMap((module) => module.scenarios ?? [])) {
+    counts.set(scenario.state, (counts.get(scenario.state) ?? 0) + 1);
+  }
   return (
     <div className="flex flex-col gap-2 text-sm">
       <div>
@@ -248,8 +329,13 @@ function SpecTree({ snapshot }: { snapshot: SpecSnapshot }) {
           <span>{gt`Spec ${{ done: snapshot.total.passed }}/${{ total: snapshot.total.total }}`}</span>
           <ProgressBar progress={snapshot.total} />
         </div>
-        <div className="text-muted-foreground text-xs">
-          {gt`project spec → modules → acceptance scenarios`}
+        <div className="flex flex-wrap gap-x-3 text-xs tabular-nums">
+          {SUMMARY_ORDER.flatMap((state) => {
+            const count = counts.get(state);
+            return count
+              ? [<span key={state} className={stateTone(state)}>{`${count} ${state}`}</span>]
+              : [];
+          })}
         </div>
         {missing > 0 ? (
           <div className="text-warning-foreground text-xs">
@@ -290,13 +376,7 @@ function SpecTree({ snapshot }: { snapshot: SpecSnapshot }) {
                   {module.progress ? `${module.progress.passed}/${module.progress.total}` : "0/0"}
                 </span>
               </button>
-              {open && module.scenarios ? (
-                <ul className="mb-1 ml-6 flex flex-col border-l pl-2">
-                  {module.scenarios.map((scenario) => (
-                    <ScenarioRow key={scenario.id} scenario={scenario} />
-                  ))}
-                </ul>
-              ) : null}
+              {open && module.scenarios ? <ModuleScenarios scenarios={module.scenarios} /> : null}
             </li>
           );
         })}
@@ -330,7 +410,7 @@ export const SpecCoverageChip = memo(function SpecCoverageChip({
         <ProgressRing progress={snapshot.total} />
         {label}
       </PopoverTrigger>
-      <PopoverPopup align="start" width="lg">
+      <PopoverPopup align="start" width="xl">
         <SpecTree snapshot={snapshot} />
       </PopoverPopup>
     </Popover>
