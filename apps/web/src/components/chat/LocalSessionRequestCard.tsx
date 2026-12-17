@@ -423,7 +423,7 @@ function PendingLocalSessionRequest(props: {
       <div className="flex min-w-0 flex-col gap-1">
         <h3 className="flex items-start gap-1.5 text-sm font-medium text-foreground">
           <MonitorIcon className="mt-0.5 size-3.5 shrink-0 text-icon-muted" aria-hidden />
-          <span className="min-w-0 break-words">{item.title ?? m(TITLE)}</span>
+          <span className="min-w-0 break-words">{item.title ?? <T>Run a local session?</T>}</span>
         </h3>
         <p className="text-xs text-muted-foreground">
           <T>The cloud session asked for work only this machine can do.</T>
