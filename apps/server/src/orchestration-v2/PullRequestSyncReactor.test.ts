@@ -329,8 +329,11 @@ const makeHarness = Effect.fn("makePullRequestSyncHarness")(function* (options: 
     Layer.succeed(SecureRandom.SecureRandom, testCrypto),
     ...(options.hooked
       ? [
-          Layer.mock(GitHubRepositoryWebhooks.GitHubRepositoryWebhooks)({
+          Layer.succeed(GitHubRepositoryWebhooks.GitHubRepositoryWebhooks, {
+            ensure: () => Effect.succeed(true),
+            remove: () => Effect.succeed(true),
             isHooked: () => Effect.succeed(true),
+            deliveryOf: () => Effect.succeed({ mode: "webhook" as const }),
           }),
         ]
       : []),

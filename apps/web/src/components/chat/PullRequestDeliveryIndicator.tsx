@@ -59,7 +59,7 @@ export function PullRequestDeliveryIndicator({
       label={label}
       render={<span role="img" aria-label={label} className="shrink-0 px-1" />}
     >
-      <TimerIcon aria-hidden className="size-3.5 text-amber-600/80 dark:text-amber-400/80" />
+      <TimerIcon aria-hidden className="size-3.5 text-warning" />
     </SharedTooltipTrigger>
   );
 }
