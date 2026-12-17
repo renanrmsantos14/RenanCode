@@ -32,6 +32,7 @@ import * as CommandPolicy from "./CommandPolicy.ts";
 import * as CommandReceiptStore from "./CommandReceiptStore.ts";
 import * as ContextHandoffService from "./ContextHandoffService.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
+import * as DelegateLaunches from "./DelegateLaunches.ts";
 import * as EffectWorker from "./EffectWorker.ts";
 import * as EventSink from "./EventSink.ts";
 import * as ThreadViewers from "./ThreadViewers.ts";
@@ -173,6 +174,7 @@ const layerProviderAuthServiceProvided = ProviderAuthService.layer.pipe(
 const layerRunExecutionServiceProvided = RunExecutionService.layer.pipe(
   Layer.provide(
     Layer.mergeAll(
+      DelegateLaunches.layer,
       McpAppModelContext.layer,
       PreviewAgentActivity.layer,
       layerCheckpointServiceProvided,
@@ -189,6 +191,7 @@ const layerRunExecutionServiceProvided = RunExecutionService.layer.pipe(
 const layerProviderTurnStartServiceProvided = ProviderTurnStartService.layer.pipe(
   Layer.provide(
     Layer.mergeAll(
+      DelegateLaunches.layer,
       BackgroundCompactionService.layer,
       layerContextHandoffServiceProvided,
       layerEventSink,
@@ -365,6 +368,7 @@ const layerNextActionSuggestionProvided = NextActionSuggestionService.layer.pipe
   ),
 );
 const layerCacheKeepWarmProvided = CacheKeepWarmService.layer.pipe(
+  Layer.provide(layerManagedProjectFoldersProvided),
   Layer.provide(Layer.merge(layerOrchestratorProvided, ProjectionStore.layer)),
 );
 const layerThreadHandoffProvided = ThreadHandoffService.layer.pipe(
@@ -393,8 +397,11 @@ const layerCloudLocalSessionRequestsProvided = CloudLocalSessionRequests.layer.p
       layerOrchestratorProvided,
       layerThreadLaunchProvided,
       layerClaudeCloudSessionsProvided,
+      layerProjectService,
     ),
   ),
+  // Layers memoize by reference, so these are the links Settings and agents use.
+  Layer.provide(PeerMcpClient.layer.pipe(Layer.provideMerge(PeerLinks.layer))),
 );
 const layerEffectExecutorProvided = EffectWorker.layerExecutor.pipe(
   Layer.provide(
@@ -417,7 +424,13 @@ const layerEffectWorkerProvided = EffectWorker.layer.pipe(
 );
 const layerProviderRuntimeRecoveryProvided = ProviderRuntimeRecoveryService.layer.pipe(
   Layer.provide(
-    Layer.mergeAll(layerEffectWorkerProvided, layerStores, layerEventSink, IdAllocator.layer),
+    Layer.mergeAll(
+      DelegateLaunches.layer,
+      layerEffectWorkerProvided,
+      layerStores,
+      layerEventSink,
+      IdAllocator.layer,
+    ),
   ),
 );
 
@@ -449,6 +462,7 @@ const layerMcpSignInProvided = McpSignIn.layer.pipe(
  * Production provides them with `layerLeaves`; tests provide their own, so both run this graph.
  */
 export const layerCore = Layer.mergeAll(
+  DelegateLaunches.layer,
   BackgroundCompactionService.layer,
   layerOrchestratorProvided,
   layerMcpAppRequestsProvided,

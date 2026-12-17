@@ -17,6 +17,7 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
   canSnooze,
+  effectiveSnoozed,
   hasQueuedTurnStart,
   QUEUED_TURN_START_GRACE_MS,
 } from "@t3tools/client-runtime/state/thread-settled";
@@ -31,7 +32,9 @@ import {
   workingDurationShownMs,
 } from "@t3tools/client-runtime/state/models";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { secondTick, toServerClock } from "@t3tools/client-runtime/clock";
+import type { SubsessionRow } from "@t3tools/client-runtime/state/threads";
+import { useParams } from "@tanstack/react-router";
+import { minuteTick, secondTick, toServerClock } from "@t3tools/client-runtime/clock";
 import {
   AuthOrchestrationOperateScope,
   isClaudeCloudThreadId,
@@ -40,6 +43,7 @@ import {
   type EnvironmentMachineKind,
   type ProjectIconColor,
   type ScopedThreadRef,
+  ThreadId,
 } from "@t3tools/contracts";
 
 import type { TimestampFormat } from "@t3tools/contracts/settings";
@@ -149,9 +153,26 @@ import {
   useLinkedThreadPullRequestWithSupport,
   ThreadSearchPullRequestNumber,
 } from "../ThreadStatusIndicators";
-import { pickSnoozePreset, resolveSnoozePresets, type SnoozePreset } from "../Sidebar.snooze";
-import { useDescendantSubagentShells, useThreadShell } from "../../state/entities";
-import { SidebarSubagentList, SidebarSubagentToggle } from "./SidebarSubagentList";
+import {
+  pickSnoozePreset,
+  resolveSnoozePresets,
+  snoozeWakeLabel,
+  type SnoozePreset,
+} from "../Sidebar.snooze";
+import {
+  setSubsessionsExpandedChoice,
+  subsessionsOpenThemselves,
+  useDescendantSubagentShells,
+  useQuietThreadShell,
+  useSubsessionRows,
+  useSubsessionsExpandedChoice,
+  useThreadShell,
+} from "../../state/entities";
+import {
+  SidebarSubagentGroup,
+  SidebarSubagentList,
+  SidebarSubagentToggle,
+} from "./SidebarSubagentList";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 import { ThreadSearchMatchExcerpt } from "../ThreadSearchMatch";
 import { makeWorkspaceFileDropHandlers } from "../chat/workspaceFileDrop";
@@ -224,6 +245,12 @@ export function RelativeTimeLabel(props: { timestamp: string | null }) {
   return props.timestamp === null
     ? null
     : compactSidebarTimeLabel(props.timestamp, Date.parse(`${nowMinute}:00.000Z`), m);
+}
+
+export function SnoozeWakeLabel(props: { snoozedUntil: string }) {
+  const nowMinute = useNowMinute();
+  const m = useMessages();
+  return snoozeWakeLabel(props.snoozedUntil, { now: `${nowMinute}:00.000Z` }, m);
 }
 
 export function JumpHintBadge(props: { label: string }) {
@@ -661,9 +688,8 @@ export function SortableThreadRow(
     transition: contextDrag && isDragging ? "transform 150ms ease-out" : transition,
     isDragging: isDragging && !contextDrag,
   };
-  // The sidebar arranges rows from quiet shells, which hold still while a
-  // thread streams; reading the live shell here re-renders only this row.
-  const liveThread = useThreadShell(
+  // Quiet shells skip opens increments and running streaming-tick count/preview churn.
+  const liveThread = useQuietThreadShell(
     scopeThreadRef(rowProps.thread.environmentId, rowProps.thread.id),
   );
   // A runtime on the arranged copy but not the run-less live shell is the list's launch overlay.
@@ -896,6 +922,8 @@ type SidebarThreadRowProps = {
   activeGroup?: boolean | undefined;
   /** Outline rows: the group's color, drawn behind the row. */
   groupTint?: ProjectIconColor | undefined;
+  /** Folder rows in a thread group: they keep the folder row's look and add the group's rail. */
+  inProjectFolder?: boolean | undefined;
   layout: SidebarRowLayout;
   navigationParent?: string | undefined;
   /** Read by the list motion, which fades a row that moves into or out of Working. */
@@ -910,7 +938,7 @@ type SidebarThreadRowProps = {
   dropVerb: SidebarDropVerb | null;
   dragOverPinned: boolean;
   sweepAction: SidebarSweepAction | null;
-  snoozeWakeLabelText: string | null;
+  snoozedUntil: string | null;
   wokeAt: string | null;
   isActive: boolean;
   // Set on the active row only; scrolls it into view when a reveal is owed.
@@ -958,6 +986,10 @@ type SidebarThreadRowProps = {
   onFileDropThreads?: ((threadRef: ScopedThreadRef, files: File[]) => void) | undefined;
   /** A sample row in the layout editor: no live git, pull request or issue lookups, no hover card. */
   preview?: boolean | undefined;
+  /** Set on a subsession drawn under its parent's row: 1 for a direct child, 2 and on deeper. */
+  subsessionDepth?: number | undefined;
+  /** The subsession under this row being renamed; `renamingTitle` then holds its title. */
+  renamingSubsessionKey?: string | null | undefined;
 };
 
 // Mounted only while renaming, so each rename starts uncommitted.
@@ -1053,16 +1085,40 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     variantAction,
   } = props;
   const threadRef = scopeThreadRef(thread.environmentId, thread.id);
-  // Only folder rows offer the subagent list, so other rows skip the subscription.
-  const subagentShells = useDescendantSubagentShells(
-    variant === "folder" || variant === "folder-multiline" ? threadRef : null,
+  const subagentShells = useDescendantSubagentShells(props.preview ? null : threadRef);
+  // A nested subsession's own subsessions come flattened, with depth, in its parent's list.
+  const subsessionRows = useSubsessionRows(
+    props.preview || props.subsessionDepth !== undefined ? null : threadRef,
   );
+  const hasSubsessions = subsessionRows.length > 0;
+  const showsToggle = hasSubsessions || subagentShells.length > 0;
+  // Null unless this row stands in for an open descendant, so navigation skips the other rows.
+  const standInForThreadId = useParams({
+    strict: false,
+    select: (params) => (props.isActive && !props.isRouteThread ? (params.threadId ?? null) : null),
+  });
+  // Subsessions stay as the user left them; untouched, they open for the route or a pending request.
+  const subsessionsChoice = useSubsessionsExpandedChoice(hasSubsessions ? threadRef : null);
   const [subagentsExpanded, setSubagentsExpanded] = useState(false);
-  // Only the selected thread keeps its subagent list open: leaving it folds the list.
+  const expanded = hasSubsessions
+    ? (subsessionsChoice ??
+      subsessionsOpenThemselves(
+        subsessionRows,
+        standInForThreadId === null ? null : ThreadId.make(standInForThreadId),
+      ))
+    : subagentsExpanded;
+  const [subagentGroupExpanded, setSubagentGroupExpanded] = useState(false);
+  // Under subsessions, subagents sit in their own folded group; alone, the arrow shows them.
+  const subagentsShown =
+    expanded && subagentShells.length > 0 && (!hasSubsessions || subagentGroupExpanded);
+  // Only the selected thread keeps its subagents open: leaving it folds them, not its subsessions.
   const [wasActive, setWasActive] = useState(props.isActive);
   if (wasActive !== props.isActive) {
     setWasActive(props.isActive);
-    if (!props.isActive) setSubagentsExpanded(false);
+    if (!props.isActive) {
+      setSubagentGroupExpanded(false);
+      setSubagentsExpanded(false);
+    }
   }
   const threadKey = scopedThreadKey(threadRef);
   const canOperateThread = useEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
@@ -1374,9 +1430,64 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     }
   };
 
-  // An open subagent list marks the open subagent itself, so its ancestor stops looking active.
-  const surfaceActive =
-    props.isActive && !(subagentsExpanded && subagentShells.length > 0 && !props.isRouteThread);
+  // An open descendant drawn below marks itself, so the row standing in for it stops looking
+  // active. One that is neither its subagent nor its subsession is a subsession's subagent.
+  const openDescendantShown =
+    standInForThreadId !== null &&
+    expanded &&
+    (subagentShells.some((shell) => shell.id === standInForThreadId)
+      ? subagentsShown
+      : hasSubsessions);
+  const surfaceActive = props.isActive && !openDescendantShown;
+  // Subsessions step in 48px, and once more for deeper ones; their subagents step in past them.
+  const nestedIndent =
+    props.subsessionDepth === undefined ? null : props.subsessionDepth > 1 ? 15 : 12;
+  const nestedRows = !expanded ? null : (
+    <>
+      {hasSubsessions ? <SidebarSubsessionRows parent={props} rows={subsessionRows} /> : null}
+      {subagentShells.length === 0 ? null : hasSubsessions ? (
+        <SidebarSubagentGroup
+          rowKey={threadKey}
+          expanded={subagentGroupExpanded}
+          onToggle={() => setSubagentGroupExpanded((open) => !open)}
+          onOpen={onThreadClick}
+          environmentId={thread.environmentId}
+          rootThreadId={thread.id}
+          rootPendingBackgroundTasks={thread.pendingBackgroundTasks}
+          shells={subagentShells}
+        />
+      ) : (
+        <SidebarSubagentList
+          rowKey={threadKey}
+          onOpen={onThreadClick}
+          environmentId={thread.environmentId}
+          rootThreadId={thread.id}
+          rootPendingBackgroundTasks={thread.pendingBackgroundTasks}
+          shells={subagentShells}
+          indent={nestedIndent === null ? undefined : nestedIndent + 3}
+        />
+      )}
+    </>
+  );
+  const toggle = (className?: string) =>
+    showsToggle ? (
+      <SidebarSubagentToggle
+        rowKey={threadKey}
+        expanded={expanded}
+        withSubsessions={hasSubsessions}
+        onToggle={() =>
+          hasSubsessions
+            ? setSubsessionsExpandedChoice(threadRef, !expanded)
+            : setSubagentsExpanded(!expanded)
+        }
+        className={className}
+        style={
+          nestedIndent === null
+            ? undefined
+            : { insetInlineStart: `calc(var(--spacing) * ${nestedIndent - 6})` }
+        }
+      />
+    ) : null;
   const rowSurfaceClassName = cn(
     "group/sidebar-row relative w-full cursor-pointer overflow-hidden rounded-md text-left outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
     variantAction === "unsettle" &&
@@ -1947,6 +2058,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     const outline = variant === "outline";
     const multiline = variant === "folder-multiline" || outline;
     const inFolder = variant === "folder" || multiline;
+    const folderGroupRow = props.inProjectFolder === true && !outline;
+    const grouped = outline || folderGroupRow;
     // content-visibility clips a box's contents to that box, and an outline row's connector crosses
     // the 1px gap above the row. So an outline row skips its surface, not the whole item. The hint
     // sizes the content box, so the surface's hint leaves out its own block padding.
@@ -1963,8 +2076,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     // Outline rows show no time, so the hover controls take their own room instead of covering
     // the traits at the end of the line.
     const controlsTakeRoom = outline && "group-any-hover/sidebar-row:static";
-    // Folder rows have an empty gutter left of the title, where the disclosure fits.
-    const showsSubagentToggle = subagentShells.length > 0;
     // The label only steps aside for a control that takes its place.
     const hoverControlRenders =
       variantAction === "unsnooze"
@@ -1972,21 +2083,22 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         : props.settlementSupported || (variantAction !== "unsettle" && showSnoozeButton);
     return (
       <li
-        data-thread-item={threadKey}
+        // Lists measure their own rows; a nested subsession belongs to its parent's.
+        data-thread-item={nestedIndent === null ? threadKey : undefined}
         data-sidebar-section={props.section}
         {...sortableRootProps}
         {...(fileDropHandlers ?? {})}
         className={cn(
           "list-none",
-          // An open subagent list has no size hint, so that row always renders.
-          !outline && !(showsSubagentToggle && subagentsExpanded) && skipOffscreenClassName,
+          // Open nested rows have no size hint, so that row always renders.
+          !grouped && !(showsToggle && expanded) && skipOffscreenClassName,
           sortable?.isDragging && "relative z-20",
           props.followsGroupDrag && "z-20 bg-sidebar",
           // A dragged row sits at the depth the drop gives it.
-          (props.dragInGroup ?? outline) && "ps-5",
-          (outline || showsSubagentToggle) && "relative",
+          (props.dragInGroup ?? grouped) && (props.inProjectFolder ? "ps-12" : "ps-5"),
+          (grouped || showsToggle) && "relative",
           // A thread dragged on its own can land in another group, so it drops its tint.
-          outline &&
+          grouped &&
             props.groupTint &&
             props.dragInGroup == null &&
             cn(
@@ -1996,20 +2108,17 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             ),
         )}
       >
-        {showsSubagentToggle ? (
-          <SidebarSubagentToggle
-            rowKey={threadKey}
-            expanded={subagentsExpanded}
-            onToggle={() => setSubagentsExpanded((expanded) => !expanded)}
-          />
-        ) : null}
-        {outline && props.dragInGroup !== false ? (
+        {/* Folder rows have an empty gutter left of the title, where the disclosure fits; the
+            others make room for it. */}
+        {toggle(grouped ? (props.inProjectFolder ? "start-14" : "start-7") : undefined)}
+        {grouped && props.dragInGroup !== false ? (
           // One opacity group: the rail and the branch share pixels where they meet, and two
           // translucent lines add up there. It ends at the row surface.
           <span
             aria-hidden
             className={cn(
-              "pointer-events-none absolute start-3 -top-px bottom-0 w-2",
+              "pointer-events-none absolute -top-px bottom-0 w-2",
+              props.inProjectFolder ? "start-10" : "start-3",
               "text-sidebar-foreground",
               props.activeGroup ? "opacity-40" : "opacity-20",
             )}
@@ -2043,13 +2152,24 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               aria-busy={isRegeneratingTitle || undefined}
               className={cn(
                 rowSurfaceClassName,
-                outline && skipOffscreenClassName,
+                grouped && skipOffscreenClassName,
                 multiline
                   ? "flex flex-col justify-center px-2.5 py-1.5"
                   : "flex h-9 items-center gap-2.5 px-2.5",
                 // Lines titles up with the folder name, past its chevron and icon.
-                outline ? "ps-3" : inFolder && "ps-9",
+                grouped
+                  ? showsToggle
+                    ? "ps-8"
+                    : "ps-3"
+                  : inFolder
+                    ? "ps-9"
+                    : showsToggle && "ps-8",
               )}
+              style={
+                nestedIndent === null
+                  ? undefined
+                  : { paddingInlineStart: `calc(var(--spacing) * ${nestedIndent})` }
+              }
               onClick={handleClick}
               onPointerEnter={intentPrefetch.onPointerEnter}
               onPointerLeave={intentPrefetch.onPointerLeave}
@@ -2129,11 +2249,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     <span className="text-xs">
                       <PendingSyncLabel />
                     </span>
-                  ) : variantAction === "unsnooze" && props.snoozeWakeLabelText !== null ? (
+                  ) : variantAction === "unsnooze" && props.snoozedUntil !== null ? (
                     <span className="inline-flex items-center gap-1 text-xs text-info-foreground tabular-nums">
                       {/* The clock tells a wake time from an age at a glance. */}
                       <AlarmClockIcon aria-hidden className="size-3" />
-                      {props.snoozeWakeLabelText}
+                      <SnoozeWakeLabel snoozedUntil={props.snoozedUntil} />
                     </span>
                   ) : inFolder && deliveryStatus ? (
                     <span
@@ -2256,16 +2376,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           </div>
           {multiline ? metaLine : null}
         </ThreadHoverCardTrigger>
-        {showsSubagentToggle && subagentsExpanded ? (
-          <SidebarSubagentList
-            rowKey={threadKey}
-            onOpen={onThreadClick}
-            environmentId={thread.environmentId}
-            rootThreadId={thread.id}
-            rootPendingBackgroundTasks={thread.pendingBackgroundTasks}
-            shells={subagentShells}
-          />
-        ) : null}
+        {nestedRows}
       </li>
     );
   }
@@ -2279,12 +2390,19 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       // The hints are the rendered heights inside py-0.5. Revealing the open thread measures rows
       // that have not rendered yet, so a hint off by a pixel lands it a pixel short per row above.
       className={cn(
-        "list-none py-0.5 [content-visibility:auto]",
+        "list-none py-0.5",
+        // Open nested rows have no size hint, so that card always renders.
+        !(showsToggle && expanded) && "[content-visibility:auto]",
+        showsToggle && "relative",
         sortable?.isDragging && "relative z-20",
         props.dragInGroup && "ps-5",
       )}
-      style={{ ...sortableRootProps.style, containIntrinsicSize: `auto ${cardHeight}` }}
+      style={{
+        ...sortableRootProps.style,
+        containIntrinsicSize: showsToggle && expanded ? undefined : `auto ${cardHeight}`,
+      }}
     >
+      {toggle("start-1 top-3 z-20")}
       <ThreadHoverCardTrigger
         card={detailsTooltip}
         disabled={isRenaming || snoozeMenuOpen || sortable?.isDragging || props.preview}
@@ -2315,6 +2433,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         <div
           className={cn(
             "relative z-10 px-(--sidebar-row-content-inset) py-(--sidebar-content-inset)",
+            showsToggle && "ps-6",
             titleGrows ? "min-h-(--sidebar-card-height)" : "h-(--sidebar-card-height)",
           )}
           style={{ "--sidebar-card-height": cardHeight } as CSSProperties}
@@ -2461,7 +2580,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           {middleFolds ? null : (
             <div
               className={cn(
-                "mt-1 flex min-w-0 gap-1.5 overflow-hidden",
+                "mt-1 flex min-w-0 gap-1.5 overflow-x-clip",
                 LINE_BADGE_ROOM_CLASS_NAME,
                 titleWraps && titleLine === "middle"
                   ? titleGrows
@@ -2476,9 +2595,104 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           {metaLine}
         </div>
       </ThreadHoverCardTrigger>
+      {nestedRows}
     </li>
   );
 });
+
+function stopNestedEvent(event: { stopPropagation: () => void }) {
+  event.stopPropagation();
+}
+
+const NESTED_EVENT_STOPPERS = {
+  onPointerDown: stopNestedEvent,
+  onDragEnter: stopNestedEvent,
+  onDragOver: stopNestedEvent,
+  onDragLeave: stopNestedEvent,
+  onDrop: stopNestedEvent,
+};
+
+function SidebarSubsessionRows(props: {
+  parent: SidebarThreadRowProps;
+  rows: ReadonlyArray<SubsessionRow>;
+}) {
+  const gt = useGT();
+  return (
+    <ul
+      aria-label={gt`Subsessions`}
+      // The parent's <li> carries the drag listeners and its own file drop: a press or a drop on a
+      // subsession must reach only the subsession.
+      {...NESTED_EVENT_STOPPERS}
+      className="flex flex-col gap-px"
+    >
+      {props.rows.map((row) => (
+        <SidebarSubsessionRow key={row.thread.id} parent={props.parent} row={row} />
+      ))}
+    </ul>
+  );
+}
+
+/** A subsession as an ordinary folder row, stepped in under its parent. */
+function SidebarSubsessionRow(props: { parent: SidebarThreadRowProps; row: SubsessionRow }) {
+  const { parent, row } = props;
+  const environmentId = parent.thread.environmentId;
+  const threadRef = scopeThreadRef(environmentId, row.thread.id);
+  const threadKey = scopedThreadKey(threadRef);
+  // Live, like the list's own rows: the nested list holds still while a thread streams.
+  const thread = useThreadShell(threadRef);
+  const subagentShells = useDescendantSubagentShells(threadRef);
+  // "self" when it is open, "descendant" when one of its subagents is.
+  const openState = useParams({
+    strict: false,
+    select: (params) =>
+      params.environmentId !== environmentId
+        ? null
+        : params.threadId === row.thread.id
+          ? "self"
+          : subagentShells.some((shell) => shell.id === params.threadId)
+            ? "descendant"
+            : null,
+  });
+  const snoozed = useSyncExternalStore(
+    minuteTick.subscribe,
+    () =>
+      thread !== null && effectiveSnoozed(thread, { now: `${minuteTick.getSnapshot()}:00.000Z` }),
+  );
+  if (thread === null) return null;
+  const renaming = parent.renamingSubsessionKey === threadKey;
+  return (
+    <SidebarThreadRow
+      {...parent}
+      thread={thread}
+      variant="folder"
+      subsessionDepth={row.depth}
+      renamingSubsessionKey={null}
+      lastInGroup={undefined}
+      followsGroupDrag={undefined}
+      dragInGroup={null}
+      activeGroup={undefined}
+      groupTint={undefined}
+      navigationParent={scopedThreadKey(scopeThreadRef(environmentId, parent.thread.id))}
+      section={undefined}
+      variantAction={
+        snoozed ? "unsnooze" : thread.settledOverride === "settled" ? "unsettle" : "settle"
+      }
+      isPinned={thread.pinnedAt != null}
+      sortable={undefined}
+      dropVerb={null}
+      dragOverPinned={false}
+      sweepAction={null}
+      snoozedUntil={null}
+      wokeAt={null}
+      isActive={openState !== null}
+      revealRef={undefined}
+      isRouteThread={openState === "self"}
+      jumpLabel={null}
+      isRenaming={renaming}
+      renamingTitle={renaming ? parent.renamingTitle : ""}
+    />
+  );
+}
 
 const scrollHighlightedResultIntoView = (node: HTMLLIElement | null) => {
   node?.scrollIntoView({ block: "nearest" });
@@ -2513,7 +2727,8 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
 }) {
   const messages = useMessages();
   const thread =
-    useThreadShell(scopeThreadRef(props.thread.environmentId, props.thread.id)) ?? props.thread;
+    useQuietThreadShell(scopeThreadRef(props.thread.environmentId, props.thread.id)) ??
+    props.thread;
   const accessibility = resolveSidebarRowAccessibility({
     title: thread.title,
     statusLabel: null,

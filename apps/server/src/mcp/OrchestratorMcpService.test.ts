@@ -36,6 +36,7 @@ import {
   RunId,
   RuntimeRequestId,
   ThreadId,
+  isSubsessionLineage,
   type OrchestrationV2ServerCommand,
   type OrchestrationV2StoredEvent,
   type OrchestrationV2ThreadProjection,
@@ -65,7 +66,7 @@ import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
-import { CodexProviderCapabilities } from "../orchestration-v2/Adapters/CodexAdapter.ts";
+import { CodexProviderCapabilities } from "../orchestration-v2/Adapters/CodexAdapterSupport.ts";
 import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
 import * as EffectWorker from "../orchestration-v2/EffectWorker.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
@@ -4023,6 +4024,30 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
       }),
     );
 
+    it.effect("titles a task from its prompt's first non-blank line", () =>
+      Effect.gen(function* () {
+        const inputs = yield* Ref.make<ReadonlyArray<ScheduledTaskUpsertInput>>([]);
+        const mcp = yield* OrchestratorMcpService.OrchestratorMcpService.pipe(
+          Effect.provide(
+            service(
+              masterRepository,
+              yield* Ref.make<ReadonlyArray<ScheduledTask["workspaceStrategy"]>>([]),
+              inputs,
+            ),
+          ),
+        );
+        yield* mcp.scheduleTask(client, {
+          projectId,
+          prompt: "  \n  Check the build every morning\nThen report",
+          schedule,
+        });
+        assert.deepEqual(
+          (yield* Ref.get(inputs)).map((input) => input.title),
+          ["Check the build every morning"],
+        );
+      }),
+    );
+
     it.effect("uses the environment's default model when the project inherits it", () =>
       Effect.gen(function* () {
         const environmentDefault = {
@@ -5069,6 +5094,7 @@ describe("OrchestratorMcpService thread stop", () => {
               .pendingBackgroundTasks ?? []
           ).find((entry) => entry.childThreadId === childThreadId);
           assert.isDefined(row);
+          assert.equal(row.runId, parentRun.id);
           const listedStatus = yield* service
             .taskStatus(owner, NodeId.make(row.taskId))
             .pipe(Effect.result);
@@ -5122,6 +5148,120 @@ describe("OrchestratorMcpService thread stop", () => {
           );
           assert.equal(childAfter.runs.find((run) => run.id === sent.runId)?.status, "cancelled");
           assert.isFalse(Orchestrator.threadHasUnfinishedWork(childAfter));
+        }).pipe(Effect.provide(layerTest));
+      }),
+  );
+});
+
+describe("OrchestratorMcpService subsession promotion", () => {
+  const instanceId = ProviderInstanceId.make("codex");
+  const modelSelection = { instanceId, model: "gpt-5.4" };
+  const projectId = ProjectId.make("project:subsession");
+  const callerScope = (threadId: ThreadId): McpInvocationScope => ({
+    environmentId: EnvironmentId.make("environment:subsession"),
+    requestNamespace: `thread:${threadId}`,
+    thread: { threadId, providerSessionId: `session:${threadId}`, providerInstanceId: instanceId },
+    client: undefined,
+    capabilities: new Set(["orchestration"]),
+    issuedAt: 1,
+  });
+
+  it.effect(
+    "a thread that reads or waits on a root thread it launched nests it, once and only for itself",
+    () =>
+      Effect.gen(function* () {
+        const parentId = ThreadId.make("thread:subsession-parent");
+        const strangerId = ThreadId.make("thread:subsession-stranger");
+        // Callers whose shell shows a live run; the others hold only stale credentials.
+        const live = new Set<ThreadId>([strangerId]);
+        const layerTest = layerIsolatedMcpEnvironment({
+          name: "mcp-subsession-promotion",
+          adapters: [makeStubAdapter(instanceId)],
+          wrapThreads: (real) =>
+            ThreadManagementService.ThreadManagementService.of({
+              ...real,
+              getThreadShell: (threadId) =>
+                real
+                  .getThreadShell(threadId)
+                  .pipe(
+                    Effect.map((shell) =>
+                      shell !== null && live.has(threadId)
+                        ? { ...shell, activeRunId: RunId.make(`run:${threadId}`) }
+                        : shell,
+                    ),
+                  ),
+              waitForThread: (input) =>
+                Effect.succeed({ threadId: input.threadId, run: null, timedOut: true }),
+            }),
+        });
+        yield* Effect.gen(function* () {
+          const orchestrator = yield* Orchestrator.OrchestratorV2;
+          const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+          const create = (threadId: ThreadId, sender?: ThreadId) =>
+            orchestrator.dispatch({
+              type: "thread.create",
+              commandId: CommandId.make(`create:${threadId}`),
+              threadId,
+              projectId,
+              title: threadId,
+              modelSelection,
+              runtimeMode: "full-access",
+              interactionMode: "default",
+              branch: null,
+              worktreePath: null,
+              createdBy: sender === undefined ? "user" : "agent",
+              creationSource: sender === undefined ? "web" : "mcp",
+              // As t3_thread_launch does: the first message carries the thread's id.
+              ...(sender === undefined
+                ? {}
+                : {
+                    initialMessage: {
+                      messageId: MessageId.make(threadId),
+                      text: "Do the work",
+                      attachments: [],
+                      senderThreadId: sender,
+                    },
+                  }),
+            });
+          const lineage = (threadId: ThreadId) =>
+            orchestrator
+              .getThreadProjection(threadId)
+              .pipe(Effect.map((projection) => projection.thread.lineage));
+          yield* create(parentId);
+          yield* create(strangerId);
+          const readChild = ThreadId.make("thread:subsession-read");
+          const waitChild = ThreadId.make("thread:subsession-wait");
+          const detachedChild = ThreadId.make("thread:subsession-detached");
+          for (const child of [readChild, waitChild, detachedChild]) yield* create(child, parentId);
+          yield* orchestrator.dispatch({
+            type: "thread.lineage.set",
+            commandId: CommandId.make("detach"),
+            threadId: detachedChild,
+            parentThreadId: null,
+            subsession: false,
+          });
+
+          // Another thread reading it leaves it where it is.
+          yield* service.readThread(callerScope(strangerId), { threadId: readChild });
+          assert.isNull((yield* lineage(readChild)).parentThreadId);
+
+          // A launcher whose run ended cannot write to another thread.
+          yield* service.readThread(callerScope(parentId), { threadId: readChild });
+          assert.isNull((yield* lineage(readChild)).parentThreadId);
+
+          live.add(parentId);
+          yield* service.readThread(callerScope(parentId), { threadId: readChild });
+          yield* service.waitForThread(callerScope(parentId), { threadId: waitChild });
+          yield* service.waitForThread(callerScope(parentId), { threadId: detachedChild });
+          for (const child of [readChild, waitChild]) {
+            const nested = yield* lineage(child);
+            assert.equal(nested.parentThreadId, parentId, child);
+            assert.isTrue(isSubsessionLineage(nested), child);
+          }
+          // A thread the user detached stays a root thread.
+          const detached = yield* lineage(detachedChild);
+          assert.isNull(detached.parentThreadId);
+          assert.isFalse(detached.subsession);
         }).pipe(Effect.provide(layerTest));
       }),
   );

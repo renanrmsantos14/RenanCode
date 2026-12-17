@@ -1,16 +1,19 @@
-import { useAtomValue } from "@effect/atom-react";
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   isAtomCommandInterrupted,
+  runAtomCommand,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import {
   ThreadId,
+  type ClaudeCloudLocalSessionMachineState,
   type EnvironmentId,
+  type OrchestrationV2LocalSessionPlatform,
   type OrchestrationV2ProjectedTurnItem,
 } from "@t3tools/contracts";
 import { T, useGT } from "gt-react-native";
-import { useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { Pressable, View, type ColorValue } from "react-native";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
@@ -175,6 +178,174 @@ function RequestDetails({ item }: { readonly item: LocalSessionRequestItem }) {
   );
 }
 
+type MachineDiagnosis =
+  | { readonly status: "loading" }
+  | { readonly status: "error"; readonly message: string | null }
+  | {
+      readonly status: "ready";
+      readonly machines: ReadonlyArray<{
+        readonly environmentId: EnvironmentId;
+        readonly label: string;
+        readonly state: ClaudeCloudLocalSessionMachineState;
+      }>;
+    };
+
+/** Why no machine has taken a request that needs another system, with a way to add the project where it is missing. */
+function LocalSessionMachines(props: {
+  readonly environmentId: EnvironmentId;
+  readonly item: LocalSessionRequestItem;
+  readonly platform: OrchestrationV2LocalSessionPlatform;
+}) {
+  const gt = useGT();
+  const { item } = props;
+  const registry = useContext(RegistryContext);
+  const addProject = useAtomCommand(claudeCloudEnvironment.addLocalSessionProject, {
+    reportFailure: false,
+  });
+  const [diagnosis, setDiagnosis] = useState<MachineDiagnosis>({ status: "loading" });
+  const loading = diagnosis.status === "loading";
+  const [adding, setAdding] = useState<EnvironmentId | null>(null);
+  const [addError, setAddError] = useState<{
+    readonly environmentId: EnvironmentId;
+    readonly message: string;
+  } | null>(null);
+  const addInFlight = useRef(false);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Asks the server which linked machines can take this request; the answer lives outside React.
+  useEffect(() => {
+    if (!loading) return;
+    let current = true;
+    void runAtomCommand(
+      registry,
+      claudeCloudEnvironment.diagnoseLocalSessionRequest,
+      {
+        environmentId: props.environmentId,
+        input: { threadId: item.threadId, turnItemId: item.id },
+      },
+      { reportFailure: false },
+    ).then((result) => {
+      if (!current || isAtomCommandInterrupted(result)) return;
+      if (result._tag === "Success") {
+        setDiagnosis({ status: "ready", machines: result.value.machines });
+        return;
+      }
+      const failure = squashAtomCommandFailure(result);
+      setDiagnosis({
+        status: "error",
+        message: failure instanceof Error ? failure.message : null,
+      });
+    });
+    return () => {
+      current = false;
+    };
+  }, [loading, registry, props.environmentId, item.threadId, item.id]);
+
+  const recheck = () => {
+    setDiagnosis({ status: "loading" });
+  };
+
+  const add = async (machineEnvironmentId: EnvironmentId) => {
+    if (addInFlight.current) return;
+    addInFlight.current = true;
+    setAdding(machineEnvironmentId);
+    setAddError(null);
+    const result = await addProject({
+      environmentId: props.environmentId,
+      input: { threadId: item.threadId, turnItemId: item.id, environmentId: machineEnvironmentId },
+    }).finally(() => {
+      addInFlight.current = false;
+      setAdding(null);
+    });
+    if (isAtomCommandInterrupted(result)) return;
+    if (result._tag === "Success") {
+      recheck();
+      return;
+    }
+    const failure = squashAtomCommandFailure(result);
+    setAddError({
+      environmentId: machineEnvironmentId,
+      message: failure instanceof Error ? failure.message : gt`The project could not be added.`,
+    });
+  };
+
+  const stateLabel = (state: ClaudeCloudLocalSessionMachineState) =>
+    state === "offline"
+      ? gt`Offline, system not checked`
+      : state === "missing_project"
+        ? gt`Missing this project`
+        : state === "provider_signed_out"
+          ? gt`Claude is not signed in there`
+          : gt`Ready, it will start on its own`;
+  const empty =
+    props.platform === "windows"
+      ? gt`No linked Windows machine. Link one in Settings.`
+      : props.platform === "darwin"
+        ? gt`No linked Mac. Link one in Settings.`
+        : gt`No linked Linux machine. Link one in Settings.`;
+
+  return (
+    <View className="gap-2">
+      {diagnosis.status === "loading" ? (
+        <Text className="font-sans text-xs text-foreground-muted">{gt`Checking machines…`}</Text>
+      ) : null}
+      {diagnosis.status === "error" ? (
+        <Text accessibilityRole="alert" className="font-sans text-xs text-danger-foreground">
+          {diagnosis.message ?? gt`The machines could not be checked.`}
+        </Text>
+      ) : null}
+      {diagnosis.status === "ready" && diagnosis.machines.length === 0 ? (
+        <Text className="font-sans text-xs text-foreground-muted">{empty}</Text>
+      ) : null}
+      {diagnosis.status === "ready"
+        ? diagnosis.machines.map((machine) => (
+            <View key={machine.environmentId} className="gap-1">
+              <View className="flex-row items-center gap-2">
+                <View className="min-w-0 flex-1 gap-0.5">
+                  <Text className="font-t3-medium text-sm text-foreground" numberOfLines={1}>
+                    {machine.label}
+                  </Text>
+                  <Text
+                    className={
+                      machine.state === "ready"
+                        ? "font-sans text-xs text-success-foreground"
+                        : "font-sans text-xs text-foreground-muted"
+                    }
+                  >
+                    {stateLabel(machine.state)}
+                  </Text>
+                </View>
+                {machine.state === "missing_project" ? (
+                  <Button
+                    label={adding === machine.environmentId ? gt`Adding…` : gt`Add project there`}
+                    tone="secondary"
+                    size="compact"
+                    disabled={adding !== null}
+                    onPress={() => void add(machine.environmentId)}
+                  />
+                ) : null}
+              </View>
+              {addError?.environmentId === machine.environmentId ? (
+                <Text
+                  accessibilityRole="alert"
+                  className="font-sans text-xs text-danger-foreground"
+                >
+                  {addError.message}
+                </Text>
+              ) : null}
+            </View>
+          ))
+        : null}
+      <Button
+        label={gt`Check again`}
+        tone="text"
+        size="compact"
+        disabled={diagnosis.status === "loading" || adding !== null}
+        onPress={recheck}
+      />
+    </View>
+  );
+}
+
 function PendingLocalSessionRequest(props: {
   readonly environmentId: EnvironmentId;
   readonly item: LocalSessionRequestItem;
@@ -227,11 +398,18 @@ function PendingLocalSessionRequest(props: {
       {waitingForPlatform !== undefined ? (
         <Text className="font-sans text-xs text-foreground-muted">
           {waitingForPlatform === "windows"
-            ? gt`Waiting for a Windows machine`
+            ? gt`Waiting for a Windows machine with this project. Add the project there and it starts on its own.`
             : waitingForPlatform === "darwin"
-              ? gt`Waiting for a Mac`
-              : gt`Waiting for a Linux machine`}
+              ? gt`Waiting for a Mac with this project. Add the project there and it starts on its own.`
+              : gt`Waiting for a Linux machine with this project. Add the project there and it starts on its own.`}
         </Text>
+      ) : null}
+      {waitingForPlatform !== undefined && canAnswer ? (
+        <LocalSessionMachines
+          environmentId={props.environmentId}
+          item={item}
+          platform={waitingForPlatform}
+        />
       ) : null}
       {error !== null ? (
         <Text accessibilityRole="alert" className="font-sans text-sm text-danger-foreground">

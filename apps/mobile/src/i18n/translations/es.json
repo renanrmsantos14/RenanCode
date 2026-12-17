@@ -3922,9 +3922,9 @@
   "3b3bb975cf5238bf": "No se pudo responder a la sesión local.",
   "2bd25a5d972de95c": "¿Abrir una sesión local?",
   "ba7861eef3505203": "La sesión en la nube pide un trabajo que necesita esta máquina.",
-  "97d3ac831b3b29ee": "Esperando un equipo con Windows",
-  "c6c3e79951b6eaa0": "Esperando un Mac",
-  "d5839568d766cd61": "Esperando un equipo con Linux",
+  "b17ab831c42ef1fa": "Esperando un equipo con Windows que tenga este proyecto. Añade el proyecto allí y empezará solo.",
+  "0b5475a31705e47f": "Esperando un Mac que tenga este proyecto. Añade el proyecto allí y empezará solo.",
+  "a6109b58af6987fb": "Esperando un equipo con Linux que tenga este proyecto. Añade el proyecto allí y empezará solo.",
   "f1c7c508a44214ea": "Solo quien puede ejecutar agentes en esta máquina puede aprobar o rechazar.",
   "87bf5fac913854c3": "Aprobando…",
   "b3b64259d6648e1d": "Rechazar",
@@ -7596,7 +7596,16 @@
   "fa8574804caba656": ["Durmiendo en ", ["step"]],
   "2f83677044ff3a39": ["En cola para ", ["pool"]],
   "9857884318f5d36c": ["Ejecuta ", ["run"]],
-  "b587ba15d20394a8": [["count"], " ejecuciones en curso"],
+  "9be4e622660e62f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ejecución en curso"],
+        "other": [["count"], " ejecuciones en curso"]
+      }
+    ]
+  ],
   "6826ad7049c1da32": "Esperando",
   "3f4c4394275ba960": ["Esperando a ", ["step"]],
   "96e261ec462ae465": "Finalizada",
@@ -8881,11 +8890,22 @@
   "e6f8df86f9a695b1": "Se detuvo la compactación del contexto",
   "652d49a870f94e28": ["Contexto compactado de ", ["before"], " → ", ["after"], " tokens"],
   "16c02d4e869171fd": "Contexto compactado",
+  "5ef0f0c490befdec": ["Rechazado · ", ["label"]],
+  "dd7a0e610bf902ea": ["Detenido · ", ["label"]],
+  "9853fc48123a72bc": ["Error · ", ["label"]],
   "72161971be7a78f6": "Ejecutando comando",
   "0ab0a23e9ef2d537": "Comando fallido",
   "f1a5c9265c6696b0": "Comando rechazado",
   "0e2fac3a29f00795": "Comando detenido",
   "88a050751d858e0e": "Comando ejecutado",
+  "07376fb60aafbb40": ["Rechazado · ", ["path"]],
+  "fab434b13ad60559": ["Detenido · ", ["path"]],
+  "ab679a5ba95bf9b2": ["No se pudo crear ", ["label"]],
+  "ff98175d9ea0ed3b": ["No se pudo editar ", ["label"]],
+  "2c35be7a859941f0": ["Creando ", ["label"]],
+  "be81ceabbb653b72": ["Editando ", ["label"]],
+  "0f8f5455c3cd666f": ["Se creó ", ["label"]],
+  "e33b2780c2056117": ["Se editó ", ["label"]],
   "c86bded629290a45": [
     [
       "count",
@@ -8958,7 +8978,6 @@
     ]
   ],
   "55be5bf2ac6ed38e": [["first"], " y ", ["second"]],
-  "b3b574a4fc90cc14": [["items"], " y ", ["last"]],
   "645318050ff9cf71": "Razonamiento",
   "fa44b4c161a9e427": ["Razonamiento (×", ["count"], ")"],
   "db156f54150910d9": [
@@ -14802,5 +14821,70 @@
     "»."
   ],
   "1d39176684bf17b3": "No se pudieron insertar las instrucciones de la habilidad. Elige un archivo de habilidad local completo y legible.",
-  "184a922d82984a2b": "Estas instrucciones de la habilidad harían que el mensaje fuera demasiado largo para enviarlo. Acorta el borrador o elige una habilidad más corta."
+  "184a922d82984a2b": "Estas instrucciones de la habilidad harían que el mensaje fuera demasiado largo para enviarlo. Acorta el borrador o elige una habilidad más corta.",
+  "cdcdbb270f7001a9": "Sin conexión, sistema sin comprobar",
+  "d2b41815fec1beea": "Falta este proyecto",
+  "a9040b9c218bf5e7": "Añadir proyecto allí",
+  "2f835921b93e17a9": "Claude no ha iniciado sesión allí",
+  "40b5d65dc54be79f": "Lista, empezará sola",
+  "8fbefe2f3adc4d5d": "No hay ninguna máquina Windows vinculada. Vincula una en Ajustes.",
+  "5ae360bfa4cf822f": "No hay ningún Mac vinculado. Vincula uno en Ajustes.",
+  "a011953c5b4aaa5a": "No hay ninguna máquina Linux vinculada. Vincula una en Ajustes.",
+  "1954c89f2fced52c": "No se pudieron comprobar las máquinas.",
+  "611258b3cf1f976f": "No se pudo añadir el proyecto.",
+  "2ee3f209c55aa030": "Chat",
+  "f234f9f7a85bf324": "Chat",
+  "c45e7e0ebee1005f": "Become agent",
+  "414f7dcf8026a363": "Could not start a chat",
+  "e20046e3f81ea490": "Chats need Claude, which is not available here",
+  "cc1e0948af4d33cb": "The folder for chats could not be created.",
+  "91b8ecf47dec0db5": "Chat",
+  "231ec628ab3f4847": "Could not become an agent",
+  "c718c72f8748b2a8": "There is no conversation to continue yet.",
+  "b21cbcb7160c1f17": "New chat",
+  "c45458479459e3f9": "Chat",
+  "5ca42ea19960616d": ["Ningún chat coincide con \"", ["query"], "\"."],
+  "e2e94c7ac24d6da6": "Aún no hay chats",
+  "ac2f00da88d2b934": "Empieza una conversación con Claude.",
+  "98d17df42b6a9ad0": "Los chats necesitan Claude",
+  "242036b5957e0593": "Claude no está disponible en esta máquina, así que no se pueden iniciar chats.",
+  "cf9e2409e1d4ca3a": "Chat",
+  "173d4ea9b73a3687": "Code",
+  "d9ff5371d62f565d": "Subsesiones",
+  "d97440c2d0a48945": "Mostrar subsesiones",
+  "0ebb13b75fa3ac1d": "Ocultar subsesiones",
+  "bdc9e40e7b9c8e3f": "Separar del hilo principal",
+  "ff4be44b1fd94640": "Detener y archivar",
+  "268873a34ad34158": "Archivar este hilo también archiva sus subsesiones. Las que están en ejecución se detienen antes.",
+  "022b7881d47b0b4c": "No se pudieron detener las subsesiones en ejecución.",
+  "5a524c79485f61e8": "No se pudo separar el hilo",
+  "15c40511de32708c": "No se pudo separar el hilo de su hilo principal.",
+  "747020cb4bdec866": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " subsesión en ejecución"],
+        "other": [["count"], " subsesiones en ejecución"]
+      }
+    ]
+  ],
+  "dea57b1367b10080": [
+    [
+      "count",
+      "plural",
+      { "one": ["Subagentes · ", ["count"]], "other": ["Subagentes · ", ["count"]] }
+    ]
+  ],
+  "01689a810b8c515c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Subagentes · ", ["count"], " · ", ["running"], " en ejecución"],
+        "other": ["Subagentes · ", ["count"], " · ", ["running"], " en ejecución"]
+      }
+    ]
+  ],
+  "983ead12dff8d7cd": ["Subagentes · ", ["count"], " · ", ["running"], " en ejecución"]
 }

@@ -689,9 +689,32 @@ const launchesThread = McpToolAccess.startsThreads(
       );
       const thread = result.projection.thread;
       const run = result.projection.runs.find((run) => run.userMessageId === messageId);
+      // Another project's thread cannot nest here, so it stays a root thread.
+      const subsessionOf =
+        input.forParent === true && caller?.projectId === thread.projectId ? caller : undefined;
+      // The thread already exists, so a failure leaves it a root thread rather than failing the launch.
+      const nested =
+        subsessionOf !== undefined &&
+        (yield* context.threads
+          .dispatch({
+            type: "thread.lineage.set",
+            commandId: CommandId.make(`mcp:subsession-launch:${thread.id}`),
+            threadId: thread.id,
+            parentThreadId: subsessionOf.id,
+            subsession: true,
+          })
+          .pipe(
+            Effect.as(true),
+            Effect.catchCause((cause) =>
+              Effect.logWarning("orchestrator-mcp.subsession-launch-failed", {
+                threadId: thread.id,
+                cause,
+              }).pipe(Effect.as(false)),
+            ),
+          ));
       // A retry leaves the thread's group to the user. One that raced the first call only
-      // shows as resumed.
-      if (caller !== undefined && !replaying && !result.resumed)
+      // shows as resumed. A subsession already sits under its caller, so it joins no group.
+      if (caller !== undefined && !nested && !replaying && !result.resumed)
         yield* SpawnGroup.groupSpawnedThread(scope, context.threads, caller.id, (group) =>
           SpawnGroup.joinSpawnGroup(context.threads, thread.id, group),
         );
@@ -982,18 +1005,45 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
     (input) =>
       Effect.gen(function* () {
         const repositories = yield* Repositories.SourceControlRepositoryService;
+        const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
+        const { destinationPath: requestedPath, ...rest } = input;
+        let destinationPath = requestedPath;
+        if (destinationPath === undefined) {
+          const name = repositoryFolderName(input.repository ?? input.remoteUrl);
+          if (name === null)
+            return yield* new OrchestratorMcpFailure({
+              code: "invalid_request",
+              message: "Pass `destinationPath`: the repository name could not be derived.",
+            });
+          const root = folders.namedProjectsRoot;
+          // MCP handlers cannot require Path; the root is already absolute in the host's format.
+          destinationPath = `${root}${root.includes("\\") ? "\\" : "/"}${name}`;
+        }
         // Agents' MCP calls have their own long budget, and an aborted call interrupts git.
-        return yield* repositories.cloneRepository(input, { timeoutMs: null }).pipe(
-          Effect.mapError(
-            (error) =>
-              new OrchestratorMcpFailure({
-                code: "orchestration_error",
-                message: error.detail,
-              }),
-          ),
-        );
+        return yield* repositories
+          .cloneRepository({ ...rest, destinationPath }, { timeoutMs: null })
+          .pipe(
+            Effect.mapError(
+              (error) =>
+                new OrchestratorMcpFailure({
+                  code: "orchestration_error",
+                  message: error.detail,
+                }),
+            ),
+          );
       }),
     // An existing destination is never adopted.
     { linkedCallers: "allowed" },
   ),
 });
+
+/** Last path segment of `owner/name` or a clone URL, minus `.git`; null when unusable. */
+function repositoryFolderName(source: string | undefined): string | null {
+  const segment = source
+    ?.trim()
+    .replace(/[/\\]+$/, "")
+    .split(/[/\\:]/)
+    .pop()
+    ?.replace(/\.git$/i, "");
+  return segment && /^[\w][\w.-]*$/.test(segment) && segment !== ".." ? segment : null;
+}

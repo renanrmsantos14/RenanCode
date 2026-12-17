@@ -11,6 +11,7 @@ import {
   RunId,
   ThreadId,
   type ModelSelection,
+  type OrchestrationV2ServerCommand,
   type OrchestrationV2ThreadShell,
   type RuntimeMode,
   type ServerProvider,
@@ -61,6 +62,7 @@ const clientLaunchHarness = (input: {
   readonly isScratchProject?: (projectId: ProjectId) => boolean;
   readonly onDeleteProject?: (projectId: ProjectId) => void;
   readonly importThread?: ThreadImportService.ThreadImportService["Service"]["importThread"];
+  readonly dispatched?: Array<OrchestrationV2ServerCommand>;
 }) => {
   const projectId = ProjectId.make("project:client-target");
   const modelSelection = {
@@ -132,6 +134,10 @@ const clientLaunchHarness = (input: {
     Effect.map(ThreadManagement.ThreadManagementService, (real) =>
       ThreadManagement.ThreadManagementService.of({
         ...real,
+        dispatch: (command) => {
+          input.dispatched?.push(command);
+          return real.dispatch(command);
+        },
         // A thread exists once a launch started it.
         getThreadShell: (threadId) => {
           if (threadId === input.callerThread?.id) return Effect.succeed(input.callerThread);
@@ -501,6 +507,61 @@ it.effect("a worker launched by a thread starts with that thread's tool override
       yield* call("t3_thread_launch", { projectId, title: "Worker", modelSelection });
 
       expect(launched[0]?.toolOverrides).toEqual(toolOverrides);
+    }),
+  ),
+);
+
+it.effect("forParent nests a launch under its caller only in the caller's project", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const callerId = ThreadId.make("thread:parent");
+      const launchFrom = Effect.fn("test.launchFrom")(function* (callerProjectId: ProjectId) {
+        const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
+        const dispatched: Array<OrchestrationV2ServerCommand> = [];
+        const { projectId, modelSelection, call } = yield* clientLaunchHarness({
+          runtimeModeCeiling: "full-access",
+          launched,
+          dispatched,
+          callerThread: {
+            ...liveThreadShell(callerId, {
+              runtimeMode: "full-access",
+              interactionMode: "default",
+              activeRunId: RunId.make("run:parent"),
+            }),
+            projectId: callerProjectId,
+            providerInstanceId: ProviderInstanceId.make("claudeAgent"),
+            modelSelection: {
+              instanceId: ProviderInstanceId.make("claudeAgent"),
+              model: "claude-opus",
+            },
+          },
+        });
+        yield* call("t3_thread_launch", {
+          projectId,
+          title: "Helper",
+          modelSelection,
+          forParent: true,
+        });
+        yield* call("t3_thread_launch", { projectId, title: "Independent", modelSelection });
+        return {
+          launched,
+          nested: dispatched.filter((command) => command.type === "thread.lineage.set"),
+        };
+      });
+
+      const sameProject = yield* launchFrom(ProjectId.make("project:client-target"));
+      expect(sameProject.launched).toHaveLength(2);
+      expect(sameProject.nested).toEqual([
+        expect.objectContaining({
+          threadId: sameProject.launched[0]!.threadId,
+          parentThreadId: callerId,
+          subsession: true,
+        }),
+      ]);
+      // A thread in another project than its caller's stays a root thread.
+      const otherProject = yield* launchFrom(ProjectId.make("project:caller-elsewhere"));
+      expect(otherProject.launched).toHaveLength(2);
+      expect(otherProject.nested).toEqual([]);
     }),
   ),
 );

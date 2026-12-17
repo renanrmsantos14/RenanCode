@@ -3881,9 +3881,9 @@
   "3b3bb975cf5238bf": "Det gick inte att besvara den lokala sessionen.",
   "2bd25a5d972de95c": "Öppna en lokal session?",
   "ba7861eef3505203": "Molnsessionen ber om arbete som kräver den här datorn.",
-  "97d3ac831b3b29ee": "Väntar på en Windows-dator",
-  "c6c3e79951b6eaa0": "Väntar på en Mac",
-  "d5839568d766cd61": "Väntar på en Linux-dator",
+  "b17ab831c42ef1fa": "Väntar på en Windows-dator med det här projektet. Lägg till projektet där så startar det av sig självt.",
+  "0b5475a31705e47f": "Väntar på en Mac med det här projektet. Lägg till projektet där så startar det av sig självt.",
+  "a6109b58af6987fb": "Väntar på en Linux-dator med det här projektet. Lägg till projektet där så startar det av sig självt.",
   "f1c7c508a44214ea": "Bara den som kan köra agenter på den här datorn kan godkänna eller avböja.",
   "87bf5fac913854c3": "Godkänner…",
   "b3b64259d6648e1d": "Avböj",
@@ -7544,7 +7544,16 @@
   "fa8574804caba656": ["Sover vid ", ["step"]],
   "2f83677044ff3a39": ["Köar för ", ["pool"]],
   "9857884318f5d36c": ["Kör ", ["run"]],
-  "b587ba15d20394a8": [["count"], " körningar pågår"],
+  "9be4e622660e62f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " körning pågår"],
+        "other": [["count"], " körningar pågår"]
+      }
+    ]
+  ],
   "6826ad7049c1da32": "Väntar",
   "3f4c4394275ba960": ["Väntar på ", ["step"]],
   "96e261ec462ae465": "Klar",
@@ -8795,11 +8804,22 @@
   "e6f8df86f9a695b1": "Kontextkomprimeringen stoppades",
   "652d49a870f94e28": ["Kontexten komprimerades ", ["before"], " → ", ["after"], " token"],
   "16c02d4e869171fd": "Kontexten komprimerades",
+  "5ef0f0c490befdec": ["Nekad · ", ["label"]],
+  "dd7a0e610bf902ea": ["Stoppad · ", ["label"]],
+  "9853fc48123a72bc": ["Misslyckades · ", ["label"]],
   "72161971be7a78f6": "Kör kommando",
   "0ab0a23e9ef2d537": "Misslyckat kommando",
   "f1a5c9265c6696b0": "Avböjt kommando",
   "0e2fac3a29f00795": "Stoppat kommando",
   "88a050751d858e0e": "Körde kommando",
+  "07376fb60aafbb40": ["Nekad · ", ["path"]],
+  "fab434b13ad60559": ["Stoppad · ", ["path"]],
+  "ab679a5ba95bf9b2": ["Kunde inte skapa ", ["label"]],
+  "ff98175d9ea0ed3b": ["Kunde inte redigera ", ["label"]],
+  "2c35be7a859941f0": ["Skapar ", ["label"]],
+  "be81ceabbb653b72": ["Redigerar ", ["label"]],
+  "0f8f5455c3cd666f": ["Skapade ", ["label"]],
+  "e33b2780c2056117": ["Redigerade ", ["label"]],
   "c86bded629290a45": [
     [
       "count",
@@ -8872,7 +8892,6 @@
     ]
   ],
   "55be5bf2ac6ed38e": [["first"], " och ", ["second"]],
-  "b3b574a4fc90cc14": [["items"], " och ", ["last"]],
   "645318050ff9cf71": "Tanke",
   "fa44b4c161a9e427": ["Tanke (×", ["count"], ")"],
   "db156f54150910d9": [
@@ -14659,5 +14678,67 @@
     "”."
   ],
   "1d39176684bf17b3": "Det gick inte att infoga färdighetens instruktioner. Välj en fullständig, läsbar lokal färdighetsfil.",
-  "184a922d82984a2b": "Färdighetens instruktioner skulle göra meddelandet för långt att skicka. Korta ner utkastet eller välj en kortare färdighet."
+  "184a922d82984a2b": "Färdighetens instruktioner skulle göra meddelandet för långt att skicka. Korta ner utkastet eller välj en kortare färdighet.",
+  "cdcdbb270f7001a9": "Offline, systemet inte kontrollerat",
+  "d2b41815fec1beea": "Det här projektet saknas",
+  "a9040b9c218bf5e7": "Lägg till projektet där",
+  "2f835921b93e17a9": "Claude är inte inloggad där",
+  "40b5d65dc54be79f": "Redo, startar av sig själv",
+  "8fbefe2f3adc4d5d": "Ingen länkad Windows-maskin. Länka en i Inställningar.",
+  "5ae360bfa4cf822f": "Ingen länkad Mac. Länka en i Inställningar.",
+  "a011953c5b4aaa5a": "Ingen länkad Linux-maskin. Länka en i Inställningar.",
+  "1954c89f2fced52c": "Maskinerna kunde inte kontrolleras.",
+  "611258b3cf1f976f": "Projektet kunde inte läggas till.",
+  "2ee3f209c55aa030": "Chat",
+  "f234f9f7a85bf324": "Chat",
+  "c45e7e0ebee1005f": "Become agent",
+  "414f7dcf8026a363": "Could not start a chat",
+  "e20046e3f81ea490": "Chats need Claude, which is not available here",
+  "cc1e0948af4d33cb": "The folder for chats could not be created.",
+  "91b8ecf47dec0db5": "Chat",
+  "231ec628ab3f4847": "Could not become an agent",
+  "c718c72f8748b2a8": "There is no conversation to continue yet.",
+  "b21cbcb7160c1f17": "New chat",
+  "c45458479459e3f9": "Chat",
+  "5ca42ea19960616d": ["Inga chattar matchar ”", ["query"], "”."],
+  "e2e94c7ac24d6da6": "Inga chattar än",
+  "ac2f00da88d2b934": "Starta en konversation med Claude.",
+  "98d17df42b6a9ad0": "Chattar kräver Claude",
+  "242036b5957e0593": "Claude är inte tillgängligt på den här datorn, så chattar kan inte startas.",
+  "cf9e2409e1d4ca3a": "Chatt",
+  "173d4ea9b73a3687": "Kod",
+  "d9ff5371d62f565d": "Undersessioner",
+  "d97440c2d0a48945": "Visa undersessioner",
+  "0ebb13b75fa3ac1d": "Dölj undersessioner",
+  "bdc9e40e7b9c8e3f": "Koppla loss från överordnad",
+  "ff4be44b1fd94640": "Stoppa och arkivera",
+  "268873a34ad34158": "När den här tråden arkiveras arkiveras även dess undersessioner. De som körs stoppas först.",
+  "022b7881d47b0b4c": "Det gick inte att stoppa de undersessioner som körs.",
+  "5a524c79485f61e8": "Det gick inte att koppla loss tråden",
+  "15c40511de32708c": "Tråden kunde inte kopplas loss från sin överordnade.",
+  "747020cb4bdec866": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " undersession körs"], "other": [["count"], " undersessioner körs"] }
+    ]
+  ],
+  "dea57b1367b10080": [
+    [
+      "count",
+      "plural",
+      { "one": ["Underagenter · ", ["count"]], "other": ["Underagenter · ", ["count"]] }
+    ]
+  ],
+  "01689a810b8c515c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Underagenter · ", ["count"], " · ", ["running"], " körs"],
+        "other": ["Underagenter · ", ["count"], " · ", ["running"], " körs"]
+      }
+    ]
+  ],
+  "983ead12dff8d7cd": ["Underagenter · ", ["count"], " · ", ["running"], " körs"]
 }

@@ -4,6 +4,7 @@ import {
   HTML_RENDER_COLUMN_WIDTH,
   HTML_RENDER_CONTAIN_SCROLL_FRAGMENT,
   htmlRenderFrameHeight,
+  htmlRenderHeightFollower,
   htmlRenderResult,
   htmlRenderThemeFragment,
   htmlRenderThemeMessage,
@@ -13,6 +14,7 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
+import { postHtmlRenderFonts } from "~/htmlRenderFonts";
 import { observeResize } from "~/lib/observeResize";
 
 /**
@@ -62,12 +64,13 @@ export function GuestHtmlRender({
   }, [theme]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- window message listener for the iframe's height reports and link requests
   useEffect(() => {
+    const followHeight = htmlRenderHeightFollower();
     const onMessage = (event: MessageEvent) => {
       const frame = frameRef.current;
       if (frame === null || event.source !== frame.contentWindow) return;
       const height = readHtmlRenderContentHeight(event.data);
       if (height !== undefined) {
-        if (!fill) setContentHeight(height);
+        if (!fill) setContentHeight(followHeight(height, event.timeStamp));
         return;
       }
       // Only while the reader is using this frame, so a page cannot open links on its own.
@@ -106,6 +109,7 @@ export function GuestHtmlRender({
         src={src}
         title={reference.title}
         sandbox="allow-scripts allow-forms allow-popups allow-downloads"
+        onLoad={(event) => postHtmlRenderFonts(event.currentTarget.contentWindow)}
         className={fill ? "block size-full" : "block size-full rounded-lg border border-border"}
       />
     </div>

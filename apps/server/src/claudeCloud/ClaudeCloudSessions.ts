@@ -225,7 +225,7 @@ const CloudEventPage = Schema.Struct({
   next_cursor: Schema.optional(Schema.NullOr(Schema.String)),
 });
 
-interface CloudRepository {
+export interface CloudRepository {
   readonly owner: string;
   readonly name: string;
 }
@@ -372,7 +372,7 @@ export const placeTask = Effect.fn("ClaudeCloudSessions.placeTask")(function* <E
       } satisfies ClaudeCloudPlacementResult);
 });
 
-function gitHubRepository(url: string | undefined): CloudRepository | null {
+export function gitHubRepository(url: string | undefined): CloudRepository | null {
   const match =
     url === undefined ? null : /github\.com[/:]([^/]+)\/([^/]+?)(?:\.git)?\/?$/i.exec(url);
   return match?.[1] && match[2]

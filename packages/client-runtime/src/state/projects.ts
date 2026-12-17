@@ -176,6 +176,13 @@ export function isScratchProject(
   );
 }
 
+export function isChatProject(
+  project: { readonly workspaceRoot: string },
+  chatWorkspaceRoot: string | null | undefined,
+): boolean {
+  return chatWorkspaceRoot != null && findProjectByPath([project], chatWorkspaceRoot) !== undefined;
+}
+
 export function inferProjectTitleFromPath(value: string): string {
   const normalized = normalizeProjectPathForDispatch(value);
   const absolutePath = splitAbsolutePath(normalized);

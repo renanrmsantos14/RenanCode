@@ -52,6 +52,7 @@ import {
 } from "./useSystemWorkspaceTabBar";
 import { openSettings } from "../../settings/settings-navigation";
 import { holdLaunchSplashForHomeRows } from "../../home/home-launch-splash";
+import { useStartNewTask } from "../../threads/chatMode";
 
 const TAB_TITLES = WORKSPACE_TAB_LABELS;
 // The iOS splash shows art and fades out, so it waits until Home has drawn something to fade into.
@@ -96,7 +97,8 @@ function WorkspaceRootContent() {
   const m = useMessages();
   const navigation = useNavigation();
   const { width: windowWidth } = useWindowDimensions();
-  const { layout, startNewTask } = useAdaptiveWorkspaceLayout();
+  const { layout } = useAdaptiveWorkspaceLayout();
+  const startNewTask = useStartNewTask();
   const primaryColumn = use(NativePrimaryColumnContext);
   const columnMetrics = useNativeColumnLayoutMetrics();
   const nativeMetrics = useNativeLayoutMetrics();

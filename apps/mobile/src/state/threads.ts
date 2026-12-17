@@ -41,10 +41,9 @@ export const environmentThreads = createEnvironmentThreadStateAtoms(connectionAt
 export const threadEnvironment = createThreadEnvironmentAtoms(
   connectionAtomRuntime,
   threadFamilies.snapshotAtom,
-  environmentShell.statusAtom,
   environmentShell.commandHistoryAtom,
   environmentThreads.stateAtom,
-  environmentIdsAtom,
+  { environmentIdsAtom, shellStatusAtom: environmentShell.statusAtom },
 );
 export const environmentThreadDetails = createEnvironmentThreadDetailAtoms(
   threadEnvironment.threadStateAtom,

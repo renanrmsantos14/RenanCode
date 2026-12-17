@@ -223,6 +223,34 @@ export function createProjectEnvironmentAtoms<R, E>(
       scheduler: projectScheduler,
       concurrency: { mode: "serial", key: ({ environmentId }) => environmentId },
     }),
+    // Finds or creates the environment's Chats project and resolves once the
+    // project is in the client store, since drafts key off its stored path.
+    openChat: createEnvironmentCommand(runtime, {
+      label: "environment-data:projects:open-chat",
+      execute: (
+        input: EnvironmentRpcInput<typeof WS_METHODS.projectsEnsureChat>,
+        registry,
+        environmentId,
+      ) =>
+        request(WS_METHODS.projectsEnsureChat, input).pipe(
+          Effect.flatMap(({ projectId }) =>
+            AtomRegistry.toStream(registry, options.projectAtom({ environmentId, projectId })).pipe(
+              Stream.filter(Predicate.isNotNull),
+              Stream.runHead,
+              Effect.timeoutOption("10 seconds"),
+              Effect.map(Option.flatten),
+              Effect.flatMap(
+                Option.match({
+                  onSome: Effect.succeed,
+                  onNone: () => Effect.fail(new ScratchProjectNotLoadedError({ projectId })),
+                }),
+              ),
+            ),
+          ),
+        ),
+      scheduler: projectScheduler,
+      concurrency: { mode: "serial", key: ({ environmentId }) => environmentId },
+    }),
     createNew: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:projects:create-new",
       tag: WS_METHODS.projectsCreateNew,

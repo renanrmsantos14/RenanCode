@@ -3939,9 +3939,9 @@
   "3b3bb975cf5238bf": "Impossible de répondre à la session locale.",
   "2bd25a5d972de95c": "Ouvrir une session locale ?",
   "ba7861eef3505203": "La session cloud demande un travail qui nécessite cette machine.",
-  "97d3ac831b3b29ee": "En attente d'une machine Windows",
-  "c6c3e79951b6eaa0": "En attente d'un Mac",
-  "d5839568d766cd61": "En attente d'une machine Linux",
+  "b17ab831c42ef1fa": "En attente d'une machine Windows avec ce projet. Ajoutez-y le projet et la tâche démarrera d'elle-même.",
+  "0b5475a31705e47f": "En attente d'un Mac avec ce projet. Ajoutez-y le projet et la tâche démarrera d'elle-même.",
+  "a6109b58af6987fb": "En attente d'une machine Linux avec ce projet. Ajoutez-y le projet et la tâche démarrera d'elle-même.",
   "f1c7c508a44214ea": "Seule une personne pouvant exécuter des agents sur cette machine peut approuver ou refuser.",
   "87bf5fac913854c3": "Approbation…",
   "b3b64259d6648e1d": "Refuser",
@@ -7623,7 +7623,16 @@
   "fa8574804caba656": ["En veille à ", ["step"]],
   "2f83677044ff3a39": ["En attente de ", ["pool"]],
   "9857884318f5d36c": ["Exécute ", ["run"]],
-  "b587ba15d20394a8": [["count"], " exécutions en cours"],
+  "9be4e622660e62f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " exécution en cours"],
+        "other": [["count"], " exécutions en cours"]
+      }
+    ]
+  ],
   "6826ad7049c1da32": "En attente",
   "3f4c4394275ba960": ["En attente de ", ["step"]],
   "96e261ec462ae465": "Terminée",
@@ -8928,11 +8937,22 @@
   "e6f8df86f9a695b1": "Compactage du contexte arrêté",
   "652d49a870f94e28": ["Contexte compacté de ", ["before"], " → ", ["after"], " tokens"],
   "16c02d4e869171fd": "Contexte compacté",
+  "5ef0f0c490befdec": ["Refusé · ", ["label"]],
+  "dd7a0e610bf902ea": ["Arrêté · ", ["label"]],
+  "9853fc48123a72bc": ["Échec · ", ["label"]],
   "72161971be7a78f6": "Exécution de la commande",
   "0ab0a23e9ef2d537": "Commande en échec",
   "f1a5c9265c6696b0": "Commande refusée",
   "0e2fac3a29f00795": "Commande arrêtée",
   "88a050751d858e0e": "Commande exécutée",
+  "07376fb60aafbb40": ["Refusé · ", ["path"]],
+  "fab434b13ad60559": ["Arrêté · ", ["path"]],
+  "ab679a5ba95bf9b2": ["Échec de la création de ", ["label"]],
+  "ff98175d9ea0ed3b": ["Échec de la modification de ", ["label"]],
+  "2c35be7a859941f0": ["Création de ", ["label"]],
+  "be81ceabbb653b72": ["Modification de ", ["label"]],
+  "0f8f5455c3cd666f": ["Fichier créé · ", ["label"]],
+  "e33b2780c2056117": ["Fichier modifié · ", ["label"]],
   "c86bded629290a45": [
     [
       "count",
@@ -9005,7 +9025,6 @@
     ]
   ],
   "55be5bf2ac6ed38e": [["first"], " et ", ["second"]],
-  "b3b574a4fc90cc14": [["items"], " et ", ["last"]],
   "645318050ff9cf71": "Réflexion",
   "fa44b4c161a9e427": ["Réflexion (×", ["count"], ")"],
   "db156f54150910d9": [
@@ -14851,5 +14870,70 @@
     " »."
   ],
   "1d39176684bf17b3": "Impossible d'insérer les instructions de la compétence. Choisissez un fichier de compétence local complet et lisible.",
-  "184a922d82984a2b": "Ces instructions de la compétence rendraient le message trop long pour être envoyé. Raccourcissez le brouillon ou choisissez une compétence plus courte."
+  "184a922d82984a2b": "Ces instructions de la compétence rendraient le message trop long pour être envoyé. Raccourcissez le brouillon ou choisissez une compétence plus courte.",
+  "cdcdbb270f7001a9": "Hors ligne, système non vérifié",
+  "d2b41815fec1beea": "Ce projet est absent",
+  "a9040b9c218bf5e7": "Ajouter le projet là-bas",
+  "2f835921b93e17a9": "Claude n’est pas connecté là-bas",
+  "40b5d65dc54be79f": "Prête, elle démarrera toute seule",
+  "8fbefe2f3adc4d5d": "Aucune machine Windows liée. Liez-en une dans les Réglages.",
+  "5ae360bfa4cf822f": "Aucun Mac lié. Liez-en un dans les Réglages.",
+  "a011953c5b4aaa5a": "Aucune machine Linux liée. Liez-en une dans les Réglages.",
+  "1954c89f2fced52c": "Impossible de vérifier les machines.",
+  "611258b3cf1f976f": "Impossible d’ajouter le projet.",
+  "2ee3f209c55aa030": "Chat",
+  "f234f9f7a85bf324": "Chat",
+  "c45e7e0ebee1005f": "Become agent",
+  "414f7dcf8026a363": "Could not start a chat",
+  "e20046e3f81ea490": "Chats need Claude, which is not available here",
+  "cc1e0948af4d33cb": "The folder for chats could not be created.",
+  "91b8ecf47dec0db5": "Chat",
+  "231ec628ab3f4847": "Could not become an agent",
+  "c718c72f8748b2a8": "There is no conversation to continue yet.",
+  "b21cbcb7160c1f17": "New chat",
+  "c45458479459e3f9": "Chat",
+  "5ca42ea19960616d": ["Aucun chat ne correspond à « ", ["query"], " »."],
+  "e2e94c7ac24d6da6": "Aucun chat pour l’instant",
+  "ac2f00da88d2b934": "Commencez une conversation avec Claude.",
+  "98d17df42b6a9ad0": "Les chats nécessitent Claude",
+  "242036b5957e0593": "Claude n’est pas disponible sur cette machine, les chats ne peuvent donc pas démarrer.",
+  "cf9e2409e1d4ca3a": "Chat",
+  "173d4ea9b73a3687": "Code",
+  "d9ff5371d62f565d": "Sous-sessions",
+  "d97440c2d0a48945": "Afficher les sous-sessions",
+  "0ebb13b75fa3ac1d": "Masquer les sous-sessions",
+  "bdc9e40e7b9c8e3f": "Détacher du parent",
+  "ff4be44b1fd94640": "Arrêter et archiver",
+  "268873a34ad34158": "Archiver ce fil archive aussi ses sous-sessions. Celles en cours sont d’abord arrêtées.",
+  "022b7881d47b0b4c": "Impossible d’arrêter les sous-sessions en cours.",
+  "5a524c79485f61e8": "Impossible de détacher le fil",
+  "15c40511de32708c": "Le fil n’a pas pu être détaché de son parent.",
+  "747020cb4bdec866": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " sous-session en cours"],
+        "other": [["count"], " sous-sessions en cours"]
+      }
+    ]
+  ],
+  "dea57b1367b10080": [
+    [
+      "count",
+      "plural",
+      { "one": ["Sous-agents · ", ["count"]], "other": ["Sous-agents · ", ["count"]] }
+    ]
+  ],
+  "01689a810b8c515c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Sous-agents · ", ["count"], " · ", ["running"], " en cours"],
+        "other": ["Sous-agents · ", ["count"], " · ", ["running"], " en cours"]
+      }
+    ]
+  ],
+  "983ead12dff8d7cd": ["Sous-agents · ", ["count"], " · ", ["running"], " en cours"]
 }

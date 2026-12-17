@@ -16,6 +16,7 @@ import { AppText as Text } from "./ui/AppText";
 import {
   elevenLabsIcon,
   getProviderClient,
+  groqIcon,
   openRouterIcon,
   xaiIcon,
 } from "@t3tools/client-runtime/provider-clients";
@@ -113,7 +114,9 @@ export function ProviderIcon(props: ProviderIconProps) {
         ? xaiIcon
         : props.provider === "elevenlabs"
           ? elevenLabsIcon
-          : getProviderClient(props.provider)?.icon;
+          : props.provider === "groq"
+            ? groqIcon
+            : getProviderClient(props.provider)?.icon;
   if (packageIcon) {
     const themeFill = (fill: { readonly light: string; readonly dark: string }) =>
       isDarkMode ? fill.dark : fill.light;
@@ -173,6 +176,7 @@ export function ProviderInstanceIcon(props: {
   readonly displayName: string;
   readonly accentColor?: string;
   readonly showBadge?: boolean;
+  readonly badgeText?: string;
   readonly surfaceColor?: string;
   /** "corner" keeps the logo centered in a fixed slot; the tab then hangs outside it. */
   readonly badgePlacement?: "inline" | "corner";
@@ -195,7 +199,7 @@ export function ProviderInstanceIcon(props: {
         borderRadius: tab.borderRadius + tab.ring,
         borderWidth: tab.ring,
         ...(props.surfaceColor ? { borderColor: props.surfaceColor } : {}),
-        backgroundColor: accentColor ?? (isDarkMode ? "#454545" : "#d0d0d4"),
+        backgroundColor: accentColor ?? (isDarkMode ? "#454545" : "#e4e4e7"),
         alignItems: "center",
         justifyContent: "center",
         ...(corner ? {} : { marginLeft: -tab.overlap, marginBottom: -tab.drop }),
@@ -215,7 +219,7 @@ export function ProviderInstanceIcon(props: {
               : "#171717",
         }}
       >
-        {providerInstanceInitials(props.displayName)}
+        {props.badgeText ?? providerInstanceInitials(props.displayName)}
       </Text>
     </View>
   ) : null;

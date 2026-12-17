@@ -1,10 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { CacheKeepWarmStatus, EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { minuteTick } from "@t3tools/client-runtime/clock";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { KEEP_WARM_DEFAULT_HOURS, supportsPromptCacheFeatures } from "@t3tools/shared/promptCache";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, plural, part } from "gt-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { threadEnvironment } from "~/state/threads";
@@ -19,6 +20,7 @@ import { coldCacheWarning } from "./ContextWindowMeter.logic";
 type ColdCacheUsage = Parameters<typeof coldCacheWarning>[0]["usage"];
 
 const INACTIVE: CacheKeepWarmStatus = { active: false, deadlineAt: null, pings: 0 };
+const NO_TICK = () => () => {};
 
 function formatClock(iso: string): string {
   return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -34,12 +36,11 @@ export function useColdCache(input: {
   readonly driver: string | null | undefined;
   readonly model: string | null | undefined;
   readonly usage: ColdCacheUsage;
-  readonly nowMinute: string;
   readonly isWorking: boolean;
   readonly canCompact: boolean;
   readonly onCompact: () => void;
 }) {
-  const { environmentId, threadId, driver, model, usage, nowMinute, isWorking } = input;
+  const { environmentId, threadId, driver, model, usage, isWorking } = input;
   const gt = useGT();
   const navigate = useNavigate();
   const canOperate = useAtomValue(threadEnvironment.cacheKeepWarm.permissionAtom(environmentId));
@@ -53,6 +54,12 @@ export function useColdCache(input: {
     reportFailure: false,
   });
   const supported = supportsPromptCacheFeatures(driver) && threadId !== null;
+  // Ticks only for a thread this applies to, so other threads do not re-render each minute.
+  const nowMinute = useSyncExternalStore(
+    supported ? minuteTick.subscribe : NO_TICK,
+    minuteTick.getSnapshot,
+    minuteTick.getSnapshot,
+  );
 
   const [fetched, setFetched] = useState<{
     readonly threadId: ThreadId;

@@ -123,14 +123,16 @@ const ProjectDeleteTool = Tool.make("t3_project_delete", {
 const ProjectCloneTool = Tool.make("t3_project_clone", {
   ...shared,
   description:
-    "Clone a repository (`destinationPath` new or empty). Register after with `t3_project_create`, with the same `environmentId`.",
+    "Clone a repository. `destinationPath` new or empty; omit to use this server's projects folder. Returns the final path as `cwd`. Register after with `t3_project_create`, with the same `environmentId`.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     ...SourceControlCloneRepositoryInput.fields,
+    destinationPath: Schema.optional(SourceControlCloneRepositoryInput.fields.destinationPath),
   }),
   success: SourceControlCloneRepositoryResult,
   dependencies: [
     ...shared.dependencies,
+    ManagedProjectFolders.ManagedProjectFolders,
     SourceControlRepositoryService.SourceControlRepositoryService,
   ],
 })
@@ -200,6 +202,12 @@ const ThreadLaunchTool = Tool.make("t3_thread_launch", {
       Schema.Boolean.annotate({
         description:
           "Wake you once when its first run ends, only to act on its result. Best effort.",
+      }),
+    ),
+    forParent: Schema.optional(
+      Schema.Boolean.annotate({
+        description:
+          "Set true when this thread, or the user working in it, will use the new thread's result (it investigates or prepares something needed here while work here continues); it then nests under this thread in the sidebar. Leave false for independent topics, threads the user asked to open separately with no stated use here, or another project.",
       }),
     ),
     /** Set by a linked environment launching its agent's delegated task here; ignored otherwise. */

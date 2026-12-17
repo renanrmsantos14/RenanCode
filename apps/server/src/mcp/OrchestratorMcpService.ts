@@ -1,3 +1,5 @@
+import { graphemeSegmenter } from "../utils/graphemePrefix.ts";
+
 import {
   CommandId,
   ProviderDriverKind,
@@ -72,6 +74,8 @@ import {
   ThreadId,
   isClaudeCloudThreadId,
   isOrchestrationV2WorkActive,
+  isListedThreadLineage,
+  isSubsessionLineage,
   latestProviderTurnForAttempt,
   orchestratorMcpThreadReadOnly,
   resolveClaudeMcpAtStart,
@@ -86,6 +90,7 @@ import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { resolveModelFavoriteSlug } from "@t3tools/shared/serverSettings";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import { threadPullRequestUpdatedAtMs } from "@t3tools/shared/threadPullRequests";
+import { fileChangeOperation } from "@t3tools/shared/toolActivity";
 import {
   MAX_TOOL_OUTPUT_IMAGE_BASE64_LENGTH,
   omitToolOutputImageData,
@@ -209,14 +214,12 @@ const THREAD_PULL_REQUEST_PREVIEW_LIMIT = 5;
 // chars: CJK text runs near one token per char, which a char budget lets through at 30k tokens.
 const THREAD_READ_RESULT_MAX_BYTES = 30_000;
 
-const titleGraphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-
 function promptTitle(prompt: string): string {
-  const line = prompt.split(/[\r\n\u2028\u2029]/, 1)[0]?.trim() ?? "";
+  const line = firstLineTitle(prompt) ?? "";
   if (line.length <= 80) return line;
   // Cut between grapheme clusters so a flag or joined emoji is never left half drawn.
   let title = "";
-  for (const { segment } of titleGraphemes.segment(line)) {
+  for (const { segment } of graphemeSegmenter().segment(line)) {
     if (title.length + segment.length > 80) break;
     title += segment;
   }
@@ -951,7 +954,7 @@ function stablePart(value: string): string {
   return encodeURIComponent(value);
 }
 
-function stableCommandId(input: {
+export function stableCommandId(input: {
   readonly scope: McpInvocationScope;
   readonly requestKey: string;
   readonly operation: string;
@@ -1034,7 +1037,7 @@ function threadTitle(input: {
   const kept: string[] = [];
   let length = 0;
   let next = "";
-  for (const { segment } of titleGraphemes.segment(detail)) {
+  for (const { segment } of graphemeSegmenter().segment(detail)) {
     if (length + segment.length > 77) {
       next = segment;
       break;
@@ -1077,6 +1080,7 @@ function threadBackgroundWork(
     blockedOnThreadWait: thread.blockedOnThreadWait === true,
     pendingBackgroundTasks: (thread.pendingBackgroundTasks ?? []).map((task) => ({
       taskId: task.taskId,
+      ...(task.runId === undefined ? {} : { runId: task.runId }),
       kind: task.kind,
       ...(task.description === undefined ? {} : { description: task.description }),
       ...(task.awaited === undefined ? {} : { awaited: task.awaited }),
@@ -1167,6 +1171,7 @@ function listItemFromShell(
     waitingForInput: shell.pendingRuntimeRequest !== null,
     parentThreadId: shell.lineage.parentThreadId,
     relationshipToParent: shell.lineage.relationshipToParent,
+    ...(isSubsessionLineage(shell.lineage) ? { subsession: true as const } : {}),
     ...orchestratorMcpThreadReadOnly(shell),
     ...(shell.delegatedFrom == null ? {} : { delegatedFrom: shell.delegatedFrom }),
     itemCount: shell.visibleItemCount,
@@ -1252,6 +1257,7 @@ function threadDetail(
     worktreePath: projection.thread.worktreePath,
     parentThreadId: projection.thread.lineage.parentThreadId,
     relationshipToParent: projection.thread.lineage.relationshipToParent,
+    ...(isSubsessionLineage(projection.thread.lineage) ? { subsession: true as const } : {}),
     ...orchestratorMcpThreadReadOnly(projection.thread),
     ...(projection.thread.delegatedFrom == null
       ? {}
@@ -1322,6 +1328,8 @@ function withoutWebhookSigningSecret(toolInput: unknown): unknown {
   return { ...input, schedule: { ...schedule, signature: { ...signature, secret: WITHHELD } } };
 }
 
+const COMMAND_PREFIX = "$ ";
+
 function turnItemText(item: OrchestrationV2TurnItem): string | null {
   switch (item.type) {
     case "notification":
@@ -1374,7 +1382,7 @@ function turnItemText(item: OrchestrationV2TurnItem): string | null {
         .filter((line): line is string => line !== undefined)
         .join("\n");
     case "command_execution":
-      return [`$ ${item.input}`, item.output]
+      return [COMMAND_PREFIX + item.input, item.output]
         .filter((line): line is string => line !== undefined)
         .join("\n");
     case "file_search":
@@ -1446,6 +1454,22 @@ function textPageStart(text: string | null, offset: number): number {
   return code >= 0xdc00 && code <= 0xdfff && prev >= 0xd800 && prev <= 0xdbff ? offset - 1 : offset;
 }
 
+function commandPage(
+  item: Extract<OrchestrationV2TurnItem, { type: "command_execution" }>,
+  text: string,
+  offset: number,
+  end: number,
+) {
+  // The legacy cursor counts "$ " and the separating newline, after redaction.
+  const inputEnd = COMMAND_PREFIX.length + withoutWebhookUrlToken(item.input).length;
+  return {
+    commandInput: text.slice(Math.max(offset, COMMAND_PREFIX.length), Math.min(end, inputEnd)),
+    ...(item.output !== undefined && end > inputEnd
+      ? { commandOutput: text.slice(Math.max(offset, inputEnd + 1), end) }
+      : {}),
+  };
+}
+
 function timelineItem(input: {
   readonly row: OrchestrationV2ThreadProjection["visibleTurnItems"][number];
   readonly maxChars: number;
@@ -1453,11 +1477,14 @@ function timelineItem(input: {
   readonly messagesByThreadId: ReadonlyMap<ThreadId, OrchestrationV2ThreadProjection["messages"]>;
   readonly images?: ReadonlyArray<ToolOutputImageFile>;
 }): OrchestratorMcpThreadTimelineItem {
-  const itemText = turnItemText(input.row.item);
+  const { item } = input.row;
+  const itemText = turnItemText(item);
   const text = itemText === null ? null : withoutWebhookUrlToken(itemText);
   const offset = textPageStart(text, input.textOffset ?? 0);
   const end = textPageEnd(text, offset, input.maxChars);
   const textTruncated = text !== null && text.length > end;
+  const operation =
+    input.row.item.type === "file_change" ? fileChangeOperation(input.row.item) : undefined;
   const messageId =
     input.row.item.type === "user_message" || input.row.item.type === "assistant_message"
       ? input.row.item.messageId
@@ -1468,6 +1495,12 @@ function timelineItem(input: {
       : input.messagesByThreadId
           .get(input.row.sourceThreadId)
           ?.find((candidate) => candidate.id === messageId);
+  const activity = input.row.item;
+  const description =
+    offset === 0 && activity.type === "command_execution" && activity.description !== undefined
+      ? withoutWebhookUrlToken(activity.description)
+      : undefined;
+  const descriptionEnd = textPageEnd(description ?? null, 0, input.maxChars);
   return {
     position: input.row.position,
     visibility: input.row.visibility,
@@ -1481,9 +1514,19 @@ function timelineItem(input: {
     creationSource: message?.creationSource ?? null,
     ...(message?.senderThreadId === undefined ? {} : { senderThreadId: message.senderThreadId }),
     type: input.row.item.type,
+    ...(operation === undefined ? {} : { fileOperation: operation }),
     status: input.row.item.status,
     title: input.row.item.title,
+    ...(description === undefined
+      ? {}
+      : { commandDescription: description.slice(0, descriptionEnd) }),
+    ...(description !== undefined && description.length > descriptionEnd
+      ? { commandDescriptionTruncated: true }
+      : {}),
     text: text === null ? null : text.slice(offset, end),
+    ...(item.type === "command_execution" && text !== null
+      ? commandPage(item, text, offset, end)
+      : {}),
     textTruncated,
     ...(textTruncated ? { nextTextOffset: end } : {}),
     ...(input.images === undefined || input.images.length === 0
@@ -1863,6 +1906,61 @@ const make = Effect.gen(function* () {
       });
       return runs[0];
     },
+  );
+
+  // A caller that reads or waits on a root thread it launched needs that thread's result, so the
+  // thread nests under it. Best effort: the read or wait never fails because of it. It is a
+  // cross-thread write, so only a live caller (see assertLiveCaller) makes it.
+  const promoteLaunchedSubsession = Effect.fn("OrchestratorMcpService.promoteLaunchedSubsession")(
+    function* (
+      scope: McpInvocationScope,
+      caller: Pick<OrchestrationV2ThreadProjection["thread"], "id" | "projectId"> | undefined,
+      target: Pick<
+        OrchestrationV2ThreadProjection["thread"],
+        "id" | "projectId" | "lineage" | "creationSource"
+      >,
+    ) {
+      if (
+        caller === undefined ||
+        target.id === caller.id ||
+        target.lineage.parentThreadId !== null ||
+        target.lineage.subsession === false ||
+        target.creationSource !== "mcp" ||
+        target.projectId !== caller.projectId
+      )
+        return;
+      const callerShell = yield* threadManagement.getThreadShell(caller.id);
+      if (
+        callerShell === null ||
+        callerShell.deletedAt !== null ||
+        !isListedThreadLineage(callerShell.lineage) ||
+        !isLiveCallerShell(callerShell, scope.thread?.providerInstanceId)
+      )
+        return;
+      // t3_thread_launch gives the first message the thread's id.
+      const { messages } = yield* threadManagement.getThreadRecords(target.id, ["messages"], {
+        messageIds: [MessageId.make(target.id)],
+        messageRoles: ["user"],
+      });
+      if (messages[0]?.senderThreadId !== caller.id) return;
+      yield* threadManagement.dispatch({
+        type: "thread.lineage.set",
+        commandId: CommandId.make(`mcp:subsession-promote:${caller.id}:${target.id}`),
+        threadId: target.id,
+        parentThreadId: caller.id,
+        subsession: true,
+      });
+    },
+    // Wait slices repeat this call, so a lasting refusal (a cycle) must not flood the warnings.
+    (effect, _scope, _caller, target) =>
+      effect.pipe(
+        Effect.catchCause((cause) =>
+          Effect.logDebug("orchestrator-mcp.subsession-promote-failed", {
+            threadId: target.id,
+            cause,
+          }),
+        ),
+      ),
   );
 
   const loadReadableThread = Effect.fn("OrchestratorMcpService.loadReadableThread")(function* (
@@ -4287,6 +4385,7 @@ const make = Effect.gen(function* () {
         input.threadId,
         requestedRunLimit,
       );
+      yield* promoteLaunchedSubsession(scope, parent?.thread, shell);
       const view = input.view ?? "messages";
       const limit = input.limit ?? DEFAULT_THREAD_READ_LIMIT;
       const maxChars = input.maxCharsPerItem ?? DEFAULT_THREAD_ITEM_MAX_CHARS;
@@ -4503,6 +4602,7 @@ const make = Effect.gen(function* () {
     }),
     waitForThread: Effect.fn("OrchestratorMcpService.waitForThread")(function* (scope, input) {
       const { parent, target } = yield* loadScopedThread(scope, input.threadId, []);
+      yield* promoteLaunchedSubsession(scope, parent?.thread, target.thread);
       // Older linked peers send 50 s wait slices and treat invalid_request as terminal.
       const timeoutMs =
         scope.client?.linked === true

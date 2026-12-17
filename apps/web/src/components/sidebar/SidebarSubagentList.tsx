@@ -1,4 +1,5 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { pendingSubagentIds } from "@t3tools/client-runtime/state/subsessions";
 import { isSubagentShellActive } from "@t3tools/client-runtime/state/thread-subagents";
 import type {
   EnvironmentId,
@@ -8,9 +9,9 @@ import type {
 } from "@t3tools/contracts";
 import { useParams } from "@tanstack/react-router";
 import { DateTime } from "effect";
-import { useGT } from "gt-react";
+import { part, plural, useGT } from "gt-react";
 import { BotIcon, ChevronDownIcon, LaptopIcon } from "lucide-react";
-import type { MouseEvent as ReactMouseEvent } from "react";
+import type { CSSProperties, MouseEvent as ReactMouseEvent } from "react";
 
 import { cn } from "~/lib/utils";
 import { Spinner } from "../ui/spinner";
@@ -61,18 +62,33 @@ export function SidebarSubagentToggle(props: {
   readonly rowKey: string;
   readonly expanded: boolean;
   readonly onToggle: () => void;
+  /** The row also nests subsessions, so the arrow is not about subagents alone. */
+  readonly withSubsessions?: boolean | undefined;
+  readonly className?: string | undefined;
+  readonly style?: CSSProperties | undefined;
 }) {
   const gt = useGT();
+  const label = props.withSubsessions
+    ? props.expanded
+      ? gt`Hide subsessions`
+      : gt`Show subsessions`
+    : props.expanded
+      ? gt`Hide subagents`
+      : gt`Show subagents`;
   return (
     <button
       type="button"
       data-sidebar-action-for={props.rowKey}
       aria-expanded={props.expanded}
-      aria-label={props.expanded ? gt`Hide subagents` : gt`Show subagents`}
+      aria-label={label}
       onClick={props.onToggle}
       // The row's <li> carries the drag listeners.
       onPointerDown={(event) => event.stopPropagation()}
-      className="absolute start-3 top-2.5 z-10 inline-flex size-4 cursor-pointer items-center justify-center rounded-sm text-icon-muted opacity-60 outline-none hover:bg-sidebar-row-hover hover:text-foreground hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      style={props.style}
+      className={cn(
+        "absolute start-3 top-2.5 z-10 inline-flex size-4 cursor-pointer items-center justify-center rounded-sm text-icon-muted opacity-60 outline-none hover:bg-sidebar-row-hover hover:text-foreground hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+        props.className,
+      )}
     >
       <ChevronDownIcon
         aria-hidden
@@ -89,21 +105,12 @@ export function SidebarSubagentList(props: {
   readonly rootPendingBackgroundTasks: OrchestrationV2ThreadShell["pendingBackgroundTasks"];
   readonly shells: ReadonlyArray<OrchestrationV2ThreadShell>;
   readonly onOpen: (event: ReactMouseEvent, threadRef: ScopedThreadRef) => void;
+  /** Start padding of a top-level subagent, in spacing units. */
+  readonly indent?: number | undefined;
 }) {
   const gt = useGT();
-  // A provider-native child has no run of its own; its parent lists it as pending work while it runs.
-  const pendingChildIds = new Set<ThreadId>();
-  const pendingTaskLists = [
-    props.rootPendingBackgroundTasks,
-    ...props.shells.map((shell) => shell.pendingBackgroundTasks),
-  ];
-  for (const tasks of pendingTaskLists) {
-    for (const task of tasks ?? []) {
-      if (task.kind === "subagent" && task.childThreadId !== undefined) {
-        pendingChildIds.add(task.childThreadId);
-      }
-    }
-  }
+  const pendingChildIds = pendingSubagentIds(props.rootPendingBackgroundTasks, props.shells);
+  const indent = props.indent ?? 9;
   const routeThreadKey = useParams({
     strict: false,
     select: (params) => `${params.environmentId}:${params.threadId}`,
@@ -134,7 +141,7 @@ export function SidebarSubagentList(props: {
                 if (event.metaKey || event.ctrlKey || event.shiftKey) return;
                 props.onOpen(event, scopeThreadRef(props.environmentId, shell.id));
               }}
-              style={{ paddingInlineStart: `calc(var(--spacing) * ${9 + depth * 3})` }}
+              style={{ paddingInlineStart: `calc(var(--spacing) * ${indent + depth * 3})` }}
               className={cn(
                 "flex h-7 w-full cursor-pointer items-center gap-2 rounded-md pe-2.5 text-left text-xs outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                 current
@@ -153,5 +160,70 @@ export function SidebarSubagentList(props: {
         );
       })}
     </ul>
+  );
+}
+
+/** A parent's subagents under its subsessions, folded behind a "Subagents · N · M running" line. */
+export function SidebarSubagentGroup(props: {
+  readonly rowKey: string;
+  readonly expanded: boolean;
+  readonly onToggle: () => void;
+  readonly environmentId: EnvironmentId;
+  readonly rootThreadId: ThreadId;
+  readonly rootPendingBackgroundTasks: OrchestrationV2ThreadShell["pendingBackgroundTasks"];
+  readonly shells: ReadonlyArray<OrchestrationV2ThreadShell>;
+  readonly onOpen: (event: ReactMouseEvent, threadRef: ScopedThreadRef) => void;
+}) {
+  const gt = useGT();
+  const pending = pendingSubagentIds(props.rootPendingBackgroundTasks, props.shells);
+  const count = props.shells.length;
+  const running = props.shells.filter(
+    (shell) => isSubagentShellActive(shell) || pending.has(shell.id),
+  ).length;
+  const label =
+    running > 0
+      ? gt`${plural(
+          { count },
+          {
+            one: part`Subagents · ${{ count }} · ${{ running }} running`,
+            other: part`Subagents · ${{ count }} · ${{ running }} running`,
+          },
+        )}`
+      : gt`${plural(
+          { count },
+          {
+            one: part`Subagents · ${{ count }}`,
+            other: part`Subagents · ${{ count }}`,
+          },
+        )}`;
+  return (
+    <>
+      <button
+        type="button"
+        data-sidebar-action-for={props.rowKey}
+        aria-expanded={props.expanded}
+        onClick={props.onToggle}
+        // The row's <li> carries the drag listeners.
+        onPointerDown={(event) => event.stopPropagation()}
+        className="flex h-7 w-full cursor-pointer items-center gap-2 rounded-md ps-9 pe-2.5 text-left text-xs text-secondary-label outline-none hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      >
+        <ChevronDownIcon
+          aria-hidden
+          className={cn("size-3 shrink-0 text-icon-muted", !props.expanded && "-rotate-90")}
+        />
+        <span className="min-w-0 flex-1 truncate tabular-nums">{label}</span>
+      </button>
+      {props.expanded ? (
+        <SidebarSubagentList
+          rowKey={props.rowKey}
+          onOpen={props.onOpen}
+          environmentId={props.environmentId}
+          rootThreadId={props.rootThreadId}
+          rootPendingBackgroundTasks={props.rootPendingBackgroundTasks}
+          shells={props.shells}
+          indent={12}
+        />
+      ) : null}
+    </>
   );
 }

@@ -76,6 +76,7 @@ import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderS
 import {
   CODEX_DIRECT_ONLY_T3_TOOL_SET,
   MCP_DIRECT_TOOLS_HEADER,
+  MCP_LISTED_TOOLS_HEADER,
   MCP_TOOL_EXPOSURE_HEADER,
   parseMcpToolExposureMode,
 } from "@t3tools/provider-core/server/mcpSession";
@@ -1989,6 +1990,7 @@ const registerToolCall = Effect.fn("McpHttpServer.registerToolCall")(function* (
 /**
  * A provider session sending `MCP_TOOL_EXPOSURE_HEADER` (`deferred` or `deferred-proxy`)
  * lists only its core set (plus any tools dynamically loaded in `deferred` mode).
+ * `MCP_LISTED_TOOLS_HEADER` narrows a session's listing to the names it sends.
  * Calls are never gated, and every other client lists everything except `tool_search`/`tool_call`.
  */
 const layerDeferredListing = McpServer.visibility(
@@ -2003,6 +2005,14 @@ const layerDeferredListing = McpServer.visibility(
         providerSessionId !== undefined &&
         headers[MCP_DIRECT_TOOLS_HEADER]?.trim() === "1" &&
         !CODEX_DIRECT_ONLY_T3_TOOL_SET.has(target)
+      ) {
+        return false;
+      }
+      const listed = headers[MCP_LISTED_TOOLS_HEADER];
+      if (
+        providerSessionId !== undefined &&
+        listed !== undefined &&
+        !listed.split(",").some((name) => name.trim() === target)
       ) {
         return false;
       }

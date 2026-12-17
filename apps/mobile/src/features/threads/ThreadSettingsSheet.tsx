@@ -110,6 +110,7 @@ import { mobilePreferencesAtom } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { threadEnvironment } from "../../state/threads";
 import { useNewTaskFlow } from "./new-task-flow-provider";
+import { useBecomeAgent, useIsChatThread, type BecomeAgentTarget } from "./chatMode";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import {
   createProviderCatalogRefreshRunner,
@@ -329,6 +330,12 @@ type ThreadTeam = {
   readonly teamId: ProviderTeamId | null;
   readonly onChange: (teamId: ProviderTeamId | null) => void;
 };
+type ThreadBecomeAgent = {
+  readonly targets: ReadonlyArray<BecomeAgentTarget>;
+  /** `null` continues without a project. */
+  readonly onChoose: (projectKey: string | null) => void;
+};
+
 type ThreadSettingsSessionProps = {
   readonly environmentId: EnvironmentId | null;
   readonly projectId: ProjectId | null;
@@ -347,6 +354,7 @@ type ThreadSettingsSessionProps = {
   readonly onUpdateRuntimeMode: (mode: RuntimeMode) => void;
   readonly mcpServers?: ThreadMcpServers | undefined;
   readonly team?: ThreadTeam | undefined;
+  readonly becomeAgent?: ThreadBecomeAgent | undefined;
 };
 
 /** The composer draft the sheet edits: the thread's own, or a queued message being edited. */
@@ -368,6 +376,7 @@ type ThreadSettingsSessionValue = {
   readonly onUpdateRuntimeMode: (mode: RuntimeMode) => void;
   readonly mcpServers: ThreadMcpServers | undefined;
   readonly team: ThreadTeam | undefined;
+  readonly becomeAgent: ThreadBecomeAgent | undefined;
   readonly displayedDescriptors: ReadonlyArray<ProviderOptionDescriptor>;
   readonly promptTraits: ReturnType<typeof getPromptControlledTraits>;
   readonly displayedModelSelection: ModelSelection | null;
@@ -633,6 +642,7 @@ function ThreadSettingsSessionProvider(
     onUpdateRuntimeMode: props.onUpdateRuntimeMode,
     mcpServers: props.mcpServers,
     team: props.team,
+    becomeAgent: props.becomeAgent,
     displayedDescriptors,
     promptTraits,
     displayedModelSelection: props.selectedModel,
@@ -861,6 +871,42 @@ function buildThreadSettingsCatalogItems(
   return items;
 }
 
+/** A chat's way into a project: the same conversation as a normal agent thread. */
+function ThreadSettingsBecomeAgent(props: { readonly becomeAgent: ThreadBecomeAgent }) {
+  const gt = useGT();
+  const { targets, onChoose } = props.becomeAgent;
+  return (
+    <>
+      <Text className="mb-1.5 mt-4 pl-1.5 text-xs font-t3-semibold text-foreground-muted">
+        <T>Chat</T>
+      </Text>
+      <View className="overflow-hidden rounded-2xl bg-grouped-card">
+        <OptionMenu
+          isLast
+          label={gt`Become agent`}
+          value={gt`Choose project`}
+          choices={[
+            ...targets.map((target) => ({
+              id: target.key,
+              label: target.title,
+              selected: false,
+              onPress: () => onChoose(target.key),
+            })),
+            {
+              id: NO_PROJECT_CHOICE_ID,
+              label: gt`No project`,
+              selected: false,
+              onPress: () => onChoose(null),
+            },
+          ]}
+        />
+      </View>
+    </>
+  );
+}
+
+const NO_PROJECT_CHOICE_ID = "__no-project__";
+
 function ThreadSettingsOptionsItem(props: {
   readonly animationsReady: boolean;
   readonly showModel: boolean;
@@ -985,6 +1031,8 @@ function ThreadSettingsOptionsItem(props: {
       ) : null}
 
       {session.team ? <ThreadSettingsTeam team={session.team} /> : null}
+
+      {session.becomeAgent ? <ThreadSettingsBecomeAgent becomeAgent={session.becomeAgent} /> : null}
     </View>
   );
 }
@@ -1036,6 +1084,7 @@ function ModelRail() {
                       iconUrl={model.providerIconUrl}
                       displayName={model.providerLabel}
                       accentColor={model.providerBadge?.accentColor}
+                      badgeText={model.providerBadge.initials}
                       showBadge
                       surfaceClassName={selected ? "border-grouped-card" : "border-screen"}
                       size={24}
@@ -1414,6 +1463,8 @@ export function ExistingThreadSettingsRouteScreen({
   const prompt = useComposerDraft(draftKey).text;
   const setMcpServer = useAtomCommand(threadEnvironment.setMcpServer, "set MCP server");
   const setTeam = useAtomCommand(threadEnvironment.setTeam, "set team");
+  const chatToAgent = useBecomeAgent(selectedThread ?? null);
+  const isChatThread = useIsChatThread(selectedThread ?? null);
 
   if (!selectedThread) {
     return <View className="flex-1 bg-sheet" />;
@@ -1424,12 +1475,15 @@ export function ExistingThreadSettingsRouteScreen({
     selectedThreadCwd,
   );
   const modelSelection = draftSettings.modelSelection ?? selectedThread.modelSelection;
-  const lockedProviderInstanceId = threadAllowsProviderSwitch({
-    thread: selectedThread,
-    projection: structure?.projection,
-  })
-    ? undefined
-    : modelSelection.instanceId;
+  // Chats run on Claude only, so their provider stays put.
+  const lockedProviderInstanceId =
+    !isChatThread &&
+    threadAllowsProviderSwitch({
+      thread: selectedThread,
+      projection: structure?.projection,
+    })
+      ? undefined
+      : modelSelection.instanceId;
   const modelOptions = buildModelOptions(
     serverConfig,
     modelSelection,
@@ -1499,6 +1553,11 @@ export function ExistingThreadSettingsRouteScreen({
       onUpdateRuntimeMode={(runtimeMode) => updateComposerDraftSettings(threadKey, { runtimeMode })}
       mcpServers={mcpServers}
       team={team}
+      becomeAgent={
+        chatToAgent
+          ? { targets: chatToAgent.targets, onChoose: (key) => void chatToAgent.become(key) }
+          : undefined
+      }
       onClose={() => navigation.goBack()}
     />
   );

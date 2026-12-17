@@ -1091,7 +1091,7 @@
   "2c48d0c6ee3cc9ec": "teraz",
   "be0b1613de92e6ea": [["count"], " min"],
   "2623428ac6566efa": [["count"], " godz."],
-  "0494da6b334ce1dc": [["count"], " dni"],
+  "0494da6b334ce1dc": [["count"], " d."],
   "740d0e527a516259": [["count"], "w"],
   "b4ccae094c938f64": "Wątek dokończony",
   "a8fc51f0b2663813": "Wątek uśpiony",
@@ -4071,9 +4071,9 @@
   "3b3bb975cf5238bf": "Nie udało się odpowiedzieć na sesję lokalną.",
   "2bd25a5d972de95c": "Otworzyć sesję lokalną?",
   "ba7861eef3505203": "Sesja w chmurze prosi o pracę, która wymaga tego komputera.",
-  "97d3ac831b3b29ee": "Oczekiwanie na komputer z Windows",
-  "c6c3e79951b6eaa0": "Oczekiwanie na Maca",
-  "d5839568d766cd61": "Oczekiwanie na komputer z Linuksem",
+  "b17ab831c42ef1fa": "Oczekiwanie na komputer z Windows z tym projektem. Dodaj tam projekt, a zadanie uruchomi się samo.",
+  "0b5475a31705e47f": "Oczekiwanie na Maca z tym projektem. Dodaj tam projekt, a zadanie uruchomi się samo.",
+  "a6109b58af6987fb": "Oczekiwanie na komputer z Linuksem z tym projektem. Dodaj tam projekt, a zadanie uruchomi się samo.",
   "f1c7c508a44214ea": "Tylko osoba, która może uruchamiać agentów na tym komputerze, może zatwierdzić lub odrzucić.",
   "87bf5fac913854c3": "Zatwierdzanie…",
   "b3b64259d6648e1d": "Odrzuć",
@@ -8362,7 +8362,18 @@
   "fa8574804caba656": ["Śpi na ", ["step"]],
   "2f83677044ff3a39": ["W kolejce dla ", ["pool"]],
   "9857884318f5d36c": ["Uruchamia ", ["run"]],
-  "b587ba15d20394a8": ["Trwa ", ["count"], " uruchomień"],
+  "9be4e622660e62f6": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Trwają ", ["count"], " uruchomienia"],
+        "many": ["Trwa ", ["count"], " uruchomień"],
+        "one": ["Trwa ", ["count"], " uruchomienie"],
+        "other": ["Trwa ", ["count"], " uruchomienia"]
+      }
+    ]
+  ],
   "6826ad7049c1da32": "Czeka",
   "3f4c4394275ba960": ["Czeka na ", ["step"]],
   "96e261ec462ae465": "Zakończone",
@@ -9497,7 +9508,7 @@
   "2f6c81d757321d23": "teraz",
   "8d962e28492f3fd6": [["minutes"], " min"],
   "410d2dafa1c24692": [["hours"], " godz."],
-  "82e06f1c9780e8ed": [["days"], " dni"],
+  "82e06f1c9780e8ed": [["days"], " d."],
   "758efd84eae21704": [
     [
       "kind",
@@ -9680,11 +9691,22 @@
   "e6f8df86f9a695b1": "Kompaktowanie kontekstu zatrzymane",
   "652d49a870f94e28": ["Kontekst skompaktowany ", ["before"], " → ", ["after"], " tokenów"],
   "16c02d4e869171fd": "Kontekst skompaktowany",
+  "5ef0f0c490befdec": ["Odrzucono · ", ["label"]],
+  "dd7a0e610bf902ea": ["Zatrzymano · ", ["label"]],
+  "9853fc48123a72bc": ["Niepowodzenie · ", ["label"]],
   "72161971be7a78f6": "Wykonywanie polecenia",
   "0ab0a23e9ef2d537": "Nieudane polecenie",
   "f1a5c9265c6696b0": "Odrzucone polecenie",
   "0e2fac3a29f00795": "Zatrzymane polecenie",
   "88a050751d858e0e": "Wykonano polecenie",
+  "07376fb60aafbb40": ["Odrzucono · ", ["path"]],
+  "fab434b13ad60559": ["Zatrzymano · ", ["path"]],
+  "ab679a5ba95bf9b2": ["Nie udało się utworzyć ", ["label"]],
+  "ff98175d9ea0ed3b": ["Nie udało się edytować ", ["label"]],
+  "2c35be7a859941f0": ["Tworzenie ", ["label"]],
+  "be81ceabbb653b72": ["Edytowanie ", ["label"]],
+  "0f8f5455c3cd666f": ["Utworzono ", ["label"]],
+  "e33b2780c2056117": ["Edytowano ", ["label"]],
   "c86bded629290a45": [
     [
       "count",
@@ -9769,7 +9791,6 @@
     ]
   ],
   "55be5bf2ac6ed38e": [["first"], " i ", ["second"]],
-  "b3b574a4fc90cc14": [["items"], " i ", ["last"]],
   "645318050ff9cf71": "Myśl",
   "fa44b4c161a9e427": ["Myśl (×", ["count"], ")"],
   "db156f54150910d9": [
@@ -11796,7 +11817,7 @@
     "."
   ],
   "ae26cde57e70ff51": [["source"], ": Brak zgłoszonych kont."],
-  "b8b564f4038a8c82": [["days"], " dni ", ["hours"], " godz."],
+  "b8b564f4038a8c82": [["days"], " d. ", ["hours"], " godz."],
   "f721d8b0131c9d36": [["label"], " · pozostało ", ["count"], " · wygasa za ", ["expires"]],
   "14ee7ef93475b6cf": [["label"], " · pozostało ", ["count"]],
   "f9caec72d5132aad": "Użyj",
@@ -15930,5 +15951,67 @@
     "”."
   ],
   "1d39176684bf17b3": "Nie udało się wstawić instrukcji umiejętności. Wybierz kompletny, czytelny lokalny plik umiejętności.",
-  "184a922d82984a2b": "Te instrukcje umiejętności sprawiłyby, że wiadomość byłaby zbyt długa do wysłania. Skróć wersję roboczą lub wybierz krótszą umiejętność."
+  "184a922d82984a2b": "Te instrukcje umiejętności sprawiłyby, że wiadomość byłaby zbyt długa do wysłania. Skróć wersję roboczą lub wybierz krótszą umiejętność.",
+  "cdcdbb270f7001a9": "Offline, system niesprawdzony",
+  "d2b41815fec1beea": "Brak tego projektu",
+  "a9040b9c218bf5e7": "Dodaj projekt tam",
+  "2f835921b93e17a9": "Claude nie jest tam zalogowany",
+  "40b5d65dc54be79f": "Gotowa, uruchomi się sama",
+  "8fbefe2f3adc4d5d": "Brak połączonej maszyny z Windows. Połącz ją w Ustawieniach.",
+  "5ae360bfa4cf822f": "Brak połączonego komputera Mac. Połącz go w Ustawieniach.",
+  "a011953c5b4aaa5a": "Brak połączonej maszyny z Linuksem. Połącz ją w Ustawieniach.",
+  "1954c89f2fced52c": "Nie udało się sprawdzić maszyn.",
+  "611258b3cf1f976f": "Nie udało się dodać projektu.",
+  "2ee3f209c55aa030": "Chat",
+  "f234f9f7a85bf324": "Chat",
+  "c45e7e0ebee1005f": "Become agent",
+  "414f7dcf8026a363": "Could not start a chat",
+  "e20046e3f81ea490": "Chats need Claude, which is not available here",
+  "cc1e0948af4d33cb": "The folder for chats could not be created.",
+  "91b8ecf47dec0db5": "Chat",
+  "231ec628ab3f4847": "Could not become an agent",
+  "c718c72f8748b2a8": "There is no conversation to continue yet.",
+  "b21cbcb7160c1f17": "New chat",
+  "c45458479459e3f9": "Chat",
+  "5ca42ea19960616d": ["Brak czatów pasujących do „", ["query"], "”."],
+  "e2e94c7ac24d6da6": "Brak czatów",
+  "ac2f00da88d2b934": "Rozpocznij rozmowę z Claude.",
+  "98d17df42b6a9ad0": "Czaty wymagają Claude",
+  "242036b5957e0593": "Claude nie jest dostępny na tym urządzeniu, więc nie można rozpocząć czatów.",
+  "cf9e2409e1d4ca3a": "Czat",
+  "173d4ea9b73a3687": "Kod",
+  "d9ff5371d62f565d": "Podsesje",
+  "d97440c2d0a48945": "Pokaż podsesje",
+  "0ebb13b75fa3ac1d": "Ukryj podsesje",
+  "bdc9e40e7b9c8e3f": "Odłącz od nadrzędnego",
+  "ff4be44b1fd94640": "Zatrzymaj i archiwizuj",
+  "268873a34ad34158": "Archiwizacja tego wątku archiwizuje też jego podsesje. Działające zostaną najpierw zatrzymane.",
+  "022b7881d47b0b4c": "Nie udało się zatrzymać działających podsesji.",
+  "5a524c79485f61e8": "Nie udało się odłączyć wątku",
+  "15c40511de32708c": "Nie udało się odłączyć wątku od nadrzędnego.",
+  "747020cb4bdec866": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " podsesja działa"], "other": [["count"], " podsesje działają"] }
+    ]
+  ],
+  "dea57b1367b10080": [
+    [
+      "count",
+      "plural",
+      { "one": ["Podagenci · ", ["count"]], "other": ["Podagenci · ", ["count"]] }
+    ]
+  ],
+  "01689a810b8c515c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Podagenci · ", ["count"], " · ", ["running"], " działa"],
+        "other": ["Podagenci · ", ["count"], " · ", ["running"], " działa"]
+      }
+    ]
+  ],
+  "983ead12dff8d7cd": ["Podagenci · ", ["count"], " · ", ["running"], " działa"]
 }

@@ -16,6 +16,7 @@ import {
   HTML_RENDER_CONTAIN_SCROLL_FRAGMENT,
   htmlRenderThemeFragment,
   htmlRenderThemeMessage,
+  htmlRenderHeightFollower,
   htmlRenderResult,
   readHtmlRenderContentHeight,
   readHtmlRenderContentWidth,
@@ -48,6 +49,7 @@ import type { PdfViewState } from "./PdfViewer";
 import { useOpenLink } from "~/browser/useOpenLink";
 import { MediaReviewContext } from "~/components/chat/review/useReviewMode";
 import { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
+import { postHtmlRenderFonts } from "~/htmlRenderFonts";
 import { shortcutConflictKey } from "~/keybindings";
 import { useOpenIssueLink } from "~/lib/openIssueLink";
 import { useOpenChangeRequestLink } from "~/lib/openPullRequestLink";
@@ -389,6 +391,7 @@ export function HtmlRenderDocument(props: {
   );
   const [loaded, setLoaded] = useState(false);
   const openMedia = use(MediaReviewContext);
+  const [followHeight] = useState(htmlRenderHeightFollower);
   const postTheme = () => {
     frameRef.current?.contentWindow?.postMessage(htmlRenderThemeMessage(theme), "*");
   };
@@ -479,7 +482,10 @@ export function HtmlRenderDocument(props: {
   const onFrameMessage = useEffectEvent((frame: HTMLIFrameElement, event: MessageEvent) => {
     const height = readHtmlRenderContentHeight(event.data);
     if (height !== undefined) {
-      props.onContentHeight?.(height, readHtmlRenderContentWidth(event.data));
+      props.onContentHeight?.(
+        followHeight(height, event.timeStamp),
+        readHtmlRenderContentWidth(event.data),
+      );
       return;
     }
     if (frame.ownerDocument.activeElement !== frame) return;
@@ -543,6 +549,7 @@ export function HtmlRenderDocument(props: {
         // Covers a theme change that landed while the page was loading.
         postTheme();
         postShortcuts();
+        postHtmlRenderFonts(frame.contentWindow);
       }}
       // Match the blank document's scheme to avoid dark-mode white flashes, then follow the app after load.
       className={cn("border-0 scheme-light", props.className)}

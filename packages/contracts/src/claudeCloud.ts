@@ -1,6 +1,7 @@
 import * as Schema from "effect/Schema";
 
 import {
+  EnvironmentId,
   MessageId,
   ProjectId,
   ThreadId,
@@ -73,6 +74,49 @@ export const ClaudeCloudAnswerLocalSessionRequestResult = Schema.Struct({
 });
 export type ClaudeCloudAnswerLocalSessionRequestResult =
   typeof ClaudeCloudAnswerLocalSessionRequestResult.Type;
+
+export const ClaudeCloudDiagnoseLocalSessionRequestInput = Schema.Struct({
+  threadId: ThreadId,
+  turnItemId: TurnItemId,
+});
+export type ClaudeCloudDiagnoseLocalSessionRequestInput =
+  typeof ClaudeCloudDiagnoseLocalSessionRequestInput.Type;
+
+/** Why a linked machine of the requested system has not taken the request. */
+export const ClaudeCloudLocalSessionMachineState = Schema.Literals([
+  "offline",
+  "missing_project",
+  "provider_signed_out",
+  "ready",
+]);
+export type ClaudeCloudLocalSessionMachineState = typeof ClaudeCloudLocalSessionMachineState.Type;
+
+/** `repository` is `owner/name` of the cloud session; null when its project has no GitHub remote. */
+export const ClaudeCloudDiagnoseLocalSessionRequestResult = Schema.Struct({
+  machines: Schema.Array(
+    Schema.Struct({
+      environmentId: EnvironmentId,
+      label: Schema.String,
+      state: ClaudeCloudLocalSessionMachineState,
+    }),
+  ),
+  repository: Schema.NullOr(TrimmedNonEmptyString),
+});
+export type ClaudeCloudDiagnoseLocalSessionRequestResult =
+  typeof ClaudeCloudDiagnoseLocalSessionRequestResult.Type;
+
+export const ClaudeCloudAddLocalSessionProjectInput = Schema.Struct({
+  threadId: ThreadId,
+  turnItemId: TurnItemId,
+  environmentId: EnvironmentId,
+});
+export type ClaudeCloudAddLocalSessionProjectInput =
+  typeof ClaudeCloudAddLocalSessionProjectInput.Type;
+
+/** `projectId` is the project registered on that machine. */
+export const ClaudeCloudAddLocalSessionProjectResult = Schema.Struct({ projectId: ProjectId });
+export type ClaudeCloudAddLocalSessionProjectResult =
+  typeof ClaudeCloudAddLocalSessionProjectResult.Type;
 
 export class ClaudeCloudLocalSessionRequestError extends Schema.TaggedError<ClaudeCloudLocalSessionRequestError>()(
   "ClaudeCloudLocalSessionRequestError",

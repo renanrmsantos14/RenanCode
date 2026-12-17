@@ -3916,9 +3916,9 @@
   "3b3bb975cf5238bf": "Não foi possível responder à sessão local.",
   "2bd25a5d972de95c": "Abrir uma sessão local?",
   "ba7861eef3505203": "A sessão cloud pede um trabalho que precisa desta máquina.",
-  "97d3ac831b3b29ee": "Aguardando uma máquina Windows",
-  "c6c3e79951b6eaa0": "Aguardando um Mac",
-  "d5839568d766cd61": "Aguardando uma máquina Linux",
+  "b17ab831c42ef1fa": "Aguardando uma máquina Windows com este projeto. Adicione o projeto lá e ele começa sozinho.",
+  "0b5475a31705e47f": "Aguardando um Mac com este projeto. Adicione o projeto lá e ele começa sozinho.",
+  "a6109b58af6987fb": "Aguardando uma máquina Linux com este projeto. Adicione o projeto lá e ele começa sozinho.",
   "f1c7c508a44214ea": "Só quem pode rodar agentes nesta máquina pode aprovar ou recusar.",
   "87bf5fac913854c3": "Aprovando…",
   "b3b64259d6648e1d": "Recusar",
@@ -7580,7 +7580,16 @@
   "fa8574804caba656": ["Dormindo em ", ["step"]],
   "2f83677044ff3a39": ["Na fila de ", ["pool"]],
   "9857884318f5d36c": ["Executa ", ["run"]],
-  "b587ba15d20394a8": [["count"], " execuções em andamento"],
+  "9be4e622660e62f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " execução em andamento"],
+        "other": [["count"], " execuções em andamento"]
+      }
+    ]
+  ],
   "6826ad7049c1da32": "Aguardando",
   "3f4c4394275ba960": ["Aguardando ", ["step"]],
   "96e261ec462ae465": "Concluída",
@@ -8873,11 +8882,22 @@
   "e6f8df86f9a695b1": "Compactação do contexto interrompida",
   "652d49a870f94e28": ["Contexto compactado de ", ["before"], " → ", ["after"], " tokens"],
   "16c02d4e869171fd": "Contexto compactado",
+  "5ef0f0c490befdec": ["Recusado · ", ["label"]],
+  "dd7a0e610bf902ea": ["Interrompido · ", ["label"]],
+  "9853fc48123a72bc": ["Falha · ", ["label"]],
   "72161971be7a78f6": "Executando comando",
   "0ab0a23e9ef2d537": "Comando com falha",
   "f1a5c9265c6696b0": "Comando recusado",
   "0e2fac3a29f00795": "Comando interrompido",
   "88a050751d858e0e": "Comando executado",
+  "07376fb60aafbb40": ["Recusado · ", ["path"]],
+  "fab434b13ad60559": ["Interrompido · ", ["path"]],
+  "ab679a5ba95bf9b2": ["Falha ao criar ", ["label"]],
+  "ff98175d9ea0ed3b": ["Falha ao editar ", ["label"]],
+  "2c35be7a859941f0": ["Criando ", ["label"]],
+  "be81ceabbb653b72": ["Editando ", ["label"]],
+  "0f8f5455c3cd666f": ["Criou ", ["label"]],
+  "e33b2780c2056117": ["Editou ", ["label"]],
   "c86bded629290a45": [
     [
       "count",
@@ -8950,7 +8970,6 @@
     ]
   ],
   "55be5bf2ac6ed38e": [["first"], " e ", ["second"]],
-  "b3b574a4fc90cc14": [["items"], " e ", ["last"]],
   "645318050ff9cf71": "Raciocínio",
   "fa44b4c161a9e427": ["Raciocínio (×", ["count"], ")"],
   "db156f54150910d9": [
@@ -14790,5 +14809,70 @@
     "”."
   ],
   "1d39176684bf17b3": "Não foi possível inserir as instruções da habilidade. Escolha um arquivo de habilidade local completo e legível.",
-  "184a922d82984a2b": "Essas instruções da habilidade deixariam a mensagem longa demais para enviar. Encurte o rascunho ou escolha uma habilidade mais curta."
+  "184a922d82984a2b": "Essas instruções da habilidade deixariam a mensagem longa demais para enviar. Encurte o rascunho ou escolha uma habilidade mais curta.",
+  "cdcdbb270f7001a9": "Offline, sistema não verificado",
+  "d2b41815fec1beea": "Falta este projeto",
+  "a9040b9c218bf5e7": "Adicionar projeto lá",
+  "2f835921b93e17a9": "O Claude não está conectado lá",
+  "40b5d65dc54be79f": "Pronta, começa sozinha",
+  "8fbefe2f3adc4d5d": "Nenhuma máquina Windows vinculada. Vincule uma em Configurações.",
+  "5ae360bfa4cf822f": "Nenhum Mac vinculado. Vincule um em Configurações.",
+  "a011953c5b4aaa5a": "Nenhuma máquina Linux vinculada. Vincule uma em Configurações.",
+  "1954c89f2fced52c": "Não foi possível verificar as máquinas.",
+  "611258b3cf1f976f": "Não foi possível adicionar o projeto.",
+  "2ee3f209c55aa030": "Chat",
+  "f234f9f7a85bf324": "Chat",
+  "c45e7e0ebee1005f": "Virar agente",
+  "414f7dcf8026a363": "Não foi possível iniciar o chat",
+  "e20046e3f81ea490": "Os chats precisam do Claude, que não está disponível aqui",
+  "cc1e0948af4d33cb": "Não foi possível criar a pasta dos chats.",
+  "91b8ecf47dec0db5": "Chat",
+  "231ec628ab3f4847": "Não foi possível virar agente",
+  "c718c72f8748b2a8": "Ainda não há conversa para continuar.",
+  "b21cbcb7160c1f17": "Novo chat",
+  "c45458479459e3f9": "Chat",
+  "5ca42ea19960616d": ["Nenhuma conversa com \"", ["query"], "\"."],
+  "e2e94c7ac24d6da6": "Nenhuma conversa ainda",
+  "ac2f00da88d2b934": "Comece uma conversa com o Claude.",
+  "98d17df42b6a9ad0": "Chats precisam do Claude",
+  "242036b5957e0593": "O Claude não está disponível nesta máquina, então não dá para iniciar chats.",
+  "cf9e2409e1d4ca3a": "Chat",
+  "173d4ea9b73a3687": "Code",
+  "d9ff5371d62f565d": "Subsessões",
+  "d97440c2d0a48945": "Mostrar subsessões",
+  "0ebb13b75fa3ac1d": "Ocultar subsessões",
+  "bdc9e40e7b9c8e3f": "Soltar da mãe",
+  "ff4be44b1fd94640": "Parar e arquivar",
+  "268873a34ad34158": "Arquivar esta thread também arquiva as subsessões. As que estão em execução são paradas antes.",
+  "022b7881d47b0b4c": "Não foi possível parar as subsessões em execução.",
+  "5a524c79485f61e8": "Não foi possível soltar a thread",
+  "15c40511de32708c": "A thread não pôde ser solta da mãe.",
+  "747020cb4bdec866": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " subsessão em execução"],
+        "other": [["count"], " subsessões em execução"]
+      }
+    ]
+  ],
+  "dea57b1367b10080": [
+    [
+      "count",
+      "plural",
+      { "one": ["Subagentes · ", ["count"]], "other": ["Subagentes · ", ["count"]] }
+    ]
+  ],
+  "01689a810b8c515c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Subagentes · ", ["count"], " · ", ["running"], " em execução"],
+        "other": ["Subagentes · ", ["count"], " · ", ["running"], " em execução"]
+      }
+    ]
+  ],
+  "983ead12dff8d7cd": ["Subagentes · ", ["count"], " · ", ["running"], " em execução"]
 }

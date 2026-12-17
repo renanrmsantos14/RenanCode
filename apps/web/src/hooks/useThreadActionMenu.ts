@@ -8,6 +8,10 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { requestCustomSnooze } from "../components/customSnoozeDialogStore";
 import { openGuestShareDialog } from "../components/chat/guestShareDialogState";
+import {
+  openWhatsAppLinkDialog,
+  readCanAskViaWhatsApp,
+} from "../components/chat/whatsappLinkState";
 import { openContinueThreadDialog } from "../components/chat/continueThreadDialogState";
 import {
   type AtomCommandResult,
@@ -50,8 +54,9 @@ import { readEnvironmentScope } from "../state/session";
 import {
   readEnvironmentServerConfigLoaded,
   readEnvironmentSupportsAutoSettleOptOut,
+  readIsNestedSubsession,
+  readProjects,
   readThreadShell,
-  useProjects,
 } from "../state/entities";
 import { usePrimaryEnvironmentId } from "../state/environments";
 import { readLocalApi } from "../localApi";
@@ -86,6 +91,8 @@ export function useThreadActionMenu(input: {
   readonly onStartRename?: (() => void) | undefined;
   readonly onFind?: ((threadRef: ScopedThreadRef) => void) | undefined;
   readonly canShareWithGuest: boolean;
+  /** Offers "Ask via WhatsApp" where the caller has no row of its own for it. */
+  readonly offerAskViaWhatsApp?: boolean;
   readonly canContinueOffline?: boolean;
   readonly hasContinuation?: boolean;
   /** Only where the menu belongs to the open thread, which is what the shortcuts act on. */
@@ -98,19 +105,14 @@ export function useThreadActionMenu(input: {
     onStartRename,
     onFind,
     canShareWithGuest,
+    offerAskViaWhatsApp = false,
     canContinueOffline = false,
     hasContinuation = false,
     shortcutLabel,
   } = input;
   const router = useRouter();
-  const projects = useProjects();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
-  const logicalProjectKeyByPhysicalKey = buildPhysicalToLogicalProjectKeyMap({
-    projects,
-    settings: projectGroupingSettings,
-    primaryEnvironmentId,
-  });
   const {
     settleThread,
     unsettleThread,
@@ -124,6 +126,7 @@ export function useThreadActionMenu(input: {
     deleteThread,
     markThreadUnread,
     turnThreadIntoProject,
+    detachSubsession,
   } = useThreadActions();
   const setThreadGroups = useSetThreadGroups();
   const regenerateThreadTitle = useOrchestrationCommand(threadEnvironment.regenerateTitle, {
@@ -187,10 +190,11 @@ export function useThreadActionMenu(input: {
         canSnoozeNow: canSnooze(thread, { now: now.toISOString() }),
         isRegeneratingTitle,
         isRunning: !threadRuntimeCanArchive(thread.runtime),
-        hasCompletedRun: canMarkLatestRunUnread(thread.latestRun),
+        hasCompletedRun: canMarkLatestRunUnread(thread.latestRun, thread.source),
         supports,
         snoozePresets,
         canShareWithGuest,
+        canAskViaWhatsApp: offerAskViaWhatsApp && readCanAskViaWhatsApp(threadRef),
         canContinueOffline,
         hasContinuation,
         canMoveWorkspace:
@@ -200,6 +204,7 @@ export function useThreadActionMenu(input: {
         canContinueElsewhere:
           threadCanStartHandoff(thread.handoff) && readCanMoveThreads(threadRef.environmentId),
         canTurnIntoProject: canTurnThreadIntoProject(threadRef),
+        canDetachSubsession: readIsNestedSubsession(threadRef),
         ...(shortcutLabel ? { shortcutLabel } : {}),
       },
       m,
@@ -277,11 +282,17 @@ export function useThreadActionMenu(input: {
           });
           return;
         case "project-settings": {
+          const projects = readProjects();
           const project = projects.find(
             (candidate) =>
               candidate.environmentId === thread.environmentId && candidate.id === thread.projectId,
           );
           if (!project) return;
+          const logicalProjectKeyByPhysicalKey = buildPhysicalToLogicalProjectKeyMap({
+            projects,
+            settings: projectGroupingSettings,
+            primaryEnvironmentId,
+          });
           const projectKey =
             logicalProjectKeyByPhysicalKey.get(derivePhysicalProjectKey(project)) ??
             deriveLogicalProjectKeyFromSettings(project, projectGroupingSettings);
@@ -367,6 +378,9 @@ export function useThreadActionMenu(input: {
         case "share-guest":
           openGuestShareDialog(threadRef);
           return;
+        case "ask-whatsapp":
+          openWhatsAppLinkDialog(threadRef);
+          return;
         case "continue-offline":
           openContinueThreadDialog(threadRef);
           return;
@@ -381,6 +395,17 @@ export function useThreadActionMenu(input: {
           } else if (!isAtomCommandInterrupted(result)) {
             failureToast(
               m(msg("Could not turn thread into a project")),
+              squashAtomCommandFailure(result),
+              m,
+            );
+          }
+          return;
+        }
+        case "detach-subsession": {
+          const result = await detachSubsession(threadRef, thread.lineage);
+          if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+            failureToast(
+              m(msg("Could not detach the thread from its parent")),
               squashAtomCommandFailure(result),
               m,
             );

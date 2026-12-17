@@ -3897,9 +3897,9 @@
   "3b3bb975cf5238bf": "Die lokale Sitzung konnte nicht beantwortet werden.",
   "2bd25a5d972de95c": "Lokale Sitzung öffnen?",
   "ba7861eef3505203": "Die Cloud-Sitzung bittet um Arbeit, die dieses Gerät braucht.",
-  "97d3ac831b3b29ee": "Warte auf einen Windows-Rechner",
-  "c6c3e79951b6eaa0": "Warte auf einen Mac",
-  "d5839568d766cd61": "Warte auf einen Linux-Rechner",
+  "b17ab831c42ef1fa": "Warte auf einen Windows-Rechner mit diesem Projekt. Füge das Projekt dort hinzu, dann startet es von selbst.",
+  "0b5475a31705e47f": "Warte auf einen Mac mit diesem Projekt. Füge das Projekt dort hinzu, dann startet es von selbst.",
+  "a6109b58af6987fb": "Warte auf einen Linux-Rechner mit diesem Projekt. Füge das Projekt dort hinzu, dann startet es von selbst.",
   "f1c7c508a44214ea": "Nur wer auf diesem Gerät Agenten ausführen darf, kann genehmigen oder ablehnen.",
   "87bf5fac913854c3": "Wird genehmigt…",
   "b3b64259d6648e1d": "Ablehnen",
@@ -7588,7 +7588,16 @@
   "fa8574804caba656": ["Schläft bei ", ["step"]],
   "2f83677044ff3a39": ["Wartet auf ", ["pool"]],
   "9857884318f5d36c": ["Führt ", ["run"], " aus"],
-  "b587ba15d20394a8": [["count"], " Ausführungen laufen"],
+  "9be4e622660e62f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Ausführung läuft"],
+        "other": [["count"], " Ausführungen laufen"]
+      }
+    ]
+  ],
   "6826ad7049c1da32": "Wartet",
   "3f4c4394275ba960": ["Wartet auf ", ["step"]],
   "96e261ec462ae465": "Abgeschlossen",
@@ -8895,11 +8904,22 @@
   "e6f8df86f9a695b1": "Komprimieren des Kontexts gestoppt",
   "652d49a870f94e28": ["Kontext komprimiert: ", ["before"], " → ", ["after"], " Tokens"],
   "16c02d4e869171fd": "Kontext komprimiert",
+  "5ef0f0c490befdec": ["Abgelehnt · ", ["label"]],
+  "dd7a0e610bf902ea": ["Gestoppt · ", ["label"]],
+  "9853fc48123a72bc": ["Fehlgeschlagen · ", ["label"]],
   "72161971be7a78f6": "Befehl läuft",
   "0ab0a23e9ef2d537": "Befehl fehlgeschlagen",
   "f1a5c9265c6696b0": "Befehl abgelehnt",
   "0e2fac3a29f00795": "Befehl gestoppt",
   "88a050751d858e0e": "Befehl ausgeführt",
+  "07376fb60aafbb40": ["Abgelehnt · ", ["path"]],
+  "fab434b13ad60559": ["Gestoppt · ", ["path"]],
+  "ab679a5ba95bf9b2": [["label"], " konnte nicht erstellt werden"],
+  "ff98175d9ea0ed3b": [["label"], " konnte nicht bearbeitet werden"],
+  "2c35be7a859941f0": [["label"], " wird erstellt"],
+  "be81ceabbb653b72": [["label"], " wird bearbeitet"],
+  "0f8f5455c3cd666f": [["label"], " erstellt"],
+  "e33b2780c2056117": [["label"], " bearbeitet"],
   "c86bded629290a45": [
     [
       "count",
@@ -8972,7 +8992,6 @@
     ]
   ],
   "55be5bf2ac6ed38e": [["first"], " und ", ["second"]],
-  "b3b574a4fc90cc14": [["items"], " und ", ["last"]],
   "645318050ff9cf71": "Gedanke",
   "fa44b4c161a9e427": ["Gedanke (×", ["count"], ")"],
   "db156f54150910d9": [
@@ -14846,5 +14865,67 @@
     "“."
   ],
   "1d39176684bf17b3": "Die Skill-Anweisungen konnten nicht eingefügt werden. Wähle eine vollständige, lesbare lokale Skill-Datei.",
-  "184a922d82984a2b": "Diese Skill-Anweisungen würden die Nachricht zu lang zum Senden machen. Kürze den Entwurf oder wähle einen kürzeren Skill."
+  "184a922d82984a2b": "Diese Skill-Anweisungen würden die Nachricht zu lang zum Senden machen. Kürze den Entwurf oder wähle einen kürzeren Skill.",
+  "cdcdbb270f7001a9": "Offline, System nicht geprüft",
+  "d2b41815fec1beea": "Dieses Projekt fehlt",
+  "a9040b9c218bf5e7": "Projekt dort hinzufügen",
+  "2f835921b93e17a9": "Claude ist dort nicht angemeldet",
+  "40b5d65dc54be79f": "Bereit, startet von selbst",
+  "8fbefe2f3adc4d5d": "Keine verknüpfte Windows-Maschine. Verknüpfe in den Einstellungen eine.",
+  "5ae360bfa4cf822f": "Kein verknüpfter Mac. Verknüpfe in den Einstellungen einen.",
+  "a011953c5b4aaa5a": "Keine verknüpfte Linux-Maschine. Verknüpfe in den Einstellungen eine.",
+  "1954c89f2fced52c": "Die Maschinen konnten nicht geprüft werden.",
+  "611258b3cf1f976f": "Das Projekt konnte nicht hinzugefügt werden.",
+  "2ee3f209c55aa030": "Chat",
+  "f234f9f7a85bf324": "Chat",
+  "c45e7e0ebee1005f": "Become agent",
+  "414f7dcf8026a363": "Could not start a chat",
+  "e20046e3f81ea490": "Chats need Claude, which is not available here",
+  "cc1e0948af4d33cb": "The folder for chats could not be created.",
+  "91b8ecf47dec0db5": "Chat",
+  "231ec628ab3f4847": "Could not become an agent",
+  "c718c72f8748b2a8": "There is no conversation to continue yet.",
+  "b21cbcb7160c1f17": "New chat",
+  "c45458479459e3f9": "Chat",
+  "5ca42ea19960616d": ["Keine Chats für „", ["query"], "“."],
+  "e2e94c7ac24d6da6": "Noch keine Chats",
+  "ac2f00da88d2b934": "Starte eine Unterhaltung mit Claude.",
+  "98d17df42b6a9ad0": "Chats benötigen Claude",
+  "242036b5957e0593": "Claude ist auf diesem Gerät nicht verfügbar, daher können keine Chats gestartet werden.",
+  "cf9e2409e1d4ca3a": "Chat",
+  "173d4ea9b73a3687": "Code",
+  "d9ff5371d62f565d": "Untersitzungen",
+  "d97440c2d0a48945": "Untersitzungen anzeigen",
+  "0ebb13b75fa3ac1d": "Untersitzungen ausblenden",
+  "bdc9e40e7b9c8e3f": "Vom übergeordneten Thread lösen",
+  "ff4be44b1fd94640": "Stoppen und archivieren",
+  "268873a34ad34158": "Beim Archivieren dieses Threads werden auch seine Untersitzungen archiviert. Laufende werden zuerst gestoppt.",
+  "022b7881d47b0b4c": "Die laufenden Untersitzungen konnten nicht gestoppt werden.",
+  "5a524c79485f61e8": "Thread konnte nicht gelöst werden",
+  "15c40511de32708c": "Der Thread konnte nicht von seinem übergeordneten Thread gelöst werden.",
+  "747020cb4bdec866": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " Untersitzung läuft"], "other": [["count"], " Untersitzungen laufen"] }
+    ]
+  ],
+  "dea57b1367b10080": [
+    [
+      "count",
+      "plural",
+      { "one": ["Subagenten · ", ["count"]], "other": ["Subagenten · ", ["count"]] }
+    ]
+  ],
+  "01689a810b8c515c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Subagenten · ", ["count"], " · ", ["running"], " laufen"],
+        "other": ["Subagenten · ", ["count"], " · ", ["running"], " laufen"]
+      }
+    ]
+  ],
+  "983ead12dff8d7cd": ["Subagenten · ", ["count"], " · ", ["running"], " laufen"]
 }

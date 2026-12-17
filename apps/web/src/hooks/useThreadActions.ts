@@ -17,6 +17,7 @@ import {
   AuthSourceControlWriteScope,
   EnvironmentAuthorizationError,
   EnvironmentId,
+  type OrchestrationV2ThreadShell,
   type ScopedThreadRef,
   ThreadId,
   sessionGrantsScope,
@@ -38,6 +39,7 @@ import { orchestrationEnvironment } from "../state/orchestration";
 import { projectEnvironment } from "../state/projects";
 import { threadEnvironment } from "../state/threads";
 import { vcsEnvironment } from "../state/vcs";
+import { confirmStopSubsessionsAndArchive } from "../components/SubsessionArchiveDialog";
 import { useNewThreadHandler } from "./useHandleNewThread";
 import {
   readArchivedProject,
@@ -58,8 +60,12 @@ import {
   readProjects,
   readThreadShell,
   readThreadShells,
+  readRunningSubsessionRefs,
+  readSubsessionRows,
+  waitForThreadIdle,
   waitForThreadShell,
 } from "../state/entities";
+import { archiveThreadCount } from "@t3tools/client-runtime/state/subsessions";
 import { useUiStateStore } from "../uiStateStore";
 import { useDiffPanelStore } from "../diffPanelStore";
 import { usePreviewMiniPlayerStore } from "../previewMiniPlayerStore";
@@ -90,6 +96,22 @@ export class ThreadArchiveBlockedError extends Schema.TaggedError<ThreadArchiveB
 
   get i18nMessage(): MarkedText {
     return [msg("Cannot archive while the provider is active.")];
+  }
+}
+
+export class ThreadSubsessionsStillRunningError extends Schema.TaggedError<ThreadSubsessionsStillRunningError>()(
+  "ThreadSubsessionsStillRunningError",
+  {
+    environmentId: EnvironmentId,
+    threadId: ThreadId,
+  },
+) {
+  override get message(): string {
+    return markedTextEnglish(this.i18nMessage);
+  }
+
+  get i18nMessage(): MarkedText {
+    return [msg("Subsessions did not stop in time. Try archiving again.")];
   }
 }
 
@@ -376,6 +398,9 @@ export function useThreadActions() {
   const setThreadTestingMutation = useOrchestrationCommand(threadEnvironment.setTesting, {
     reportFailure: false,
   });
+  const setThreadLineageMutation = useOrchestrationCommand(threadEnvironment.setLineage, {
+    reportFailure: false,
+  });
   const reorderPinnedThreadMutation = useOrchestrationCommand(threadEnvironment.reorderPin, {
     reportFailure: false,
   });
@@ -397,6 +422,9 @@ export function useThreadActions() {
     reportFailure: false,
   });
   const stopThreadSession = useOrchestrationCommand(threadEnvironment.stopSession);
+  const interruptSubsessionTurn = useOrchestrationCommand(threadEnvironment.interruptTurn, {
+    reportFailure: false,
+  });
   const removeWorktree = useAtomCommand(vcsEnvironment.removeWorktree, {
     reportFailure: false,
   });
@@ -488,6 +516,41 @@ export function useThreadActions() {
       );
     }
 
+    // The server archives subsessions with their parent but skips live ones, so those stop first.
+    const runningSubsessions = readRunningSubsessionRefs(threadRef);
+    let keptActiveSubsessions = false;
+    if (runningSubsessions.length > 0) {
+      if (!(await confirmStopSubsessionsAndArchive(runningSubsessions.length))) {
+        return AsyncResult.success(undefined);
+      }
+      // A background subagent alone has no run to interrupt.
+      const runs = runningSubsessions.filter(
+        (child) => !threadRuntimeCanArchive(readThreadShell(child)?.runtime),
+      );
+      const stops = await Promise.all(
+        runs.map((child) =>
+          interruptSubsessionTurn({
+            environmentId: child.environmentId,
+            input: { threadId: child.threadId },
+          }),
+        ),
+      );
+      const failedStop = stops.find((result) => result._tag === "Failure");
+      if (failedStop) return failedStop;
+      const settled = await Promise.all(runs.map((child) => waitForThreadIdle(child)));
+      if (!settled.every(Boolean)) {
+        return AsyncResult.failure(
+          Cause.fail(
+            new ThreadSubsessionsStillRunningError({
+              environmentId: threadRef.environmentId,
+              threadId: threadRef.threadId,
+            }),
+          ),
+        );
+      }
+      keptActiveSubsessions = readRunningSubsessionRefs(threadRef).length > 0;
+    }
+
     const currentRouteThreadRef = getCurrentRouteThreadRef();
     const shouldNavigateToDraft =
       currentRouteThreadRef?.threadId === threadRef.threadId &&
@@ -498,6 +561,7 @@ export function useThreadActions() {
     const stopWatchingHistory = router.history.subscribe(({ action }) => {
       if (action.type !== "REPLACE") navigatedDuringArchive = true;
     });
+    const archivedThreadCount = archiveThreadCount(readSubsessionRows(threadRef));
     const action = ThreadUndo.begin("archive", scopedThreadKey(threadRef));
     const archiveResult = await archiveThreadMutation({
       environmentId: threadRef.environmentId,
@@ -514,9 +578,21 @@ export function useThreadActions() {
     }
     refreshArchivedThreadsForEnvironment(threadRef.environmentId);
     opts.onArchived?.();
+    if (keptActiveSubsessions) {
+      toastManager.add(
+        stackedThreadToast({
+          type: "warning",
+          title: m(msg("Some subsessions are still working")),
+          description: m(
+            msg("They stay unarchived as their own threads until their background work ends."),
+          ),
+        }),
+      );
+    }
     showThreadUndoNotice({
       action: "Archived",
       claim: action,
+      threadCount: archivedThreadCount,
       undo: () => unarchiveThread(threadRef, { navigate: shouldNavigateToDraft }),
       failureTitle: msg("Failed to undo archive"),
     });
@@ -948,6 +1024,23 @@ export function useThreadActions() {
       input: { threadId: target.threadId, testing },
     });
 
+  /**
+   * Makes a nested subsession a root thread. A fork keeps its parent, which merging back needs;
+   * any other subsession leaves it. `subsession: false` also stops the server promoting it again.
+   */
+  const detachSubsession = (
+    target: ScopedThreadRef,
+    lineage: Pick<OrchestrationV2ThreadShell["lineage"], "parentThreadId" | "relationshipToParent">,
+  ) =>
+    setThreadLineageMutation({
+      environmentId: target.environmentId,
+      input: {
+        threadId: target.threadId,
+        parentThreadId: lineage.relationshipToParent === "fork" ? lineage.parentThreadId : null,
+        subsession: false,
+      },
+    });
+
   const sendPin = async (target: ScopedThreadRef, opts: { orderKey?: string | null } = {}) => {
     if (!readEnvironmentServerConfigLoaded(target.environmentId)) {
       return AsyncResult.failure(
@@ -1271,6 +1364,7 @@ export function useThreadActions() {
     markThreadUnread,
     setThreadAutoSettle,
     setThreadTesting,
+    detachSubsession,
     turnThreadIntoProject: (target: ScopedThreadRef) =>
       createProjectFromThread({
         environmentId: target.environmentId,

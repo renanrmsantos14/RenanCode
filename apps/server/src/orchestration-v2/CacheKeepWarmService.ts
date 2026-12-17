@@ -18,7 +18,9 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FiberMap from "effect/FiberMap";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 
+import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 
@@ -42,6 +44,7 @@ export class CacheKeepWarmService extends Context.Service<
 export const make = Effect.gen(function* () {
   const orchestrator = yield* Orchestrator.OrchestratorV2;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
+  const managedFolders = yield* Effect.serviceOption(ManagedProjectFolders.ManagedProjectFolders);
   const loops = yield* FiberMap.make<ThreadId>();
   const states = new Map<ThreadId, { readonly deadlineMs: number; pings: number }>();
 
@@ -141,6 +144,14 @@ export const make = Effect.gen(function* () {
     function* (threadId, hours) {
       const clamped = Math.min(Math.max(hours, 0), KEEP_WARM_MAX_HOURS);
       if (!(clamped > 0)) return yield* stop(threadId);
+      // Chat prompts are small enough that a cold cache costs less than the pings.
+      if (Option.isSome(managedFolders)) {
+        const isChat = yield* projections.getThread(threadId).pipe(
+          Effect.flatMap((thread) => managedFolders.value.isChatProject(thread.projectId)),
+          Effect.orElseSucceed(() => false),
+        );
+        if (isChat) return yield* stop(threadId);
+      }
       const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
       const state = { deadlineMs: nowMs + clamped * HOUR_MS, pings: 0 };
       states.set(threadId, state);

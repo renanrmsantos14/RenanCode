@@ -72,6 +72,9 @@ export class ScratchProjectError extends Schema.TaggedError<ScratchProjectError>
 export const scratchFolderRoot = (baseDir: string, path: Path.Path) =>
   path.resolve(baseDir, "scratch");
 
+/** Where the single Chats project keeps its folder; chat threads share it. */
+export const chatFolderRoot = (baseDir: string, path: Path.Path) => path.resolve(baseDir, "chats");
+
 export type ScratchError = ScratchUnavailableError | ScratchFolderError | ScratchProjectError;
 
 // The spawner checks cwd before spawning, so NotFound from spawn itself means a missing executable.
@@ -118,6 +121,9 @@ export class ManagedProjectFolders extends Context.Service<
     readonly settledScratchRoot: Effect.Effect<Option.Option<string>>;
     readonly ensureScratchProject: Effect.Effect<{ readonly projectId: ProjectId }, ScratchError>;
     readonly isScratchProject: (projectId: ProjectId) => Effect.Effect<boolean>;
+    readonly chatRoot: Effect.Effect<Option.Option<string>>;
+    readonly ensureChatProject: Effect.Effect<{ readonly projectId: ProjectId }, ScratchError>;
+    readonly isChatProject: (projectId: ProjectId) => Effect.Effect<boolean>;
     readonly folderForThread: (input: {
       readonly projectId: ProjectId;
       readonly threadId: ThreadId;
@@ -325,9 +331,14 @@ const make = Effect.gen(function* () {
       .makeDirectory(folder, { recursive: true })
       .pipe(Effect.mapError((cause) => new ScratchFolderError({ folder, cause })));
 
-  const ensureScratchProject: ManagedProjectFolders["Service"]["ensureScratchProject"] = Effect.gen(
-    function* () {
-      const probedRoot = yield* scratchProbe.pipe(Effect.flatMap(Effect.fromResult));
+  const ensureManagedProject = Effect.fn("ManagedProjectFolders.ensureManagedProject")(
+    function* (managed: {
+      readonly probedRoot: Effect.Effect<string, ScratchError>;
+      readonly commandPrefix: string;
+      readonly title: string;
+      readonly icon: string;
+    }) {
+      const probedRoot = yield* managed.probedRoot;
       yield* makeScratchFolder(probedRoot);
       const workspaceRoot = yield* scratchProjectRoot(probedRoot);
       const id = yield* random
@@ -335,9 +346,9 @@ const make = Effect.gen(function* () {
         .pipe(Effect.mapError((cause) => new ScratchProjectError({ workspaceRoot, cause })));
       const bootstrapped = yield* projects
         .bootstrap({
-          commandId: CommandId.make(`scratch-project:${id}`),
+          commandId: CommandId.make(`${managed.commandPrefix}:${id}`),
           projectId: ProjectId.make(id),
-          title: "No project",
+          title: managed.title,
           workspaceRoot,
         })
         .pipe(
@@ -355,15 +366,41 @@ const make = Effect.gen(function* () {
         // Set once at create, so a user's own icon choice is never overwritten.
         yield* projects
           .update({
-            commandId: CommandId.make(`scratch-project-icon:${id}`),
+            commandId: CommandId.make(`${managed.commandPrefix}-icon:${id}`),
             projectId: bootstrapped.project.id,
-            projectIcon: { kind: "lucide", name: "message-square-dashed", color: "gray" },
+            projectIcon: { kind: "lucide", name: managed.icon, color: "gray" },
           })
           .pipe(Effect.mapError((cause) => new ScratchProjectError({ workspaceRoot, cause })));
       }
       return { projectId: bootstrapped.project.id };
     },
   );
+
+  const ensureScratchProject: ManagedProjectFolders["Service"]["ensureScratchProject"] =
+    ensureManagedProject({
+      probedRoot: scratchProbe.pipe(Effect.flatMap(Effect.fromResult)),
+      commandPrefix: "scratch-project",
+      title: "No project",
+      icon: "message-square-dashed",
+    });
+
+  // Chats follow the scratch gate: a T3 home inside a checkout would hand the folder
+  // that checkout's Git state.
+  const chatProbe = scratchProbe.pipe(
+    Effect.map((probed): Result.Result<string, ScratchUnavailableError> =>
+      Result.isSuccess(probed)
+        ? Result.succeed(chatFolderRoot(config.baseDir, path))
+        : Result.fail(probed.failure),
+    ),
+  );
+  const chatRoot = chatProbe.pipe(Effect.flatMap(rootFromProbe));
+  const ensureChatProject: ManagedProjectFolders["Service"]["ensureChatProject"] =
+    ensureManagedProject({
+      probedRoot: chatProbe.pipe(Effect.flatMap(Effect.fromResult)),
+      commandPrefix: "chat-project",
+      title: "Chats",
+      icon: "message-square",
+    });
 
   const isScratchRoot = (projectId: ProjectId, root: string) =>
     projects.getById(projectId).pipe(
@@ -375,6 +412,16 @@ const make = Effect.gen(function* () {
 
   const isScratchProject: ManagedProjectFolders["Service"]["isScratchProject"] = (projectId) =>
     scratchRoot.pipe(
+      Effect.flatMap(
+        Option.match({
+          onNone: () => Effect.succeed(false),
+          onSome: (root) => isScratchRoot(projectId, root),
+        }),
+      ),
+    );
+
+  const isChatProject: ManagedProjectFolders["Service"]["isChatProject"] = (projectId) =>
+    chatRoot.pipe(
       Effect.flatMap(
         Option.match({
           onNone: () => Effect.succeed(false),
@@ -540,6 +587,9 @@ const make = Effect.gen(function* () {
     settledScratchRoot,
     ensureScratchProject,
     isScratchProject,
+    chatRoot,
+    ensureChatProject,
+    isChatProject,
     folderForThread,
     namedProjectsRoot,
     createNamedProject,

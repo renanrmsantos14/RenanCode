@@ -61,6 +61,9 @@ export function isSimpleActiveInsertion<ItemT extends ScrollAnchorItem>(
         item.type !== "list-thread" &&
         item.type !== "list-group" &&
         item.type !== "list-pending" &&
+        item.type !== "list-subsessions-toggle" &&
+        item.type !== "list-subagent-group" &&
+        item.type !== "list-show-more" &&
         item.type !== "list-project-folder" &&
         item.type !== "list-project-folder-more"
       ) {

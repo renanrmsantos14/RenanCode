@@ -1,6 +1,10 @@
 import type * as DateTime from "effect/DateTime";
+import * as Equal from "effect/Equal";
 import { msg } from "gt-react";
-import { delegatedChildIsWorking } from "@t3tools/client-runtime/state/models";
+import {
+  delegatedChildIsWorking,
+  threadRuntimeCanArchive,
+} from "@t3tools/client-runtime/state/models";
 import { useAtomValue } from "@effect/atom-react";
 import type {
   EnvironmentProject,
@@ -13,14 +17,16 @@ import type {
 import {
   EMPTY_THREAD_HISTORY_META,
   type EnvironmentThreadStatus,
+  type SubsessionRow,
   type ThreadHistoryMeta,
+  type ThreadSyncError,
 } from "@t3tools/client-runtime/state/threads";
 import {
   arrayElementsEqual,
   parseThreadKey,
   threadKey,
 } from "@t3tools/client-runtime/state/entities";
-import type { RunId, ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts";
+import type { RunId, ScopedProjectRef, ScopedThreadRef, ThreadIssueLink } from "@t3tools/contracts";
 import type {
   EnvironmentId,
   OrchestrationV2ProjectedTurnItem,
@@ -35,7 +41,12 @@ import { Atom } from "effect/reactivity";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentProjects } from "./projects";
 import { environmentPresentations } from "./presentation";
-import { environmentServerConfigsAtom } from "./server";
+import {
+  createSubsessionAtoms,
+  runningSubsessionRefs,
+  subsessionsOpenThemselves,
+} from "@t3tools/client-runtime/state/subsessions";
+import { environmentServerConfigsAtom, serverEnvironment } from "./server";
 import {
   allEnvironmentProjectSnapshotsReadyAtom,
   allEnvironmentShellsBootstrappedAtom,
@@ -43,6 +54,7 @@ import {
 import { environmentThreadDetails, environmentThreadShells, threadFamilies } from "./threads";
 import { waitForAtomValue } from "./waitForAtomValue";
 import { translatableError } from "@t3tools/client-runtime/errors";
+import { hasAnyThreadSubagents } from "@t3tools/client-runtime/state/thread-subagents";
 import { quietThreadShellList } from "@t3tools/client-runtime/state/threads";
 
 const EMPTY_THREAD_REFS: ReadonlyArray<ScopedThreadRef> = Object.freeze([]);
@@ -81,7 +93,7 @@ const EMPTY_ASSISTANT_MESSAGE_TEXT_ATOM = Atom.make<string | null>(null).pipe(
 const EMPTY_LAST_VISITED_AT_ATOM = Atom.make<DateTime.Utc | null>(null).pipe(
   Atom.withLabel("web-thread-last-visited:empty"),
 );
-const EMPTY_THREAD_ERROR_ATOM = Atom.make<string | null>(null).pipe(
+const EMPTY_THREAD_ERROR_ATOM = Atom.make<ThreadSyncError | null>(null).pipe(
   Atom.withLabel("web-thread-error:empty"),
 );
 const EMPTY_UPDATED_AT_ATOM = Atom.make<DateTime.Utc | null>(null).pipe(
@@ -146,6 +158,18 @@ export function useDestinationThreadShells(
   return useAtomValue(enabled ? destinationThreadShellsAtom : EMPTY_THREAD_SHELLS_ATOM);
 }
 
+// Only the command palette reads this, and it mounts only while open, so it reseeds from live
+// rows on each open. It ranks Recent Threads by recorded opens, so it follows them.
+const paletteThreadShellsAtom = quietThreadShellList(
+  environmentThreadShells.visibleThreadShellsAtom,
+  { followOpens: true },
+);
+
+/** Visible thread shells held through streaming ticks while mounted. */
+export function usePaletteThreadShells(): ReadonlyArray<EnvironmentThreadShell> {
+  return useAtomValue(paletteThreadShellsAtom);
+}
+
 export function useAllEnvironmentShellsBootstrapped(): boolean {
   return useAtomValue(allEnvironmentShellsBootstrappedAtom);
 }
@@ -154,9 +178,14 @@ export function useAllEnvironmentProjectSnapshotsReady(): boolean {
   return useAtomValue(allEnvironmentProjectSnapshotsReadyAtom);
 }
 
-/** Tasks linked environments run for a listed thread, by thread key; lists show them under it. */
+/** Threads lists show under a listed parent: delegated tasks and nested subsessions, by thread key. */
 export function useDelegatedUnderParent(): ReadonlySet<string> {
-  return useAtomValue(environmentThreadShells.delegatedUnderParentAtom);
+  return useAtomValue(listedUnderParentAtom);
+}
+
+/** Subsessions web lists nest under their parent, by thread key. */
+export function useNestedSubsessions(): ReadonlySet<string> {
+  return useAtomValue(nestedSubsessionsAtom);
 }
 
 export function useProject(ref: ScopedProjectRef | null): EnvironmentProject | null {
@@ -192,6 +221,22 @@ export function useThreadWorkspace(ref: ScopedThreadRef | null) {
   return useAtomValue(
     ref === null ? EMPTY_THREAD_WORKSPACE_ATOM : environmentThreadShells.threadWorkspaceAtom(ref),
   );
+}
+
+const EMPTY_THREAD_ISSUES: ReadonlyArray<ThreadIssueLink> = Object.freeze([]);
+
+// Shell rebuilds can hand back an equal `issues` in a new array, so compare structurally.
+const threadIssueLinksAtom = Atom.family((key: string) =>
+  Atom.make(
+    (get) =>
+      get(environmentThreadShells.quietThreadShellAtom(parseThreadKey(key)))?.issues ??
+      EMPTY_THREAD_ISSUES,
+  ).pipe(Atom.withEquality(Equal.equals), Atom.withLabel(`web-thread-issue-links:${key}`)),
+);
+
+/** The thread's linked issues, holding through shell changes that leave them alone. */
+export function useThreadIssueLinks(ref: ScopedThreadRef): ReadonlyArray<ThreadIssueLink> {
+  return useAtomValue(threadIssueLinksAtom(threadKey(ref)));
 }
 
 /** Every thread shell, held through streaming ticks and recorded opens unless `live` is set. */
@@ -244,7 +289,7 @@ export function useThreadStatus(ref: ScopedThreadRef | null): EnvironmentThreadS
   );
 }
 
-export function useThreadError(ref: ScopedThreadRef | null): string | null {
+export function useThreadError(ref: ScopedThreadRef | null): ThreadSyncError | null {
   return useAtomValue(
     ref === null ? EMPTY_THREAD_ERROR_ATOM : environmentThreadDetails.errorAtom(ref),
   );
@@ -365,6 +410,16 @@ export function waitForProject(
   });
 }
 
+/** Waits for the thread's runtime to settle, or for the thread to leave the live store. */
+export function waitForThreadIdle(ref: ScopedThreadRef, timeoutMs = 15_000): Promise<boolean> {
+  return waitForAtomValue({
+    registry: appAtomRegistry,
+    atom: environmentThreadShells.threadShellAtom(ref),
+    predicate: (thread) => thread === null || threadRuntimeCanArchive(thread.runtime),
+    timeoutMs,
+  });
+}
+
 /** Waits for removal from the live store; delete replies arrive before the shell stream. */
 export function waitForProjectRemoval(ref: ScopedProjectRef, timeoutMs = 5_000): Promise<boolean> {
   return waitForAtomValue({
@@ -430,11 +485,21 @@ export function waitForThreadShellRemoval(
   });
 }
 
+const FALSE_BOOLEAN_ATOM = Atom.make(false).pipe(Atom.withLabel("web-boolean:false"));
+
+const environmentSupportsServerBrowserAtomFamily = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make(
+    (get) =>
+      get(serverEnvironment.configValueAtom(environmentId))?.environment.capabilities
+        .serverBrowser === true,
+  ).pipe(Atom.withLabel(`web-env-supports-server-browser:${environmentId}`)),
+);
+
 export function useEnvironmentSupportsServerBrowser(environmentId: EnvironmentId | null): boolean {
-  const configs = useServerConfigs();
-  return (
-    environmentId !== null &&
-    configs.get(environmentId)?.environment.capabilities.serverBrowser === true
+  return useAtomValue(
+    environmentId === null
+      ? FALSE_BOOLEAN_ATOM
+      : environmentSupportsServerBrowserAtomFamily(environmentId),
   );
 }
 
@@ -474,8 +539,17 @@ export function readThreadShells(): ReadonlyArray<EnvironmentThreadShell> {
   return appAtomRegistry.get(environmentThreadShells.threadShellsAtom);
 }
 
+export function readVisibleThreadShells(): ReadonlyArray<EnvironmentThreadShell> {
+  return appAtomRegistry.get(environmentThreadShells.visibleThreadShellsAtom);
+}
+
 export function readDelegatedUnderParent(): ReadonlySet<string> {
-  return appAtomRegistry.get(environmentThreadShells.delegatedUnderParentAtom);
+  return appAtomRegistry.get(listedUnderParentAtom);
+}
+
+/** Whether web lists draw this thread under its parent's row as a subsession. */
+export function readIsNestedSubsession(ref: ScopedThreadRef): boolean {
+  return appAtomRegistry.get(nestedSubsessionsAtom).has(threadKey(ref));
 }
 
 function shellParentThreadId(
@@ -557,11 +631,90 @@ export function useDescendantSubagentShells(
   );
 }
 
+const EMPTY_SUBSESSION_ROWS: ReadonlyArray<SubsessionRow> = [];
+const EMPTY_SUBSESSION_ROWS_ATOM = Atom.make(EMPTY_SUBSESSION_ROWS);
+
+const subsessionAtoms = createSubsessionAtoms({
+  threadShells: environmentThreadShells,
+  serverConfigsAtom: environmentServerConfigsAtom,
+  labelPrefix: "web",
+});
+
+const nestedSubsessionsAtom = subsessionAtoms.nestedSubsessionsAtom;
+export const listedUnderParentAtom = subsessionAtoms.listedUnderParentAtom;
+
+/** Subsessions web lists nest under this thread, working first, with their depth. */
+export function useSubsessionRows(ref: ScopedThreadRef | null): ReadonlyArray<SubsessionRow> {
+  return useAtomValue(
+    ref === null ? EMPTY_SUBSESSION_ROWS_ATOM : subsessionAtoms.subsessionRowsAtom(ref),
+  );
+}
+
+export function readSubsessionRows(ref: ScopedThreadRef): ReadonlyArray<SubsessionRow> {
+  return appAtomRegistry.get(subsessionAtoms.subsessionRowsAtom(ref));
+}
+
+/** The user's open or closed choice for a row's subsessions; null follows what needs them shown. */
+const subsessionsExpandedChoiceAtomFamily = Atom.family((key: string) =>
+  Atom.make<boolean | null>(null).pipe(
+    Atom.keepAlive,
+    Atom.withLabel(`web-subsessions-expanded:${key}`),
+  ),
+);
+
+const NO_SUBSESSIONS_EXPANDED_CHOICE_ATOM = Atom.make<boolean | null>(null).pipe(
+  Atom.withLabel("web-subsessions-expanded:none"),
+);
+
+export function useSubsessionsExpandedChoice(ref: ScopedThreadRef | null): boolean | null {
+  return useAtomValue(
+    ref === null
+      ? NO_SUBSESSIONS_EXPANDED_CHOICE_ATOM
+      : subsessionsExpandedChoiceAtomFamily(threadKey(ref)),
+  );
+}
+
+export function readSubsessionsExpandedChoice(ref: ScopedThreadRef): boolean | null {
+  return appAtomRegistry.get(subsessionsExpandedChoiceAtomFamily(threadKey(ref)));
+}
+
+export function setSubsessionsExpandedChoice(ref: ScopedThreadRef, expanded: boolean): void {
+  appAtomRegistry.set(subsessionsExpandedChoiceAtomFamily(threadKey(ref)), expanded);
+}
+
+export { subsessionsOpenThemselves };
+
+/** Subsessions under `ref`, nested ones included, with a run or a background subagent in flight. */
+export function readRunningSubsessionRefs(ref: ScopedThreadRef): ScopedThreadRef[] {
+  return runningSubsessionRefs(ref.environmentId, readSubsessionRows(ref));
+}
+
+const NO_SUBAGENTS_ATOM = Atom.make(false);
+
+const threadHasSubagentsAtomFamily = Atom.family((key: string) => {
+  const ref = parseThreadKey(key);
+  return Atom.make((get) =>
+    hasAnyThreadSubagents({
+      currentThreadId: ref.threadId,
+      projection: get(environmentThreadDetails.quietThreadAtom(ref))?.projection ?? null,
+      shells: get(environmentThreadShells.descendantSubagentsAtom(ref)),
+    }),
+  ).pipe(Atom.withLabel(`web-thread-has-subagents:${key}`));
+});
+
+/** Whether the thread's projection or child shells show a subagent; holds while that answer does. */
+export function useThreadHasSubagents(ref: ScopedThreadRef | null): boolean {
+  return useAtomValue(
+    ref === null ? NO_SUBAGENTS_ATOM : threadHasSubagentsAtomFamily(threadKey(ref)),
+  );
+}
+
 const EMPTY_NODE_ID_SET: ReadonlySet<NodeId> = new Set();
 const EMPTY_NODE_ID_SET_ATOM = Atom.make(EMPTY_NODE_ID_SET);
 
 const reopenedRemoteTasksAtomFamily = Atom.family((key: string) => {
   const ref = parseThreadKey(key);
+  let previous: ReadonlySet<NodeId> = EMPTY_NODE_ID_SET;
   return Atom.make((get) => {
     const reopened = new Set<NodeId>();
     const seen = new Set<string>();
@@ -580,7 +733,19 @@ const reopenedRemoteTasksAtomFamily = Atom.family((key: string) => {
         reopened.add(task.id);
       }
     }
-    return reopened.size === 0 ? EMPTY_NODE_ID_SET : reopened;
+    const next = reopened.size === 0 ? EMPTY_NODE_ID_SET : reopened;
+    if (previous.size === next.size) {
+      let same = true;
+      for (const id of next) {
+        if (!previous.has(id)) {
+          same = false;
+          break;
+        }
+      }
+      if (same) return previous;
+    }
+    previous = next;
+    return next;
   }).pipe(Atom.withLabel(`web-reopened-remote-tasks:${key}`));
 });
 

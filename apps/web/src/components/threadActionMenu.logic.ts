@@ -9,6 +9,7 @@ export type ThreadActionMenuId =
   | "popout"
   | "new-thread-on-branch"
   | "turn-into-project"
+  | "detach-subsession"
   | "project-settings"
   | "pin"
   | "unpin"
@@ -29,6 +30,7 @@ export type ThreadActionMenuId =
   | "organize"
   | "hand-off"
   | "share-guest"
+  | "ask-whatsapp"
   | "move-workspace"
   | "continue-elsewhere"
   | "continue-offline"
@@ -139,6 +141,8 @@ export interface ThreadActionMenuState {
   readonly snoozePresets: ReadonlyArray<SnoozePreset>;
   /** Guest links need their own grant, so the caller checks it instead of `canOperate`. */
   readonly canShareWithGuest?: boolean;
+  /** The user may link threads to WhatsApp and this thread has no active link. */
+  readonly canAskViaWhatsApp?: boolean;
   /** The thread's machine offers links, this client may move threads, and no move is under way. */
   readonly canContinueElsewhere?: boolean;
   /** The thread's machine is offline; the dialog checks the destination's grant. */
@@ -148,6 +152,8 @@ export interface ThreadActionMenuState {
   readonly canMoveWorkspace?: boolean;
   /** A No project thread with its own folder, on a server that can promote it. */
   readonly canTurnIntoProject?: boolean;
+  /** The thread is a subsession nested under its parent. */
+  readonly canDetachSubsession?: boolean;
   /** Only for the open thread's menu: elsewhere these shortcuts would act on another thread. */
   readonly shortcutLabel?: (command: KeybindingCommand) => string | null;
 }
@@ -179,6 +185,7 @@ export function threadActionRequiresOperate(action: ThreadActionMenuId): boolean
     "project-settings",
     "mark-unread",
     "share-guest",
+    "ask-whatsapp",
     "continue-offline",
     "copy",
     "copy-path",
@@ -189,13 +196,19 @@ export function threadActionRequiresOperate(action: ThreadActionMenuId): boolean
 }
 
 /**
- * The server marks unread against the latest run's completion, and a stopped run never reads as
- * unread, so only a run that finished on its own can be marked unread.
+ * The server marks unread against the latest run's completion, but a stopped run and a scheduled
+ * check that said nothing never read as unread, so neither can be marked unread.
  */
 export function canMarkLatestRunUnread(
   run: { readonly status: string; readonly completedAt?: string | null } | null | undefined,
+  source?: { readonly latestRunQuiet?: boolean | undefined } | undefined,
 ): boolean {
-  return run?.completedAt != null && run.status !== "interrupted" && run.status !== "cancelled";
+  return (
+    run?.completedAt != null &&
+    run.status !== "interrupted" &&
+    run.status !== "cancelled" &&
+    source?.latestRunQuiet !== true
+  );
 }
 
 export function isThreadTriageAction(action: string): boolean {
@@ -452,6 +465,9 @@ export function buildSidebarThreadMenuItems(
           },
         ]
       : []),
+    ...(state.canDetachSubsession
+      ? [{ id: "detach-subsession" as const, label: resolve(msg("Detach from parent")) }]
+      : []),
   ];
   const handOff: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> = [
     ...(state.canContinueElsewhere
@@ -473,9 +489,6 @@ export function buildSidebarThreadMenuItems(
               : resolve(msg("Continue on another machine")),
           },
         ]
-      : []),
-    ...(state.canShareWithGuest
-      ? [{ id: "share-guest" as const, label: resolve(msg("Share with guest…")) }]
       : []),
   ];
   const groupedItems = joinMenuGroups([
@@ -523,6 +536,12 @@ export function buildSidebarThreadMenuItems(
         },
         handOff,
       ),
+      ...(state.canShareWithGuest
+        ? [{ id: "share-guest" as const, label: resolve(msg("Share with guest…")) }]
+        : []),
+      ...(state.canAskViaWhatsApp
+        ? [{ id: "ask-whatsapp" as const, label: resolve(msg("Ask via WhatsApp…")) }]
+        : []),
       { id: "copy-thread", label: resolve(msg("Copy link")) },
       {
         id: "copy",
@@ -655,6 +674,15 @@ export function buildThreadActionMenuItems(
     ...(state.canShareWithGuest
       ? [{ id: "share-guest" as const, label: resolve(msg("Share with guest")), icon: "user-plus" }]
       : []),
+    ...(state.canAskViaWhatsApp
+      ? [
+          {
+            id: "ask-whatsapp" as const,
+            label: resolve(msg("Ask via WhatsApp")),
+            icon: "message-circle",
+          },
+        ]
+      : []),
     ...(state.canMoveWorkspace
       ? [
           {
@@ -696,6 +724,9 @@ export function buildThreadActionMenuItems(
             disabled: state.isRunning,
           },
         ]
+      : []),
+    ...(state.canDetachSubsession
+      ? [{ id: "detach-subsession" as const, label: resolve(msg("Detach from parent")) }]
       : []),
     ...(state.supports.autoSettleOptOut
       ? [

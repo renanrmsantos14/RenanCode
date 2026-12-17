@@ -3864,9 +3864,9 @@
   "3b3bb975cf5238bf": "The local session could not be answered.",
   "2bd25a5d972de95c": "Open a local session?",
   "ba7861eef3505203": "The cloud session asks for work that needs this machine.",
-  "97d3ac831b3b29ee": "Waiting for a Windows machine",
-  "c6c3e79951b6eaa0": "Waiting for a Mac",
-  "d5839568d766cd61": "Waiting for a Linux machine",
+  "b17ab831c42ef1fa": "Waiting for a Windows machine with this project. Add the project there and it starts on its own.",
+  "0b5475a31705e47f": "Waiting for a Mac with this project. Add the project there and it starts on its own.",
+  "a6109b58af6987fb": "Waiting for a Linux machine with this project. Add the project there and it starts on its own.",
   "f1c7c508a44214ea": "Only someone who can run agents on this machine can approve or decline.",
   "87bf5fac913854c3": "Approving…",
   "b3b64259d6648e1d": "Decline",
@@ -7493,7 +7493,16 @@
   "fa8574804caba656": ["Sleeping at ", ["step"]],
   "2f83677044ff3a39": ["Queued for ", ["pool"]],
   "9857884318f5d36c": ["Runs ", ["run"]],
-  "b587ba15d20394a8": [["count"], " runs under way"],
+  "9be4e622660e62f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " run under way"],
+        "other": [["count"], " runs under way"]
+      }
+    ]
+  ],
   "6826ad7049c1da32": "Waiting",
   "3f4c4394275ba960": ["Waiting for ", ["step"]],
   "96e261ec462ae465": "Finished",
@@ -8711,11 +8720,22 @@
   "e6f8df86f9a695b1": "Context compaction stopped",
   "652d49a870f94e28": ["Context compacted ", ["before"], " → ", ["after"], " tokens"],
   "16c02d4e869171fd": "Context compacted",
+  "5ef0f0c490befdec": ["Declined · ", ["label"]],
+  "dd7a0e610bf902ea": ["Stopped · ", ["label"]],
+  "9853fc48123a72bc": ["Failed · ", ["label"]],
   "72161971be7a78f6": "Running command",
   "0ab0a23e9ef2d537": "Failed command",
   "f1a5c9265c6696b0": "Declined command",
   "0e2fac3a29f00795": "Stopped command",
   "88a050751d858e0e": "Ran command",
+  "07376fb60aafbb40": ["Declined · ", ["path"]],
+  "fab434b13ad60559": ["Stopped · ", ["path"]],
+  "ab679a5ba95bf9b2": ["Failed to create ", ["label"]],
+  "ff98175d9ea0ed3b": ["Failed to edit ", ["label"]],
+  "2c35be7a859941f0": ["Creating ", ["label"]],
+  "be81ceabbb653b72": ["Editing ", ["label"]],
+  "0f8f5455c3cd666f": ["Created ", ["label"]],
+  "e33b2780c2056117": ["Edited ", ["label"]],
   "c86bded629290a45": [
     [
       "count",
@@ -8788,7 +8808,6 @@
     ]
   ],
   "55be5bf2ac6ed38e": [["first"], " and ", ["second"]],
-  "b3b574a4fc90cc14": [["items"], ", and ", ["last"]],
   "645318050ff9cf71": "Thought",
   "fa44b4c161a9e427": ["Thought (×", ["count"], ")"],
   "db156f54150910d9": [
@@ -14573,5 +14592,67 @@
     "”."
   ],
   "1d39176684bf17b3": "Couldn't insert skill instructions. Choose a complete, readable local skill file.",
-  "184a922d82984a2b": "These skill instructions would make the message too long to send. Shorten the draft or choose a shorter skill."
+  "184a922d82984a2b": "These skill instructions would make the message too long to send. Shorten the draft or choose a shorter skill.",
+  "cdcdbb270f7001a9": "Offline, system not checked",
+  "d2b41815fec1beea": "Missing this project",
+  "a9040b9c218bf5e7": "Add project there",
+  "2f835921b93e17a9": "Claude is not signed in there",
+  "40b5d65dc54be79f": "Ready, it will start on its own",
+  "8fbefe2f3adc4d5d": "No linked Windows machine. Link one in Settings.",
+  "5ae360bfa4cf822f": "No linked Mac. Link one in Settings.",
+  "a011953c5b4aaa5a": "No linked Linux machine. Link one in Settings.",
+  "1954c89f2fced52c": "The machines could not be checked.",
+  "611258b3cf1f976f": "The project could not be added.",
+  "2ee3f209c55aa030": "Chat",
+  "f234f9f7a85bf324": "Chat",
+  "c45e7e0ebee1005f": "Become agent",
+  "414f7dcf8026a363": "Could not start a chat",
+  "e20046e3f81ea490": "Chats need Claude, which is not available here",
+  "cc1e0948af4d33cb": "The folder for chats could not be created.",
+  "91b8ecf47dec0db5": "Chat",
+  "231ec628ab3f4847": "Could not become an agent",
+  "c718c72f8748b2a8": "There is no conversation to continue yet.",
+  "b21cbcb7160c1f17": "New chat",
+  "c45458479459e3f9": "Chat",
+  "5ca42ea19960616d": ["No chats matching \"", ["query"], "\"."],
+  "e2e94c7ac24d6da6": "No chats yet",
+  "ac2f00da88d2b934": "Start a conversation with Claude.",
+  "98d17df42b6a9ad0": "Chats need Claude",
+  "242036b5957e0593": "Claude is not available on this machine, so chats cannot start.",
+  "cf9e2409e1d4ca3a": "Chat",
+  "173d4ea9b73a3687": "Code",
+  "d9ff5371d62f565d": "Subsessions",
+  "d97440c2d0a48945": "Show subsessions",
+  "0ebb13b75fa3ac1d": "Hide subsessions",
+  "bdc9e40e7b9c8e3f": "Detach from parent",
+  "ff4be44b1fd94640": "Stop and archive",
+  "268873a34ad34158": "Archiving this thread also archives its subsessions. The running ones are stopped first.",
+  "022b7881d47b0b4c": "The running subsessions could not be stopped.",
+  "5a524c79485f61e8": "Could not detach thread",
+  "15c40511de32708c": "The thread could not be detached from its parent.",
+  "747020cb4bdec866": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " subsession running"], "other": [["count"], " subsessions running"] }
+    ]
+  ],
+  "dea57b1367b10080": [
+    [
+      "count",
+      "plural",
+      { "one": ["Subagents · ", ["count"]], "other": ["Subagents · ", ["count"]] }
+    ]
+  ],
+  "01689a810b8c515c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Subagents · ", ["count"], " · ", ["running"], " running"],
+        "other": ["Subagents · ", ["count"], " · ", ["running"], " running"]
+      }
+    ]
+  ],
+  "983ead12dff8d7cd": ["Subagents · ", ["count"], " · ", ["running"], " running"]
 }

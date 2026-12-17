@@ -4,6 +4,7 @@ import {
   RunId,
   RuntimeRequestId,
   ThreadId,
+  type OrchestrationV2AppThreadLineage,
   type OrchestrationV2ShellSnapshot,
   type OrchestrationV2ThreadFamily,
   type OrchestrationV2ThreadShell,
@@ -18,6 +19,7 @@ import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
 import type { EnvironmentShellState } from "./shell.ts";
 import { v2Now, v2ShellSnapshot, v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
 import { presentThreadShell } from "./models.ts";
+import { archiveThreadCount, createSubsessionAtoms } from "./subsessions.ts";
 import { applyShellStreamEvent } from "./shellReducer.ts";
 import { canSnooze, effectiveSnoozed } from "./threadSettled.ts";
 import { isThreadWorking } from "./threadInbox.ts";
@@ -27,6 +29,7 @@ import {
   childThreadInputsTitle,
   createEnvironmentThreadShellAtoms,
   quietThreadShellList,
+  resolveListedAncestorThreadRef,
 } from "./threadShell.ts";
 
 const environmentId = EnvironmentId.make("environment-v2");
@@ -1101,6 +1104,52 @@ describe("v2 thread shell lists", () => {
     }
   });
 
+  it("follows recorded opens in a list that ranks by them, and still holds through ticks", () => {
+    const harness = makeHarness();
+    const setThread = (thread: OrchestrationV2ThreadShell, sequence: number) =>
+      harness.registry.set(harness.snapshotAtom(environmentId), {
+        ...v2ShellSnapshot,
+        snapshotSequence: sequence,
+        threads: [thread],
+      });
+    const idle: OrchestrationV2ThreadShell = {
+      ...v2ThreadShell,
+      activeRunId: null,
+      status: "completed",
+      lastVisitedAt: v2Now,
+    };
+    setThread(idle, 1);
+    const ranked = quietThreadShellList(harness.threads.visibleThreadShellsAtom, {
+      followOpens: true,
+    });
+    const unranked = quietThreadShellList(harness.threads.visibleThreadShellsAtom);
+    const dispose = [harness.registry.mount(ranked), harness.registry.mount(unranked)];
+    try {
+      const unrankedBefore = harness.registry.get(unranked);
+      setThread({ ...idle, opens: { openedAt: 1_000, score: 1, picks: [] } }, 2);
+      expect(harness.registry.get(ranked)[0]?.opens?.openedAt).toBe(1_000);
+      expect(harness.registry.get(unranked)).toBe(unrankedBefore);
+
+      const runId = RunId.make("ranked-run");
+      const running: OrchestrationV2ThreadShell = {
+        ...idle,
+        opens: { openedAt: 1_000, score: 1, picks: [] },
+        latestRunId: runId,
+        activeRunId: runId,
+        status: "running",
+        itemCount: 1,
+        visibleItemCount: 1,
+      };
+      setThread(running, 3);
+      const rankedRunning = harness.registry.get(ranked);
+      setThread({ ...running, updatedAt: DateTime.add(v2Now, { seconds: 1 }), itemCount: 2 }, 4);
+      expect(harness.registry.get(ranked)).toBe(rankedRunning);
+    } finally {
+      for (const stop of dispose) stop();
+      harness.registry.dispose();
+    }
+  });
+
   it("keeps a thread's workspace through runs and visits and follows a move", () => {
     const harness = makeHarness();
     const runId = RunId.make("workspace-run");
@@ -1310,6 +1359,110 @@ describe("filterVisibleThreadListThreads", () => {
     expect(filterVisibleThreadListThreads([left, archived]).map((entry) => entry.id)).toEqual([
       "thread-left",
     ]);
+  });
+});
+
+describe("subsessions under their parent", () => {
+  const parent = v2ThreadShell;
+  const child = (
+    id: string,
+    lineage: Partial<OrchestrationV2AppThreadLineage> = {},
+    rest: Partial<OrchestrationV2ThreadShell> = {},
+  ): OrchestrationV2ThreadShell => ({
+    ...v2ThreadShell,
+    id: ThreadId.make(id),
+    lineage: {
+      ...v2ThreadShell.lineage,
+      rootThreadId: parent.id,
+      parentThreadId: parent.id,
+      relationshipToParent: "fork" as const,
+      ...lineage,
+    },
+    ...rest,
+  });
+  const setup = (threads: ReadonlyArray<OrchestrationV2ThreadShell>) => {
+    const harness = makeHarness();
+    harness.registry.set(harness.snapshotAtom(environmentId), { ...v2ShellSnapshot, threads });
+    const nested = () => [...harness.registry.get(harness.threads.subsessionUnderParentAtom)];
+    return { ...harness, nested };
+  };
+
+  it("nests a fork under a visible parent and keeps other cases as roots", () => {
+    const { nested } = setup([
+      parent,
+      child("fork"),
+      child("promoted", { relationshipToParent: null, subsession: true }),
+      child("detached", { subsession: false }),
+      child("plain", { relationshipToParent: null }),
+    ]);
+    expect(nested().map((entry) => entry.split("\u0000").at(-1))).toEqual(["fork", "promoted"]);
+  });
+
+  it("keeps a subsession as a root when its parent is archived or in another project", () => {
+    expect(setup([{ ...parent, archivedAt: v2Now }, child("fork")]).nested()).toEqual([]);
+    expect(setup([child("orphan", { parentThreadId: ThreadId.make("gone") })]).nested()).toEqual(
+      [],
+    );
+    expect(setup([{ ...parent, projectId: otherProjectId }, child("fork")]).nested()).toEqual([]);
+  });
+
+  it("orders working subsessions first, then newest, with depth for nested ones", () => {
+    const at = (iso: string) => DateTime.makeUnsafe(iso);
+    const { registry, threads } = setup([
+      parent,
+      child("old", {}, { createdAt: at("2026-01-01T00:00:00Z") }),
+      child("new", {}, { createdAt: at("2026-01-03T00:00:00Z") }),
+      child(
+        "busy",
+        {},
+        { createdAt: at("2026-01-02T00:00:00Z"), status: "running", activityRunStatus: "running" },
+      ),
+      child("grand", { parentThreadId: ThreadId.make("old") }),
+    ]);
+    const rows = registry.get(threads.subsessionsOfAtom({ environmentId, threadId: parent.id }));
+    expect(rows.map((row) => [row.thread.id, row.depth])).toEqual([
+      ["busy", 1],
+      ["new", 1],
+      ["old", 1],
+      ["grand", 2],
+    ]);
+  });
+
+  it("folds a nested subsession's row into its parent only when asked", () => {
+    const { registry, threads, nested } = setup([parent, child("fork")]);
+    const shells = registry.get(threads.threadShellsAtom);
+    const ref = { environmentId, threadId: ThreadId.make("fork") };
+    expect(resolveListedAncestorThreadRef(ref, shells)).toEqual(ref);
+    expect(
+      resolveListedAncestorThreadRef(ref, shells, registry.get(threads.subsessionUnderParentAtom)),
+    ).toEqual({ environmentId, threadId: parent.id });
+    expect(nested()).toHaveLength(1);
+  });
+
+  it("nests only on servers with the subsessions capability and counts what an archive removes", () => {
+    const { registry, threads } = setup([
+      parent,
+      child("idle"),
+      child("busy", {}, { activeRunId: RunId.make("run-busy") }),
+    ]);
+    const configs = Atom.make<
+      ReadonlyMap<EnvironmentId, { environment: { capabilities: { subsessions?: boolean } } }>
+    >(new Map([[environmentId, { environment: { capabilities: {} } }]]));
+    const atoms = createSubsessionAtoms({
+      threadShells: threads,
+      serverConfigsAtom: configs,
+      labelPrefix: "test",
+    });
+    const ref = { environmentId, threadId: parent.id };
+    expect(registry.get(atoms.subsessionRowsAtom(ref))).toEqual([]);
+
+    registry.set(
+      configs,
+      new Map([[environmentId, { environment: { capabilities: { subsessions: true } } }]]),
+    );
+    const rows = registry.get(atoms.subsessionRowsAtom(ref));
+    expect(rows.map((row) => row.thread.id).toSorted()).toEqual(["busy", "idle"]);
+    expect(archiveThreadCount(rows)).toBe(2);
   });
 });
 

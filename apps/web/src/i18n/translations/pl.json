@@ -3406,7 +3406,18 @@
   "fa8574804caba656": ["Uśpione przy kroku ", ["step"]],
   "2f83677044ff3a39": ["W kolejce dla ", ["pool"]],
   "9857884318f5d36c": ["Uruchomienia: ", ["run"]],
-  "b587ba15d20394a8": [["count"], " uruchomień w toku"],
+  "9be4e622660e62f6": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " uruchomienia w toku"],
+        "many": [["count"], " uruchomień w toku"],
+        "one": [["count"], " uruchomienie w toku"],
+        "other": [["count"], " uruchomienia w toku"]
+      }
+    ]
+  ],
   "6826ad7049c1da32": "Oczekuje",
   "3f4c4394275ba960": ["Oczekuje na ", ["step"]],
   "96e261ec462ae465": "Zakończone",
@@ -4384,7 +4395,7 @@
   "7c3356f5c9b20257": "<1 min",
   "be0b1613de92e6ea": [["count"], " min"],
   "2623428ac6566efa": [["count"], " godz."],
-  "0494da6b334ce1dc": [["count"], " dni"],
+  "0494da6b334ce1dc": [["count"], " d."],
   "99176868269d7231": "Więcej",
   "768276567a03861e": "Dokończ",
   "9d8419ae066f8832": "Zmień kolejność",
@@ -4665,11 +4676,19 @@
   "9993eae2878cea04": "Kompaktowanie kontekstu",
   "652d49a870f94e28": ["Kompaktowanie kontekstu: ", ["before"], " → ", ["after"], " tokenów"],
   "16c02d4e869171fd": "Kontekst skompaktowany",
+  "5ef0f0c490befdec": ["Odrzucono · ", ["label"]],
+  "dd7a0e610bf902ea": ["Zatrzymano · ", ["label"]],
+  "9853fc48123a72bc": ["Niepowodzenie · ", ["label"]],
   "72161971be7a78f6": "Wykonywanie polecenia",
   "0ab0a23e9ef2d537": "Nieudane polecenie",
   "f1a5c9265c6696b0": "Odrzucone polecenie",
   "0e2fac3a29f00795": "Zatrzymane polecenie",
   "88a050751d858e0e": "Wykonano polecenie",
+  "07376fb60aafbb40": ["Odrzucono · ", ["path"]],
+  "fab434b13ad60559": ["Zatrzymano · ", ["path"]],
+  "ab679a5ba95bf9b2": ["Nie udało się utworzyć ", ["label"]],
+  "ff98175d9ea0ed3b": ["Nie udało się edytować ", ["label"]],
+  "2c35be7a859941f0": ["Tworzenie ", ["label"]],
   "c86bded629290a45": [
     [
       "count",
@@ -4802,7 +4821,6 @@
     ]
   ],
   "55be5bf2ac6ed38e": [["first"], " i ", ["second"]],
-  "b3b574a4fc90cc14": [["items"], " i ", ["last"]],
   "645318050ff9cf71": "Myśl",
   "fa44b4c161a9e427": ["Myśl (×", ["count"], ")"],
   "db156f54150910d9": [
@@ -9568,6 +9586,8 @@
   "455a49ba1fb24aef": "Nowy terminal",
   "cbbd08753f9cc234": ["Zamknij terminal (", ["shortcut"], ")"],
   "c058cbab7f260701": "Zamknij terminal",
+  "f438fadd0a448d3c": ["Ukryj terminal (", ["shortcut"], ")"],
+  "e78f574e0e98f656": "Ukryj terminal",
   "9b1326a11cfe3308": "Nie ma jeszcze sesji terminala dla tego wątku.",
   "f49a87f1d9610d58": "Uruchamia się podczas uruchamiania wątku worktree i przy przywracaniu jego folderu",
   "98afc858aabb8604": "Uruchamia się podczas usuwania worktree wątku",
@@ -10618,7 +10638,8 @@
   "d3287679a6193a80": "Uruchomione",
   "2188eee8f81b0f51": "Otwórz subagenta",
   "b90e87f4b7125237": "Szczegóły",
-  "16dc67f5429d8bae": "Praca w tle",
+  "d95c0ec500affcbd": "Ukryj",
+  "a3a757da09429992": "Praca w tle",
   "cd4d7b3556bc9fdf": "Wklejony obraz nie został jeszcze w pełni skopiowany. Wklej go ponownie za chwilę.",
   "3a630343c380cc91": "Wyjścia terminala nie można dodać do odpowiedzi na pytanie.",
   "f18898795b277134": "Najpierw odpowiedz na pytanie albo je odrzuć, a następnie dodaj je do czatu.",
@@ -10768,7 +10789,6 @@
   "144142ac0ee6dd52": ["Odtwórz ", ["name"]],
   "d02690dfa6033e39": "Załącz ponownie",
   "96519fc477521468": "Usuń, aby wysłać",
-  "b25366e1da67a99e": "Szkic",
   "a86d0533b83a8d96": [
     [
       "count",
@@ -11444,9 +11464,6 @@
     " tokenów"
   ],
   "5e304d3afa0b58f1": "Ucięte przez sterowanie",
-  "4e3942af3dfcf2dc": "Synchronizuj minimapę z dźwiękiem systemowym",
-  "73b77a70fe8f8de2": "Widoczna minimapa automatycznie reaguje na wszystkie dźwięki urządzenia, w tym rozmowy i powiadomienia. Uruchomienie wymaga dostępu do ekranu. Przechwytywanie obrazu kończy się natychmiast. Dźwięk pozostaje na urządzeniu i nigdy nie jest zapisywany.",
-  "823d3d690f50920d": "Nie udało się rozpocząć synchronizacji z dźwiękiem systemowym. Sprawdź uprawnienia dostępu do ekranu i dźwięku systemowego.",
   "a060187e70ab99ff": "Nowy model",
   "9c02cb24883723b8": "Nowy",
   "6be60e9733a1cef6": "Usuń z ulubionych",
@@ -12180,9 +12197,9 @@
     }
   ],
   "5c8196f0929039c5": "Uruchomić sesję lokalną?",
-  "97d3ac831b3b29ee": "Oczekiwanie na komputer z Windows",
-  "c6c3e79951b6eaa0": "Oczekiwanie na Maca",
-  "d5839568d766cd61": "Oczekiwanie na komputer z Linuksem",
+  "b17ab831c42ef1fa": "Oczekiwanie na komputer z Windows z tym projektem. Dodaj tam projekt, a zadanie uruchomi się samo.",
+  "0b5475a31705e47f": "Oczekiwanie na Maca z tym projektem. Dodaj tam projekt, a zadanie uruchomi się samo.",
+  "a6109b58af6987fb": "Oczekiwanie na komputer z Linuksem z tym projektem. Dodaj tam projekt, a zadanie uruchomi się samo.",
   "b18e3e588eda37c4": "Zatwierdzono",
   "0945f0aa3d4fb4b1": "Odpowiedziano na innym komputerze",
   "e4353c9df1c13f66": ["Działa na: ", ["label"]],
@@ -12845,6 +12862,8 @@
   "8adb8d5bf0dd8021": "Obciążenie maszyny",
   "65ffeb57c792abf4": "Pochodzenie i czaty poboczne",
   "be81ceabbb653b72": ["Edytowanie ", ["label"]],
+  "0f8f5455c3cd666f": ["Utworzono ", ["label"]],
+  "e33b2780c2056117": ["Edytowano ", ["label"]],
   "42f51f3ddf0d05fa": ["Wyszukiwanie ", ["label"], " w internecie"],
   "d5e49858274cf431": ["Wyszukiwanie ", ["label"]],
   "d68b45e475008816": [["text"], " Więcej w wątku."],
@@ -13822,7 +13841,6 @@
   "cde589a75b36d8bb": "Skopiowano plik",
   "e274c08be3f8a92b": "Nie udało się wczytać pliku audio.",
   "54e576947cb7f528": "Nie udało się wczytać wideo.",
-  "516b62bc2668a2d5": "Załącznik",
   "2986641f41a54a69": "Wyłącz zawijanie wierszy",
   "cd5b9b44450869c0": "Włącz zawijanie wierszy",
   "ee361b7450085f83": "Kopiuj podgląd",
@@ -13947,6 +13965,7 @@
   "56d3f4a265db57b9": "Odświeżanie…",
   "17b6d4a362afabc4": "Odśwież pliki",
   "3e7ac644de5ef747": "Szukaj plików",
+  "fa7de5b27d4622aa": "Otwórz w nowej karcie",
   "c505637f45050dc1": "Otwórz podgląd",
   "9b06e8601b5b3727": "Skopiuj wzmiankę",
   "b0e67819483ba238": "Nie udało się skopiować wzmianki",
@@ -13963,7 +13982,6 @@
   "d4f11bddd5433567": "Hasło pliku",
   "51cbb1c3dc221ce0": "Odblokuj",
   "d3712f31ab236465": "Ten plik jest niedostępny.",
-  "7cf00bd57f039338": "Plik",
   "d78cfeb7477ba03b": "To połączenie nie może odczytać plików hosta.",
   "9fff0b93f46f5dc7": "Otwórz plik w przeglądarce podglądu",
   "66d2a0e6e11d4d16": "Ukryj eksplorator plików",
@@ -19605,6 +19623,8 @@
   "7e162f5e585f704e": "Wątek: Zatrzymaj",
   "fc6b079f314157b8": "Wątek: Poprzedni",
   "1c49865d3474a6fc": "Wątek: Następny",
+  "b81f5fc9003057ee": "Wątek: Poprzednia tura",
+  "173fd40dfa216f55": "Wątek: Następna tura",
   "30d79ff11cedf981": "Wątek: Przełącz stan przeczytania",
   "f3d8f81de0f3f663": "Wątek: Dokończ",
   "81af34b9e2bb4ed7": "Wątek: Przypnij",
@@ -20894,7 +20914,7 @@
   "91c0fe1419e4a850": "za niecałą minutę",
   "7137f6f0bd5b92f5": ["za ", ["minutes"], " min"],
   "6a7f69bef2f46ade": ["za ", ["hours"], " godz."],
-  "1f2255cd761b5a11": ["za ", ["days"], " dni"],
+  "1f2255cd761b5a11": ["za ", ["days"], " d."],
   "c234d189cb320d47": "Nigdy nie uruchomiono",
   "fc52382a95ac165d": "W toku",
   "5ff891d376a6312e": "Zakończono pomyślnie",
@@ -23800,8 +23820,6 @@
   "9648647691fbd9e4": "Zmień skrót",
   "5d79960ab601b701": "Wybierz skrót",
   "a5bc2cfec96b5b4a": "Nowy wątek RenanCode",
-  "2fbd421139ce3c29": "Wstecz",
-  "c4828c33d09ed09c": "Do przodu",
   "aba2fe3ecdb4e1ed": [
     [
       "count",
@@ -24096,7 +24114,7 @@
   "27800417c1db21cd": "Informacje o wydaniu aktualizacji",
   "9dd53d8800e2c835": "Wersja Intel na Apple Silicon",
   "e5c53813e256fccc": "dziś",
-  "9775810a912ece0a": [["days"], " dni temu"],
+  "9775810a912ece0a": [["days"], "d temu"],
   "1e6116e85bb1f518": "Zobacz wydanie na GitHubie",
   "bc16a7ddd4f105fc": [
     [
@@ -26285,5 +26303,111 @@
   ],
   "1d39176684bf17b3": "Nie udało się wstawić instrukcji umiejętności. Wybierz kompletny, czytelny lokalny plik umiejętności.",
   "215ec8bfe5df602c": "Nadal trwa wstawianie instrukcji umiejętności do tej wiadomości.",
-  "3f03e263cdc77407": "Wyślij ponownie, gdy pojawią się w wersji roboczej."
+  "3f03e263cdc77407": "Wyślij ponownie, gdy pojawią się w wersji roboczej.",
+  "cdcdbb270f7001a9": "Offline, system niesprawdzony",
+  "d2b41815fec1beea": "Brak tego projektu",
+  "a9040b9c218bf5e7": "Dodaj projekt tam",
+  "2f835921b93e17a9": "Claude nie jest tam zalogowany",
+  "40b5d65dc54be79f": "Gotowa, uruchomi się sama",
+  "8fbefe2f3adc4d5d": "Brak połączonej maszyny z Windows. Połącz ją w Ustawieniach.",
+  "5ae360bfa4cf822f": "Brak połączonego komputera Mac. Połącz go w Ustawieniach.",
+  "a011953c5b4aaa5a": "Brak połączonej maszyny z Linuksem. Połącz ją w Ustawieniach.",
+  "1954c89f2fced52c": "Nie udało się sprawdzić maszyn.",
+  "611258b3cf1f976f": "Nie udało się dodać projektu.",
+  "a959d634705a5dc5": "New chat",
+  "c45e7e0ebee1005f": "Become agent",
+  "231ec628ab3f4847": "Could not become an agent",
+  "d79555ce7d4a58a4": "No saved copy of this chat on this device.",
+  "414f7dcf8026a363": "Could not start a chat",
+  "e20046e3f81ea490": "Chats need Claude, which is not available here",
+  "c144e391c5acce35": "Ask via WhatsApp…",
+  "f8c2960e1d886ca5": "Ask via WhatsApp",
+  "49485becf6d77fdb": "WhatsApp Inbox is not open on this machine.",
+  "15c336f2db178247": "This WhatsApp account no longer exists in WhatsApp Inbox.",
+  "646d21f71c47309d": "This WhatsApp account is disconnected in WhatsApp Inbox.",
+  "e9503326730c4191": "This thread is already linked to a WhatsApp group.",
+  "4453059fc86f8c50": "This thread is not linked to a WhatsApp group.",
+  "fcd1184da7acef61": "This thread cannot be linked to WhatsApp.",
+  "ae56b00034e0dcd9": "WhatsApp Inbox did not complete the request.",
+  "72de5ce654a3e48e": "Could not reach WhatsApp Inbox.",
+  "154986c608152c03": "Could not load the contacts.",
+  "f78b5daf0f3e27f1": "WhatsApp group created",
+  "22fc6d1d0595f329": "Could not create the group.",
+  "73b577f33b22e69d": "Creates a WhatsApp group for this thread. The agent asks its questions there and the answers come back into the thread.",
+  "d9b601fdcc077118": "Reaching WhatsApp Inbox...",
+  "08d8d3c77ce679e9": "No WhatsApp account is connected.",
+  "8f8d19e642b444f0": "Open WhatsApp Inbox on this machine and connect an account, then try again.",
+  "71f74768450f3bcd": "WhatsApp account",
+  "3138603aaa1c51ea": "Choose an account",
+  "586928aa55769833": [["name"], " · disconnected"],
+  "2ecdd4e2c3c8e92d": "Participants",
+  "028276ad56fcb255": "Selected participants",
+  "943e9003511cb2a5": "Search contacts",
+  "7ab10065d4d8e76b": "Search by name or number",
+  "5268851cacd97e14": "Loading contacts...",
+  "cbc7f8f7f510030d": "No contacts found.",
+  "5db3ae1d78d3ae95": ["WhatsApp group ", ["group"]],
+  "e47619d6e1f17c30": ["WhatsApp · ", ["group"]],
+  "c692c133fd042255": "Disconnect",
+  "c36c23be384f23a0": "Zapytaj o cokolwiek",
+  "99890f143826286c": "Brak czatów",
+  "da9ea5b042584463": "Nowy czat",
+  "7e49e4852ef9f4f9": "O czym myślisz?",
+  "7a79432cc2fef2ad": "Szybkie odpowiedzi, bez dostępu do plików.",
+  "85d1e138d6740fe8": "Pasek boczny: przejdź do Chat",
+  "0d95563be92daa67": "Pasek boczny: przejdź do Code",
+  "30c41e21bd8c338b": "Szukaj czatów",
+  "144d73af25abf48b": "Wyczyść wyszukiwanie czatów",
+  "c8da952a1d13590c": "Widok paska bocznego",
+  "113ddb3730d4a8ee": "Przejdź do Chat",
+  "234686f74ecaca16": "Przejdź do Code",
+  "a93bb79eb7a48276": "Kontynuuj jako agent",
+  "d16fc285455463ae": "Wybierz projekt, w którym agent będzie pracować. Ten czat zostaje w Chat.",
+  "20203d865184cb38": "Nie udało się odłączyć wątku od nadrzędnego",
+  "747020cb4bdec866": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " podsesja uruchomiona"],
+        "few": [["count"], " podsesje uruchomione"],
+        "many": [["count"], " podsesji uruchomionych"],
+        "other": [["count"], " podsesji uruchomionych"]
+      }
+    ]
+  ],
+  "8dadc9c12660fb7d": "Archiwizacja tego wątku archiwizuje też jego podsesje. Uruchomione zostaną najpierw zatrzymane.",
+  "5946190d34c830b4": "Zatrzymaj i archiwizuj",
+  "bdc9e40e7b9c8e3f": "Odłącz od nadrzędnego",
+  "474f1eab48d99315": "Podsesje nie zatrzymały się na czas. Spróbuj zarchiwizować ponownie.",
+  "0ebb13b75fa3ac1d": "Ukryj podsesje",
+  "d97440c2d0a48945": "Pokaż podsesje",
+  "01689a810b8c515c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Subagenci · ", ["count"], " · ", ["running"], " uruchomionych"],
+        "few": ["Subagenci · ", ["count"], " · ", ["running"], " uruchomionych"],
+        "many": ["Subagenci · ", ["count"], " · ", ["running"], " uruchomionych"],
+        "other": ["Subagenci · ", ["count"], " · ", ["running"], " uruchomionych"]
+      }
+    ]
+  ],
+  "dea57b1367b10080": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Subagenci · ", ["count"]],
+        "few": ["Subagenci · ", ["count"]],
+        "many": ["Subagenci · ", ["count"]],
+        "other": ["Subagenci · ", ["count"]]
+      }
+    ]
+  ],
+  "d9ff5371d62f565d": "Podsesje",
+  "de1d5f56bcb6719e": "Niektóre podsesje nadal pracują",
+  "0c194777b3564085": "Pozostają niezarchiwizowane jako osobne wątki, dopóki ich praca w tle się nie skończy.",
+  "8c832a04815bdfdd": "Czaty"
 }

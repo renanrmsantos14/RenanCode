@@ -95,6 +95,7 @@ const withScratch = <A, E>(
     E,
     | ManagedProjectFolders.ManagedProjectFolders
     | ProjectService.ProjectService
+    | GitWorkflow.GitWorkflowService
     | NodeServices.NodeServices
     | Scope.Scope
   >,
@@ -220,6 +221,24 @@ it.effect("creates one Scratch project, even for concurrent first requests", () 
   ),
 );
 
+it.effect("creates one Chats project beside Scratch, not counted as Scratch", () =>
+  withScratch(() =>
+    Effect.gen(function* () {
+      const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
+      const racers = yield* Effect.all(
+        Array.from({ length: 4 }, () => folders.ensureChatProject),
+        { concurrency: "unbounded" },
+      );
+      const { projectId } = yield* folders.ensureChatProject;
+      assert.deepEqual(new Set(racers.map((result) => result.projectId)), new Set([projectId]));
+      assert.isTrue(yield* folders.isChatProject(projectId));
+      assert.isFalse(yield* folders.isScratchProject(projectId));
+      const scratch = yield* folders.ensureScratchProject;
+      assert.isFalse(yield* folders.isChatProject(scratch.projectId));
+    }),
+  ),
+);
+
 it.effect("gives each Scratch thread its own folder, named from its message", () =>
   withScratch(() =>
     Effect.gen(function* () {
@@ -279,6 +298,30 @@ it.effect("gives each Scratch thread its own folder, named from its message", ()
       assert.match(path.basename(accented), /^\d{4}-\d{2}-\d{2}-tim-kiem-skill-/);
     }),
   ),
+);
+
+it.effect(
+  "does not give a Scratch thread a folder inside a repository that contains the data folder",
+  () =>
+    withScratch(({ baseDir }) =>
+      Effect.gen(function* () {
+        const scratch = yield* ManagedProjectFolders.ManagedProjectFolders;
+        const gitWorkflow = yield* GitWorkflow.GitWorkflowService;
+        const { projectId } = yield* scratch.ensureScratchProject;
+        // Someone runs `git init` in a folder above the data folder, such as the home folder.
+        yield* git(baseDir, ["init", "--quiet"]);
+
+        const folder = yield* scratch.folderForThread({
+          projectId,
+          threadId: ThreadId.make("thread-after-home-git-init"),
+          text: "Summarize this",
+        });
+
+        if (Option.isSome(folder)) {
+          assert.notEqual(yield* gitWorkflow.repositoryRoot(folder.value), baseDir);
+        }
+      }),
+    ),
 );
 
 it.effect("leaves threads in other projects alone", () =>

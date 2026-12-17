@@ -29,7 +29,12 @@ export interface PersistedUiState {
   sidebarProjectScopeKey?: string | null;
   sidebarProjectScopeKeys?: string[];
   pullRequestMergeMethod?: string;
+  sidebarTab?: string;
+  lastChatThreadKey?: string | null;
+  lastCodeThreadKey?: string | null;
 }
+
+export type SidebarTab = "chat" | "code";
 
 export interface UiProjectState {
   projectExpandedById: Record<string, boolean>;
@@ -49,8 +54,14 @@ export interface UiPullRequestState {
   pullRequestMergeMethod: PullRequestMergeMethod;
 }
 
+export interface UiSidebarTabState {
+  sidebarTab: SidebarTab;
+  lastChatThreadKey: string | null;
+  lastCodeThreadKey: string | null;
+}
+
 export interface UiState
-  extends UiProjectState, UiThreadState, UiEndpointState, UiPullRequestState {}
+  extends UiProjectState, UiThreadState, UiEndpointState, UiPullRequestState, UiSidebarTabState {}
 
 const initialState: UiState = {
   projectExpandedById: {},
@@ -59,6 +70,9 @@ const initialState: UiState = {
   threadLastVisitedAtById: {},
   defaultAdvertisedEndpointKey: null,
   pullRequestMergeMethod: "merge",
+  sidebarTab: "code",
+  lastChatThreadKey: null,
+  lastCodeThreadKey: null,
 };
 
 const LEGACY_PROJECT_CWD_PREFERENCE_PREFIX = "legacy-project-cwd:";
@@ -147,6 +161,9 @@ export function parsePersistedState(parsed: PersistedUiState): UiState {
     pullRequestMergeMethod: isPullRequestMergeMethod(parsed.pullRequestMergeMethod)
       ? parsed.pullRequestMergeMethod
       : initialState.pullRequestMergeMethod,
+    sidebarTab: parsed.sidebarTab === "chat" ? "chat" : "code",
+    lastChatThreadKey: sanitizeOptionalKey(parsed.lastChatThreadKey),
+    lastCodeThreadKey: sanitizeOptionalKey(parsed.lastCodeThreadKey),
   };
 }
 
@@ -199,6 +216,9 @@ export function persistState(state: UiState): boolean {
             ? (state.sidebarProjectScopeKeys[0] ?? null)
             : null,
         pullRequestMergeMethod: state.pullRequestMergeMethod,
+        sidebarTab: state.sidebarTab,
+        lastChatThreadKey: state.lastChatThreadKey,
+        lastCodeThreadKey: state.lastCodeThreadKey,
       } satisfies PersistedUiState),
     );
   } catch {
@@ -284,6 +304,13 @@ function setSidebarProjectScopeKeys(state: UiState, projectKeys: readonly string
   };
 }
 
+function recordSidebarRoute(state: UiState, tab: SidebarTab, threadKey: string | null): UiState {
+  const keyField = tab === "chat" ? "lastChatThreadKey" : "lastCodeThreadKey";
+  const nextKey = threadKey ?? state[keyField];
+  if (state.sidebarTab === tab && state[keyField] === nextKey) return state;
+  return { ...state, sidebarTab: tab, [keyField]: nextKey };
+}
+
 function setPullRequestMergeMethod(state: UiState, method: PullRequestMergeMethod): UiState {
   return state.pullRequestMergeMethod === method
     ? state
@@ -363,6 +390,8 @@ interface UiStateStore extends UiState {
   setDefaultAdvertisedEndpointKey: (key: string | null) => void;
   setSidebarProjectScopeKeys: (projectKeys: readonly string[]) => void;
   setPullRequestMergeMethod: (method: PullRequestMergeMethod) => void;
+  setSidebarTab: (tab: SidebarTab) => void;
+  recordSidebarRoute: (tab: SidebarTab, threadKey: string | null) => void;
   setProjectExpanded: (projectIds: string | readonly string[], expanded: boolean) => void;
   reorderProjects: (groups: readonly ProjectOrderGroup[], from: number, to: number) => void;
 }
@@ -419,6 +448,8 @@ export const useUiStateStore = create<UiStateStore>((set) => ({
   setSidebarProjectScopeKeys: (projectKeys) =>
     set((state) => setSidebarProjectScopeKeys(state, projectKeys)),
   setPullRequestMergeMethod: (method) => set((state) => setPullRequestMergeMethod(state, method)),
+  setSidebarTab: (tab) => set((state) => recordSidebarRoute(state, tab, null)),
+  recordSidebarRoute: (tab, threadKey) => set((state) => recordSidebarRoute(state, tab, threadKey)),
   setProjectExpanded: (projectIds, expanded) =>
     set((state) => setProjectExpanded(state, projectIds, expanded)),
   reorderProjects: (groups, from, to) => set((state) => reorderProjects(state, groups, from, to)),
@@ -442,6 +473,15 @@ useUiStateStore.subscribe((state, previous) => {
   }
   if (state.pullRequestMergeMethod !== previous.pullRequestMergeMethod) {
     pendingPreferences.pullRequestMergeMethod = state.pullRequestMergeMethod;
+  }
+  if (state.sidebarTab !== previous.sidebarTab) {
+    pendingPreferences.sidebarTab = state.sidebarTab;
+  }
+  if (state.lastChatThreadKey !== previous.lastChatThreadKey) {
+    pendingPreferences.lastChatThreadKey = state.lastChatThreadKey;
+  }
+  if (state.lastCodeThreadKey !== previous.lastCodeThreadKey) {
+    pendingPreferences.lastCodeThreadKey = state.lastCodeThreadKey;
   }
   debouncedPersistState.maybeExecute(state);
 });

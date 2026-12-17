@@ -16,6 +16,14 @@ Threads don't require a project. Pick **No project** (or press `mod+shift+n` on 
 - Git branch, worktree, and diff controls are hidden (and scratch threads are unavailable if your T3 data directory itself is inside a Git repo).
 - Choose **Turn into project** from the thread menu to promote the folder into a real project in place, then **Initialize Git** if needed.
 
+### Quick chats
+
+The **Chat · Code** switch at the top of the sidebar separates lightweight conversations with Claude from your threads. **New chat** (on the Chat tab, or in the command palette) starts one. Switching tabs reopens the last conversation or thread you had open there.
+
+- Chats answer faster and use far less of your usage limit: they skip your CLAUDE.md, hooks, skills, and file tools. They can still search the web and draw charts or ask quick choices.
+- Choose **Become agent** in the chat header to continue the conversation as a normal thread in a project (or **No project**) with every tool. The chat stays where it was.
+- Claude only; other providers aren't supported in chats.
+
 ### Start in the background and multi-model runs
 
 - **Background start** (web/desktop): Press `Cmd+Enter` (macOS) or `Ctrl+Enter` (Windows/Linux) in a new thread to submit it and immediately open another draft with the same workspace mode and base branch.

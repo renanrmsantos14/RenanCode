@@ -16,6 +16,7 @@ import {
 import { useEffect, useState } from "react";
 
 import { useAllEnvironmentShellsBootstrapped, useProjects } from "~/state/entities";
+import { isChatProject } from "@t3tools/client-runtime/state/projects";
 import { useEnvironments } from "~/state/environments";
 import {
   applyPullRequestOverrides,
@@ -93,7 +94,14 @@ export function usePullRequestScope(
   const capabilityKnown = environments.some((environment) => environment.serverConfig !== null);
   const pullRequestsSupported = environmentIds.length > 0;
   const projects = allProjects.filter(
-    (project) => !project.isScratch && environmentIds.includes(project.environmentId),
+    (project) =>
+      !project.isScratch &&
+      !isChatProject(
+        project,
+        environments.find((environment) => environment.environmentId === project.environmentId)
+          ?.serverConfig?.chatWorkspaceRoot,
+      ) &&
+      environmentIds.includes(project.environmentId),
   );
   const environmentLabels = new Map(
     environments.map((environment) => [environment.environmentId, environment.label] as const),

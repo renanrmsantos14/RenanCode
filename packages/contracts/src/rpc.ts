@@ -256,6 +256,15 @@ import {
   GuestShareCreateResult,
 } from "./guestShare.ts";
 import {
+  WhatsAppInboxError,
+  WhatsAppLinkInput,
+  WhatsAppLinkResult,
+  WhatsAppListAccountsResult,
+  WhatsAppListContactsInput,
+  WhatsAppListContactsResult,
+  WhatsAppUnlinkInput,
+} from "./whatsappLink.ts";
+import {
   ActionsCancelInput,
   ActionsJobLog,
   ActionsJobLogInput,
@@ -284,6 +293,10 @@ import {
 import {
   ClaudeCloudAnswerLocalSessionRequestInput,
   ClaudeCloudAnswerLocalSessionRequestResult,
+  ClaudeCloudAddLocalSessionProjectInput,
+  ClaudeCloudAddLocalSessionProjectResult,
+  ClaudeCloudDiagnoseLocalSessionRequestInput,
+  ClaudeCloudDiagnoseLocalSessionRequestResult,
   ClaudeCloudLocalSessionRequestError,
   ClaudeCloudPlacementInput,
   ClaudeCloudPlacementResult,
@@ -367,6 +380,7 @@ import {
   ProjectCreateFromThreadInput,
   ProjectCreateFromThreadResult,
   ProjectEnsureScratchResult,
+  ProjectEnsureChatResult,
   ProjectListEntriesError,
   ProjectListEntriesInput,
   ProjectListEntriesResult,
@@ -592,6 +606,7 @@ export const WS_METHODS = {
   projectsWriteFile: "projects.writeFile",
   projectsMutate: "projects.mutate",
   projectsEnsureScratch: "projects.ensureScratch",
+  projectsEnsureChat: "projects.ensureChat",
   projectsCreateNew: "projects.createNew",
   projectsCreateFromThread: "projects.createFromThread",
   threadsCacheKeepWarm: "threads.cacheKeepWarm",
@@ -600,6 +615,8 @@ export const WS_METHODS = {
   claudeCloudStartSession: "claudeCloud.startSession",
   claudeCloudSuggestPlacement: "claudeCloud.suggestPlacement",
   claudeCloudAnswerLocalSessionRequest: "claudeCloud.answerLocalSessionRequest",
+  claudeCloudDiagnoseLocalSessionRequest: "claudeCloud.diagnoseLocalSessionRequest",
+  claudeCloudAddLocalSessionProject: "claudeCloud.addLocalSessionProject",
   threadsMoveWorkspace: "threads.moveWorkspace",
 
   shellOpenInEditor: "shell.openInEditor",
@@ -779,6 +796,10 @@ export const WS_METHODS = {
   secretsAnswerRequest: "secrets.answerRequest",
   agentFeedbackAnswerRequest: "agentFeedback.answerRequest",
   guestShareCreate: "guestShare.create",
+  whatsappListAccounts: "whatsapp.listAccounts",
+  whatsappListContacts: "whatsapp.listContacts",
+  whatsappLink: "whatsapp.link",
+  whatsappUnlink: "whatsapp.unlink",
   scheduledTasksListWebhookDeliveries: "scheduledTasks.listWebhookDeliveries",
   scheduledTasksGetWebhookDelivery: "scheduledTasks.getWebhookDelivery",
 
@@ -1967,6 +1988,12 @@ const WsProjectsEnsureScratchRpc = Rpc.make(WS_METHODS.projectsEnsureScratch, {
   error: Schema.Union([OrchestrationDispatchCommandError, EnvironmentAuthorizationError]),
 });
 
+const WsProjectsEnsureChatRpc = Rpc.make(WS_METHODS.projectsEnsureChat, {
+  payload: Schema.Struct({}),
+  success: ProjectEnsureChatResult,
+  error: Schema.Union([OrchestrationDispatchCommandError, EnvironmentAuthorizationError]),
+});
+
 const WsProjectsCreateNewRpc = Rpc.make(WS_METHODS.projectsCreateNew, {
   payload: ProjectCreateNewInput,
   success: ProjectCreateNewResult,
@@ -2014,6 +2041,24 @@ const WsClaudeCloudAnswerLocalSessionRequestRpc = Rpc.make(
   {
     payload: ClaudeCloudAnswerLocalSessionRequestInput,
     success: ClaudeCloudAnswerLocalSessionRequestResult,
+    error: Schema.Union([ClaudeCloudLocalSessionRequestError, EnvironmentAuthorizationError]),
+  },
+);
+
+const WsClaudeCloudDiagnoseLocalSessionRequestRpc = Rpc.make(
+  WS_METHODS.claudeCloudDiagnoseLocalSessionRequest,
+  {
+    payload: ClaudeCloudDiagnoseLocalSessionRequestInput,
+    success: ClaudeCloudDiagnoseLocalSessionRequestResult,
+    error: Schema.Union([ClaudeCloudLocalSessionRequestError, EnvironmentAuthorizationError]),
+  },
+);
+
+const WsClaudeCloudAddLocalSessionProjectRpc = Rpc.make(
+  WS_METHODS.claudeCloudAddLocalSessionProject,
+  {
+    payload: ClaudeCloudAddLocalSessionProjectInput,
+    success: ClaudeCloudAddLocalSessionProjectResult,
     error: Schema.Union([ClaudeCloudLocalSessionRequestError, EnvironmentAuthorizationError]),
   },
 );
@@ -2874,6 +2919,29 @@ const WsGuestShareCreateRpc = Rpc.make(WS_METHODS.guestShareCreate, {
   error: Schema.Union([GuestShareCreateError, EnvironmentAuthorizationError]),
 });
 
+const WsWhatsAppListAccountsRpc = Rpc.make(WS_METHODS.whatsappListAccounts, {
+  payload: Schema.Struct({}),
+  success: WhatsAppListAccountsResult,
+  error: Schema.Union([WhatsAppInboxError, EnvironmentAuthorizationError]),
+});
+
+const WsWhatsAppListContactsRpc = Rpc.make(WS_METHODS.whatsappListContacts, {
+  payload: WhatsAppListContactsInput,
+  success: WhatsAppListContactsResult,
+  error: Schema.Union([WhatsAppInboxError, EnvironmentAuthorizationError]),
+});
+
+const WsWhatsAppLinkRpc = Rpc.make(WS_METHODS.whatsappLink, {
+  payload: WhatsAppLinkInput,
+  success: WhatsAppLinkResult,
+  error: Schema.Union([WhatsAppInboxError, EnvironmentAuthorizationError]),
+});
+
+const WsWhatsAppUnlinkRpc = Rpc.make(WS_METHODS.whatsappUnlink, {
+  payload: WhatsAppUnlinkInput,
+  error: Schema.Union([WhatsAppInboxError, EnvironmentAuthorizationError]),
+});
+
 const WsSecretsAnswerRequestRpc = Rpc.make(WS_METHODS.secretsAnswerRequest, {
   payload: SecretRequestAnswerInput,
   error: Schema.Union([SecretRequestError, EnvironmentAuthorizationError]),
@@ -2968,6 +3036,10 @@ export const WsRpcGroup = RpcGroup.make(
   WsIssueTrackersConnectRpc,
   WsIssueTrackersBindProjectRpc,
   WsGuestShareCreateRpc,
+  WsWhatsAppListAccountsRpc,
+  WsWhatsAppListContactsRpc,
+  WsWhatsAppLinkRpc,
+  WsWhatsAppUnlinkRpc,
   WsServerProbeRpc,
   WsServerGetConfigRpc,
   WsServerRefreshProvidersRpc,
@@ -3134,6 +3206,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectsSearchContentsRpc,
   WsProjectsSearchEntriesRpc,
   WsProjectsEnsureScratchRpc,
+  WsProjectsEnsureChatRpc,
   WsProjectsCreateNewRpc,
   WsProjectsCreateFromThreadRpc,
   WsThreadsCacheKeepWarmRpc,
@@ -3142,6 +3215,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsClaudeCloudStartSessionRpc,
   WsClaudeCloudSuggestPlacementRpc,
   WsClaudeCloudAnswerLocalSessionRequestRpc,
+  WsClaudeCloudDiagnoseLocalSessionRequestRpc,
+  WsClaudeCloudAddLocalSessionProjectRpc,
   WsServerEstimateInputCostRpc,
   WsThreadsMoveWorkspaceRpc,
   WsProjectsWriteFileRpc,

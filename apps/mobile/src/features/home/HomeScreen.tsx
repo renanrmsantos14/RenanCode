@@ -90,6 +90,13 @@ import { useQueuedThreadKeys } from "../../state/use-thread-outbox";
 import { showMoreOlderSettled } from "../../state/olderSettledShelf";
 import { useThreadRowLayout, useThreadSwipes } from "../threads/thread-row-layout";
 import {
+  chatProjectKeys,
+  useChatStartEnvironment,
+  useChatTabSupported,
+  useStartChat,
+} from "../threads/chatMode";
+import { useServerConfigs } from "../../state/entities";
+import {
   renderThreadListProjectFolderRow,
   ThreadListGroupHeader,
   ThreadListPendingRow,
@@ -99,6 +106,11 @@ import {
   ThreadListSnoozedShelfHeader,
   ThreadListWorkingShelfHeader,
 } from "../threads/thread-list-items";
+import {
+  ThreadListSubagentGroupRow,
+  ThreadListSubsessionsToggleRow,
+} from "../threads/thread-subsession-items";
+import { useSubsessionListHandlers } from "../threads/useSubsessionListHandlers";
 import { useThreadRowProviderInstanceResolver } from "../threads/thread-provider-instance";
 import { useOpenThreadPullRequests } from "../threads/use-open-thread-pull-requests";
 import type { ThreadPrPresentation } from "../../state/thread-pr-presentation";
@@ -107,6 +119,7 @@ import {
   threadListRowsAreEqual,
   THREAD_LIST_SETTLED_INITIAL_COUNT,
   THREAD_LIST_SETTLED_PAGE_COUNT,
+  buildThreadListRowItems,
   type ThreadListRowItem,
 } from "../threads/threadList";
 import {
@@ -135,6 +148,9 @@ import {
   useWorkspaceTabsSelector,
 } from "../layout/workspace/WorkspaceTabsContext";
 import { ThreadListFilters } from "./ThreadListFilters";
+import type { HomeTab } from "../../persistence/mobile-preferences";
+import { HomeTabSwitch } from "./HomeTabSwitch";
+import { threadsForHomeTab } from "./home-tab";
 import { deriveHomeEmptyState } from "./home-empty-state";
 import type { OpenThread } from "./HostPressurePill";
 import { ThreadUndoNotice } from "./ThreadUndoNotice";
@@ -168,6 +184,8 @@ interface HomeScreenProps {
   readonly onSearchQueryChange: (query: string) => void;
   readonly onEnvironmentChange: (environmentId: EnvironmentId | null) => void;
   readonly onProjectChange: (projectKey: string | null) => void;
+  readonly homeTab: HomeTab;
+  readonly onHomeTabChange: (tab: HomeTab) => void;
   readonly onAddConnection: () => void;
   readonly onOpenSettings: () => void;
   readonly onStartNewTask: () => void;
@@ -205,7 +223,14 @@ interface HomeScreenProps {
 
 const ESTIMATED_THREAD_LIST_ROW_HEIGHT = 72;
 
-type HomeListItem = ThreadListRowItem | ThreadListShelfSpacerItem;
+interface ChatsMoreItem {
+  readonly type: "list-show-more";
+  readonly key: "list-chats-more";
+  readonly hiddenCount: number;
+}
+
+type HomeListItem = ThreadListRowItem | ThreadListShelfSpacerItem | ChatsMoreItem;
+
 // Rows away from the viewport skip their swipe actions (see
 // swipe-row-activation), so render further ahead: a fast fling then reaches
 // rows that are already built instead of rows still being rebuilt.
@@ -500,6 +525,27 @@ export function HomeScreen(props: HomeScreenProps) {
     toggleWorkingShelf,
     toggleProjectFolder,
   } = useThreadListShelfPreferences();
+  const serverConfigs = useServerConfigs();
+  const chatKeys = chatProjectKeys(props.projects, serverConfigs);
+  // Chats live on their own tab; the Code tab never lists them, searching included.
+  const chatTabSupported = useChatTabSupported();
+  const chatTab = chatTabSupported && props.homeTab === "chat";
+  const [chatVisibleCount, setChatVisibleCount] = useState(THREAD_LIST_SETTLED_INITIAL_COUNT);
+  const chatQuery = props.searchQuery.trim().toLocaleLowerCase();
+  const allChatThreads = chatTab
+    ? threadsForHomeTab(props.threads, chatKeys, true)
+        .filter(
+          (thread) =>
+            thread.archivedAt === null &&
+            (chatQuery === "" || thread.title.toLocaleLowerCase().includes(chatQuery)),
+        )
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    : [];
+  const chatThreads = allChatThreads.slice(0, chatVisibleCount);
+  const hiddenChatCount = allChatThreads.length - chatThreads.length;
+  const listThreads = threadsForHomeTab(props.threads, chatKeys, false);
+  const chatStartEnvironment = useChatStartEnvironment(props.selectedEnvironmentId);
+  const startChat = useStartChat();
   const [readListedThreadGroups] = useState(createListedThreadGroupsCache);
   const listedThreadGroups = readListedThreadGroups(props.threads);
   const {
@@ -511,7 +557,7 @@ export function HomeScreen(props: HomeScreenProps) {
   } = useThreadListProjectFolders({
     enabled: boringSidebarEnabled,
     projectScopes,
-    threads: props.threads,
+    threads: listThreads,
     filterScope: scopedProjectGroup,
     collapsedKeys: collapsedProjectFolderKeys,
     selectedThreadKey,
@@ -542,7 +588,7 @@ export function HomeScreen(props: HomeScreenProps) {
     olderSettledShelf,
     olderSettledFailed,
   } = useThreadList({
-    threads: props.threads,
+    threads: listThreads,
     pendingTasks: props.pendingTasks,
     environmentId: props.selectedEnvironmentId,
     projectRefs: scopedProjectGroup === null ? null : scopedProjectGroup.projectRefs,
@@ -584,6 +630,7 @@ export function HomeScreen(props: HomeScreenProps) {
     }
     onSelectThread(thread);
   };
+  const subsessionHandlers = useSubsessionListHandlers(selectThread);
   const visibleThreads = threadListItems.flatMap((item) =>
     item.type === "list-thread" ? [item.item.thread] : [],
   );
@@ -613,8 +660,30 @@ export function HomeScreen(props: HomeScreenProps) {
     actions: props.bulkActions,
     onBeforeEnterSelection: () => openSwipeableRef.current?.close(),
   });
-  const homeListItems = insertThreadListShelfSpacer(threadListItems);
+  const chatRows =
+    chatThreads.length > 0
+      ? buildThreadListRowItems({
+          items: chatThreads.map((thread, index) => ({
+            thread,
+            variant: "card" as const,
+            snoozed: false,
+            pinned: false,
+            wokeAt: null,
+            isLast: index === chatThreads.length - 1,
+          })),
+          pendingTasks: [],
+        })
+      : [];
+  const chatsMore: ReadonlyArray<ChatsMoreItem> =
+    hiddenChatCount > 0
+      ? [{ type: "list-show-more", key: "list-chats-more", hiddenCount: hiddenChatCount }]
+      : [];
+  const listItemsWithSpacer = insertThreadListShelfSpacer(threadListItems);
+  const homeListItems: ReadonlyArray<HomeListItem> = [
+    ...(chatTab ? [...chatRows, ...chatsMore] : listItemsWithSpacer),
+  ];
   const hasAnyThreads =
+    chatTab ||
     props.threads.some((thread) => thread.archivedAt === null) ||
     props.pendingTasks.length > 0 ||
     threadListLayout.settledCount > 0 ||
@@ -630,7 +699,7 @@ export function HomeScreen(props: HomeScreenProps) {
         ? workspace.bottomClearance
         : Math.max(insets.bottom, 16, (fabTop ?? 0) + 12),
   );
-  const listMounted = hasAnyThreads && (Platform.OS !== "android" || threadListItems.length > 0);
+  const listMounted = hasAnyThreads && (Platform.OS !== "android" || homeListItems.length > 0);
   // Android unmounts the list for an empty search. A remount measures rows afresh, so a pixel
   // offset drifts; anchor on the row that was at the top when returning to the unfiltered list.
   const [lastListMounted, setLastListMounted] = useState(listMounted);
@@ -649,7 +718,7 @@ export function HomeScreen(props: HomeScreenProps) {
     estimatedItemSize: ESTIMATED_THREAD_LIST_ROW_HEIGHT,
     nativeTopInset: Platform.OS === "ios" ? contentTopInset : 0,
     paddingBottom: listPaddingBottom,
-    hasShelves: homeListItems !== threadListItems,
+    hasShelves: listItemsWithSpacer !== threadListItems,
   });
   const { bindContainer, maintainVisibleContentPosition } = useThreadListScrollAnchor(
     homeListItems,
@@ -673,6 +742,12 @@ export function HomeScreen(props: HomeScreenProps) {
     if (previous.type === "list-shelf-spacer" && item.type === "list-shelf-spacer") {
       return true;
     }
+    if (previous.type === "list-show-more" && item.type === "list-show-more") {
+      return previous.hiddenCount === item.hiddenCount;
+    }
+    if (previous.type === "list-show-more" || item.type === "list-show-more") {
+      return false;
+    }
     if (isThreadListRowItem(previous) && isThreadListRowItem(item)) {
       return threadListRowsAreEqual(previous, item);
     }
@@ -682,6 +757,15 @@ export function HomeScreen(props: HomeScreenProps) {
   const renderItem = ({ item }: { readonly item: HomeListItem }) => {
     if (item.type === "list-shelf-spacer") {
       return <ThreadListShelfSpacer store={shelfAnchor.store} />;
+    }
+    if (item.type === "list-show-more") {
+      return (
+        <ThreadListShowMoreRow
+          pane={sidebarSurface ? "sidebar" : "screen"}
+          hiddenCount={item.hiddenCount}
+          onPress={() => setChatVisibleCount((count) => count + THREAD_LIST_SETTLED_PAGE_COUNT)}
+        />
+      );
     }
     if (item.type === "list-pending") {
       const pendingScopeKey = scopedProjectKey(
@@ -780,6 +864,25 @@ export function HomeScreen(props: HomeScreenProps) {
         />
       );
     }
+    if (item.type === "list-subsessions-toggle") {
+      return (
+        <ThreadListSubsessionsToggleRow
+          item={item}
+          pane={sidebarSurface ? "sidebar" : "screen"}
+          onToggle={subsessionHandlers.onToggleSubsessions}
+        />
+      );
+    }
+    if (item.type === "list-subagent-group") {
+      return (
+        <ThreadListSubagentGroupRow
+          item={item}
+          pane={sidebarSurface ? "sidebar" : "screen"}
+          onToggle={subsessionHandlers.onToggleSubagents}
+          onOpenSubagent={subsessionHandlers.onOpenSubagent}
+        />
+      );
+    }
     const thread = item.item.thread;
     const threadKey = scopedThreadKey(thread.environmentId, thread.id);
     const rowPermissions =
@@ -843,6 +946,10 @@ export function HomeScreen(props: HomeScreenProps) {
         onOpenThreadPullRequests={handleOpenThreadPullRequests}
         onDeleteThread={handleDeleteThread}
         onArchiveThread={props.onArchiveThread}
+        subsessionDepth={item.subsessionDepth}
+        onDetachSubsession={
+          item.subsessionDepth === undefined ? undefined : subsessionHandlers.onDetachSubsession
+        }
         onRenameThread={handleRenameThread}
         onRegenerateThreadTitle={handleRegenerateThreadTitle}
         titleRegenerationSupported={titleRegenerationEnvironmentIds.has(thread.environmentId)}
@@ -906,7 +1013,7 @@ export function HomeScreen(props: HomeScreenProps) {
   };
 
   // A hidden list gets no layout, so it never reports its rows as laid out.
-  const hasRowsToLayOut = props.visible && hasAnyThreads && threadListItems.length > 0;
+  const hasRowsToLayOut = props.visible && hasAnyThreads && homeListItems.length > 0;
   // Until the sidebar column measures itself, Home lays out with the screen's insets (the unfolded
   // Duo's bar edge), then jumps. The column reports presented only after that, so check the tab.
   const awaitsColumnInsets =
@@ -938,10 +1045,21 @@ export function HomeScreen(props: HomeScreenProps) {
     />
   );
 
+  const homeTabSwitch = chatTabSupported ? (
+    <HomeTabSwitch
+      className={cn("pb-2 pt-1", sidebarSurface ? "px-3" : "px-5")}
+      selected={chatTab ? "chat" : "code"}
+      onSelect={props.onHomeTabChange}
+    />
+  ) : null;
+
   if (!hasAnyThreads) {
     return (
       <View className={containerClassName}>
         <ScreenContent surface={sidebarSurface ? "drawer" : "screen"}>
+          {homeTabSwitch === null ? null : (
+            <View style={{ paddingTop: emptyTopInset }}>{homeTabSwitch}</View>
+          )}
           <View
             className={cn(
               "flex-1 items-center justify-center px-8",
@@ -997,7 +1115,8 @@ export function HomeScreen(props: HomeScreenProps) {
   const listHeader = (
     <>
       {topSpacer}
-      {Platform.OS === "ios" && workspace ? (
+      {homeTabSwitch}
+      {Platform.OS === "ios" && workspace && !chatTab ? (
         <ThreadListFilters
           gutter={sidebarSurface ? 8 : 0}
           environments={props.environments}
@@ -1027,49 +1146,76 @@ export function HomeScreen(props: HomeScreenProps) {
     </>
   );
 
-  const listEmpty =
-    hasSearchQuery && threadSearch.isPending ? (
-      <EmptyState
-        title={gt`Searching thread messages…`}
-        detail={gt`Looking for "${{ query: props.searchQuery }}" in messages.`}
-        variant={Platform.OS === "android" ? "plain" : undefined}
-      />
-    ) : hasSearchQuery && threadSearch.failed ? (
-      <EmptyState
-        title={gt`Search failed`}
-        detail={gt`Couldn't search messages for "${{ query: props.searchQuery }}". Change the search to try again.`}
-        variant={Platform.OS === "android" ? "plain" : undefined}
-      />
-    ) : hasSearchQuery ? (
+  const listEmpty = chatTab ? (
+    hasSearchQuery ? (
       <EmptyState
         title={gt`No results`}
-        detail={gt`No threads matching "${{ query: props.searchQuery }}".`}
+        detail={gt`No chats matching "${{ query: props.searchQuery }}".`}
         variant={Platform.OS === "android" ? "plain" : undefined}
       />
-    ) : scopedProjectGroup !== null ? (
+    ) : chatStartEnvironment !== null ? (
       <EmptyState
-        title={gt`No threads in ${{ name: scopedProjectGroup.title }}`}
-        detail={gt`Choose another project or create a new task.`}
-        variant={Platform.OS === "android" ? "plain" : undefined}
-      />
-    ) : selectedEnvironmentLabel ? (
-      <EmptyState
-        title={gt`No threads in ${{ name: selectedEnvironmentLabel }}`}
-        detail={gt`Choose another environment or create a new task.`}
+        title={gt`No chats yet`}
+        detail={gt`Start a conversation with Claude.`}
+        actionLabel={gt({ context: "button that starts a lightweight chat" })`New chat`}
+        onAction={() => void startChat(chatStartEnvironment)}
         variant={Platform.OS === "android" ? "plain" : undefined}
       />
     ) : (
       <EmptyState
-        title={gt`No threads yet`}
-        detail={gt`Create a task to start a new coding session.`}
+        title={gt`Chats need Claude`}
+        detail={gt`Claude is not available on this machine, so chats cannot start.`}
         variant={Platform.OS === "android" ? "plain" : undefined}
       />
-    );
+    )
+  ) : hasSearchQuery && threadSearch.isPending ? (
+    <EmptyState
+      title={gt`Searching thread messages…`}
+      detail={gt`Looking for "${{ query: props.searchQuery }}" in messages.`}
+      variant={Platform.OS === "android" ? "plain" : undefined}
+    />
+  ) : hasSearchQuery && threadSearch.failed ? (
+    <EmptyState
+      title={gt`Search failed`}
+      detail={gt`Couldn't search messages for "${{ query: props.searchQuery }}". Change the search to try again.`}
+      variant={Platform.OS === "android" ? "plain" : undefined}
+    />
+  ) : hasSearchQuery ? (
+    <EmptyState
+      title={gt`No results`}
+      detail={gt`No threads matching "${{ query: props.searchQuery }}".`}
+      variant={Platform.OS === "android" ? "plain" : undefined}
+    />
+  ) : scopedProjectGroup !== null ? (
+    <EmptyState
+      title={gt`No threads in ${{ name: scopedProjectGroup.title }}`}
+      detail={gt`Choose another project or create a new task.`}
+      variant={Platform.OS === "android" ? "plain" : undefined}
+    />
+  ) : selectedEnvironmentLabel ? (
+    <EmptyState
+      title={gt`No threads in ${{ name: selectedEnvironmentLabel }}`}
+      detail={gt`Choose another environment or create a new task.`}
+      variant={Platform.OS === "android" ? "plain" : undefined}
+    />
+  ) : (
+    <EmptyState
+      title={gt`No threads yet`}
+      detail={gt`Create a task to start a new coding session.`}
+      variant={Platform.OS === "android" ? "plain" : undefined}
+    />
+  );
 
-  if (Platform.OS === "android" && threadListItems.length === 0) {
+  if (Platform.OS === "android" && homeListItems.length === 0) {
     return (
       <View className={containerClassName}>
         <ScreenContent surface="screen">
+          {homeTabSwitch === null ? null : (
+            <View>
+              {topSpacer}
+              {homeTabSwitch}
+            </View>
+          )}
           <View
             className="flex-1 items-center justify-center px-4"
             style={{ paddingBottom: insets.bottom }}
