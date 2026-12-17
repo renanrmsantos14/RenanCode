@@ -26,7 +26,7 @@ export interface EventGroupPlan {
   readonly sentinel: Extract<TimelineEntry, { kind: "sent-message" }>;
 }
 
-export const EVENT_GROUP_ID_PREFIX = "event-group:";
+const EVENT_GROUP_ID_PREFIX = "event-group:";
 
 function entryRunId(entry: TimelineEntry): RunId | null {
   switch (entry.kind) {
