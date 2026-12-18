@@ -164,6 +164,7 @@ function useSpecSnapshot(
       window.removeEventListener("focus", run);
       document.removeEventListener("visibilitychange", onVisible);
     };
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- A finished turn, a new HEAD or opening the popover re-reads the same spec.
   }, [key, revision]);
   if (key === null) return null;
   return loaded?.key === key ? loaded.snapshot : (snapshotCache.get(key) ?? null);
