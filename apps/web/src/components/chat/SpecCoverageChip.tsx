@@ -1,8 +1,9 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { CheckIcon, ChevronRightIcon, CircleDashedIcon, CircleDotIcon } from "lucide-react";
 import { memo, useEffect, useEffectEvent, useState } from "react";
 import { cn } from "~/lib/utils";
+import { useThreadCheckpointSummaries } from "../../state/entities";
 import { projectEnvironment } from "../../state/projects";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
@@ -12,6 +13,7 @@ import {
   specProgress,
   specTitle,
   sumProgress,
+  threadSpecPath,
   type ProjectSpec,
   type SpecProgress,
   type SpecScenario,
@@ -21,7 +23,6 @@ import {
 const MAX_SPECS = 50;
 const REFETCH_MIN_INTERVAL_MS = 3_000;
 const PROJECT_FILE = "docs/projeto.md";
-const FEATURES_DIR = "docs/features";
 
 interface SpecModuleView {
   readonly key: string;
@@ -36,49 +37,41 @@ interface SpecSnapshot {
   readonly total: SpecProgress;
 }
 
-// Kept per workspace so reopening a thread shows the last answer while the re-read runs.
+// Kept per workspace and spec so reopening a thread shows the last answer while the re-read runs.
 const snapshotCache = new Map<string, SpecSnapshot | null>();
 
-function useSpecSnapshot(environmentId: EnvironmentId, cwd: string | null): SpecSnapshot | null {
+function useSpecSnapshot(
+  environmentId: EnvironmentId,
+  cwd: string | null,
+  threadSpec: string | null,
+  revision: string,
+): SpecSnapshot | null {
   const readFile = useAtomQueryRunner(projectEnvironment.readFile, {
     reportFailure: false,
     reportDefect: false,
     refresh: true,
   });
-  const listEntries = useAtomQueryRunner(projectEnvironment.listEntries, {
-    reportFailure: false,
-    reportDefect: false,
-    refresh: true,
-  });
-  const key = cwd === null ? null : `${environmentId}\u0000${cwd}`;
+  const key = cwd === null ? null : `${environmentId}\u0000${cwd}\u0000${threadSpec ?? ""}`;
   const [loaded, setLoaded] = useState<{ key: string; snapshot: SpecSnapshot | null } | null>(null);
-  const load = useEffectEvent(async () => {
+  const load = useEffectEvent(async (isCurrent: () => boolean) => {
     if (key === null || cwd === null) return;
+    let readFailed = false;
     const read = async (relativePath: string) => {
       const result = await readFile({
         environmentId,
         input: { cwd, relativePath, allowMissing: true },
       });
+      if (result._tag !== "Success") readFailed = true;
       return result._tag === "Success" && result.value.exists !== false
         ? result.value.contents
         : null;
     };
-    const listed = await listEntries({
-      environmentId,
-      input: { cwd, directoryPath: FEATURES_DIR },
-    });
-    const listedSpecs =
-      listed._tag === "Success"
-        ? listed.value.entries
-            .filter((entry) => entry.kind === "directory")
-            .map((entry) => `${entry.path}/spec.md`)
-        : [];
     const projectMarkdown = await read(PROJECT_FILE);
     const project = projectMarkdown === null ? null : parseProjectSpec(projectMarkdown);
     const specPaths = [
       ...new Set([
+        ...(threadSpec === null ? [] : [threadSpec]),
         ...(project?.modules.flatMap((module) => (module.specPath ? [module.specPath] : [])) ?? []),
-        ...listedSpecs,
       ]),
     ].slice(0, MAX_SPECS);
     const contents = new Map(
@@ -95,6 +88,9 @@ function useSpecSnapshot(environmentId: EnvironmentId, cwd: string | null): Spec
         progress: specProgress(scenarios),
       };
     };
+    if (!isCurrent()) return;
+    // A dropped connection is not a missing spec, so the last answer stays.
+    if (readFailed && snapshotCache.get(key)) return;
     const modules: SpecModuleView[] = [];
     const used = new Set<string>();
     for (const module of project?.modules ?? []) {
@@ -114,28 +110,25 @@ function useSpecSnapshot(environmentId: EnvironmentId, cwd: string | null): Spec
       const view = viewOf(path);
       if (view) modules.push(view);
     }
-    const hasSpec = modules.some((module) => module.scenarios !== null);
-    const snapshot = hasSpec
-      ? {
-          modules,
-          project,
-          total: sumProgress(
-            modules.flatMap((module) => (module.progress ? [module.progress] : [])),
-          ),
-        }
-      : null;
+    const total = sumProgress(
+      modules.flatMap((module) => (module.progress ? [module.progress] : [])),
+    );
+    const snapshot = total.total > 0 ? { modules, project, total } : null;
     snapshotCache.set(key, snapshot);
     setLoaded({ key, snapshot });
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the workspace's spec files over RPC when the thread changes and again when the window regains focus (no polling)
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the workspace's spec files over RPC when the thread changes, a turn ends, the popover opens or the window regains focus (no polling)
   useEffect(() => {
     if (key === null) return;
     let lastRun = 0;
+    let latestRun = 0;
+    let active = true;
     const run = () => {
       const now = Date.now();
       if (now - lastRun < REFETCH_MIN_INTERVAL_MS) return;
       lastRun = now;
-      void load().catch(() => undefined);
+      const runId = ++latestRun;
+      void load(() => active && runId === latestRun).catch(() => undefined);
     };
     run();
     const onVisible = () => {
@@ -144,10 +137,11 @@ function useSpecSnapshot(environmentId: EnvironmentId, cwd: string | null): Spec
     window.addEventListener("focus", run);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
+      active = false;
       window.removeEventListener("focus", run);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [key]);
+  }, [key, revision]);
   if (key === null) return null;
   return loaded?.key === key ? loaded.snapshot : (snapshotCache.get(key) ?? null);
 }
@@ -275,7 +269,7 @@ function ModuleScenarios({ scenarios }: { scenarios: ReadonlyArray<SpecScenario>
       {open.length > 0 ? (
         <ul className="flex flex-col gap-1.5">
           {open.map((scenario) => (
-            <OpenScenario key={scenario.id} scenario={scenario} />
+            <OpenScenario key={`${scenario.id}:${scenario.text}`} scenario={scenario} />
           ))}
         </ul>
       ) : null}
@@ -296,7 +290,7 @@ function ModuleScenarios({ scenarios }: { scenarios: ReadonlyArray<SpecScenario>
           {showDone ? (
             <ul className="flex flex-col pl-2">
               {done.map((scenario) => (
-                <DoneScenario key={scenario.id} scenario={scenario} />
+                <DoneScenario key={`${scenario.id}:${scenario.text}`} scenario={scenario} />
               ))}
             </ul>
           ) : null}
@@ -386,18 +380,29 @@ function SpecTree({ snapshot }: { snapshot: SpecSnapshot }) {
 }
 
 export const SpecCoverageChip = memo(function SpecCoverageChip({
-  environmentId,
+  threadRef,
   cwd,
 }: {
-  environmentId: EnvironmentId;
+  threadRef: ScopedThreadRef;
   cwd: string | null;
 }) {
   const gt = useGT();
-  const snapshot = useSpecSnapshot(environmentId, cwd);
+  const turns = useThreadCheckpointSummaries(threadRef);
+  const [openCount, setOpenCount] = useState(0);
+  const snapshot = useSpecSnapshot(
+    threadRef.environmentId,
+    cwd,
+    threadSpecPath(turns),
+    `${turns.at(-1)?.checkpointRef ?? ""}:${openCount}`,
+  );
   if (snapshot === null) return null;
   const label = gt`Spec ${{ done: snapshot.total.passed }}/${{ total: snapshot.total.total }}`;
   return (
-    <Popover>
+    <Popover
+      onOpenChange={(open) => {
+        if (open) setOpenCount((count) => count + 1);
+      }}
+    >
       <PopoverTrigger
         render={
           <button

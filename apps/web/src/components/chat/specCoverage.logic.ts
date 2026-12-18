@@ -65,17 +65,82 @@ function splitRow(line: string): string[] | null {
   return cells;
 }
 
+const SCENARIO_ID = /^[a-z]{0,3}\d+[a-z]?$/i;
+const SCENARIO_ITEM = /^(?:[-*]\s+)?([a-z]{0,3}\d+[a-z]?)[.):]\s+(.*\S)/i;
+const WRAPPED_LINE = /^\s+(?=\S)(?![-*+]\s|\d+[.)]\s)/;
+
+/**
+ * Reads the scenario table with an `Estado` column. Specs written before that template list their
+ * scenarios under a "Cenários" heading with no state, so nothing there is proven yet.
+ */
 export function parseSpecScenarios(markdown: string): SpecScenario[] {
-  const scenarios: SpecScenario[] = [];
+  const tracked: SpecScenario[] = [];
+  const untracked: SpecScenario[] = [];
+  let sectionLevel = 0;
+  let header: string[] | null = null;
+  let openItem: { id: string; text: string; state: "não provado"; proof: string } | null = null;
   for (const line of markdown.split(/\r?\n/)) {
+    const heading = /^(#{1,6})\s+(.*)$/.exec(line);
+    if (heading) {
+      const level = heading[1]?.length ?? 0;
+      if (sectionLevel === 0 || level <= sectionLevel) {
+        sectionLevel = /^cenarios\b/.test(normalizeKey(heading[2] ?? "")) ? level : 0;
+      }
+    }
     const cells = splitRow(line);
-    if (!cells || cells.length < 3) continue;
-    const [id = "", text = "", rawState = "", proof = ""] = cells;
-    const state = STATE_BY_KEY.get(normalizeKey(rawState));
-    if (!state || id.length === 0 || /^[-: ]+$/.test(id)) continue;
-    scenarios.push({ id, text, state, proof });
+    if (!cells) {
+      header = null;
+      if (openItem && WRAPPED_LINE.test(line)) {
+        openItem.text += ` ${line.trim()}`;
+        continue;
+      }
+      const item = sectionLevel > 0 ? SCENARIO_ITEM.exec(line) : null;
+      openItem = item ? { id: item[1]!, text: item[2]!, state: "não provado", proof: "" } : null;
+      if (openItem) untracked.push(openItem);
+      continue;
+    }
+    openItem = null;
+    header ??= cells.map(normalizeKey);
+    if (cells.length < 2) continue;
+    const stateAt = Math.max(2, header.indexOf("estado"));
+    const id = cells[0] ?? "";
+    const proof = cells[stateAt + 1] ?? "";
+    const state = STATE_BY_KEY.get(normalizeKey(cells[stateAt] ?? ""));
+    if (state && id.length > 0 && !/^[-: ]+$/.test(id)) {
+      const text = cells.slice(1, stateAt).filter(Boolean).join(" → ");
+      tracked.push({ id, text, state, proof });
+    } else if (sectionLevel > 0 && !header.includes("estado") && SCENARIO_ID.test(id)) {
+      untracked.push({
+        id,
+        text: cells.slice(1).filter(Boolean).join(" → "),
+        state: "não provado",
+        proof: "",
+      });
+    }
   }
-  return scenarios;
+  return tracked.length > 0 ? tracked : untracked;
+}
+
+/**
+ * The spec a thread works on: the feature folder most of its turns changed. A turn that merges the
+ * base branch also touches other features, which is why one touch is not enough to win.
+ */
+export function threadSpecPath(
+  turns: ReadonlyArray<{ readonly files: ReadonlyArray<{ readonly path: string }> }>,
+): string | null {
+  const turnsByFeature = new Map<string, number>();
+  let best: string | null = null;
+  for (const turn of turns) {
+    const features = new Set(
+      turn.files.flatMap((file) => /^docs\/features\/([^/]+)\//.exec(file.path)?.[1] ?? []),
+    );
+    for (const feature of features) {
+      const count = (turnsByFeature.get(feature) ?? 0) + 1;
+      turnsByFeature.set(feature, count);
+      if (best === null || count > (turnsByFeature.get(best) ?? 0)) best = feature;
+    }
+  }
+  return best === null ? null : `docs/features/${best}/spec.md`;
 }
 
 /** Coverage is `passou` over every scenario not `retirado`; `passou (local)` does not count. */

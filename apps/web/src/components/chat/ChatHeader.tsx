@@ -486,7 +486,7 @@ export const ChatHeader = memo(function ChatHeader({
             </SharedTooltipTrigger>
           ) : null}
           {isServerThread && !isChat ? (
-            <SpecCoverageChip environmentId={activeThreadEnvironmentId} cwd={activeThreadCwd} />
+            <SpecCoverageChip threadRef={activeThreadRef} cwd={activeThreadCwd} />
           ) : null}
         </WorkspaceBreadcrumbItem>
       </WorkspaceBreadcrumb>
