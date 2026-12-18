@@ -528,6 +528,13 @@ const layerPullRequestWatchReactor = PullRequestWatchReactor.layer.pipe(
   Layer.provide(layerGitHubRepositoryWebhooks),
 );
 
+// One reactor for the sync loop and the GitHub webhook route, by layer memoization.
+const layerPullRequestSyncReactor = PullRequestSyncReactor.layer.pipe(
+  Layer.provide(layerPullRequestService),
+  Layer.provide(ProjectionStoreV2.layer),
+  Layer.provide(layerGitHubRepositoryWebhooks),
+);
+
 // Both read the one registry, so a standalone tracker connected in Settings is the same
 // instance the listing reads through.
 const layerIssueService = Layer.merge(IssueService.layer, IssueTrackerConnections.layer).pipe(
@@ -808,11 +815,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
       const service = yield* PullRequestSyncReactor.PullRequestSyncReactor;
       yield* service.start();
     }),
-  ).pipe(
-    Layer.provideMerge(PullRequestSyncReactor.layer),
-    Layer.provide(layerPullRequestService),
-    Layer.provide(ProjectionStoreV2.layer),
-  ),
+  ).pipe(Layer.provideMerge(layerPullRequestSyncReactor)),
   Layer.effectDiscard(
     Effect.gen(function* () {
       const service = yield* PullRequestWatchReactor.PullRequestWatchReactor;
@@ -1071,6 +1074,8 @@ const layerMakeRoutes = Layer.mergeAll(
     Layer.mergeAll(
       layerPullRequestService,
       layerPullRequestWatchReactor,
+      layerPullRequestSyncReactor,
+      layerGitHubRepositoryWebhooks,
       layerActionsService,
       layerActionsRefreshes,
     ),

@@ -23111,5 +23111,12 @@
   ],
   "be41848fa9d8cf13": ["Spec ", ["done"], "/", ["total"]],
   "8534da3db6973172": [["count"], " 项没有场景的需求"],
-  "ed0e83be5c4c238b": "显示"
+  "ed0e83be5c4c238b": "显示",
+  "f8ee163999ff335f": "实时：GitHub 会就此 PR 通知这台机器",
+  "f517745f281ab6d1": "T3 Connect 已关闭，GitHub 无法连接到这台机器。",
+  "07c4fbf91a8f61ec": "这台机器已关闭 Webhook。",
+  "29478462ce2979a4": "此主机不会向 T3 Code 发送 Webhook。",
+  "682a6e7c463c09f0": "还没有人关注此 PR。",
+  "94f7b1c4cf96cdea": "无法为此仓库设置 GitHub Webhook。",
+  "8fdd3c7f6782a72e": ["轮询：每隔几分钟检查一次 GitHub。", ["reason"]]
 }
