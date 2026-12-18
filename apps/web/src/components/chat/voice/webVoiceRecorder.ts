@@ -45,7 +45,11 @@ export function createWebVoiceRecorder(
       const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
         ? "audio/webm;codecs=opus"
         : "";
-      const active = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      // Clear for speech, and keeps about 100 minutes under the 25 MB transcription limit.
+      const active = new MediaRecorder(stream, {
+        audioBitsPerSecond: 32_000,
+        ...(mimeType ? { mimeType } : {}),
+      });
       recorder = active;
       const closed = Promise.withResolvers<void>();
       stopped = closed.promise;

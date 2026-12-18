@@ -4,6 +4,7 @@ import { msg } from "gt-i18n";
 
 import { translatableMessage } from "../errors/translatable.ts";
 import { squashAtomCommandFailure } from "../state/runtime.ts";
+import { partialTranscript, splitMp4Recording } from "./recordingParts.ts";
 import { throwIfVoiceTranscriptionAborted, VoiceTranscriptionError } from "./transcription.ts";
 import type { VoiceTranscriber } from "./transcription.ts";
 
@@ -29,10 +30,16 @@ export function createRemoteVoiceTranscriber(input: {
         transcribe: async (uri, { signal }) => {
           const audio = await input.readAudio(uri, signal);
           throwIfVoiceTranscriptionAborted(signal);
-          const result = await input.send(audio);
-          throwIfVoiceTranscriptionAborted(signal);
-          if (result._tag === "Success") return result.text;
-          throw transcriptionError(result.reason);
+          const parts =
+            audio.mimeType === "audio/mp4" ? splitMp4Recording(audio.bytes) : [() => audio.bytes];
+          const transcript = partialTranscript(audio.bytes, "server");
+          for (const part of parts.slice(transcript.done)) {
+            const result = await input.send({ bytes: part(), mimeType: audio.mimeType });
+            if (result._tag === "Success") transcript.add(result.text);
+            throwIfVoiceTranscriptionAborted(signal);
+            if (result._tag === "Failure") throw transcriptionError(result.reason);
+          }
+          return transcript.finish();
         },
       };
     },

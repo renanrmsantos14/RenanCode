@@ -59,7 +59,7 @@ const { ios: IOS_RECORDING_OPTIONS, android: ANDROID_RECORDING_OPTIONS } =
 const VOICE_RECORDING_OPTIONS = {
   extension: RecordingPresets.HIGH_QUALITY.extension,
   sampleRate: RecordingPresets.HIGH_QUALITY.sampleRate,
-  // Mono speech at this rate keeps about 50 minutes under the 25 MB transcription limit.
+  // Mono speech at this rate stays clear and uploads at under 0.5 MB per minute.
   numberOfChannels: 1,
   bitRate: 64_000,
   isMeteringEnabled: true,
