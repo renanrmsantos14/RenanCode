@@ -196,8 +196,8 @@ it("retains all PCM until stop, retries batch audio, and captures preferences be
   microphone.feed(new Float32Array([0.4]));
   controller.cancel();
   await vi.waitFor(() => expect(microphone.stopTrack).toHaveBeenCalledTimes(2));
+  await vi.waitFor(() => expect(platform.recorder.uri).toBeNull());
   expect(requests).toHaveLength(2);
-  expect(platform.recorder.uri).toBeNull();
 });
 
 it("streams the opening audio in order when the destination becomes ready during capture", async () => {
