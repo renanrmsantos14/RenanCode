@@ -24667,5 +24667,12 @@
   "0a29678f5952bd2d": "höger sida panel diff ändringar webbläsare ändra storlek storlek varje alla trådar",
   "b782e83d7a9d58a7": "Använd samma bredd för högerpanelen i varje tråd. När avstängt behåller varje tråd sin egen bredd.",
   "73002d07c97d5cdf": "Återställ delad panelbredd till standard",
-  "7617d40445b3d64c": "Använd samma bredd för högerpanelen i varje tråd"
+  "7617d40445b3d64c": "Använd samma bredd för högerpanelen i varje tråd",
+  "f8ee163999ff335f": "Live: GitHub meddelar den här datorn om denna PR",
+  "f517745f281ab6d1": "T3 Connect är avstängt, så GitHub når inte den här datorn.",
+  "07c4fbf91a8f61ec": "Webhooks är avstängda på den här datorn.",
+  "29478462ce2979a4": "Den här värden skickar inga webhooks till T3 Code.",
+  "682a6e7c463c09f0": "Ingen bevakar denna PR ännu.",
+  "94f7b1c4cf96cdea": "Det gick inte att konfigurera GitHub-webhooken för det här repot.",
+  "8fdd3c7f6782a72e": ["Avfrågning: kollar GitHub med några minuters mellanrum. ", ["reason"]]
 }

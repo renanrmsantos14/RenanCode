@@ -24947,5 +24947,15 @@
   "0a29678f5952bd2d": "droite latéral panneau diff modifications navigateur redimensionner taille chaque tous fils",
   "b782e83d7a9d58a7": "Utilise la même largeur de panneau de droite dans chaque fil. Si désactivé, chaque fil conserve sa propre largeur.",
   "73002d07c97d5cdf": "Réinitialiser la largeur de panneau partagée à la valeur par défaut",
-  "7617d40445b3d64c": "Utiliser la même largeur de panneau de droite dans chaque fil"
+  "7617d40445b3d64c": "Utiliser la même largeur de panneau de droite dans chaque fil",
+  "f8ee163999ff335f": "En direct : GitHub prévient cette machine pour cette PR",
+  "f517745f281ab6d1": "T3 Connect est désactivé, GitHub ne peut donc pas joindre cette machine.",
+  "07c4fbf91a8f61ec": "Les webhooks sont désactivés sur cette machine.",
+  "29478462ce2979a4": "Cet hôte n'envoie pas de webhooks à T3 Code.",
+  "682a6e7c463c09f0": "Personne ne suit encore cette PR.",
+  "94f7b1c4cf96cdea": "Impossible de configurer le webhook GitHub pour ce dépôt.",
+  "8fdd3c7f6782a72e": [
+    "Interrogation : vérification de GitHub toutes les quelques minutes. ",
+    ["reason"]
+  ]
 }

@@ -24835,5 +24835,12 @@
   "0a29678f5952bd2d": "direito lateral painel diff alterações navegador redimensionar tamanho cada todas threads",
   "b782e83d7a9d58a7": "Usa uma única largura do painel direito em todas as threads. Quando desativado, cada thread mantém sua própria largura.",
   "73002d07c97d5cdf": "Redefinir a largura de painel compartilhada para o padrão",
-  "7617d40445b3d64c": "Usar a mesma largura do painel direito em todas as threads"
+  "7617d40445b3d64c": "Usar a mesma largura do painel direito em todas as threads",
+  "f8ee163999ff335f": "Ao vivo: o GitHub avisa esta máquina sobre este PR",
+  "f517745f281ab6d1": "O T3 Connect está desligado, então o GitHub não alcança esta máquina.",
+  "07c4fbf91a8f61ec": "Os webhooks estão desligados nesta máquina.",
+  "29478462ce2979a4": "Este host não envia webhooks ao T3 Code.",
+  "682a6e7c463c09f0": "Ninguém acompanha este PR ainda.",
+  "94f7b1c4cf96cdea": "Não deu para configurar o webhook do GitHub neste repositório.",
+  "8fdd3c7f6782a72e": ["Consultando: verificando o GitHub a cada poucos minutos. ", ["reason"]]
 }

@@ -24520,5 +24520,12 @@
   "73002d07c97d5cdf": "Reset shared panel width to default",
   "7617d40445b3d64c": "Use the same right panel width in every thread",
   "1774ab1bf4f8947d": "Shared panel width",
-  "0a29678f5952bd2d": "right side panel diff changes browser resize size every all threads"
+  "0a29678f5952bd2d": "right side panel diff changes browser resize size every all threads",
+  "f8ee163999ff335f": "Live: GitHub notifies this machine about this PR",
+  "f517745f281ab6d1": "T3 Connect is off, so GitHub can't reach this machine.",
+  "07c4fbf91a8f61ec": "Webhooks are turned off for this machine.",
+  "29478462ce2979a4": "This host doesn't send webhooks to T3 Code.",
+  "682a6e7c463c09f0": "No one is watching this PR yet.",
+  "94f7b1c4cf96cdea": "Couldn't set up the GitHub webhook for this repository.",
+  "8fdd3c7f6782a72e": ["Polling: checking GitHub every few minutes. ", ["reason"]]
 }

@@ -26579,5 +26579,12 @@
   "0a29678f5952bd2d": "prawy boczny panel diff zmiany przeglądarka zmiana rozmiaru rozmiar każdy wszystkie wątki",
   "b782e83d7a9d58a7": "Używaj jednej szerokości prawego panelu w każdym wątku. Po wyłączeniu każdy wątek zachowuje własną szerokość.",
   "73002d07c97d5cdf": "Przywróć domyślną wspólną szerokość panelu",
-  "7617d40445b3d64c": "Używaj tej samej szerokości prawego panelu w każdym wątku"
+  "7617d40445b3d64c": "Używaj tej samej szerokości prawego panelu w każdym wątku",
+  "f8ee163999ff335f": "Na żywo: GitHub powiadamia ten komputer o tym PR",
+  "f517745f281ab6d1": "T3 Connect jest wyłączony, więc GitHub nie może dotrzeć do tego komputera.",
+  "07c4fbf91a8f61ec": "Webhooki są wyłączone na tym komputerze.",
+  "29478462ce2979a4": "Ten host nie wysyła webhooków do T3 Code.",
+  "682a6e7c463c09f0": "Nikt jeszcze nie obserwuje tego PR.",
+  "94f7b1c4cf96cdea": "Nie udało się skonfigurować webhooka GitHub dla tego repozytorium.",
+  "8fdd3c7f6782a72e": ["Odpytywanie: sprawdzanie GitHuba co kilka minut. ", ["reason"]]
 }

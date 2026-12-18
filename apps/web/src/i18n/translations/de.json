@@ -24898,5 +24898,12 @@
   "0a29678f5952bd2d": "rechts Seite Panel Diff Änderungen Browser Größe anpassen alle jeder Threads",
   "b782e83d7a9d58a7": "In jedem Thread dieselbe Breite für das rechte Panel verwenden. Wenn deaktiviert, behält jeder Thread seine eigene Breite.",
   "73002d07c97d5cdf": "Gemeinsame Panelbreite auf Standard zurücksetzen",
-  "7617d40445b3d64c": "In jedem Thread dieselbe Breite für das rechte Panel verwenden"
+  "7617d40445b3d64c": "In jedem Thread dieselbe Breite für das rechte Panel verwenden",
+  "f8ee163999ff335f": "Live: GitHub benachrichtigt diesen Rechner über diesen PR",
+  "f517745f281ab6d1": "T3 Connect ist aus, daher erreicht GitHub diesen Rechner nicht.",
+  "07c4fbf91a8f61ec": "Webhooks sind für diesen Rechner ausgeschaltet.",
+  "29478462ce2979a4": "Dieser Host sendet keine Webhooks an T3 Code.",
+  "682a6e7c463c09f0": "Noch niemand beobachtet diesen PR.",
+  "94f7b1c4cf96cdea": "Der GitHub-Webhook für dieses Repository konnte nicht eingerichtet werden.",
+  "8fdd3c7f6782a72e": ["Abfrage: GitHub wird alle paar Minuten geprüft. ", ["reason"]]
 }

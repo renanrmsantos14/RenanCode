@@ -24834,5 +24834,12 @@
   "0a29678f5952bd2d": "derecho lateral panel diff cambios navegador redimensionar tamaño cada todos hilos",
   "b782e83d7a9d58a7": "Usa un mismo ancho para el panel derecho en todos los hilos. Si está desactivado, cada hilo conserva su propio ancho.",
   "73002d07c97d5cdf": "Restablecer el ancho de panel compartido al valor predeterminado",
-  "7617d40445b3d64c": "Usar el mismo ancho del panel derecho en todos los hilos"
+  "7617d40445b3d64c": "Usar el mismo ancho del panel derecho en todos los hilos",
+  "f8ee163999ff335f": "En vivo: GitHub avisa a esta máquina sobre este PR",
+  "f517745f281ab6d1": "T3 Connect está desactivado, así que GitHub no puede llegar a esta máquina.",
+  "07c4fbf91a8f61ec": "Los webhooks están desactivados en esta máquina.",
+  "29478462ce2979a4": "Este host no envía webhooks a T3 Code.",
+  "682a6e7c463c09f0": "Nadie sigue este PR todavía.",
+  "94f7b1c4cf96cdea": "No se pudo configurar el webhook de GitHub para este repositorio.",
+  "8fdd3c7f6782a72e": ["Consultando: revisando GitHub cada pocos minutos. ", ["reason"]]
 }
