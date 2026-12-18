@@ -385,6 +385,8 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
   // A pass reads watches and records new ones, so passes must not overlap.
   const passes = Semaphore.makeUnsafe(1);
   const lastReads = new Map<string, LastRead>();
+  // When each group was last read, so a sweep leaves hooked repositories to their webhook.
+  const readAt = new Map<string, number>();
   /**
    * Each thread's merge and close commands, by item, with the pull requests each names. One counts
    * while it runs and, if it succeeded, until the read at its end is done.
@@ -984,7 +986,7 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
     }));
     if (changed === undefined) {
       currentGroups = groups;
-      for (const cache of [readFailures, lastReads, threadTails]) {
+      for (const cache of [readFailures, lastReads, threadTails, readAt]) {
         for (const key of cache.keys()) if (!byPullRequest.has(key)) cache.delete(key);
       }
     }
@@ -1005,8 +1007,23 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
     // Every fingerprint is asked for at once so the host can batch them, and each group reads
     // as soon as its own answer lands rather than waiting on the slowest host.
     const reads = yield* Semaphore.make(GROUP_READS);
+    const pushed = (group: WatchGroup) => {
+      if (changed !== undefined || webhooks === undefined) return Effect.succeed(false);
+      if (
+        now - (readAt.get(group.key) ?? Number.NEGATIVE_INFINITY) >=
+        GitHubRepositoryWebhooks.HOOKED_FALLBACK_MS
+      ) {
+        return Effect.succeed(false);
+      }
+      const { host, repository } = normalizeThreadPullRequestKey(group.targets[0]!.link);
+      return webhooks.isHooked(host, repository);
+    };
+    const toRead = yield* Effect.filter(groups, (group) =>
+      Effect.map(pushed(group), (isPushed) => !isPushed),
+    );
+    for (const group of toRead) readAt.set(group.key, now);
     yield* Effect.forEach(
-      groups,
+      toRead,
       (group) =>
         // The host just reported a change, so a cached fingerprint may predate it.
         (changed === undefined
@@ -1269,6 +1286,21 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
     // clears a watch's checks answer, and its queued wakes wait for the read that sets it again.
     yield* forkParked(
       Stream.runForEach(engine.streamDomainEvents, (event) => {
+        if (event.type === "thread.pull-request-link-updated") {
+          // A published watch skips reads while merge checks run, so the sync that sees them
+          // finish ends it now instead of at the next sweep.
+          const link = event.payload;
+          if (link.watch?.published !== true || link.snapshot?.state !== "merged") {
+            return Effect.void;
+          }
+          return Clock.currentTimeMillis.pipe(
+            Effect.flatMap((now) =>
+              awaitsRunningChecks(link.snapshot, now)
+                ? Effect.void
+                : readOnChange(threadPullRequestKeyOf(link)),
+            ),
+          );
+        }
         if (event.type !== "thread.pull-request-synced") return Effect.void;
         const unread = visibleThreadPullRequests(event.payload.pullRequests ?? []).flatMap((link) =>
           link.watch === undefined ||

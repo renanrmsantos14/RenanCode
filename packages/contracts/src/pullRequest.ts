@@ -464,6 +464,29 @@ export const PullRequestRef = Schema.Struct({
 });
 export type PullRequestRef = typeof PullRequestRef.Type;
 
+export const PullRequestDeliveryInput = Schema.Struct({
+  host: TrimmedNonEmptyString,
+  repository: TrimmedNonEmptyString,
+});
+export type PullRequestDeliveryInput = typeof PullRequestDeliveryInput.Type;
+
+/** Why a repository's changes are polled rather than pushed by its host's webhook. */
+export const PullRequestPollingReason = Schema.Literals([
+  "connect-off",
+  "policy",
+  "unsupported-host",
+  "not-watched",
+  "failed",
+]);
+export type PullRequestPollingReason = typeof PullRequestPollingReason.Type;
+
+/** How the server learns of a repository's pull request changes. */
+export const PullRequestDelivery = Schema.Union([
+  Schema.Struct({ mode: Schema.Literal("webhook") }),
+  Schema.Struct({ mode: Schema.Literal("polling"), reason: PullRequestPollingReason }),
+]);
+export type PullRequestDelivery = typeof PullRequestDelivery.Type;
+
 /** `query` asks the host for matches past the first page of candidates. */
 export const PullRequestReviewerCandidatesInput = Schema.Struct({
   ...PullRequestRef.fields,

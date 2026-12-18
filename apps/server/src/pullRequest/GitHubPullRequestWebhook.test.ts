@@ -17,6 +17,7 @@ import { type ActionsRefreshEvent, EnvironmentHttpApi, EnvironmentId } from "@t3
 import * as ActionsRefreshes from "../actions/ActionsRefreshes.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import * as PullRequestSyncReactor from "../orchestration-v2/PullRequestSyncReactor.ts";
 import * as PullRequestWatchReactor from "../orchestration-v2/PullRequestWatchReactor.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as RelayDeliveryProof from "../scheduledTasks/RelayDeliveryProof.ts";
@@ -148,7 +149,14 @@ const makeHandler = (refreshes: Refreshes, actionsRefreshes?: Queue.Queue<Action
       Layer.provide(GitHubPullRequestWebhook.layer),
       Layer.provide(Layer.mock(ScheduledTaskService.ScheduledTaskService)({})),
       Layer.provide([Layer.mock(Workflows.Workflows)({}), ManagedPolicy.layerTest()]),
-      Layer.provide([secrets, reactor, actions]),
+      Layer.provide([
+        secrets,
+        reactor,
+        actions,
+        Layer.mock(PullRequestSyncReactor.PullRequestSyncReactor)({
+          refreshFromHost: () => Effect.void,
+        }),
+      ]),
       Layer.provide(
         Layer.mock(ServerEnvironment.ServerEnvironment)({
           getEnvironmentId: Effect.succeed(environmentId),
