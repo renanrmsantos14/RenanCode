@@ -50,6 +50,38 @@ function entryEnd(entry: TimelineEntry): string {
 // Items that wait on the person, so they must stay where they can be seen.
 const NEEDS_USER_ITEM_TYPES = new Set(["approval_request", "user_input_request"]);
 
+const IMAGE_PATTERN = /!\[|<img\b/i;
+const QUESTION_PATTERN = /[?？؟](?=[\s*_~)\]"'”’»]|$)/u;
+const REQUEST_PATTERN =
+  /(?<!\p{L})(?:responda|aprove|confirme|me (?:diga|avise|confirma)|(?:um|seu) ok|com você|(?:preciso|aguard\p{L}+|esper\p{L}+|falta) (?:(?:d[eoa]|[oa]) )?(?:seu|sua|você)|reply|let me know|please confirm|(?:waiting (?:for|on)|need) you|your (?:ok|approval|go-ahead))(?!\p{L})/iu;
+
+/** Errs toward true: a wrong guess shows a routine reply, a miss hides what the person must see. */
+function replyNeedsPerson(text: string): boolean {
+  if (IMAGE_PATTERN.test(text)) return true;
+  const prose = text.replace(/```[\s\S]*?(?:```|$)/g, " ").replaceAll("`", "");
+  return QUESTION_PATTERN.test(prose) || REQUEST_PATTERN.test(prose);
+}
+
+/**
+ * The last answered turn before each message from the person, and the thread's last one. The
+ * person may still be reading it, so sending a message must not fold it either.
+ */
+function lastAnsweredRunIds(entries: ReadonlyArray<TimelineEntry>): ReadonlySet<RunId> {
+  const last = new Set<RunId>();
+  let answered: RunId | null = null;
+  for (const entry of entries) {
+    if (entry.kind !== "message") continue;
+    if (entry.message.role === "user") {
+      if (answered !== null) last.add(answered);
+      answered = null;
+    } else if (entry.message.role === "assistant" && entry.message.text.trim() !== "") {
+      answered = entry.message.runId ?? answered;
+    }
+  }
+  if (answered !== null) last.add(answered);
+  return last;
+}
+
 function classify(first: TimelineEntry): { kind: EventTurnKind; summary: string | null } | null {
   if (first.kind !== "work") return null;
   const work = first.entry;
@@ -86,6 +118,7 @@ function classify(first: TimelineEntry): { kind: EventTurnKind; summary: string 
 
 /**
  * Settled turns that started from an event, not from the person, grouped when they are adjacent.
+ * Turns whose reply the person has to see stay out.
  * Returns null when nothing groups. `rest` is the input with each group's entries replaced by one
  * sentinel entry, so the rows around a group derive exactly as they would without it.
  */
@@ -111,9 +144,10 @@ export function planEventTurnGroups(
     }
   });
 
+  const lastAnswered = lastAnsweredRunIds(entries);
   const plans = new Map<RunId, EventTurnPlan>();
   for (const [runId, runEntries] of byRun) {
-    if (blockedRunIds.has(runId) || promptedRunIds.has(runId)) continue;
+    if (blockedRunIds.has(runId) || promptedRunIds.has(runId) || lastAnswered.has(runId)) continue;
     const first = runEntries[0]!;
     const found = classify(first);
     if (found === null) continue;
@@ -121,9 +155,8 @@ export function planEventTurnGroups(
     let eligible = true;
     for (const entry of runEntries) {
       if (
-        entry.kind === "ui-card" ||
-        entry.kind === "html-variants" ||
-        entry.kind === "proposed-plan" ||
+        // Everything else is shown to the person on purpose: cards, renders, plans, sent messages.
+        (entry.kind !== "message" && entry.kind !== "work" && entry.kind !== "event") ||
         (entry.kind === "work" &&
           (entry.entry.tone === "error" ||
             (entry.entry.itemType !== undefined &&
@@ -134,7 +167,7 @@ export function planEventTurnGroups(
         break;
       }
       if (entry.kind === "message") {
-        if (entry.message.streaming) {
+        if (entry.message.streaming || replyNeedsPerson(entry.message.text)) {
           eligible = false;
           break;
         }
