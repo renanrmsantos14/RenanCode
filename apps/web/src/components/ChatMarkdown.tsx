@@ -320,6 +320,8 @@ interface ChatMarkdownProps {
   /** The change request's repository, when it can differ from the checkout at `cwd`. */
   sourceControlMediaRepository?: string | undefined;
   headingLevelOffset?: number | undefined;
+  /** Shows pull request references as chips with their state now, which old text can contradict. */
+  pullRequestStatus?: boolean | undefined;
 }
 
 export interface ChatMarkdownContextReference {
@@ -789,6 +791,7 @@ function useChatMarkdownState(
     onImageExpand,
     renderContextReference,
     headingLevelOffset = 0,
+    pullRequestStatus = false,
     sourceControlMedia = false,
     sourceControlMediaRepository,
   }: ChatMarkdownProps,
@@ -1440,6 +1443,7 @@ function useChatMarkdownState(
     sourceControlMediaRepository,
     renderContextReference,
     headingLevelOffset,
+    pullRequestStatus,
     homeDirectory,
     imageBaseDir,
     mediaSizes,
@@ -1692,6 +1696,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
       linkedThreadPullRequestFor,
       resolveThreadPullRequest,
       pullRequestsEnabled,
+      pullRequestStatus,
       issuesEnabled,
       updateThreadPullRequestLink,
       fileLinkChip,
@@ -1781,6 +1786,12 @@ const CHAT_MARKDOWN_COMPONENTS = {
             projectId: threadRef ? readThreadShell(threadRef)?.projectId : undefined,
           })
         : null;
+      // A written link reads as the same reference when its text is the pull request's number.
+      const showsPullRequestStatus =
+        pullRequestStatus &&
+        pullRequestPreviewTarget !== null &&
+        (confirmBeforeOpen ||
+          plainHastText(node) === `#${pullRequestPreviewTarget.input.number}`);
       const issueTarget =
         issuesEnabled && environmentId !== null && href
           ? resolveIssueLinkTarget({
@@ -1990,7 +2001,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
             });
           }}
         >
-          {faviconHost && hasText && !isPullRequestAutolink ? (
+          {faviconHost && hasText && !isPullRequestAutolink && !showsPullRequestStatus ? (
             <MarkdownExternalLinkContent host={faviconHost} plainText={plainHastText(node)}>
               {linkChildren}
             </MarkdownExternalLinkContent>
@@ -2004,7 +2015,9 @@ const CHAT_MARKDOWN_COMPONENTS = {
         return link;
       }
       if (pullRequestPreviewTarget !== null) {
-        const PreviewComponent = confirmBeforeOpen ? PullRequestStatusChip : PullRequestLinkPreview;
+        const PreviewComponent = showsPullRequestStatus
+          ? PullRequestStatusChip
+          : PullRequestLinkPreview;
         return (
           <PreviewComponent
             link={link}
