@@ -5321,14 +5321,10 @@ export const layer = Layer.unwrap(
     const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
     const whatsappInbox = yield* WhatsAppInbox.WhatsAppInbox;
     // Handlers are built per connection, where an optional service is otherwise absent.
-    const layerRepositoryWebhooks: Layer.Layer<never> = Option.match(
-      yield* Effect.serviceOption(GitHubRepositoryWebhooks.GitHubRepositoryWebhooks),
-      {
-        onNone: () => Layer.empty,
-        onSome: (webhooks) =>
-          Layer.succeed(GitHubRepositoryWebhooks.GitHubRepositoryWebhooks, webhooks),
-      },
-    );
+    const webhooks = yield* Effect.serviceOption(GitHubRepositoryWebhooks.GitHubRepositoryWebhooks);
+    const layerRepositoryWebhooks: Layer.Layer<never> = Option.isSome(webhooks)
+      ? Layer.succeed(GitHubRepositoryWebhooks.GitHubRepositoryWebhooks, webhooks.value)
+      : Layer.empty;
     const sql = yield* SqlClient.SqlClient;
     return makeWsRoute((connection) =>
       RpcServer.make(ServerWsRpcGroup, WS_RPC_SERVER_OPTIONS).pipe(
