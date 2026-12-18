@@ -13,7 +13,13 @@ export {
   type VoiceRecordingHandler,
   type VoiceRecorderStatus,
 } from "./controller.ts";
-export { createRemoteVoiceTranscriber, voiceFailureReason } from "./remoteTranscriber.ts";
+export {
+  createRemoteVoiceTranscriber,
+  isConnectionFailure,
+  offlineTranscriptionError,
+  unansweredTranscriptionError,
+  voiceFailureReason,
+} from "./remoteTranscriber.ts";
 export {
   cancelEnvironmentSpeechModelDownload,
   downloadEnvironmentSpeechModel,

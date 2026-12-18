@@ -14783,5 +14783,21 @@
   "1200e62a6d540c14": [["hop"], " · Inte kontrollerad"],
   "35191466396e93e0": ["+", ["percent"], " % nu"],
   "eb1790e015a8b351": ["+", ["percent"], " % Återställs strax"],
-  "8e371011c030c973": ["+", ["percent"], " % om ", ["duration"]]
+  "8e371011c030c973": ["+", ["percent"], " % om ", ["duration"]],
+  "626787d2530a07c0": "Du har en sparad inspelning som inte har transkriberats.",
+  "6fab8fa1b42050dd": "Du har en sparad inspelning från ett annat utkast. Försök igen för att lägga till den här, eller kasta den.",
+  "28b324e0da99ffe5": "Transkriberingstjänsten har nått sin användningsgräns. Försök igen om en stund.",
+  "cd3cf67ef96b90be": "Lägg till en API-nyckel för transkribering i Inställningar → Röst och försök igen.",
+  "929f10e8bce90f07": "Transkriberingstjänsten avvisade API-nyckeln. Kontrollera den i Inställningar → Röst.",
+  "980e0958caebd47b": "Inspelningen är större än transkriberingsgränsen på 25 MB.",
+  "82039613077964f5": "Transkriberingstjänsten kunde inte bearbeta inspelningen.",
+  "61871f2f4b157ff3": "Ingen anslutning. Inspelningen är sparad och skickas när anslutningen är tillbaka.",
+  "db5d29ff0329ce9b": "Dela ljud",
+  "8da2cb2319c96a81": "Kasta",
+  "c78dc0538d1b2375": "Kasta inspelningen",
+  "9967de8680e75000": "Röstinspelning",
+  "038e5a67ff30f308": "Kasta inspelningen?",
+  "9a4201909c2c07a5": "Den har inte transkriberats och kan inte återställas.",
+  "b42577d4de529c0b": "Ingen anslutning. Kontrollera din internetanslutning och försök igen.",
+  "213956e6cb680bfe": "Transkriberingen tog för lång tid. Inspelningen är sparad, så du kan försöka igen."
 }

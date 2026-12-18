@@ -24905,5 +24905,20 @@
   "29478462ce2979a4": "Dieser Host sendet keine Webhooks an T3 Code.",
   "682a6e7c463c09f0": "Noch niemand beobachtet diesen PR.",
   "94f7b1c4cf96cdea": "Der GitHub-Webhook für dieses Repository konnte nicht eingerichtet werden.",
-  "8fdd3c7f6782a72e": ["Abfrage: GitHub wird alle paar Minuten geprüft. ", ["reason"]]
+  "8fdd3c7f6782a72e": ["Abfrage: GitHub wird alle paar Minuten geprüft. ", ["reason"]],
+  "626787d2530a07c0": "Du hast eine gespeicherte Aufnahme, die nicht transkribiert wurde.",
+  "6fab8fa1b42050dd": "Du hast eine gespeicherte Aufnahme aus einem anderen Entwurf. Versuche es erneut, um sie hier einzufügen, oder verwirf sie.",
+  "28b324e0da99ffe5": "Der Transkriptionsdienst hat sein Nutzungslimit erreicht. Versuche es gleich noch einmal.",
+  "cd3cf67ef96b90be": "Füge unter Einstellungen → Spracheingabe einen API-Schlüssel für die Transkription hinzu und versuche es erneut.",
+  "929f10e8bce90f07": "Der Transkriptionsdienst hat den API-Schlüssel abgelehnt. Prüfe ihn unter Einstellungen → Spracheingabe.",
+  "980e0958caebd47b": "Diese Aufnahme überschreitet das Transkriptionslimit von 25 MB.",
+  "82039613077964f5": "Der Transkriptionsdienst konnte diese Aufnahme nicht verarbeiten.",
+  "61871f2f4b157ff3": "Keine Verbindung. Deine Aufnahme ist gespeichert und wird gesendet, sobald die Verbindung wieder besteht.",
+  "038e5a67ff30f308": "Aufnahme verwerfen?",
+  "9a4201909c2c07a5": "Sie wurde nicht transkribiert und kann nicht wiederhergestellt werden.",
+  "3c1fd8b29e97d7ba": "Keine Verbindung",
+  "dc18397e5d6259f4": "Audio gespeichert",
+  "d2efd9142b2eb19b": "Audio speichern",
+  "b42577d4de529c0b": "Keine Verbindung. Prüfe deine Internetverbindung und versuche es erneut.",
+  "213956e6cb680bfe": "Die Transkription hat zu lange gedauert. Deine Aufnahme ist gespeichert, du kannst es also erneut versuchen."
 }

@@ -16056,5 +16056,21 @@
   "1200e62a6d540c14": [["hop"], " · Nie sprawdzono"],
   "35191466396e93e0": ["+", ["percent"], "% teraz"],
   "eb1790e015a8b351": ["+", ["percent"], "% resetuje się za chwilę"],
-  "8e371011c030c973": ["+", ["percent"], "% za ", ["duration"]]
+  "8e371011c030c973": ["+", ["percent"], "% za ", ["duration"]],
+  "626787d2530a07c0": "Masz zapisane nagranie, które nie zostało przepisane.",
+  "6fab8fa1b42050dd": "Masz zapisane nagranie z innej wersji roboczej. Spróbuj ponownie, aby dodać je tutaj, lub je odrzuć.",
+  "28b324e0da99ffe5": "Usługa transkrypcji osiągnęła limit użycia. Spróbuj ponownie za chwilę.",
+  "cd3cf67ef96b90be": "Dodaj klucz API transkrypcji w Ustawienia → Głos, a następnie spróbuj ponownie.",
+  "929f10e8bce90f07": "Usługa transkrypcji odrzuciła klucz API. Sprawdź go w Ustawienia → Głos.",
+  "980e0958caebd47b": "To nagranie przekracza limit transkrypcji wynoszący 25 MB.",
+  "82039613077964f5": "Usługa transkrypcji nie mogła przetworzyć tego nagrania.",
+  "61871f2f4b157ff3": "Brak połączenia. Nagranie jest zapisane i zostanie wysłane po przywróceniu połączenia.",
+  "db5d29ff0329ce9b": "Udostępnij dźwięk",
+  "8da2cb2319c96a81": "Odrzuć",
+  "c78dc0538d1b2375": "Odrzuć nagranie",
+  "9967de8680e75000": "Nagranie głosowe",
+  "038e5a67ff30f308": "Odrzucić nagranie?",
+  "9a4201909c2c07a5": "Nie zostało przepisane i nie będzie można go odzyskać.",
+  "b42577d4de529c0b": "Brak połączenia. Sprawdź połączenie z internetem i spróbuj ponownie.",
+  "213956e6cb680bfe": "Transkrypcja trwała zbyt długo. Nagranie jest zapisane, więc możesz spróbować ponownie."
 }

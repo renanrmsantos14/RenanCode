@@ -600,9 +600,9 @@ function SettingsScheduledTaskEditorScreen({ title }: { readonly title: string }
     },
     disabled: saving,
   });
-  const discardDictation = voiceInput.discard;
+  const leaveDictation = voiceInput.leave;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the shared recorder must release this draft when its editor closes or changes environments
-  useEffect(() => discardDictation, [discardDictation]);
+  useEffect(() => leaveDictation, [leaveDictation]);
   const preventRemove = hasChanges || saving || voiceInput.isBusy;
   usePreventRemove(preventRemove, ({ data }) => {
     if (saved.current) {
@@ -619,7 +619,7 @@ function SettingsScheduledTaskEditorScreen({ title }: { readonly title: string }
         text: gt`Discard changes`,
         style: "destructive",
         onPress: () => {
-          discardDictation();
+          leaveDictation();
           discardScheduledTaskEditor();
           navigation.dispatch(data.action);
         },

@@ -90,6 +90,8 @@ export function ScheduledTaskPromptField(props: {
       <ComposerDictationError
         error={phase === "error" ? voice.state.error : null}
         code={voice.state.errorCode}
+        recordingUri={voice.state.recordingUri}
+        onRetry={voice.start}
         onDismiss={voice.cancel}
       />
     </View>

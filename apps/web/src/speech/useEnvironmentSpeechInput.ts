@@ -39,6 +39,7 @@ import { useEnvironment, usePrimaryEnvironmentId } from "../state/environments";
 import { useEnvironmentScope, usePreparedConnection } from "../state/session";
 import { useAppleSpeechLocales } from "./appleSpeech";
 import { preferredSpeechLanguages } from "./preferredSpeechLanguages";
+import { confirmDiscardRecording } from "./keptRecording";
 import { runEnvironmentSpeech } from "./runEnvironmentSpeech";
 import {
   bindAudioGrant,
@@ -264,7 +265,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
   const state = owns ? snapshot.state : IDLE_VOICE_STATE;
   const retryingDictation =
     state.phase === "error" &&
-    state.errorCode === "transcription-failed" &&
+    state.recordingUri !== undefined &&
     !snapshot.target?.attachRecording;
   const rawAudio = voiceInputBlocksSubmission(state)
     ? Boolean(snapshot.target?.attachRecording)
@@ -374,7 +375,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
     previousOwnerRef.current = input.ownerKey;
     startRequestRef.current += 1;
     if (previous !== input.ownerKey) session?.ownerChanged(previous);
-    else if (session?.ownerKey === input.ownerKey) session.cancel();
+    else if (session?.ownerKey === input.ownerKey) session.interrupt();
   }, [input.ownerKey, input.disabled, session]);
 
   const submitAfterDictation = useStableCallback((submit: (text: string) => void) => {
@@ -580,7 +581,15 @@ export function useEnvironmentSpeechInput(input: HookInput) {
   const start = useStableCallback(async () => {
     if (latestRef.current.input.disabled || (session && voiceInputBlocksSubmission(session.state)))
       return;
-    if (session !== destinationSession && session?.state.phase === "error") session.cancel();
+    if (session && session !== destinationSession && session.state.phase === "error") {
+      if (session.getSnapshot().state.recordingUri !== undefined) {
+        await (destinationSession
+          ? session.handOver(destinationSession, createTarget())
+          : session.start(createTarget()));
+        return;
+      }
+      session.cancel();
+    }
     if (rawAudio) {
       if (destinationSession) await destinationSession.start(createTarget());
       return;
@@ -641,14 +650,14 @@ export function useEnvironmentSpeechInput(input: HookInput) {
       if (!stillCurrent()) return;
       setStatus({ prepared, value: latestStatus });
       if (!latestStatus.supported) {
-        destinationSession.cancel();
+        destinationSession.release();
         toastManager.add({
           type: "error",
           title: m(msg("Voice input is not available")),
           description: latestStatus.reason,
         });
       } else if (latestStatus.state === "missing-model") {
-        destinationSession.cancel();
+        destinationSession.release();
         await loadSetupCatalog(prepared, latestStatus.modelId, latestStatus.benchmarkTier, request);
       }
     };
@@ -798,7 +807,10 @@ export function useEnvironmentSpeechInput(input: HookInput) {
         startRequestRef.current += 1;
         setSetup(INITIAL_SETUP);
       }
-      if (owns) session?.cancel();
+      if (!owns || !session) return;
+      const { recordingUri } = state;
+      if (recordingUri === undefined) session.cancel();
+      else void confirmDiscardRecording(() => session.discardRecording(recordingUri));
     }),
     skipPostProcessing: useStableCallback(() => {
       if (owns) session?.skipPostProcessing();

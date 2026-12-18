@@ -34,6 +34,7 @@ import {
   makeEnvironmentHttpApiUrlBuilder,
 } from "../rpc/http.ts";
 import { executeAuthenticatedEnvironmentHttpRequest } from "../state/environmentHttpAuth.ts";
+import { partialTranscript, splitPcmRecording } from "./recordingParts.ts";
 import { VoiceTranscriptionError } from "./transcription.ts";
 
 const INFERENCE_OR_DOWNLOAD_TIMEOUT_MS = 30 * 60_000;
@@ -201,7 +202,7 @@ const uploadablePcm = (prepared: PreparedConnection, pcm: SpeechPcm) =>
     ? speechPcm16ToFloat32(pcm.s16le)
     : pcm;
 
-export const transcribeCloudPcm = (
+const transcribeCloudPart = (
   prepared: PreparedConnection,
   provider: CloudSpeechProvider,
   pcm: SpeechPcm,
@@ -235,6 +236,35 @@ export const transcribeCloudPcm = (
     ),
   );
 };
+
+/** Sends a long recording in parts, because cloud providers limit the size of one upload. */
+export const transcribeCloudPcm = Effect.fn("clientRuntime.voiceInput.transcribeCloudPcm")(
+  function* (
+    prepared: PreparedConnection,
+    provider: CloudSpeechProvider,
+    pcm: SpeechPcm,
+    options: SpeechTranscriptionOptions,
+    canSend: () => boolean,
+    model?: CloudSpeechModelId,
+  ) {
+    const transcript = partialTranscript(
+      "s16le" in pcm ? pcm.s16le : pcm,
+      `${provider}:${model ?? ""}`,
+    );
+    for (const part of splitPcmRecording(pcm).slice(transcript.done)) {
+      const { text } = yield* transcribeCloudPart(
+        prepared,
+        provider,
+        part,
+        options,
+        canSend,
+        model,
+      );
+      transcript.add(text);
+    }
+    return { text: transcript.finish() };
+  },
+);
 
 export const getEnvironmentSpeechStreamUrl = (prepared: PreparedConnection) => {
   let endpoint = prepared.httpBaseUrl;

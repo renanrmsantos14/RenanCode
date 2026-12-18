@@ -24841,5 +24841,20 @@
   "29478462ce2979a4": "Este host no envía webhooks a T3 Code.",
   "682a6e7c463c09f0": "Nadie sigue este PR todavía.",
   "94f7b1c4cf96cdea": "No se pudo configurar el webhook de GitHub para este repositorio.",
-  "8fdd3c7f6782a72e": ["Consultando: revisando GitHub cada pocos minutos. ", ["reason"]]
+  "8fdd3c7f6782a72e": ["Consultando: revisando GitHub cada pocos minutos. ", ["reason"]],
+  "626787d2530a07c0": "Tienes una grabación guardada que no se transcribió.",
+  "6fab8fa1b42050dd": "Tienes una grabación guardada de otro borrador. Vuelve a intentarlo para añadirla aquí o descártala.",
+  "28b324e0da99ffe5": "El servicio de transcripción alcanzó su límite de uso. Vuelve a intentarlo en un momento.",
+  "cd3cf67ef96b90be": "Añade una clave de API de transcripción en Ajustes → Voz y vuelve a intentarlo.",
+  "929f10e8bce90f07": "El servicio de transcripción rechazó la clave de API. Revísala en Ajustes → Voz.",
+  "980e0958caebd47b": "Esta grabación supera el límite de transcripción de 25 MB.",
+  "82039613077964f5": "El servicio de transcripción no pudo procesar esta grabación.",
+  "61871f2f4b157ff3": "Sin conexión. Tu grabación está guardada y se enviará cuando vuelva la conexión.",
+  "038e5a67ff30f308": "¿Descartar la grabación?",
+  "9a4201909c2c07a5": "No se transcribió y no se podrá recuperar.",
+  "3c1fd8b29e97d7ba": "Sin conexión",
+  "dc18397e5d6259f4": "Audio guardado",
+  "d2efd9142b2eb19b": "Guardar audio",
+  "b42577d4de529c0b": "Sin conexión. Comprueba tu conexión a internet y vuelve a intentarlo.",
+  "213956e6cb680bfe": "La transcripción tardó demasiado. Tu grabación está guardada, así que puedes volver a intentarlo."
 }

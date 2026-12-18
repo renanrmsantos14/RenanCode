@@ -1,9 +1,11 @@
 import { useGT } from "gt-react";
-import { MicIcon, SquareIcon, XIcon } from "lucide-react";
+import { DownloadIcon, MicIcon, RotateCwIcon, SquareIcon, XIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
 
+import { confirmDiscardRecording, saveKeptRecording } from "../../../speech/keptRecording";
 import { Button } from "../../ui/button";
 import { Spinner } from "../../ui/spinner";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
 import type { ComposerVoiceInput } from "./useComposerVoiceInput";
 
 const WAVEFORM_BARS = 16;
@@ -51,7 +53,7 @@ function VoiceWaveform({ level }: { readonly level: () => number }) {
 
 export function ComposerVoiceControl({ voice }: { readonly voice: ComposerVoiceInput }) {
   const gt = useGT();
-  const { phase, error } = voice.state;
+  const { phase, error, recordingUri } = voice.state;
 
   if (phase === "recording") {
     return (
@@ -92,23 +94,55 @@ export function ComposerVoiceControl({ voice }: { readonly voice: ComposerVoiceI
   return (
     <div className="flex min-w-0 items-center gap-1.5">
       {phase === "error" && error ? (
-        <span role="alert" className="truncate text-xs text-destructive">
-          {error}
-        </span>
+        <Tooltip>
+          <TooltipTrigger
+            render={<span role="alert" className="truncate text-xs text-destructive" />}
+          >
+            {error}
+          </TooltipTrigger>
+          <TooltipPopup>{error}</TooltipPopup>
+        </Tooltip>
       ) : null}
+      {recordingUri === undefined ? null : (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={gt`Save audio`}
+          title={gt`Save audio`}
+          onClick={() => void saveKeptRecording(recordingUri)}
+        >
+          <DownloadIcon />
+        </Button>
+      )}
       {phase === "error" ? (
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label={gt({ context: "dismiss dictation error" })`Dismiss`}
-          onClick={voice.cancel}
+          aria-label={
+            recordingUri === undefined
+              ? gt({ context: "dismiss dictation error" })`Dismiss`
+              : gt`Discard recording`
+          }
+          title={recordingUri === undefined ? undefined : gt`Discard recording`}
+          onClick={
+            recordingUri === undefined
+              ? voice.cancel
+              : () => void confirmDiscardRecording(() => voice.discardRecording(recordingUri))
+          }
         >
           <XIcon />
         </Button>
       ) : null}
-      <Button variant="ghost" size="icon-sm" aria-label={gt`Dictate`} onClick={voice.toggle}>
-        <MicIcon />
-      </Button>
+      {recordingUri === undefined ? (
+        <Button variant="ghost" size="icon-sm" aria-label={gt`Dictate`} onClick={voice.toggle}>
+          <MicIcon />
+        </Button>
+      ) : (
+        <Button variant="outline" size="sm" onClick={voice.toggle}>
+          <RotateCwIcon />
+          {gt`Try again`}
+        </Button>
+      )}
     </div>
   );
 }

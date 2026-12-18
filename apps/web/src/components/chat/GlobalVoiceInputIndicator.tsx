@@ -2,6 +2,7 @@ import { useGT, useMessages } from "gt-react";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 
+import { confirmDiscardRecording } from "../../speech/keptRecording";
 import { useVoiceTranscriptionDestination } from "../../speech/useEnvironmentSpeechInput";
 import {
   IDLE_VOICE_STATE,
@@ -96,11 +97,20 @@ export function GlobalVoiceInputIndicator({ hidden = false }: { hidden?: boolean
           <VoiceInputErrorPill
             error={state.error}
             errorAction={
-              target.attachRecording && state.errorAction === "retry" ? null : state.errorAction
+              target.attachRecording &&
+              state.errorAction === "retry" &&
+              state.recordingUri === undefined
+                ? null
+                : state.errorAction
             }
             errorCode={state.errorCode}
+            recordingUri={state.recordingUri}
             onRetry={() => void session.start(target)}
-            onDismiss={() => session.cancel()}
+            onDismiss={() => {
+              const { recordingUri } = state;
+              if (recordingUri === undefined) session.cancel();
+              else void confirmDiscardRecording(() => session.discardRecording(recordingUri));
+            }}
           />
         ) : recording ? (
           <SharedTooltipTrigger
