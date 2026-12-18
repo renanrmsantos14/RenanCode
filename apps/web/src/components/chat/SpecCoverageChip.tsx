@@ -1,6 +1,14 @@
 import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import { useGT } from "gt-react";
-import { CheckIcon, ChevronRightIcon, CircleDashedIcon, CircleDotIcon } from "lucide-react";
+import {
+  CheckIcon,
+  ChevronRightIcon,
+  CircleCheckIcon,
+  CircleDashedIcon,
+  CircleDotIcon,
+  CircleMinusIcon,
+  CircleXIcon,
+} from "lucide-react";
 import { memo, useEffect, useEffectEvent, useState } from "react";
 import { cn } from "~/lib/utils";
 import { useThreadCheckpointSummaries } from "../../state/entities";
@@ -212,15 +220,14 @@ function ModuleStatusIcon({ progress }: { progress: SpecProgress | null }) {
   return <CircleDotIcon aria-hidden className={cn(className, "text-warning-foreground")} />;
 }
 
-const OPEN_ORDER: ReadonlyArray<SpecScenarioState> = [
-  "em andamento",
+const SUMMARY_ORDER: ReadonlyArray<SpecScenarioState> = [
+  "passou",
   "falhou",
+  "em andamento",
   "não provado",
   "passou (local)",
   "pendente",
 ];
-const DONE_STATE: SpecScenarioState = "passou";
-const SUMMARY_ORDER: ReadonlyArray<SpecScenarioState> = [DONE_STATE, ...OPEN_ORDER];
 
 function stateTone(state: SpecScenarioState): string {
   if (state === "passou") return "text-success-foreground";
@@ -229,105 +236,120 @@ function stateTone(state: SpecScenarioState): string {
   return "text-muted-foreground";
 }
 
-function stateBorder(state: SpecScenarioState): string {
-  if (state === "falhou") return "border-l-destructive";
-  if (state === "em andamento") return "border-l-warning";
-  return "border-l-muted-foreground";
-}
-
 function proofText(proof: string): string | null {
   return EMPTY_PROOF.test(proof) ? null : proof.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1");
 }
 
-function OpenScenario({ scenario }: { scenario: SpecScenario }) {
+// Specs quote commands and field names in backticks; shown raw they bury the sentence.
+function InlineText({ text }: { text: string }) {
+  return text.split(/`([^`]+)`/).map((part, index) =>
+    index % 2 === 1 ? (
+      <code
+        // oxlint-disable-next-line react/no-array-index-key -- the split of a fixed string never reorders
+        key={index}
+        className="bg-muted rounded box-decoration-clone px-1 py-px font-mono"
+      >
+        {part}
+      </code>
+    ) : (
+      part
+    ),
+  );
+}
+
+function stateFill(state: SpecScenarioState): string {
+  if (state === "passou") return "bg-success";
+  if (state === "falhou") return "bg-destructive";
+  if (state === "em andamento") return "bg-warning";
+  return "bg-muted";
+}
+
+function ScenarioIcon({ state }: { state: SpecScenarioState }) {
+  const className = cn("mt-0.5 size-4 shrink-0", stateTone(state));
+  if (state === "passou") return <CircleCheckIcon aria-hidden className={className} />;
+  if (state === "falhou") return <CircleXIcon aria-hidden className={className} />;
+  if (state === "em andamento") return <CircleDotIcon aria-hidden className={className} />;
+  if (state === "retirado") return <CircleMinusIcon aria-hidden className={className} />;
+  return <CircleDashedIcon aria-hidden className={className} />;
+}
+
+// The icon already says these; a label on every row is what made the list hard to scan.
+const UNLABELED: ReadonlySet<SpecScenarioState> = new Set(["passou", "não provado", "retirado"]);
+
+function ScenarioRow({ scenario }: { scenario: SpecScenario }) {
   const proof = proofText(scenario.proof);
+  const { state } = scenario;
   return (
-    <li
-      className={cn(
-        "bg-muted/50 flex gap-2 rounded-md border-l-2 px-2 py-1.5 text-xs",
-        stateBorder(scenario.state),
-      )}
-    >
-      <span className="text-muted-foreground shrink-0 tabular-nums">{scenario.id}</span>
-      <div className="min-w-0 flex-1">
-        <div>{scenario.text}</div>
-        <div className={stateTone(scenario.state)}>
-          {proof ? `${scenario.state} · ${proof}` : scenario.state}
+    <li className="flex gap-2.5 px-1 py-2 text-sm leading-snug">
+      <ScenarioIcon state={state} />
+      <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+        <div
+          className={cn(
+            "text-pretty",
+            (state === "passou" || state === "retirado") && "text-muted-foreground",
+            state === "retirado" && "line-through",
+          )}
+        >
+          <InlineText text={scenario.text} />
         </div>
-      </div>
-    </li>
-  );
-}
-
-function DoneScenario({ scenario }: { scenario: SpecScenario }) {
-  const proof = proofText(scenario.proof);
-  const retired = scenario.state === "retirado";
-  return (
-    <li
-      className={cn("flex gap-2 py-0.5 text-xs", retired && "text-muted-foreground line-through")}
-    >
-      <CheckIcon
-        aria-hidden
-        className={cn("mt-0.5 size-3 shrink-0", retired ? "invisible" : "text-success-foreground")}
-      />
-      <span className="text-muted-foreground shrink-0 tabular-nums">{scenario.id}</span>
-      <div className="min-w-0 flex-1">
-        <div>{scenario.text}</div>
-        {proof ? <div className="text-muted-foreground">{proof}</div> : null}
-      </div>
-    </li>
-  );
-}
-
-function ModuleScenarios({ scenarios }: { scenarios: ReadonlyArray<SpecScenario> }) {
-  const gt = useGT();
-  const [showDone, setShowDone] = useState(false);
-  const open = OPEN_ORDER.flatMap((state) =>
-    scenarios.filter((scenario) => scenario.state === state),
-  );
-  const done = scenarios.filter(
-    (scenario) => scenario.state === DONE_STATE || scenario.state === "retirado",
-  );
-  const passed = done.filter((scenario) => scenario.state === DONE_STATE).length;
-  return (
-    <div className="mb-2 ml-6 flex flex-col gap-1.5">
-      {open.length > 0 ? (
-        <ul className="flex flex-col gap-1.5">
-          {open.map((scenario) => (
-            <OpenScenario key={`${scenario.id}:${scenario.text}`} scenario={scenario} />
-          ))}
-        </ul>
-      ) : null}
-      {done.length > 0 ? (
-        <>
-          <button
-            type="button"
-            aria-expanded={showDone}
-            className="text-muted-foreground hover:bg-accent hover:text-foreground flex items-center gap-1.5 rounded-md px-2 py-1 text-xs"
-            onClick={() => setShowDone((current) => !current)}
+        {UNLABELED.has(state) ? null : (
+          <div
+            className={cn("mt-0.5 text-xs font-medium first-letter:uppercase", stateTone(state))}
           >
-            <CheckIcon aria-hidden className="text-success-foreground size-3" />
-            <span className="tabular-nums">
-              {passed} {DONE_STATE}
-            </span>
-            <span className="ml-auto">{showDone ? gt`Hide` : gt`Show`}</span>
-          </button>
-          {showDone ? (
-            <ul className="flex flex-col pl-2">
-              {done.map((scenario) => (
-                <DoneScenario key={`${scenario.id}:${scenario.text}`} scenario={scenario} />
-              ))}
-            </ul>
-          ) : null}
-        </>
-      ) : null}
-    </div>
+            {state}
+          </div>
+        )}
+        {proof ? (
+          <div className="text-muted-foreground mt-0.5 text-xs">
+            <InlineText text={proof} />
+          </div>
+        ) : null}
+      </div>
+    </li>
+  );
+}
+
+function ModuleScenarios({
+  scenarios,
+  nested,
+}: {
+  scenarios: ReadonlyArray<SpecScenario>;
+  nested: boolean;
+}) {
+  return (
+    <ol className={cn("divide-border/60 flex flex-col divide-y", nested && "mb-2 ml-6")}>
+      {scenarios.map((scenario) => (
+        <ScenarioRow key={`${scenario.id}:${scenario.text}`} scenario={scenario} />
+      ))}
+    </ol>
+  );
+}
+
+function StateBar({ counts }: { counts: ReadonlyMap<SpecScenarioState, number> }) {
+  return (
+    <span aria-hidden className="flex h-1.5 gap-0.5">
+      {SUMMARY_ORDER.flatMap((state) => {
+        const count = counts.get(state);
+        return count
+          ? [
+              <span
+                key={state}
+                className={cn("rounded-full", stateFill(state))}
+                style={{ flexGrow: count }}
+              />,
+            ]
+          : [];
+      })}
+    </span>
   );
 }
 
 function SpecTree({ snapshot }: { snapshot: SpecSnapshot }) {
   const gt = useGT();
   const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set());
+  // One spec needs no tree: its name is the title and its scenarios are the body.
+  const [first] = snapshot.modules;
+  const single = snapshot.modules.length === 1 && first?.scenarios ? first : null;
   const relevant =
     snapshot.modules.find((module) =>
       module.scenarios?.some((scenario) => scenario.state === "em andamento"),
@@ -342,11 +364,19 @@ function SpecTree({ snapshot }: { snapshot: SpecSnapshot }) {
     counts.set(scenario.state, (counts.get(scenario.state) ?? 0) + 1);
   }
   return (
-    <div className="flex flex-col gap-2 text-sm">
-      <div>
-        <div className="flex items-center justify-between gap-2 font-medium">
-          <span>{gt`Spec ${{ done: snapshot.total.passed }}/${{ total: snapshot.total.total }}`}</span>
-          <ProgressBar progress={snapshot.total} />
+    <div className="flex flex-col gap-3 text-sm">
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-start justify-between gap-3 font-medium">
+          <span className="line-clamp-2 min-w-0 text-pretty">
+            {single
+              ? single.name
+              : gt`Spec ${{ done: snapshot.total.passed }}/${{ total: snapshot.total.total }}`}
+          </span>
+          {single ? (
+            <span className="text-muted-foreground text-xs leading-5 font-normal tabular-nums">
+              {snapshot.total.passed}/{snapshot.total.total}
+            </span>
+          ) : null}
         </div>
         <div className="flex flex-wrap gap-x-3 text-xs tabular-nums">
           {SUMMARY_ORDER.flatMap((state) => {
@@ -356,50 +386,65 @@ function SpecTree({ snapshot }: { snapshot: SpecSnapshot }) {
               : [];
           })}
         </div>
+        <StateBar counts={counts} />
         {missing > 0 ? (
           <div className="text-warning-foreground text-xs">
             {gt`${{ count: missing }} requirements without a scenario`}
           </div>
         ) : null}
       </div>
-      <ul className="flex max-h-96 flex-col overflow-y-auto">
-        {snapshot.modules.map((module) => {
-          const open = module.scenarios !== null && isOpen(module.key);
-          return (
-            <li key={module.key}>
-              <button
-                type="button"
-                disabled={module.scenarios === null}
-                aria-expanded={module.scenarios === null ? undefined : open}
-                className="hover:bg-accent flex w-full items-center gap-2 rounded-md px-1 py-1 text-left disabled:hover:bg-transparent"
-                onClick={() =>
-                  setToggled((current) => {
-                    const next = new Set(current);
-                    if (!next.delete(module.key)) next.add(module.key);
-                    return next;
-                  })
-                }
-              >
-                <ChevronRightIcon
-                  aria-hidden
-                  className={cn(
-                    "text-muted-foreground size-3 shrink-0",
-                    module.scenarios === null && "invisible",
-                    open && "rotate-90",
-                  )}
-                />
-                <ModuleStatusIcon progress={module.progress} />
-                <span className="min-w-0 flex-1 truncate">{module.name}</span>
-                <ProgressBar progress={module.progress ?? { passed: 0, total: 0 }} />
-                <span className="text-muted-foreground w-9 shrink-0 text-right text-xs tabular-nums">
-                  {module.progress ? `${module.progress.passed}/${module.progress.total}` : "0/0"}
-                </span>
-              </button>
-              {open && module.scenarios ? <ModuleScenarios scenarios={module.scenarios} /> : null}
-            </li>
-          );
-        })}
-      </ul>
+      {single?.scenarios ? (
+        <div className="-mr-2 max-h-[min(32rem,70vh)] overflow-y-auto pr-2">
+          <ModuleScenarios scenarios={single.scenarios} nested={false} />
+        </div>
+      ) : (
+        <ul className="-mr-2 flex max-h-[min(32rem,70vh)] flex-col overflow-y-auto pr-2">
+          {snapshot.modules.map((module) => {
+            const open = module.scenarios !== null && isOpen(module.key);
+            return (
+              <li key={module.key}>
+                <button
+                  type="button"
+                  disabled={module.scenarios === null}
+                  aria-expanded={module.scenarios === null ? undefined : open}
+                  className="hover:bg-accent flex w-full items-start gap-2 rounded-md px-1 py-1.5 text-left disabled:hover:bg-transparent"
+                  onClick={() =>
+                    setToggled((current) => {
+                      const next = new Set(current);
+                      if (!next.delete(module.key)) next.add(module.key);
+                      return next;
+                    })
+                  }
+                >
+                  <span className="flex h-5 shrink-0 items-center gap-2">
+                    <ChevronRightIcon
+                      aria-hidden
+                      className={cn(
+                        "text-muted-foreground size-3 shrink-0",
+                        module.scenarios === null && "invisible",
+                        open && "rotate-90",
+                      )}
+                    />
+                    <ModuleStatusIcon progress={module.progress} />
+                  </span>
+                  <span className="min-w-0 flex-1 text-pretty">{module.name}</span>
+                  <span className="flex h-5 shrink-0 items-center gap-2">
+                    <ProgressBar progress={module.progress ?? { passed: 0, total: 0 }} />
+                    <span className="text-muted-foreground w-9 text-right text-xs tabular-nums">
+                      {module.progress
+                        ? `${module.progress.passed}/${module.progress.total}`
+                        : "0/0"}
+                    </span>
+                  </span>
+                </button>
+                {open && module.scenarios ? (
+                  <ModuleScenarios scenarios={module.scenarios} nested />
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 }
@@ -442,7 +487,12 @@ export const SpecCoverageChip = memo(function SpecCoverageChip({
         <ProgressRing progress={snapshot.total} />
         {label}
       </PopoverTrigger>
-      <PopoverPopup align="start" width="xl">
+      <PopoverPopup
+        align="start"
+        width="xl"
+        // A mouse open would paint a focus ring on the first group nobody asked for.
+        initialFocus={(openType) => openType === "keyboard"}
+      >
         <SpecTree snapshot={snapshot} />
       </PopoverPopup>
     </Popover>
