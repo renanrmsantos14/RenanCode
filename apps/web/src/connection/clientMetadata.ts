@@ -73,14 +73,16 @@ export function clientPresentationMetadata(input: {
   readonly appVersion: string;
   readonly hosted: boolean;
   readonly identity: BrowserIdentity;
-  readonly desktopBridge: Pick<DesktopBridge, "getClientPlatform"> | undefined;
+  readonly desktopBridge: Pick<DesktopBridge, "getClientPlatform" | "getClientName"> | undefined;
 }): AuthClientPresentationMetadata {
   if (input.desktopBridge !== undefined) {
+    const deviceName = input.desktopBridge.getClientName?.();
     return {
       // oxlint-disable-next-line t3code/no-untranslated-copy -- client label stored on the server
       label: "RenanCode Desktop",
       deviceType: "desktop",
       os: clientOsFromElectronPlatform(input.desktopBridge.getClientPlatform()),
+      ...(deviceName ? { deviceName } : {}),
       surface: "desktop",
       ...(input.appVersion === "0.0.0" ? {} : { appVersion: input.appVersion }),
     };
