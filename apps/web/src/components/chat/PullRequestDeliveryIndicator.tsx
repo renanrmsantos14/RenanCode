@@ -9,6 +9,9 @@ import { useEnvironmentQueryData } from "~/state/query";
 import { environmentThreadDetails } from "~/state/threads";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
+// The desktop title bar drags the window and takes the pointer from anything that is not a control.
+const INDICATOR_CLASS = "flex shrink-0 [-webkit-app-region:no-drag]";
+
 function useThreadRepository(threadRef: ScopedThreadRef) {
   return useAtomValue(environmentThreadDetails.quietThreadAtom(threadRef), (thread) => {
     const link = visibleThreadPullRequests(thread?.projection.thread.pullRequests ?? [])[0];
@@ -40,7 +43,7 @@ export function PullRequestDeliveryIndicator({
       <SharedTooltipTrigger
         label={label}
         side="bottom"
-        render={<span role="img" aria-label={label} className="flex shrink-0" />}
+        render={<span role="img" aria-label={label} className={INDICATOR_CLASS} />}
       >
         <RadioIcon aria-hidden className="size-3.5 text-muted-foreground/70" />
       </SharedTooltipTrigger>
@@ -59,7 +62,7 @@ export function PullRequestDeliveryIndicator({
     <SharedTooltipTrigger
       label={label}
       side="bottom"
-      render={<span role="img" aria-label={label} className="flex shrink-0" />}
+      render={<span role="img" aria-label={label} className={INDICATOR_CLASS} />}
     >
       <TimerIcon aria-hidden className="size-3.5 text-warning" />
     </SharedTooltipTrigger>

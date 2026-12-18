@@ -5318,6 +5318,7 @@ export const layer = Layer.unwrap(
     const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
     const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
     const whatsappInbox = yield* WhatsAppInbox.WhatsAppInbox;
+    const repositoryWebhooks = yield* GitHubRepositoryWebhooks.GitHubRepositoryWebhooks;
     const sql = yield* SqlClient.SqlClient;
     return makeWsRoute((connection) =>
       RpcServer.make(ServerWsRpcGroup, WS_RPC_SERVER_OPTIONS).pipe(
@@ -5369,7 +5370,16 @@ export const layer = Layer.unwrap(
               Layer.provide(Layer.succeed(PeerThreadRelay.PeerThreadRelay, peerThreadRelay)),
               Layer.provide(Layer.succeed(PeerClientPairing.PeerClientPairing, peerClientPairing)),
               Layer.provide(Layer.succeed(ThreadHandoff.ThreadHandoff, threadHandoff)),
-              Layer.provide(Layer.succeed(WhatsAppInbox.WhatsAppInbox, whatsappInbox)),
+              Layer.provide(
+                Layer.merge(
+                  Layer.succeed(WhatsAppInbox.WhatsAppInbox, whatsappInbox),
+                  // Handlers read it as optional, so without this they find none per connection.
+                  Layer.succeed(
+                    GitHubRepositoryWebhooks.GitHubRepositoryWebhooks,
+                    repositoryWebhooks,
+                  ),
+                ),
+              ),
               Layer.provide(
                 SourceControlDiscovery.layer.pipe(
                   Layer.provide(

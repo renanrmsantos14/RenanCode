@@ -759,6 +759,7 @@ describe("deriveMessagesTimelineRows", () => {
     ]);
     const finalRow = rows.find((row) => row.id === "assistant-final-entry");
     expect(finalRow?.kind === "message" && finalRow.showAssistantMeta).toBe(true);
+    expect(finalRow).toMatchObject({ latestResponse: true });
     expect(rows.at(-1)).toMatchObject({ kind: "thinking" });
   });
 

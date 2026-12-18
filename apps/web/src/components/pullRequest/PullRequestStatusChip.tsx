@@ -153,7 +153,6 @@ export function PullRequestStatusChip(props: ComponentProps<typeof PullRequestLi
     },
     indicator,
     link.props.children,
-    tone === "merged" ? <span className="font-medium">{gt`merged`}</span> : null,
     toneLabel === null ? null : <span className="sr-only">{toneLabel}</span>,
   );
 
