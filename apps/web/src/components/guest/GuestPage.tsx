@@ -1,3 +1,5 @@
+import { APP_DISPLAY_NAME } from "~/branding";
+import { useBroadcastModeEnabled } from "~/hooks/useBroadcastMode";
 import {
   GUEST_MESSAGE_MAX_LENGTH,
   GUEST_HISTORY_ROUTE,
@@ -693,9 +695,11 @@ function useGuestQuestionAlert(title: string, requestId: string | null) {
   // A question already open on load is on screen; only later ones alert.
   const alertedRef = useRef(requestId);
   const gt = useGT();
+  const broadcasting = useBroadcastModeEnabled();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- sets document.title and raises the browser notification for a new question
   useEffect(() => {
-    document.title = requestId === null ? title : `(?) ${title}`;
+    const shownTitle = broadcasting ? APP_DISPLAY_NAME : title;
+    document.title = requestId === null ? shownTitle : `(?) ${shownTitle}`;
     if (requestId === null || alertedRef.current === requestId) return;
     alertedRef.current = requestId;
     if (guestFocused()) return;
@@ -714,7 +718,7 @@ function useGuestQuestionAlert(title: string, requestId: string | null) {
     } catch {
       // Some browsers expose Notification but reject desktop presentation.
     }
-  }, [gt, requestId, title]);
+  }, [broadcasting, gt, requestId, title]);
 }
 
 /** Asks for notification permission from a click, which browsers require, and unlocks sound. */

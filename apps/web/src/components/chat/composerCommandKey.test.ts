@@ -204,6 +204,23 @@ describe("composer menu arrows", () => {
     };
   }
 
+  it.each(["ctrlKey", "metaKey", "altKey"] as const)(
+    "leaves %s Tab shortcuts out of menu selection and list indentation",
+    (modifier) => {
+      const { onKey, onSelectComposerItem } = setupOpenMenu();
+      for (const shift of [false, true]) {
+        const event = key("Tab", { shiftKey: shift, [modifier]: true });
+        expect(onKey("Tab", event)).toBe(false);
+        const list = setup({ prompt: "  - item" });
+        expect(list.handler("Tab", event)).toBe(false);
+        expect(list.applyPromptReplacement).not.toHaveBeenCalled();
+      }
+      expect(onSelectComposerItem).not.toHaveBeenCalled();
+      expect(onKey("Tab", key("Tab"))).toBe(true);
+      expect(onSelectComposerItem).toHaveBeenCalledOnce();
+    },
+  );
+
   it("moves the highlight on a plain arrow", () => {
     const { onKey, nudgeComposerMenuHighlight } = setupOpenMenu();
     expect(onKey("ArrowDown", key("ArrowDown"))).toBe(true);

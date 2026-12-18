@@ -663,12 +663,6 @@
   "20de429f218cecde": [["name"], " est surchargé"],
   "cc68f10e6c5a1150": "Les agents attendent sans cesse que le système libère de la mémoire, ils peuvent donc cesser de répondre. Arrêter le plus gros agent aide les autres.",
   "86bfd4007360f1b2": "Les agents échouent une fois le disque plein. Supprimez les worktrees dont vous n’avez plus besoin.",
-  "54088d2b7b56b87b": [
-    ["free"],
-    " left where T3 Code keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need."
-  ],
-  "79c1175191d93fb9": "Le travail attend un processeur libre la plupart du temps, les agents et les builds sont donc lents.",
-  "a6932d527b6e3772": "Le travail attend la plupart du temps des lectures et écritures disque, les agents sont donc lents.",
   "8331636ba4228be0": [["agent"], " (partagé)"],
   "c1063e828b48acfd": "Impossible de forcer l’arrêt de l’agent",
   "64fc680292b5ee66": "Forcer l’arrêt de l’agent ?",
@@ -4072,8 +4066,6 @@
   ],
   "20102b1884591f73": "Pas encore d’agent",
   "c0ba1ec68e4e3faf": "Commande",
-  "56a4f42d7088ad75": "Surveillance",
-  "51501c6c2d5a471e": "Tâche en arrière-plan",
   "d5fc26bc0e251a53": "Rien ne s’exécute en arrière-plan.",
   "52dc93a40982a2a0": "Impossible de mettre à jour le fil",
   "c5385a5c132bc69a": "Arrêter le partage ?",
@@ -8638,7 +8630,13 @@
   "82aeb2358dc16045": ["En attente de ", ["groups"]],
   "1bd9dfcadea4c554": ["Exécution de ", ["groups"]],
   "5caab9cd43475707": ["En attente de toi · ", ["kind"]],
-  "ece450a743ee54dc": ["En attente de toi · ", { "i": 1, "v": "v" }],
+  "ece450a743ee54dc": [
+    "En attente de toi · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3e1325a7c4923f84": "Attend ton action",
   "94d9357656f20c22": ["En attente de toi · ", ["tasks"]],
   "d0a56145cb89b208": "En attente d’un sous-agent",
@@ -13581,7 +13579,7 @@
   "b8be728873c4b0c8": ["Développer la question, ", ["header"]],
   "2cdc57bfd34d8858": "Développer la question",
   "5a04cb5e054ebcbc": "Réduire la question",
-  "5eb8c8980296dbfb": "À venir",
+  "5eb8c8980296dbfb": "Suivant",
   "d6b5637818cf8693": "Sélectionnez toutes les réponses qui s’appliquent",
   "5ac263f03ede051a": [
     "Répondez à la question ",
@@ -13965,7 +13963,6 @@
   "0b27c2ea7684e0ce": [["project"], ", en échec"],
   "14f5d6a341385b4b": [["project"], ", terminé"],
   "330909a8f9f827e3": [["project"], ", en cours"],
-  "e383e5fef833243b": "Renommer le groupe",
   "016a8894ec3445da": "Dissocier les fils",
   "47cd1f3aafc890ef": [
     [
@@ -14922,7 +14919,10 @@
     [
       "count",
       "plural",
-      { "one": ["Sous-agents · ", ["count"]], "other": ["Sous-agents · ", ["count"]] }
+      {
+        "one": ["Sous-agents · ", ["count"]],
+        "other": ["Sous-agents · ", ["count"]]
+      }
     ]
   ],
   "01689a810b8c515c": [
@@ -14935,5 +14935,45 @@
       }
     ]
   ],
-  "983ead12dff8d7cd": ["Sous-agents · ", ["count"], " · ", ["running"], " en cours"]
+  "983ead12dff8d7cd": ["Sous-agents · ", ["count"], " · ", ["running"], " en cours"],
+  "8e13d7c081a05ceb": "Modifier le groupe",
+  "5941295d99a5750d": ["Attente des E/S disque sur ", ["count"], " machines"],
+  "761dcc4ab9495a43": "Attente des E/S disque",
+  "7a223883fd320bba": ["Attente des E/S disque sur ", ["name"]],
+  "a2ef71d438eccb33": "Certaines tâches attendent qu’un processeur se libère.",
+  "17fa2f20e4ca5c3f": "Certaines tâches attendent la fin des lectures ou écritures sur le disque.",
+  "0f5b427987aa98b9": "Brouillon",
+  "21143872c444ccc5": "Impossible de charger les artefacts",
+  "3a72b1fe5eb40903": "Aucun artefact pour cette révision",
+  "bbb056dfb2f5537f": "Artefacts",
+  "8a1f9bbe21d7c3c8": "Précédent",
+  "9f218771174cc38d": "Monogramme",
+  "e6923dd37872e51a": "Gris",
+  "f49d6ba6c406a5f7": "Rouge",
+  "0785d19a6f4077ec": "Orange",
+  "a00d971844a867cc": "Ambre",
+  "8c80d344438840fa": "Jaune",
+  "8eb77e1d870796b9": "Citron vert",
+  "dc615616e350315f": "Vert",
+  "07002b88ac8fb6b8": "Émeraude",
+  "262b629fedc268a3": "Sarcelle",
+  "40a5dc7485c8277f": "Cyan",
+  "57e9fd618c72e663": "Ciel",
+  "6e7978865df6e703": "Bleu",
+  "7994d267536a0f7b": "Indigo",
+  "f673f3346658d88e": "Violet",
+  "36e77667a9ed5c1a": "Pourpre",
+  "9bd3a944bac22f40": "Fuchsia",
+  "4650289399883fd1": "Rose",
+  "24ad1d8afab5ea75": "Rose poudré",
+  "99787fcc8906b220": "Emoji",
+  "aa0df4eab06f5182": "Lettres",
+  "76d55f86413808ad": "Fond à la couleur du groupe",
+  "908656813038aaad": "Retirer l’icône",
+  "b7a6a8d6c37949f6": ["Déplacer ", ["name"], " vers une autre machine"],
+  "0a0aefcbfebac904": [["hop"], " · Échec"],
+  "1200e62a6d540c14": [["hop"], " · Non vérifié"],
+  "35191466396e93e0": ["+", ["percent"], " % maintenant"],
+  "eb1790e015a8b351": ["+", ["percent"], " % Réinitialisation imminente"],
+  "8e371011c030c973": ["+", ["percent"], " % dans ", ["duration"]]
 }

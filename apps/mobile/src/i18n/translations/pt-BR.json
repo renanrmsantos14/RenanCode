@@ -656,12 +656,6 @@
   "20de429f218cecde": [["name"], " está sobrecarregado"],
   "cc68f10e6c5a1150": "Os agentes ficam esperando enquanto o sistema libera memória, então podem parar de responder. Parar o maior agente ajuda os demais.",
   "86bfd4007360f1b2": "Os agentes falham quando o disco enche. Remova os worktrees de que você não precisa mais.",
-  "54088d2b7b56b87b": [
-    ["free"],
-    " left where T3 Code keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need."
-  ],
-  "79c1175191d93fb9": "O trabalho espera por uma CPU livre a maior parte do tempo, então agentes e builds ficam lentos.",
-  "a6932d527b6e3772": "O trabalho espera por leituras e gravações no disco a maior parte do tempo, então os agentes ficam lentos.",
   "8331636ba4228be0": [["agent"], " (compartilhado)"],
   "c1063e828b48acfd": "Não foi possível forçar a parada do agente",
   "64fc680292b5ee66": "Forçar a parada do agente?",
@@ -4049,8 +4043,6 @@
   ],
   "20102b1884591f73": "Nenhum agente ainda",
   "c0ba1ec68e4e3faf": "Comando",
-  "56a4f42d7088ad75": "Monitor",
-  "51501c6c2d5a471e": "Tarefa em segundo plano",
   "d5fc26bc0e251a53": "Nada em execução em segundo plano.",
   "52dc93a40982a2a0": "Não foi possível atualizar a thread",
   "c5385a5c132bc69a": "Parar de compartilhar?",
@@ -8583,7 +8575,13 @@
   "82aeb2358dc16045": ["Aguardando ", ["groups"]],
   "1bd9dfcadea4c554": ["Executando ", ["groups"]],
   "5caab9cd43475707": ["Aguardando você · ", ["kind"]],
-  "ece450a743ee54dc": ["Aguardando você · ", { "i": 1, "v": "v" }],
+  "ece450a743ee54dc": [
+    "Aguardando você · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3e1325a7c4923f84": "Precisa de você",
   "94d9357656f20c22": ["Aguardando você · ", ["tasks"]],
   "d0a56145cb89b208": "Aguardando um subagente",
@@ -13510,7 +13508,7 @@
   "b8be728873c4b0c8": ["Expandir pergunta, ", ["header"]],
   "2cdc57bfd34d8858": "Expandir pergunta",
   "5a04cb5e054ebcbc": "Recolher pergunta",
-  "5eb8c8980296dbfb": "A seguir",
+  "5eb8c8980296dbfb": "Próximo",
   "d6b5637818cf8693": "Selecione todas as opções aplicáveis",
   "5ac263f03ede051a": [
     "Responda à pergunta ",
@@ -13900,7 +13898,6 @@
   "0b27c2ea7684e0ce": [["project"], ", falhou"],
   "14f5d6a341385b4b": [["project"], ", pronto"],
   "330909a8f9f827e3": [["project"], ", trabalhando"],
-  "e383e5fef833243b": "Renomear grupo",
   "016a8894ec3445da": "Desagrupar threads",
   "47cd1f3aafc890ef": [
     [
@@ -14861,7 +14858,10 @@
     [
       "count",
       "plural",
-      { "one": ["Subagentes · ", ["count"]], "other": ["Subagentes · ", ["count"]] }
+      {
+        "one": ["Subagentes · ", ["count"]],
+        "other": ["Subagentes · ", ["count"]]
+      }
     ]
   ],
   "01689a810b8c515c": [
@@ -14874,5 +14874,45 @@
       }
     ]
   ],
-  "983ead12dff8d7cd": ["Subagentes · ", ["count"], " · ", ["running"], " em execução"]
+  "983ead12dff8d7cd": ["Subagentes · ", ["count"], " · ", ["running"], " em execução"],
+  "8e13d7c081a05ceb": "Editar grupo",
+  "5941295d99a5750d": ["Espera por E/S de disco em ", ["count"], " máquinas"],
+  "761dcc4ab9495a43": "Espera por E/S de disco",
+  "7a223883fd320bba": ["Espera por E/S de disco em ", ["name"]],
+  "a2ef71d438eccb33": "Algumas tarefas aguardam uma CPU livre.",
+  "17fa2f20e4ca5c3f": "Algumas tarefas aguardam a conclusão de leituras ou gravações em disco.",
+  "0f5b427987aa98b9": "Rascunho",
+  "21143872c444ccc5": "Não foi possível carregar os artefatos",
+  "3a72b1fe5eb40903": "Nenhum artefato para esta revisão",
+  "bbb056dfb2f5537f": "Artefatos",
+  "8a1f9bbe21d7c3c8": "Anterior",
+  "9f218771174cc38d": "Monograma",
+  "e6923dd37872e51a": "Cinza",
+  "f49d6ba6c406a5f7": "Vermelho",
+  "0785d19a6f4077ec": "Laranja",
+  "a00d971844a867cc": "Âmbar",
+  "8c80d344438840fa": "Amarelo",
+  "8eb77e1d870796b9": "Lima",
+  "dc615616e350315f": "Verde",
+  "07002b88ac8fb6b8": "Esmeralda",
+  "262b629fedc268a3": "Verde-azulado",
+  "40a5dc7485c8277f": "Ciano",
+  "57e9fd618c72e663": "Céu",
+  "6e7978865df6e703": "Azul",
+  "7994d267536a0f7b": "Índigo",
+  "f673f3346658d88e": "Violeta",
+  "36e77667a9ed5c1a": "Roxo",
+  "9bd3a944bac22f40": "Fúcsia",
+  "4650289399883fd1": "Rosa",
+  "24ad1d8afab5ea75": "Rosé",
+  "99787fcc8906b220": "Emoji",
+  "aa0df4eab06f5182": "Letras",
+  "76d55f86413808ad": "Fundo com a cor do grupo",
+  "908656813038aaad": "Remover ícone",
+  "b7a6a8d6c37949f6": ["Mover ", ["name"], " para outra máquina"],
+  "0a0aefcbfebac904": [["hop"], " · Falhou"],
+  "1200e62a6d540c14": [["hop"], " · Não verificado"],
+  "35191466396e93e0": ["+", ["percent"], "% agora"],
+  "eb1790e015a8b351": ["+", ["percent"], "% Renova em instantes"],
+  "8e371011c030c973": ["+", ["percent"], "% em ", ["duration"]]
 }

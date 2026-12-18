@@ -78,9 +78,11 @@ function snapShotIncludesAccessibility(source: SnapShotSource): boolean {
 
 export function SnapShotCopyButton({
   onCopy,
+  expanded = false,
   side = "top",
 }: {
   onCopy: () => Promise<void>;
+  expanded?: boolean;
   side?: "top" | "right" | "bottom" | "left";
 }) {
   const m = useMessages();
@@ -111,18 +113,22 @@ export function SnapShotCopyButton({
                   ),
               );
             }}
-            size="xs"
-            variant="ghost-muted"
+            size={expanded ? "icon" : "xs"}
+            variant={expanded ? "media-action" : "ghost-muted"}
           />
         }
       >
         {copied ? (
           <CheckIcon
-            className="motion-safe:animate-icon-pop size-3 text-primary"
+            className={
+              expanded
+                ? "motion-safe:animate-icon-pop"
+                : "motion-safe:animate-icon-pop size-3 text-primary"
+            }
             aria-hidden="true"
           />
         ) : (
-          <CopyIcon className="size-3" aria-hidden="true" />
+          <CopyIcon className={expanded ? undefined : "size-3"} aria-hidden="true" />
         )}
       </TooltipTrigger>
       <TooltipPopup side={side}>
@@ -135,11 +141,13 @@ export function SnapShotCopyButton({
 export function SnapShotContentsButton({
   source,
   className,
+  expanded = false,
   side = "top",
   onCopySnapshot,
 }: {
   source: SnapShotSource;
   className?: string;
+  expanded?: boolean;
   side?: "top" | "right" | "bottom" | "left";
   onCopySnapshot?: (() => Promise<void>) | undefined;
 }) {
@@ -162,14 +170,14 @@ export function SnapShotContentsButton({
                   }
                   className={className}
                   onClick={(event) => event.stopPropagation()}
-                  size="icon-micro"
-                  variant="overlay"
+                  size={expanded ? "icon" : "icon-micro"}
+                  variant={expanded ? "media-action" : "overlay"}
                 />
               }
             />
           }
         >
-          <ContentsIcon className="size-3" aria-hidden="true" />
+          <ContentsIcon className={expanded ? undefined : "size-3"} aria-hidden="true" />
         </TooltipTrigger>
         <TooltipPopup side={side}>{tooltip}</TooltipPopup>
       </Tooltip>
