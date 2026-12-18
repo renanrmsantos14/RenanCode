@@ -5318,11 +5318,7 @@ export const layer = Layer.unwrap(
     const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
     const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
     const whatsappInbox = yield* WhatsAppInbox.WhatsAppInbox;
-    // Handlers are built per connection, where an optional service is otherwise absent.
-    const hooks = yield* Effect.serviceOption(GitHubRepositoryWebhooks.GitHubRepositoryWebhooks);
-    const layerRepositoryWebhooks: Layer.Layer<never> = Option.isSome(hooks)
-      ? Layer.succeed(GitHubRepositoryWebhooks.GitHubRepositoryWebhooks, hooks.value)
-      : Layer.empty;
+    const repositoryWebhooks = yield* GitHubRepositoryWebhooks.GitHubRepositoryWebhooks;
     const sql = yield* SqlClient.SqlClient;
     return makeWsRoute((connection) =>
       RpcServer.make(ServerWsRpcGroup, WS_RPC_SERVER_OPTIONS).pipe(
@@ -5375,7 +5371,13 @@ export const layer = Layer.unwrap(
               Layer.provide(Layer.succeed(PeerClientPairing.PeerClientPairing, peerClientPairing)),
               Layer.provide(Layer.succeed(ThreadHandoff.ThreadHandoff, threadHandoff)),
               Layer.provide(Layer.succeed(WhatsAppInbox.WhatsAppInbox, whatsappInbox)),
-              Layer.provide(layerRepositoryWebhooks),
+              // Handlers read it as optional, so without this they would find none per connection.
+              Layer.provide(
+                Layer.succeed(
+                  GitHubRepositoryWebhooks.GitHubRepositoryWebhooks,
+                  repositoryWebhooks,
+                ),
+              ),
               Layer.provide(
                 SourceControlDiscovery.layer.pipe(
                   Layer.provide(
