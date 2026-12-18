@@ -240,7 +240,7 @@ function InlineText({ text }: { text: string }) {
       <code
         // oxlint-disable-next-line react/no-array-index-key -- the split of a fixed string never reorders
         key={index}
-        className="bg-muted rounded px-1 py-px font-mono text-[0.92em]"
+        className="bg-muted rounded px-1 py-px font-mono"
       >
         {part}
       </code>
@@ -254,7 +254,7 @@ function ScenarioRow({ scenario, done }: { scenario: SpecScenario; done?: boolea
   const proof = proofText(scenario.proof);
   const retired = scenario.state === "retirado";
   return (
-    <li className="flex gap-2.5 px-1 py-2 text-[13px] leading-snug">
+    <li className="flex gap-2.5 px-1 py-2 text-sm leading-snug">
       <span className="text-muted-foreground min-w-4 shrink-0 text-right tabular-nums">
         {scenario.id}
       </span>
