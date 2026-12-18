@@ -1,4 +1,5 @@
 import { connectionStatusTitle } from "@t3tools/client-runtime/connection";
+import { hostPressureTitle } from "@t3tools/client-runtime/host-pressure-dismissals";
 import { Link } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import { ServerIcon } from "lucide-react";
@@ -17,7 +18,7 @@ import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popov
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { SidebarMenuButton, SidebarMenuItem } from "../ui/sidebar";
 import { RailDot } from "./RailDot";
-import { hostPressureTitle, useStrainedMachines } from "./SidebarHostPressureWarning";
+import { useStrainedMachines } from "./SidebarHostPressureWarning";
 
 /** A first connection attempt, or a host still approving this device, is not a problem yet. */
 function isConnectionDown({ connection }: EnvironmentPresentation): boolean {
@@ -52,7 +53,7 @@ export function MachinesRailItem() {
         status:
           pressure === undefined
             ? connectionStatusTitle(environment.connection, messages)
-            : hostPressureTitle(gt, pressure, null),
+            : messages(hostPressureTitle(pressure, null)),
         dotClassName:
           pressure === undefined
             ? connectionPhaseDotClassName(environment.connection.phase)

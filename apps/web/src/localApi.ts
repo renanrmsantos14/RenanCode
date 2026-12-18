@@ -64,7 +64,9 @@ export function createLocalApi(): LocalApi {
         items: readonly ContextMenuItem<T>[],
         position?: { x: number; y: number },
         source?: ContextMenuSource,
-      ): Promise<T | null> => showContextMenuFallback(items, position, source, await getMessages()),
+        options?: { minWidth: number },
+      ): Promise<T | null> =>
+        showContextMenuFallback(items, position, source, await getMessages(), options?.minWidth),
       close: async () => {
         dismissContextMenu();
       },
