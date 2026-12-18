@@ -1790,8 +1790,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
       const showsPullRequestStatus =
         pullRequestStatus &&
         pullRequestPreviewTarget !== null &&
-        (confirmBeforeOpen ||
-          plainHastText(node) === `#${pullRequestPreviewTarget.input.number}`);
+        (confirmBeforeOpen || plainHastText(node) === `#${pullRequestPreviewTarget.input.number}`);
       const issueTarget =
         issuesEnabled && environmentId !== null && href
           ? resolveIssueLinkTarget({
