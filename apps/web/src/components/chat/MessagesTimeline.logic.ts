@@ -934,7 +934,8 @@ export function resolveAssistantMessageCopyState({
 
 function deriveAssistantResponseMessageIds(timelineEntries: ReadonlyArray<TimelineEntry>) {
   const lastAssistantMessageIdByResponseKey = new Map<string, string>();
-  let latest: { key: string; messageIds: Set<string> } | null = null;
+  let latestKey: string | null = null;
+  let latestMessageIds = new Set<string>();
   let nullTurnResponseIndex = 0;
 
   for (const timelineEntry of timelineEntries) {
@@ -958,13 +959,16 @@ function deriveAssistantResponseMessageIds(timelineEntries: ReadonlyArray<Timeli
       ? `turn:${message.runId}`
       : `unkeyed:${nullTurnResponseIndex}`;
     lastAssistantMessageIdByResponseKey.set(responseKey, message.id);
-    if (latest?.key !== responseKey) latest = { key: responseKey, messageIds: new Set() };
-    latest.messageIds.add(message.id);
+    if (latestKey !== responseKey) {
+      latestKey = responseKey;
+      latestMessageIds = new Set();
+    }
+    latestMessageIds.add(message.id);
   }
 
   return {
     terminal: new Set(lastAssistantMessageIdByResponseKey.values()),
-    latest: latest?.messageIds ?? new Set<string>(),
+    latest: latestMessageIds,
   };
 }
 
