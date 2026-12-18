@@ -4260,14 +4260,14 @@ describe("event turn groups", () => {
       updatedAt: time(second),
     },
   });
-  const answer = (id: string, run: string, second: number): TimelineEntry => ({
+  const answer = (id: string, run: string, second: number, text = id): TimelineEntry => ({
     kind: "message",
     id,
     createdAt: time(second),
     message: {
       id: MessageId.make(id),
       role: "assistant",
-      text: id,
+      text,
       runId: RunId.make(run),
       streaming: false,
       createdAt: time(second),
@@ -4323,6 +4323,8 @@ describe("event turn groups", () => {
       answer("ack-2", "w2", 21),
       wake("w3", 30, { kind: "delegated_task", taskIds: [] }),
       answer("ack-3", "w3", 31),
+      wake("w4", 40, monitor),
+      answer("ack-4", "w4", 41),
     ]);
     const [group] = groupsOf(rows);
     expect(groupsOf(rows)).toHaveLength(1);
@@ -4334,30 +4336,68 @@ describe("event turn groups", () => {
     const ids = rows.map((row) => row.id);
     expect(ids).toContain("a1");
     expect(ids).not.toContain("ack-1");
+    expect(ids).toContain("ack-4");
     expect(ids.indexOf("a1")).toBeLessThan(ids.indexOf(group!.id));
   });
 
-  it("shows a single event turn as a one-event block", () => {
-    const rows = derive([
-      user("u1", 1),
-      answer("a1", "run-1", 2),
-      wake("w1", 10, monitor),
-      answer("ack", "w1", 11),
-    ]);
-    expect(groupsOf(rows).map((group) => group.events.length)).toEqual([1]);
-  });
-
-  it("stops at a user message and never groups the turn that answers one", () => {
+  it("keeps the last reply before the person speaks, and the thread's last one", () => {
     const rows = derive([
       wake("w1", 10, monitor),
       answer("ack-1", "w1", 11),
+      wake("w2", 12, monitor),
+      answer("ack-2", "w2", 13),
       user("u2", 20),
       answer("a2", "run-2", 21),
       wake("w3", 30, monitor),
       answer("ack-3", "w3", 31),
+      wake("w4", 40, monitor),
     ]);
-    expect(groupsOf(rows).map((group) => group.events.length)).toEqual([1, 1]);
-    expect(rows.map((row) => row.id)).toContain("a2");
+    expect(groupsOf(rows).map((group) => group.events.map((event) => event.id))).toEqual([["w1"]]);
+    expect(rows.map((row) => row.id)).toEqual(expect.arrayContaining(["ack-2", "a2", "ack-3"]));
+  });
+
+  it("never hides a reply with an image or a request, as in the 3 tasks + green CI thread", () => {
+    const delegated = { kind: "delegated_task", taskIds: [] };
+    const incident = [
+      user("u1", 1),
+      answer("a1", "run-1", 2),
+      wake("t1", 10, delegated),
+      answer("fixed", "t1", 11, "Os dois defeitos foram corrigidos. O CI está rodando."),
+      wake("t2", 20, delegated),
+      answer("print-1", "t2", 21, "A lixeira ficou no lugar.\n\n![Avaliações](/tmp/av-10.png)"),
+      wake("t3", 30, delegated),
+      answer("print-2", "t3", 31, "A barra está certa.\n\n![Lista](/tmp/av-11.png)"),
+      wake("ci", 40, monitor),
+      answer("ask", "ci", 41, "CI verde. Responda `ok` e Renan Code faz o merge."),
+    ];
+    const later = [wake("ci-2", 50, monitor), answer("ack", "ci-2", 51, "Nada mudou.")];
+    for (const entries of [incident, [...incident, user("u2", 60)], [...incident, ...later]]) {
+      const rows = derive(entries);
+      expect(groupsOf(rows).flatMap((group) => group.events.map((event) => event.id))).toEqual([
+        "t1",
+      ]);
+      expect(rows.map((row) => row.id)).toEqual(
+        expect.arrayContaining(["print-1", "print-2", "ask"]),
+      );
+    }
+  });
+
+  it.each([
+    ["Posso fazer o merge?", true],
+    ["**Com você:** aprovar o deploy.", true],
+    ["Preciso de você para liberar o merge.", true],
+    ["Reply `ok` and the merge goes ahead.", true],
+    ["Please merge the PR.", true],
+    ["Veja https://example.com/a?b=1, CI verde.", false],
+    ["CI verde, nada a fazer.", false],
+  ])("decides whether %j asks the person something", (text, asks) => {
+    const rows = derive([
+      wake("w1", 10, monitor),
+      answer("reply", "w1", 11, text),
+      wake("w2", 20, monitor),
+      answer("last", "w2", 21),
+    ]);
+    expect(groupsOf(rows)).toHaveLength(asks ? 0 : 1);
   });
 
   it("leaves subagent reports, unanswered wakes and running turns alone", () => {
@@ -4365,6 +4405,8 @@ describe("event turn groups", () => {
       wake("w1", 10, { kind: "subagent" }),
       answer("ack-1", "w1", 11),
       wake("w3", 30, monitor),
+      wake("w5", 35, monitor),
+      answer("ack-5", "w5", 36),
     ]);
     expect(groupsOf(rows)).toHaveLength(0);
     const running = derive([wake("w4", 40, monitor), answer("ack-4", "w4", 41)], {
@@ -4394,7 +4436,13 @@ describe("event turn groups", () => {
         itemType: "user_input_request",
       },
     };
-    const rows = derive([wake("w1", 10, monitor), ask, answer("ack", "w1", 13)]);
+    const rows = derive([
+      wake("w1", 10, monitor),
+      ask,
+      answer("ack", "w1", 13),
+      wake("w2", 20, monitor),
+      answer("last", "w2", 21),
+    ]);
     expect(groupsOf(rows)).toHaveLength(0);
   });
 
@@ -4417,6 +4465,8 @@ describe("event turn groups", () => {
       answer("a1", "run-1", 2),
       compaction,
       answer("ack", "resume", 11),
+      wake("w1", 20, monitor),
+      answer("ack-1", "w1", 21),
     ]);
     expect(groupsOf(rows)[0]?.events[0]?.kind).toBe("compaction");
     expect(groupsOf(derive([user("u1", 1), compaction, answer("a1", "resume", 11)]))).toHaveLength(
