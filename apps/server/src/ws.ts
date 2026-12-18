@@ -5370,12 +5370,14 @@ export const layer = Layer.unwrap(
               Layer.provide(Layer.succeed(PeerThreadRelay.PeerThreadRelay, peerThreadRelay)),
               Layer.provide(Layer.succeed(PeerClientPairing.PeerClientPairing, peerClientPairing)),
               Layer.provide(Layer.succeed(ThreadHandoff.ThreadHandoff, threadHandoff)),
-              Layer.provide(Layer.succeed(WhatsAppInbox.WhatsAppInbox, whatsappInbox)),
-              // Handlers read it as optional, so without this they would find none per connection.
               Layer.provide(
-                Layer.succeed(
-                  GitHubRepositoryWebhooks.GitHubRepositoryWebhooks,
-                  repositoryWebhooks,
+                Layer.merge(
+                  Layer.succeed(WhatsAppInbox.WhatsAppInbox, whatsappInbox),
+                  // Handlers read it as optional, so without this they find none per connection.
+                  Layer.succeed(
+                    GitHubRepositoryWebhooks.GitHubRepositoryWebhooks,
+                    repositoryWebhooks,
+                  ),
                 ),
               ),
               Layer.provide(
