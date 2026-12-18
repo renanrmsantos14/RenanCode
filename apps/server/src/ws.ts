@@ -3504,9 +3504,7 @@ const layerWsRpc = (
         const processResourceMonitor = yield* ProcessResourceMonitor.ProcessResourceMonitor;
         const relayClient = yield* RelayClient.RelayClient;
         // Webhook URLs start agents; expose them only to operate-scoped sessions while keeping tasks readable.
-        const withVisibleWebhookUrls = (
-          result: ScheduledTaskListResult,
-        ): ScheduledTaskListResult =>
+        const withVisibleWebhookUrls = (result: ScheduledTaskListResult): ScheduledTaskListResult =>
           currentSession.scopes.includes(AuthOrchestrationOperateScope)
             ? result
             : {
@@ -5321,9 +5319,9 @@ export const layer = Layer.unwrap(
     const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
     const whatsappInbox = yield* WhatsAppInbox.WhatsAppInbox;
     // Handlers are built per connection, where an optional service is otherwise absent.
-    const webhooks = yield* Effect.serviceOption(GitHubRepositoryWebhooks.GitHubRepositoryWebhooks);
-    const layerRepositoryWebhooks: Layer.Layer<never> = Option.isSome(webhooks)
-      ? Layer.succeed(GitHubRepositoryWebhooks.GitHubRepositoryWebhooks, webhooks.value)
+    const hooks = yield* Effect.serviceOption(GitHubRepositoryWebhooks.GitHubRepositoryWebhooks);
+    const layerRepositoryWebhooks: Layer.Layer<never> = Option.isSome(hooks)
+      ? Layer.succeed(GitHubRepositoryWebhooks.GitHubRepositoryWebhooks, hooks.value)
       : Layer.empty;
     const sql = yield* SqlClient.SqlClient;
     return makeWsRoute((connection) =>
