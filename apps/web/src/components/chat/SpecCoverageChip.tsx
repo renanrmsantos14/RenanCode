@@ -5,6 +5,7 @@ import { memo, useEffect, useEffectEvent, useState } from "react";
 import { cn } from "~/lib/utils";
 import { useThreadCheckpointSummaries } from "../../state/entities";
 import { projectEnvironment } from "../../state/projects";
+import { reviewEnvironment } from "../../state/review";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import {
@@ -43,7 +44,7 @@ const snapshotCache = new Map<string, SpecSnapshot | null>();
 function useSpecSnapshot(
   environmentId: EnvironmentId,
   cwd: string | null,
-  threadSpec: string | null,
+  turnsSpec: string | null,
   revision: string,
 ): SpecSnapshot | null {
   const readFile = useAtomQueryRunner(projectEnvironment.readFile, {
@@ -51,7 +52,12 @@ function useSpecSnapshot(
     reportDefect: false,
     refresh: true,
   });
-  const key = cwd === null ? null : `${environmentId}\u0000${cwd}\u0000${threadSpec ?? ""}`;
+  const readBranchDiff = useAtomQueryRunner(reviewEnvironment.diffPreview, {
+    reportFailure: false,
+    reportDefect: false,
+    refresh: true,
+  });
+  const key = cwd === null ? null : `${environmentId}\u0000${cwd}\u0000${turnsSpec ?? ""}`;
   const [loaded, setLoaded] = useState<{ key: string; snapshot: SpecSnapshot | null } | null>(null);
   const load = useEffectEvent(async (isCurrent: () => boolean) => {
     if (key === null || cwd === null) return;
@@ -66,6 +72,23 @@ function useSpecSnapshot(
         ? result.value.contents
         : null;
     };
+    // Turns record their files only when they end, so a first turn still running has none.
+    const readBranchSpec = async () => {
+      const result = await readBranchDiff({
+        environmentId,
+        input: { cwd, metadataOnly: true },
+      });
+      if (result._tag !== "Success") {
+        readFailed = true;
+        return null;
+      }
+      return threadSpecPath(
+        result.value.sources.flatMap((source) =>
+          (source.files ?? []).map((file) => ({ files: [file] })),
+        ),
+      );
+    };
+    const threadSpec = turnsSpec ?? (await readBranchSpec());
     const projectMarkdown = await read(PROJECT_FILE);
     const project = projectMarkdown === null ? null : parseProjectSpec(projectMarkdown);
     const specPaths = [
@@ -117,7 +140,7 @@ function useSpecSnapshot(
     snapshotCache.set(key, snapshot);
     setLoaded({ key, snapshot });
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the workspace's spec files over RPC when the thread changes, a turn ends, the popover opens or the window regains focus (no polling)
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the workspace's spec files over RPC when the thread changes, a turn ends, HEAD moves, the popover opens or the window regains focus (no polling)
   useEffect(() => {
     if (key === null) return;
     let lastRun = 0;
@@ -382,9 +405,11 @@ function SpecTree({ snapshot }: { snapshot: SpecSnapshot }) {
 export const SpecCoverageChip = memo(function SpecCoverageChip({
   threadRef,
   cwd,
+  headSha,
 }: {
   threadRef: ScopedThreadRef;
   cwd: string | null;
+  headSha: string | null;
 }) {
   const gt = useGT();
   const turns = useThreadCheckpointSummaries(threadRef);
@@ -393,7 +418,7 @@ export const SpecCoverageChip = memo(function SpecCoverageChip({
     threadRef.environmentId,
     cwd,
     threadSpecPath(turns),
-    `${turns.at(-1)?.checkpointRef ?? ""}:${openCount}`,
+    `${turns.at(-1)?.checkpointRef ?? ""}:${headSha ?? ""}:${openCount}`,
   );
   if (snapshot === null) return null;
   const label = gt`Spec ${{ done: snapshot.total.passed }}/${{ total: snapshot.total.total }}`;

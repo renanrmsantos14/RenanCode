@@ -122,22 +122,22 @@ export function parseSpecScenarios(markdown: string): SpecScenario[] {
 }
 
 /**
- * The spec a thread works on: the feature folder most of its turns changed. A turn that merges the
- * base branch also touches other features, which is why one touch is not enough to win.
+ * The spec a thread works on: the feature folder most of its changes touched. A turn that merges
+ * the base branch also touches other features, which is why one touch is not enough to win.
  */
 export function threadSpecPath(
-  turns: ReadonlyArray<{ readonly files: ReadonlyArray<{ readonly path: string }> }>,
+  changes: ReadonlyArray<{ readonly files: ReadonlyArray<{ readonly path: string }> }>,
 ): string | null {
-  const turnsByFeature = new Map<string, number>();
+  const changesByFeature = new Map<string, number>();
   let best: string | null = null;
-  for (const turn of turns) {
+  for (const change of changes) {
     const features = new Set(
-      turn.files.flatMap((file) => /^docs\/features\/([^/]+)\//.exec(file.path)?.[1] ?? []),
+      change.files.flatMap((file) => /^docs\/features\/([^/]+)\//.exec(file.path)?.[1] ?? []),
     );
     for (const feature of features) {
-      const count = (turnsByFeature.get(feature) ?? 0) + 1;
-      turnsByFeature.set(feature, count);
-      if (best === null || count > (turnsByFeature.get(best) ?? 0)) best = feature;
+      const count = (changesByFeature.get(feature) ?? 0) + 1;
+      changesByFeature.set(feature, count);
+      if (best === null || count > (changesByFeature.get(best) ?? 0)) best = feature;
     }
   }
   return best === null ? null : `docs/features/${best}/spec.md`;

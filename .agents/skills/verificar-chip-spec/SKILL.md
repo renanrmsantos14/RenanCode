@@ -7,7 +7,7 @@ description: "Verifica o chip Spec n/m do cabeçalho da thread: escolha da spec 
 
 ## Regras do produto
 
-- O chip é da thread, não do projeto: mostra a feature cuja pasta `docs/features/<slug>/` mais turnos da thread alteraram. Com `docs/projeto.md`, soma os módulos listados nele.
+- O chip é da thread, não do projeto: mostra a feature cuja pasta `docs/features/<slug>/` mais turnos da thread alteraram. Antes do fim do primeiro turno (sem checkpoint), vale a pasta com mais arquivos no diff da branch. Com `docs/projeto.md`, soma os módulos listados nele.
 - Sem spec da thread nem `docs/projeto.md`, ou com zero cenários, o chip não aparece. "Spec 0/0" é defeito.
 - Só `passou` conta como feito. Spec antiga, sem coluna Estado, entra inteira como `não provado`.
 
@@ -21,4 +21,5 @@ description: "Verifica o chip Spec n/m do cabeçalho da thread: escolha da spec 
 1. Workspace com duas specs; a thread altera só uma. O chip mostra só ela, com o total certo.
 2. Um turno troca um cenário para `passou`. O número sobe ao fim do turno, sem trocar de janela.
 3. Altere o arquivo fora do turno e abra a janela do chip: ela mostra o valor novo.
-4. Thread que não tocou em spec, sem `docs/projeto.md`: sem chip.
+4. No primeiro turno ainda em andamento, o agente cria e commita a spec: o chip aparece antes de o turno acabar.
+5. Thread e branch sem spec alterada, sem `docs/projeto.md`: sem chip.

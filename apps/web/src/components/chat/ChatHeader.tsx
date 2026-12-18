@@ -68,6 +68,8 @@ interface ChatHeaderProps {
   activeThreadLinkOrigin?: string | null | undefined;
   /** Workspace of the thread (worktree when it has one); the spec files are read from here over RPC. */
   activeThreadCwd?: string | null | undefined;
+  /** Commit the workspace is on, so a commit made mid-turn re-reads the spec. */
+  activeThreadHeadSha?: string | null | undefined;
   isServerThread: boolean;
   activeProject: EnvironmentProject | null;
   isChat?: boolean | undefined;
@@ -96,6 +98,7 @@ export const ChatHeader = memo(function ChatHeader({
   activeThreadTitle,
   activeThreadLinkOrigin,
   activeThreadCwd = null,
+  activeThreadHeadSha = null,
   isServerThread,
   activeProject,
   isChat = false,
@@ -486,7 +489,11 @@ export const ChatHeader = memo(function ChatHeader({
             </SharedTooltipTrigger>
           ) : null}
           {isServerThread && !isChat ? (
-            <SpecCoverageChip threadRef={activeThreadRef} cwd={activeThreadCwd} />
+            <SpecCoverageChip
+              threadRef={activeThreadRef}
+              cwd={activeThreadCwd}
+              headSha={activeThreadHeadSha}
+            />
           ) : null}
         </WorkspaceBreadcrumbItem>
       </WorkspaceBreadcrumb>
