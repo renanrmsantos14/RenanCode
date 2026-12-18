@@ -1,3 +1,4 @@
+// oxlint-disable effecttsgo/global-timers, effecttsgo/global-date -- imperative recorder callbacks run outside an Effect runtime and own their retry timer.
 import {
   messageFromError,
   resolveMarkedText,

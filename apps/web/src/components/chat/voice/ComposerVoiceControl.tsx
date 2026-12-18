@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import { confirmDiscardRecording, saveKeptRecording } from "../../../speech/keptRecording";
 import { Button } from "../../ui/button";
 import { Spinner } from "../../ui/spinner";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
 import type { ComposerVoiceInput } from "./useComposerVoiceInput";
 
 const WAVEFORM_BARS = 16;
@@ -93,9 +94,14 @@ export function ComposerVoiceControl({ voice }: { readonly voice: ComposerVoiceI
   return (
     <div className="flex min-w-0 items-center gap-1.5">
       {phase === "error" && error ? (
-        <span role="alert" title={error} className="truncate text-xs text-destructive">
-          {error}
-        </span>
+        <Tooltip>
+          <TooltipTrigger
+            render={<span role="alert" className="truncate text-xs text-destructive" />}
+          >
+            {error}
+          </TooltipTrigger>
+          <TooltipPopup>{error}</TooltipPopup>
+        </Tooltip>
       ) : null}
       {recordingUri === undefined ? null : (
         <Button
