@@ -18,6 +18,14 @@ const IDLE_STATE: VoiceInputState = { phase: "idle", error: null, errorAction: n
 
 // Recordings not yet transcribed outlive the composer that made them, so the next one offers them.
 const keptRecordings = new Map<string, { ownerKey: string; holder: VoiceInputController | null }>();
+const keptRecordingListeners = new Set<() => void>();
+
+/** Deferred: callers are still inside the controller that let go of the recording. */
+function offerKeptRecordings() {
+  queueMicrotask(() => {
+    for (const listener of keptRecordingListeners) listener();
+  });
+}
 
 export type ComposerVoiceInput = {
   readonly state: VoiceInputState;
@@ -27,6 +35,7 @@ export type ComposerVoiceInput = {
   readonly toggle: () => void;
   readonly stop: () => void;
   readonly cancel: () => void;
+  readonly discardRecording: (uri: string) => void;
 };
 
 export function useComposerVoiceInput(input: {
@@ -91,8 +100,14 @@ export function useComposerVoiceInput(input: {
       },
       retryFailedRecording: true,
       persistRecording: (uri, ownerKey) => {
-        keptRecordings.set(uri, { ownerKey, holder: session.current?.controller ?? null });
+        const mounted = session.current?.controller === controller;
+        keptRecordings.set(uri, { ownerKey, holder: mounted ? controller : null });
+        if (!mounted) offerKeptRecordings();
         return uri;
+      },
+      moveRecording: (uri, ownerKey) => {
+        const kept = keptRecordings.get(uri);
+        if (kept) kept.ownerKey = ownerKey;
       },
       retryWhenOnline: () => {
         const { environmentId, ownerKey } = latest.current;
@@ -120,22 +135,30 @@ export function useComposerVoiceInput(input: {
           setNow(startedAt);
         }
         setState(next);
+        if (next.phase === "idle") offerKeptRecordings();
       },
     });
     session.current = { controller, recorder };
-    for (const [uri, kept] of keptRecordings) {
-      if (kept.holder) continue;
-      kept.holder = controller;
-      controller.restoreRecording({ uri, ownerKey: kept.ownerKey });
-      break;
-    }
+    const offerKept = () => {
+      if (controller.currentState.phase !== "idle") return;
+      for (const [uri, kept] of keptRecordings) {
+        if (kept.holder) continue;
+        kept.holder = controller;
+        controller.restoreRecording({ uri, ownerKey: kept.ownerKey });
+        return;
+      }
+    };
+    keptRecordingListeners.add(offerKept);
+    offerKept();
     return () => {
       session.current = null;
-      controller?.dispose();
+      keptRecordingListeners.delete(offerKept);
+      controller.dispose();
       recorder.release();
       for (const kept of keptRecordings.values()) {
         if (kept.holder === controller) kept.holder = null;
       }
+      offerKeptRecordings();
     };
   }, []);
 
@@ -170,5 +193,6 @@ export function useComposerVoiceInput(input: {
     },
     stop: () => void session.current?.controller.stop(),
     cancel: () => session.current?.controller.cancel(),
+    discardRecording: (uri) => session.current?.controller.discardKeptRecording(uri),
   };
 }

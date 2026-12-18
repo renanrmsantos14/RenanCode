@@ -16,8 +16,8 @@ import {
   requireCloudSpeechKey,
   transcribeCloudPcm,
   getEnvironmentSpeechStatus,
-  isConnectionFailure,
   offlineTranscriptionError,
+  unansweredTranscriptionError,
   prewarmEnvironmentSpeech,
   transcribeEnvironmentPcm,
   VoiceTranscriptionError,
@@ -183,7 +183,7 @@ function environmentTranscriber(
     try {
       return await runSpeech(read(prepared), signal, canSend);
     } catch (error) {
-      throw isConnectionFailure(error) ? offlineTranscriptionError() : error;
+      throw unansweredTranscriptionError(error) ?? error;
     }
   };
   const provider = cloud?.provider;

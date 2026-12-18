@@ -24891,5 +24891,7 @@
   "9a4201909c2c07a5": "Il n’a pas été transcrit et ne pourra pas être récupéré.",
   "3c1fd8b29e97d7ba": "Aucune connexion",
   "dc18397e5d6259f4": "Audio sauvegardé",
-  "d2efd9142b2eb19b": "Enregistrer l’audio"
+  "d2efd9142b2eb19b": "Enregistrer l’audio",
+  "b42577d4de529c0b": "Aucune connexion. Vérifiez votre connexion Internet et réessayez.",
+  "213956e6cb680bfe": "La transcription a pris trop de temps. Votre enregistrement est sauvegardé, vous pouvez donc réessayer."
 }

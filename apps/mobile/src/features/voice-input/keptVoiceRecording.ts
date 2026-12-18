@@ -23,6 +23,11 @@ export function keepVoiceRecording(uri: string, details: Omit<KeptRecording, "fi
   return copy.uri;
 }
 
+export function moveKeptVoiceRecording(uri: string, details: Omit<KeptRecording, "file">): void {
+  if (readKeptVoiceRecording()?.uri !== uri) return;
+  noteFile().writeSync(JSON.stringify({ ...details, file: new File(uri).name }));
+}
+
 export function readKeptVoiceRecording() {
   try {
     const { file, ...details } = decode(noteFile().textSync());

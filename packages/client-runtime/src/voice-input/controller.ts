@@ -56,6 +56,7 @@ export type VoiceInputErrorCode =
   | "interrupted"
   | "finish-failed"
   | "offline"
+  | "timed-out"
   | "recording-saved"
   | "transcription-failed"
   | "draft-changed"
@@ -137,6 +138,8 @@ export type VoiceInputControllerDependencies = {
    * uri. `deleteRecording` receives that uri once the copy is no longer needed.
    */
   readonly persistRecording?: (uri: string, ownerKey: string) => string;
+  /** A persisted recording now belongs to another draft. */
+  readonly moveRecording?: (uri: string, ownerKey: string) => void;
   /** Called now and then while a kept recording waits for a connection; may call `start`. */
   readonly retryWhenOnline?: () => void;
   /**
@@ -377,7 +380,9 @@ function transcriptionFailure(error: unknown): VoiceInputFailure {
   }
   if (isVoiceTranscriptionError(error)) {
     const failure = messageFromError(error);
-    return error.code === "transcription-failed" || error.code === "offline"
+    return error.code === "transcription-failed" ||
+      error.code === "offline" ||
+      error.code === "timed-out"
       ? { ...failure, code: error.code }
       : failure;
   }
@@ -389,6 +394,8 @@ function transcriptionFailure(error: unknown): VoiceInputFailure {
 
 const FIRST_ONLINE_RETRY_MS = 5_000;
 const MAX_ONLINE_RETRY_MS = 30_000;
+/** A longer recording without any transcript more likely failed than held only silence. */
+const MAX_SILENT_RECORDING_MS = 10_000;
 
 const IDLE_STATE: VoiceInputState = { phase: "idle", error: null, errorAction: null };
 
@@ -410,6 +417,10 @@ export class VoiceInputController {
   private finishing = false;
   private kept: { readonly uri: string; readonly ownerKey: string } | null = null;
   private discarding = false;
+  private keepingInterrupted = false;
+  /** Null while a kept recording is retried. */
+  private recordingStartedAt: number | null = null;
+  private timeouts = 0;
   private onlineRetryTimer: ReturnType<typeof setTimeout> | undefined;
   private onlineRetryDelay = FIRST_ONLINE_RETRY_MS;
 
@@ -421,8 +432,9 @@ export class VoiceInputController {
     return this.state;
   }
 
+  /** Also true while an interrupted recording is still being written. */
   get hasKeptRecording(): boolean {
-    return this.kept !== null;
+    return this.kept !== null || this.keepingInterrupted;
   }
 
   /** Shows a recording persisted by an earlier controller so the user can retry or discard it. */
@@ -474,6 +486,9 @@ export class VoiceInputController {
       this.discarding = false;
       if (this.kept && this.kept.ownerKey !== initiatingDraft.ownerKey) {
         this.kept = { uri: this.kept.uri, ownerKey: initiatingDraft.ownerKey };
+        try {
+          this.dependencies.moveRecording?.(this.kept.uri, this.kept.ownerKey);
+        } catch {}
         this.setError(
           msg(
             "You have a saved recording from another draft. Try again to add it here, or discard it.",
@@ -495,6 +510,7 @@ export class VoiceInputController {
       }
       if (kept) {
         this.recordingUri = kept.uri;
+        this.recordingStartedAt = null;
         this.capturedDraft = initiatingDraft;
         try {
           if (transcriber)
@@ -528,7 +544,16 @@ export class VoiceInputController {
             transcriber.prepare({ signal: abortController.signal }),
           );
       } catch (error) {
-        if (this.isCurrent(operationToken)) this.setFailure(preparationFailure(error), "retry");
+        if (!this.isCurrent(operationToken)) return;
+        const failure = preparationFailure(error);
+        // The shared offline message promises a saved recording, and there is none yet.
+        if (failure.code === "offline")
+          this.setError(
+            msg("No connection. Check your internet and try again."),
+            "retry",
+            "offline",
+          );
+        else this.setFailure(failure, "retry");
         return;
       }
       if (!this.isCurrent(operationToken)) return;
@@ -568,6 +593,7 @@ export class VoiceInputController {
         );
       }
       this.dependencies.recorder.record();
+      this.recordingStartedAt = Date.now();
       this.setState({ phase: "recording", error: null, errorAction: null });
     } catch (error) {
       if (!this.isCurrent(operationToken)) return;
@@ -606,8 +632,33 @@ export class VoiceInputController {
     return kept;
   }
 
-  /** The user's discard: the only way a kept recording is deleted without reaching the draft. */
+  /** Stops what is running. A saved recording stays: only `discardKeptRecording` deletes it. */
   cancel(): void {
+    const { phase } = this.state;
+    if (this.keepingInterrupted || (phase === "error" && this.kept)) return;
+    if (
+      this.dependencies.retryFailedRecording &&
+      (phase === "transcribing" ||
+        phase === "post-processing" ||
+        (phase === "preparing" && this.kept))
+    ) {
+      this.invalidateOperation();
+      this.setError(
+        msg("You have a saved recording that was not transcribed."),
+        "retry",
+        "recording-saved",
+      );
+      return;
+    }
+    this.discard();
+  }
+
+  /** The user confirmed deleting this recording, whatever happened while they were asked. */
+  discardKeptRecording(uri: string): void {
+    if (this.kept?.uri === uri) this.discard();
+  }
+
+  private discard(): void {
     if (this.state.phase === "idle") return;
     this.discarding = true;
     this.kept = null;
@@ -687,18 +738,15 @@ export class VoiceInputController {
       case "recording":
         void this.interruptRecording();
         return;
-      case "transcribing":
-      case "post-processing":
-        this.invalidateOperation();
-        this.setError(msg("Voice recording was interrupted."), "retry", "interrupted");
+      case "error":
+        this.cancel();
         return;
-      default:
+      case "preparing":
         if (!this.kept) return this.cancel();
-        if (this.state.phase === "preparing") {
-          this.invalidateOperation();
-          this.setError(msg("Voice recording was interrupted."), "retry", "interrupted");
-        }
+        break;
     }
+    this.invalidateOperation();
+    this.setError(msg("Voice recording was interrupted."), "retry", "interrupted");
   }
 
   dispose(): void {
@@ -722,7 +770,7 @@ export class VoiceInputController {
       case "idle":
         return;
       case "error":
-        this.cancel();
+        this.discard();
         return;
       case "recording":
         this.discardRecording(null);
@@ -740,6 +788,9 @@ export class VoiceInputController {
     if (this.finishing || (this.state.phase !== "recording" && this.state.phase !== "preparing"))
       return;
     this.finishing = true;
+    const brief =
+      this.recordingStartedAt !== null &&
+      Date.now() - this.recordingStartedAt < MAX_SILENT_RECORDING_MS;
     const operationToken = this.operationToken;
     this.setState({ phase: "transcribing", error: null, errorAction: null });
 
@@ -856,7 +907,7 @@ export class VoiceInputController {
         return;
       }
       if (result.kind === "empty") {
-        this.kept = null;
+        if (brief) this.kept = null;
         this.setError(msg("No speech was detected."), "retry", "no-speech");
         return;
       }
@@ -874,10 +925,7 @@ export class VoiceInputController {
           this.setFailure(transcriptionFailure(error), "retry");
           return;
         }
-        this.keepRecording(
-          this.recordingUri ?? this.dependencies.recorder.uri,
-          this.capturedDraft,
-        );
+        this.keepRecording(this.recordingUri ?? this.dependencies.recorder.uri, this.capturedDraft);
         this.setError(msg("Could not finish voice recording."), "retry", "finish-failed");
       }
     } finally {
@@ -889,14 +937,19 @@ export class VoiceInputController {
   private async discardRecording(failure: VoiceInputFailure | null): Promise<void> {
     const { capturedDraft } = this;
     this.invalidateOperation();
+    this.keepingInterrupted = failure !== null && this.dependencies.retryFailedRecording === true;
     if (failure?.message) this.setFailure(failure, "retry");
     else this.setState(IDLE_STATE);
-    if (failure) await this.keepInterruptedRecording(capturedDraft);
+    if (this.keepingInterrupted) {
+      await this.keepInterruptedRecording(capturedDraft);
+      this.keepingInterrupted = false;
+      // Nothing was saved, so whoever waited for the recording can let go.
+      if (!this.kept && this.state.phase === "error") this.setState(this.state);
+    }
     await this.releaseResources();
   }
 
   private async keepInterruptedRecording(draft: VoiceDraftSnapshot | null): Promise<void> {
-    if (!this.dependencies.retryFailedRecording) return;
     try {
       await this.dependencies.recorder.stop();
     } catch {}
@@ -991,6 +1044,7 @@ export class VoiceInputController {
   }
 
   private setFailure(failure: VoiceInputFailure, errorAction: VoiceInputState["errorAction"]) {
+    if (failure.code === "timed-out") this.timeouts += 1;
     this.setState({
       phase: "error",
       error: failure.message,
@@ -1013,8 +1067,15 @@ export class VoiceInputController {
   private scheduleOnlineRetry(): void {
     clearTimeout(this.onlineRetryTimer);
     const { retryWhenOnline } = this.dependencies;
-    if (this.state.phase === "idle") this.onlineRetryDelay = FIRST_ONLINE_RETRY_MS;
-    if (!retryWhenOnline || !this.kept || this.state.errorCode !== "offline") return;
+    if (this.state.phase === "idle") {
+      this.onlineRetryDelay = FIRST_ONLINE_RETRY_MS;
+      this.timeouts = 0;
+    }
+    // A dropped connection can end as a timeout, so one is retried; a slow service is not.
+    const waits =
+      this.state.errorCode === "offline" ||
+      (this.state.errorCode === "timed-out" && this.timeouts === 1);
+    if (!retryWhenOnline || !this.kept || !waits) return;
     const { state } = this;
     this.onlineRetryTimer = setTimeout(() => {
       this.onlineRetryDelay = Math.min(this.onlineRetryDelay * 2, MAX_ONLINE_RETRY_MS);

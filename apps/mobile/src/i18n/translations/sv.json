@@ -14754,5 +14754,7 @@
   "c78dc0538d1b2375": "Kasta inspelningen",
   "9967de8680e75000": "Röstinspelning",
   "038e5a67ff30f308": "Kasta inspelningen?",
-  "9a4201909c2c07a5": "Den har inte transkriberats och kan inte återställas."
+  "9a4201909c2c07a5": "Den har inte transkriberats och kan inte återställas.",
+  "b42577d4de529c0b": "Ingen anslutning. Kontrollera din internetanslutning och försök igen.",
+  "213956e6cb680bfe": "Transkriberingen tog för lång tid. Inspelningen är sparad, så du kan försöka igen."
 }

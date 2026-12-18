@@ -107,8 +107,9 @@ export function GlobalVoiceInputIndicator({ hidden = false }: { hidden?: boolean
             recordingUri={state.recordingUri}
             onRetry={() => void session.start(target)}
             onDismiss={() => {
-              if (state.recordingUri === undefined) session.cancel();
-              else void confirmDiscardRecording(() => session.cancel());
+              const { recordingUri } = state;
+              if (recordingUri === undefined) session.cancel();
+              else void confirmDiscardRecording(() => session.discardRecording(recordingUri));
             }}
           />
         ) : recording ? (

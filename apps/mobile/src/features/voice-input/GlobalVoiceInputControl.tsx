@@ -14,6 +14,7 @@ import { CompactVoiceWaveform, ComposerDictationError } from "./ComposerDictatio
 import { useKeptRecordingActions } from "./useKeptRecordingActions";
 import { useGlobalVoiceInput } from "./VoiceInputProvider";
 import { resolveVoiceComposerPresentation } from "./voiceInputPresentation";
+import { isSilenceNote } from "./voiceInputSession";
 
 const PILL_HEIGHT = 36;
 const ERROR_PILL_HEIGHT = 48;
@@ -65,7 +66,7 @@ function EdgeDictationPill() {
       ? insets.bottom + fabClearance + 16
       : Math.max(insets.bottom, 12) + IOS_BOTTOM_CHROME_CLEARANCE;
 
-  if (isError && voice.state.errorCode === "no-speech") {
+  if (isSilenceNote(voice.state)) {
     return (
       <View pointerEvents="none" className="absolute inset-x-4 items-center" style={{ bottom }}>
         <ComposerDictationError
@@ -103,7 +104,7 @@ function EdgeDictationPill() {
           accessibilityRole="button"
           className="size-[30px] items-center justify-center active:opacity-70"
           onPress={
-            recordingUri === undefined ? voice.cancel : () => kept.confirmDiscard(voice.cancel)
+            recordingUri === undefined ? voice.cancel : () => kept.confirmDiscard(recordingUri)
           }
         >
           <SymbolView
@@ -132,11 +133,7 @@ function EdgeDictationPill() {
                 className="size-[36px] items-center justify-center active:opacity-70"
                 onPress={() => void kept.share(recordingUri)}
               >
-                <SymbolView
-                  name="square.and.arrow.up"
-                  size={16}
-                  tintColorClassName="accent-icon"
-                />
+                <SymbolView name="square.and.arrow.up" size={16} tintColorClassName="accent-icon" />
               </Pressable>
             )}
             {voice.canRetry || openSettings ? (

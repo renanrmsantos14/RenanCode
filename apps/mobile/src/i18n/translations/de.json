@@ -14941,5 +14941,7 @@
   "c78dc0538d1b2375": "Aufnahme verwerfen",
   "9967de8680e75000": "Sprachaufnahme",
   "038e5a67ff30f308": "Aufnahme verwerfen?",
-  "9a4201909c2c07a5": "Sie wurde nicht transkribiert und kann nicht wiederhergestellt werden."
+  "9a4201909c2c07a5": "Sie wurde nicht transkribiert und kann nicht wiederhergestellt werden.",
+  "b42577d4de529c0b": "Keine Verbindung. Prüfe deine Internetverbindung und versuche es erneut.",
+  "213956e6cb680bfe": "Die Transkription hat zu lange gedauert. Deine Aufnahme ist gespeichert, du kannst es also erneut versuchen."
 }

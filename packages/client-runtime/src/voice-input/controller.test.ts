@@ -144,7 +144,7 @@ describe("environment voice input", () => {
     expect(harness.deleted).toEqual(["file:///voice.m4a"]);
   });
 
-  it("deletes retained failed audio when the user cancels instead of retrying", async () => {
+  it("keeps failed audio on cancel and deletes it only when the discard is confirmed", async () => {
     const harness = createHarness({
       retryFailedRecording: true,
       getTranscriber: () => ({
@@ -157,7 +157,55 @@ describe("environment voice input", () => {
     await harness.controller.start();
     await harness.controller.stop();
     harness.controller.cancel();
+    expect(harness.deleted).toEqual([]);
+    harness.controller.discardKeptRecording("file:///voice.m4a");
     expect(harness.deleted).toEqual(["file:///voice.m4a"]);
+  });
+
+  it("keeps a finished recording when its transcription is cancelled, until the discard is confirmed", async () => {
+    const entered = deferred<void>();
+    const harness = createHarness({
+      retryFailedRecording: true,
+      getTranscriber: () => ({
+        prepare: async () =>
+          preparedTranscription(() => {
+            entered.resolve(undefined);
+            return new Promise(() => {});
+          }),
+      }),
+    });
+    await harness.controller.start();
+    void harness.controller.stop();
+    await entered.promise;
+    harness.controller.cancel();
+    expect(harness.controller.currentState).toMatchObject({
+      phase: "error",
+      errorCode: "recording-saved",
+      recordingUri: "file:///voice.m4a",
+    });
+    harness.controller.discardKeptRecording("file:///another.m4a");
+    expect(harness.deleted).toEqual([]);
+    harness.controller.discardKeptRecording("file:///voice.m4a");
+    expect(harness.controller.currentState.phase).toBe("idle");
+    expect(harness.deleted).toEqual(["file:///voice.m4a"]);
+  });
+
+  it.each([
+    { seconds: 3, kept: false },
+    { seconds: 300, kept: true },
+  ])("keeps $seconds s without any transcript: $kept", async ({ seconds, kept }) => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(0);
+    const harness = createHarness({
+      retryFailedRecording: true,
+      getTranscriber: () => ({ prepare: async () => preparedTranscription(async () => "") }),
+    });
+    await harness.controller.start();
+    now.mockReturnValue(seconds * 1_000);
+    await harness.controller.stop();
+    now.mockRestore();
+    expect(harness.controller.currentState.errorCode).toBe("no-speech");
+    expect(harness.controller.hasKeptRecording).toBe(kept);
+    expect(harness.deleted).toEqual(kept ? [] : ["file:///voice.m4a"]);
   });
 
   it("keeps an interrupted recording and adds it to another draft only on a second try", async () => {
@@ -170,7 +218,9 @@ describe("environment voice input", () => {
       recordingUri: "file:///voice.m4a",
     });
 
-    harness.setDraft(draft({ ownerKey: "environment:other", text: "", selection: { start: 0, end: 0 } }));
+    harness.setDraft(
+      draft({ ownerKey: "environment:other", text: "", selection: { start: 0, end: 0 } }),
+    );
     await harness.controller.start();
     expect(harness.controller.currentState).toMatchObject({ errorCode: "recording-saved" });
     expect(harness.commits).toEqual([]);

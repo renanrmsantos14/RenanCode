@@ -29,6 +29,7 @@ import { InspectorSheetContext } from "../layout/workspace-inspector-sheet";
 import { VOICE_WAVEFORM_SAMPLE_COUNT } from "./voiceInputMetering";
 import { useKeptRecordingActions } from "./useKeptRecordingActions";
 import { voiceInputAtom } from "./VoiceInputProvider";
+import { isSilenceNote } from "./voiceInputSession";
 
 const WAVEFORM_BAR_HEIGHT = 32;
 const WAVEFORM_MIN_BAR_HEIGHT = 2;
@@ -256,7 +257,8 @@ export function ComposerDictationError(props: {
   const gt = useGT();
   const kept = useKeptRecordingActions();
   const { recordingUri } = props;
-  const heardNothing = props.error !== null && props.code === "no-speech";
+  const heardNothing =
+    props.error !== null && props.code === "no-speech" && recordingUri === undefined;
   const { session } = useAtomValue(voiceInputAtom);
   const note = heardNothing ? props.error : null;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- notify the session and VoiceOver when the note first becomes visible
@@ -292,7 +294,7 @@ export function ComposerDictationError(props: {
           <KeptRecordingAction
             label={gt`Discard`}
             muted
-            onPress={() => kept.confirmDiscard(props.onDismiss)}
+            onPress={() => kept.confirmDiscard(recordingUri)}
           />
         </View>
       </View>
@@ -354,7 +356,7 @@ export function ComposerDictationButton(props: {
   const navigation = useNavigation();
   const phase = props.state.phase;
   if (!props.isAvailable) {
-    if (phase !== "error" || props.state.errorCode === "no-speech") return null;
+    if (phase !== "error" || isSilenceNote(props.state)) return null;
     const closeInspectorSheet = use(InspectorSheetContext);
     const openVoice = () => navigation.navigate("SettingsVoice");
     return (

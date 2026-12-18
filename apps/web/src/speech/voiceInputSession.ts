@@ -23,6 +23,7 @@ import type {
 } from "@t3tools/contracts";
 import { DEFAULT_CLIENT_SETTINGS, EnvironmentInternalError } from "@t3tools/contracts";
 import { resolveSpeechVocabulary } from "@t3tools/shared/speech";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { useEffect, useSyncExternalStore } from "react";
 
@@ -32,6 +33,8 @@ import {
   createAppleSpeechVoiceInputPlatform,
   createBrowserVoiceInputPlatform,
 } from "./browserVoiceInput";
+import { appAtomRegistry } from "../rpc/atomRegistry";
+import { environmentSession } from "../state/session";
 import { runEnvironmentSpeech } from "./runEnvironmentSpeech";
 import {
   bindAudioGrant,
@@ -262,7 +265,15 @@ export class VoiceInputSession {
             session.key.grantId === key.grantId &&
             session.state.phase === "idle",
         );
-        void (current ? this.handOver(current, target) : this.controller.start());
+        if (current) {
+          void this.handOver(current, target);
+          return;
+        }
+        const environmentId = key.prepared?.environmentId;
+        const connection =
+          environmentId &&
+          appAtomRegistry.get(environmentSession.preparedConnectionValueAtom(environmentId));
+        if (!connection || Option.isSome(connection)) void this.controller.start();
       },
       recorder: platform.recorder,
       canStart: () => !this.target?.attachRecording || readRawAudioChoice() === true,
@@ -353,12 +364,8 @@ export class VoiceInputSession {
       phase !== "idle" &&
       (Boolean(this.target?.attachRecording) ||
         this.controller.hasKeptRecording ||
-        (phase === "recording" && this.hasAudioConsent()))
+        (phase !== "preparing" && phase !== "error" && this.hasAudioConsent()))
     );
-  }
-
-  get keepsRecording(): boolean {
-    return this.controller.hasKeptRecording;
   }
 
   get ownerKey(): string | null {
@@ -450,6 +457,17 @@ export class VoiceInputSession {
   cancel(): void {
     this.pendingSubmission = null;
     this.controller.cancel();
+  }
+
+  /** Frees the session when its destination cannot transcribe, without losing a kept recording. */
+  release(): void {
+    if (this.controller.hasKeptRecording) this.interrupt();
+    else this.cancel();
+  }
+
+  /** Deletes the kept recording the user was asked about; a newer dictation is left alone. */
+  discardRecording(uri: string): void {
+    this.controller.discardKeptRecording(uri);
   }
 
   /** Ends the dictation like `cancel`, but leaves recorded audio for the user to retry or discard. */

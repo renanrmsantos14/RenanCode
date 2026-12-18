@@ -38,6 +38,7 @@ const VoiceTranscriptionErrorCode = Schema.Literals([
   "not-configured",
   "rate-limited",
   "offline",
+  "timed-out",
   "cancelled",
 ]);
 export type VoiceTranscriptionErrorCode = typeof VoiceTranscriptionErrorCode.Type;

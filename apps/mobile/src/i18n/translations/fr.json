@@ -14949,5 +14949,7 @@
   "c78dc0538d1b2375": "Supprimer l’enregistrement",
   "9967de8680e75000": "Enregistrement vocal",
   "038e5a67ff30f308": "Supprimer l’enregistrement ?",
-  "9a4201909c2c07a5": "Il n’a pas été transcrit et ne pourra pas être récupéré."
+  "9a4201909c2c07a5": "Il n’a pas été transcrit et ne pourra pas être récupéré.",
+  "b42577d4de529c0b": "Aucune connexion. Vérifiez votre connexion Internet et réessayez.",
+  "213956e6cb680bfe": "La transcription a pris trop de temps. Votre enregistrement est sauvegardé, vous pouvez donc réessayer."
 }

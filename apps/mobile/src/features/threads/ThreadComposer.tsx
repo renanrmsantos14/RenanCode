@@ -139,6 +139,7 @@ import { useVoiceInputController } from "../voice-input/useVoiceInputController"
 import { attachVoiceRecording } from "../voice-input/rawAudio";
 import { hasEnvironmentVoiceCapture } from "../voice-input/voiceDestination";
 import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPresentation";
+import { isSilenceNote } from "../voice-input/voiceInputSession";
 import { ComposerEnvironmentChip } from "./ComposerEnvironmentChip";
 import { ClaudeUsageIndicator } from "../usage/ClaudeUsageIndicator";
 import type { ExistingThreadSettingsRouteParams } from "./ThreadSettingsSheet";
@@ -584,7 +585,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     (composerMenu.items.length > 0 || composerMenu.trigger.kind === "pull-request");
   const dictationError =
     voiceInput.state.phase === "error" &&
-    (!showsCommandMenu || voiceInput.state.errorCode !== "no-speech") ? (
+    (!showsCommandMenu || !isSilenceNote(voiceInput.state)) ? (
       <ComposerDictationError
         floating={!showsCommandMenu}
         error={voiceInput.state.error}
@@ -1013,7 +1014,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         ) : null}
         {/* The menu owns the popover. Let silence wait, but keep other errors dismissible. */}
         {dictationError && !showsCommandMenu ? (
-          <ComposerPopoverAnchor passthrough={voiceInput.state.errorCode === "no-speech"}>
+          <ComposerPopoverAnchor passthrough={isSilenceNote(voiceInput.state)}>
             {dictationError}
           </ComposerPopoverAnchor>
         ) : null}

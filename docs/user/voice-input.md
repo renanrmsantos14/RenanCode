@@ -47,6 +47,7 @@ The **Model** line downloads the selected model. To pick another, open **Advance
 T3 Code keeps the audio until it is transcribed or you discard it. Losing your connection while you record doesn't stop the recording.
 
 - **Offline**: The recording is saved and sent automatically when the connection returns.
+- **No speech was detected**: A recording under 10 seconds is dropped. A longer one is kept, in case the service missed it.
 - **Any other failure**: Read the reason, then choose **Retry**, save or share the audio file, or discard it.
 
 T3 Code holds one unfinished recording at a time. Pressing the microphone in another draft offers that recording before starting a new one. On mobile, a finished recording is still there after you close and reopen the app. On web and desktop, closing the tab or window loses it, so save the audio file first.

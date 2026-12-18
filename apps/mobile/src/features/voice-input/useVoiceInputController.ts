@@ -14,7 +14,7 @@ import { selectedIssueKeyOf } from "../issues/issueParams";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { useGlobalVoiceInput, voiceInputAvailableAtom } from "./VoiceInputProvider";
 import { prewarmVoiceDestination, voicePrewarmConnectionAtom } from "./voiceDestination";
-import { createVoiceInputTarget, type VoiceInputTarget } from "./voiceInputSession";
+import { createVoiceInputTarget, isSilenceNote, type VoiceInputTarget } from "./voiceInputSession";
 
 const IDLE_STATE: VoiceInputState = { phase: "idle", error: null, errorAction: null };
 
@@ -126,7 +126,7 @@ export function useVoiceInputController(input: {
     });
   }, [input.ownerKey, route.key, route.name, route.params, session]);
   const owns = global.ownerKey === input.ownerKey;
-  const globalNote = !global.ownerFocused && global.state.errorCode === "no-speech";
+  const globalNote = !global.ownerFocused && isSilenceNote(global.state);
   const state = owns && !globalNote ? global.state : IDLE_STATE;
   const isBusy = voiceInputBlocksSubmission(state);
   const sendPending =

@@ -14668,5 +14668,7 @@
   "c78dc0538d1b2375": "Discard recording",
   "9967de8680e75000": "Voice recording",
   "038e5a67ff30f308": "Discard recording?",
-  "9a4201909c2c07a5": "It was not transcribed and cannot be recovered."
+  "9a4201909c2c07a5": "It was not transcribed and cannot be recovered.",
+  "b42577d4de529c0b": "No connection. Check your internet and try again.",
+  "213956e6cb680bfe": "The transcription took too long. Your recording is saved, so you can try again."
 }

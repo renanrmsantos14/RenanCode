@@ -13,6 +13,7 @@ import {
   openSpeechStream,
   throwIfVoiceTranscriptionAborted,
   transcribeEnvironmentPcm,
+  unansweredTranscriptionError,
   type VoiceInputFailure,
   VoiceTranscriptionError,
   type VoiceTranscriptionOptions,
@@ -50,13 +51,17 @@ export function createBrowserVoiceInputPlatform(input: {
   readonly onText: (text: SpeechStreamText) => void;
   readonly onError: (failure: VoiceInputFailure) => void;
 }) {
+  // A resend uses the language the recording was made with, not the one selected since.
+  let capturedOptions: SpeechTranscriptionOptions | undefined;
   const prepare: Parameters<typeof createBrowserPcmCapture>[1] = async (
     options,
     canStream,
     recording,
   ) => {
     const onStatus = input.getStatusListener?.();
-    const recordingOptions = input.getTranscriptionOptions();
+    const recordingOptions =
+      (options.recorded ? capturedOptions : undefined) ?? input.getTranscriptionOptions();
+    capturedOptions = recordingOptions;
     const streamingEnabled = input.getStreamingEnabled();
     const transcribeRecording = async (
       uri: string,
@@ -92,7 +97,8 @@ export function createBrowserVoiceInputPlatform(input: {
       } catch (cause) {
         throwIfVoiceTranscriptionAborted(transcriptionSignal);
         if (isVoiceTranscriptionError(cause)) throw cause;
-        if (isConnectionFailure(cause)) throw offlineTranscriptionError();
+        const unanswered = unansweredTranscriptionError(cause);
+        if (unanswered) throw unanswered;
         throw new VoiceTranscriptionError({
           code: "transcription-failed",
           ...translatableMessage(

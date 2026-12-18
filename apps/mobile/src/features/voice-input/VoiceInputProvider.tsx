@@ -30,6 +30,7 @@ import {
 import {
   deleteVoiceRecording,
   keepVoiceRecording,
+  moveKeptVoiceRecording,
   readKeptVoiceRecording,
 } from "./keptVoiceRecording";
 import { createLazyVoiceRecorder } from "./lazyVoiceRecorder";
@@ -221,6 +222,12 @@ export const voiceInputAtom = Atom.make((get) => {
     deleteRecording: deleteVoiceRecording,
     persistRecording: (uri, ownerKey) =>
       keepVoiceRecording(uri, {
+        ownerKey,
+        label: session.label,
+        environmentId: session.environmentId,
+      }),
+    moveRecording: (uri, ownerKey) =>
+      moveKeptVoiceRecording(uri, {
         ownerKey,
         label: session.label,
         environmentId: session.environmentId,

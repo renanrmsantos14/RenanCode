@@ -1,3 +1,4 @@
+import * as Predicate from "effect/Predicate";
 import * as HttpClientError from "effect/http/HttpClientError";
 import { msg } from "gt-i18n";
 
@@ -42,6 +43,8 @@ function transcriptionError(reason: string | null): VoiceTranscriptionError {
   switch (reason) {
     case "offline":
       return offlineTranscriptionError();
+    case "timed-out":
+      return timedOutTranscriptionError();
     case "rate-limited":
       return new VoiceTranscriptionError({
         code: "rate-limited",
@@ -85,6 +88,23 @@ export function offlineTranscriptionError(): VoiceTranscriptionError {
   });
 }
 
+function timedOutTranscriptionError(): VoiceTranscriptionError {
+  return new VoiceTranscriptionError({
+    code: "timed-out",
+    ...translatableMessage(
+      msg("The transcription took too long. Your recording is saved, so you can try again."),
+    ),
+  });
+}
+
+/** The error for a recording whose upload never got an answer, or null for any other failure. */
+export function unansweredTranscriptionError(error: unknown): VoiceTranscriptionError | null {
+  if (!isConnectionFailure(error)) return null;
+  return isTimeout(error) ? timedOutTranscriptionError() : offlineTranscriptionError();
+}
+
+const isTimeout = Predicate.isTagged("RemoteEnvironmentAuthTimeoutError");
+
 /** Whether a request failed before the environment could answer it. */
 export function isConnectionFailure(error: unknown): boolean {
   if (typeof error !== "object" || error === null || !("_tag" in error)) return false;
@@ -108,7 +128,7 @@ export function voiceFailureReason(
   result: Parameters<typeof squashAtomCommandFailure>[0],
 ): string | null {
   const error = squashAtomCommandFailure(result);
-  if (isConnectionFailure(error)) return "offline";
+  if (isConnectionFailure(error)) return isTimeout(error) ? "timed-out" : "offline";
   if (
     typeof error === "object" &&
     error !== null &&

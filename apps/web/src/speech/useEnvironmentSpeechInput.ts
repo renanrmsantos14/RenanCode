@@ -650,16 +650,14 @@ export function useEnvironmentSpeechInput(input: HookInput) {
       if (!stillCurrent()) return;
       setStatus({ prepared, value: latestStatus });
       if (!latestStatus.supported) {
-        if (destinationSession.keepsRecording) destinationSession.interrupt();
-        else destinationSession.cancel();
+        destinationSession.release();
         toastManager.add({
           type: "error",
           title: m(msg("Voice input is not available")),
           description: latestStatus.reason,
         });
       } else if (latestStatus.state === "missing-model") {
-        if (destinationSession.keepsRecording) destinationSession.interrupt();
-        else destinationSession.cancel();
+        destinationSession.release();
         await loadSetupCatalog(prepared, latestStatus.modelId, latestStatus.benchmarkTier, request);
       }
     };
@@ -810,8 +808,9 @@ export function useEnvironmentSpeechInput(input: HookInput) {
         setSetup(INITIAL_SETUP);
       }
       if (!owns || !session) return;
-      if (state.recordingUri === undefined) session.cancel();
-      else void confirmDiscardRecording(() => session.cancel());
+      const { recordingUri } = state;
+      if (recordingUri === undefined) session.cancel();
+      else void confirmDiscardRecording(() => session.discardRecording(recordingUri));
     }),
     skipPostProcessing: useStableCallback(() => {
       if (owns) session?.skipPostProcessing();

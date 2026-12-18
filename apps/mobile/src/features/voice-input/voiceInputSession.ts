@@ -75,6 +75,11 @@ export type VoiceInputSessionDependencies = Omit<
   readonly keepAwake: () => () => void;
 };
 
+/** Silence worth a passing note, as opposed to a kept recording that needs a decision. */
+export function isSilenceNote(state: VoiceInputState): boolean {
+  return state.errorCode === "no-speech" && state.recordingUri === undefined;
+}
+
 export function createVoiceInputTarget(
   ownerKey: string,
   readText: () => string | null,
@@ -245,7 +250,10 @@ export class VoiceInputSession {
 
   /** The draft is going away. Stops capturing for it, but keeps what was already said. */
   leave(ownerKey: string | null): void {
-    if (ownerKey !== null && this.ownerKey === ownerKey) this.controller.ownerChanged();
+    if (ownerKey === null || !this.target || this.ownerKey !== ownerKey) return;
+    this.controller.ownerChanged();
+    // A retry from here would write to a draft nobody sees; it waits for a visible composer.
+    this.target = { ...this.target, readDraft: () => null };
   }
 
   /** Brings back a recording kept from an earlier launch. */
@@ -271,7 +279,7 @@ export class VoiceInputSession {
   // must not restart it or announce the same result twice.
   showSilenceNote(): boolean {
     const { state } = this.snapshot;
-    if (state.errorCode !== "no-speech" || this.silenceTimer !== undefined) return false;
+    if (!isSilenceNote(state) || this.silenceTimer !== undefined) return false;
     this.silenceTimer = setTimeout(() => {
       if (this.snapshot.state === state) this.controller.cancel();
     }, NO_SPEECH_NOTE_MS);

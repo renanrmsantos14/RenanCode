@@ -24608,5 +24608,7 @@
   "9a4201909c2c07a5": "Den har inte transkriberats och kan inte återställas.",
   "3c1fd8b29e97d7ba": "Ingen anslutning",
   "dc18397e5d6259f4": "Ljudet är sparat",
-  "d2efd9142b2eb19b": "Spara ljud"
+  "d2efd9142b2eb19b": "Spara ljud",
+  "b42577d4de529c0b": "Ingen anslutning. Kontrollera din internetanslutning och försök igen.",
+  "213956e6cb680bfe": "Transkriberingen tog för lång tid. Inspelningen är sparad, så du kan försöka igen."
 }

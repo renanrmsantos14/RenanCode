@@ -31,7 +31,12 @@ function createSession(
   overrides?: Partial<
     Pick<
       VoiceInputSessionDependencies,
-      "canStart" | "isOnline" | "configureRecording" | "releaseRecording" | "sampleRecording" | "getTranscriber"
+      | "canStart"
+      | "isOnline"
+      | "configureRecording"
+      | "releaseRecording"
+      | "sampleRecording"
+      | "getTranscriber"
     >
   >,
 ) {

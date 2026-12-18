@@ -24778,5 +24778,7 @@
   "9a4201909c2c07a5": "No se transcribió y no se podrá recuperar.",
   "3c1fd8b29e97d7ba": "Sin conexión",
   "dc18397e5d6259f4": "Audio guardado",
-  "d2efd9142b2eb19b": "Guardar audio"
+  "d2efd9142b2eb19b": "Guardar audio",
+  "b42577d4de529c0b": "Sin conexión. Comprueba tu conexión a internet y vuelve a intentarlo.",
+  "213956e6cb680bfe": "La transcripción tardó demasiado. Tu grabación está guardada, así que puedes volver a intentarlo."
 }

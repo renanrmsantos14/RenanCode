@@ -121,7 +121,7 @@ export function ComposerVoiceControl({ voice }: { readonly voice: ComposerVoiceI
           onClick={
             recordingUri === undefined
               ? voice.cancel
-              : () => void confirmDiscardRecording(voice.cancel)
+              : () => void confirmDiscardRecording(() => voice.discardRecording(recordingUri))
           }
         >
           <XIcon />

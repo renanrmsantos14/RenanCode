@@ -23,6 +23,7 @@ const VOICE_ERROR_LABELS: Readonly<Record<VoiceInputErrorCode, string>> = {
   "draft-changed": msg("Draft changed"),
   "no-speech": msg("No speech heard"),
   offline: msg("No connection"),
+  "timed-out": msg("Timed out"),
   "recording-saved": msg("Audio saved"),
   "microphone-failed": msg("Mic failed"),
   "microphone-disconnected": msg("Mic disconnected"),

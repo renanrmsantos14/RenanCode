@@ -311,7 +311,8 @@ export function ComposerDictationLevelPill(props: { ownerKey: string; live: bool
  * which `onDismiss` ends after a moment.
  */
 export function useQuietNoSpeech(state: VoiceInputState, onDismiss: () => void): boolean {
-  const heardNothing = state.phase === "error" && state.errorCode === "no-speech";
+  const heardNothing =
+    state.phase === "error" && state.errorCode === "no-speech" && state.recordingUri === undefined;
   const dismiss = useEffectEvent(onDismiss);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a timer clears the "no speech" note
   useEffect(() => {

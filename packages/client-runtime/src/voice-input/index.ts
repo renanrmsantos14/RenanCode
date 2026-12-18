@@ -17,6 +17,7 @@ export {
   createRemoteVoiceTranscriber,
   isConnectionFailure,
   offlineTranscriptionError,
+  unansweredTranscriptionError,
   voiceFailureReason,
 } from "./remoteTranscriber.ts";
 export {

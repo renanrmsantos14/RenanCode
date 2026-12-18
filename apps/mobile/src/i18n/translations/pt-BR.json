@@ -14888,5 +14888,7 @@
   "c78dc0538d1b2375": "Descartar gravação",
   "9967de8680e75000": "Gravação de voz",
   "038e5a67ff30f308": "Descartar a gravação?",
-  "9a4201909c2c07a5": "Ela não foi transcrita e não poderá ser recuperada."
+  "9a4201909c2c07a5": "Ela não foi transcrita e não poderá ser recuperada.",
+  "b42577d4de529c0b": "Sem conexão. Verifique sua internet e tente novamente.",
+  "213956e6cb680bfe": "A transcrição demorou demais. Sua gravação está salva, então você pode tentar novamente."
 }
