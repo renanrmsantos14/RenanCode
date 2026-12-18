@@ -24763,5 +24763,18 @@
   ],
   "be41848fa9d8cf13": ["Spec ", ["done"], "/", ["total"]],
   "8534da3db6973172": [["count"], " requisitos sem cenário"],
-  "ed0e83be5c4c238b": "Mostrar"
+  "ed0e83be5c4c238b": "Mostrar",
+  "626787d2530a07c0": "Você tem uma gravação salva que não foi transcrita.",
+  "6fab8fa1b42050dd": "Você tem uma gravação salva de outro rascunho. Tente novamente para adicioná-la aqui ou descarte-a.",
+  "28b324e0da99ffe5": "O serviço de transcrição atingiu o limite de uso. Tente novamente em instantes.",
+  "cd3cf67ef96b90be": "Adicione uma chave de API de transcrição em Configurações → Voz e tente novamente.",
+  "929f10e8bce90f07": "O serviço de transcrição recusou a chave de API. Verifique-a em Configurações → Voz.",
+  "980e0958caebd47b": "Esta gravação passa do limite de 25 MB para transcrição.",
+  "82039613077964f5": "O serviço de transcrição não conseguiu processar esta gravação.",
+  "61871f2f4b157ff3": "Sem conexão. Sua gravação está salva e será enviada quando a conexão voltar.",
+  "038e5a67ff30f308": "Descartar a gravação?",
+  "9a4201909c2c07a5": "Ela não foi transcrita e não poderá ser recuperada.",
+  "3c1fd8b29e97d7ba": "Sem conexão",
+  "dc18397e5d6259f4": "Áudio salvo",
+  "d2efd9142b2eb19b": "Salvar áudio"
 }

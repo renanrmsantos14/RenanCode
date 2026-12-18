@@ -8,6 +8,8 @@ import {
   transcribeCloudPcm,
   getEnvironmentSpeechStatus,
   getEnvironmentSpeechStreamUrl,
+  isConnectionFailure,
+  offlineTranscriptionError,
   openSpeechStream,
   throwIfVoiceTranscriptionAborted,
   transcribeEnvironmentPcm,
@@ -48,7 +50,11 @@ export function createBrowserVoiceInputPlatform(input: {
   readonly onText: (text: SpeechStreamText) => void;
   readonly onError: (failure: VoiceInputFailure) => void;
 }) {
-  return createBrowserPcmCapture(input, async (options, canStream, recording) => {
+  const prepare: Parameters<typeof createBrowserPcmCapture>[1] = async (
+    options,
+    canStream,
+    recording,
+  ) => {
     const onStatus = input.getStatusListener?.();
     const recordingOptions = input.getTranscriptionOptions();
     const streamingEnabled = input.getStreamingEnabled();
@@ -86,6 +92,7 @@ export function createBrowserVoiceInputPlatform(input: {
       } catch (cause) {
         throwIfVoiceTranscriptionAborted(transcriptionSignal);
         if (isVoiceTranscriptionError(cause)) throw cause;
+        if (isConnectionFailure(cause)) throw offlineTranscriptionError();
         throw new VoiceTranscriptionError({
           code: "transcription-failed",
           ...translatableMessage(
@@ -158,10 +165,18 @@ export function createBrowserVoiceInputPlatform(input: {
         partialText: input.getPartialText?.() ?? true,
         signal: options.signal,
         onText: input.onText,
-        onError: (error) => input.onError(messageFromError(error)),
+        // A dropped stream leaves the recording running; it is transcribed from its audio instead.
+        onError: (error) => {
+          if (!input.hasAudioConsent()) input.onError(messageFromError(error));
+        },
       }),
     };
-  });
+  };
+  return createBrowserPcmCapture(input, (...args) =>
+    prepare(...args).catch((cause: unknown) => {
+      throw isConnectionFailure(cause) ? offlineTranscriptionError() : cause;
+    }),
+  );
 }
 
 async function waitForAppleSpeech<T>(request: Promise<T>, signal: AbortSignal): Promise<T> {

@@ -6,13 +6,18 @@ import {
   voiceFailureReason,
   type VoiceInputState,
 } from "@t3tools/client-runtime/voice-input";
+import * as Option from "effect/Option";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { appAtomRegistry } from "../../../rpc/atomRegistry";
 import { voiceEnvironment } from "../../../state/voice";
+import { environmentSession } from "../../../state/session";
 import { createWebVoiceRecorder, type WebVoiceRecorder } from "./webVoiceRecorder";
 
 const IDLE_STATE: VoiceInputState = { phase: "idle", error: null, errorAction: null };
+
+// Recordings not yet transcribed outlive the composer that made them, so the next one offers them.
+const keptRecordings = new Map<string, { ownerKey: string; holder: VoiceInputController | null }>();
 
 export type ComposerVoiceInput = {
   readonly state: VoiceInputState;
@@ -80,7 +85,24 @@ export function useComposerVoiceInput(input: {
       }),
       configureRecording: async () => {},
       releaseRecording: async () => {},
-      deleteRecording: (uri) => URL.revokeObjectURL(uri),
+      deleteRecording: (uri) => {
+        keptRecordings.delete(uri);
+        URL.revokeObjectURL(uri);
+      },
+      retryFailedRecording: true,
+      persistRecording: (uri, ownerKey) => {
+        keptRecordings.set(uri, { ownerKey, holder: session.current?.controller ?? null });
+        return uri;
+      },
+      retryWhenOnline: () => {
+        const { environmentId, ownerKey } = latest.current;
+        const uri = controller?.currentState.recordingUri;
+        if (uri === undefined || keptRecordings.get(uri)?.ownerKey !== ownerKey) return;
+        const connection = appAtomRegistry.get(
+          environmentSession.preparedConnectionValueAtom(environmentId),
+        );
+        if (Option.isSome(connection)) void controller?.start();
+      },
       readDraft: () => {
         const cursor = latest.current.readCursor();
         return {
@@ -101,10 +123,19 @@ export function useComposerVoiceInput(input: {
       },
     });
     session.current = { controller, recorder };
+    for (const [uri, kept] of keptRecordings) {
+      if (kept.holder) continue;
+      kept.holder = controller;
+      controller.restoreRecording({ uri, ownerKey: kept.ownerKey });
+      break;
+    }
     return () => {
+      session.current = null;
       controller?.dispose();
       recorder.release();
-      session.current = null;
+      for (const kept of keptRecordings.values()) {
+        if (kept.holder === controller) kept.holder = null;
+      }
     };
   }, []);
 

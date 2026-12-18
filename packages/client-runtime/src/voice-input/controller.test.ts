@@ -160,6 +160,100 @@ describe("environment voice input", () => {
     expect(harness.deleted).toEqual(["file:///voice.m4a"]);
   });
 
+  it("keeps an interrupted recording and adds it to another draft only on a second try", async () => {
+    const harness = createHarness({ retryFailedRecording: true });
+    await harness.controller.start();
+    await harness.controller.interruptRecording();
+    expect(harness.controller.currentState).toMatchObject({
+      phase: "error",
+      errorCode: "interrupted",
+      recordingUri: "file:///voice.m4a",
+    });
+
+    harness.setDraft(draft({ ownerKey: "environment:other", text: "", selection: { start: 0, end: 0 } }));
+    await harness.controller.start();
+    expect(harness.controller.currentState).toMatchObject({ errorCode: "recording-saved" });
+    expect(harness.commits).toEqual([]);
+
+    await harness.controller.start();
+    expect(harness.commits[0]?.text).toBe("new text");
+    expect(harness.recorder.record).toHaveBeenCalledOnce();
+    expect(harness.deleted).toEqual(["file:///voice.m4a"]);
+  });
+
+  it("sends a recording finished offline by itself once the connection returns", async () => {
+    vi.useFakeTimers();
+    try {
+      let online = false;
+      const harness: ReturnType<typeof createHarness> = createHarness({
+        retryFailedRecording: true,
+        retryWhenOnline: () => void harness.controller.start(),
+        getTranscriber: () => ({
+          prepare: async () =>
+            preparedTranscription(async () => {
+              if (online) return "new text";
+              throw new VoiceTranscriptionError({ code: "offline", message: "No connection." });
+            }),
+        }),
+      });
+      await harness.controller.start();
+      await harness.controller.stop();
+      expect(harness.controller.currentState).toMatchObject({
+        errorCode: "offline",
+        recordingUri: "file:///voice.m4a",
+      });
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(harness.commits).toEqual([]);
+
+      online = true;
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(harness.commits).toHaveLength(1);
+      expect(harness.controller.currentState.phase).toBe("idle");
+      expect(harness.recorder.record).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("leaves a persisted recording to the next controller when it is disposed", async () => {
+    const first = createHarness({
+      retryFailedRecording: true,
+      persistRecording: () => "file:///kept.m4a",
+      getTranscriber: () => ({
+        prepare: async () =>
+          preparedTranscription(async () => {
+            throw new Error("failed");
+          }),
+      }),
+    });
+    await first.controller.start();
+    await first.controller.stop();
+    first.controller.dispose();
+    expect(first.deleted).not.toContain("file:///kept.m4a");
+
+    const next = createHarness({ retryFailedRecording: true });
+    next.controller.restoreRecording({ uri: "file:///kept.m4a", ownerKey: "environment:thread" });
+    expect(next.controller.currentState).toMatchObject({ recordingUri: "file:///kept.m4a" });
+    await next.controller.start();
+    expect(next.commits).toHaveLength(1);
+    expect(next.deleted).toContain("file:///kept.m4a");
+  });
+
+  it("transcribes the recorded file when its live stream drops", async () => {
+    const harness = createHarness({
+      retryFailedRecording: true,
+      getTranscriber: () => ({
+        prepare: async () =>
+          preparedStreamingTranscription(async () => {
+            throw new Error("socket closed");
+          }),
+      }),
+    });
+    await harness.controller.start();
+    await harness.controller.stop();
+    expect(harness.commits[0]?.text).toBe("hello new text");
+  });
+
   it("flushes capture before finishing a stream and commits once without a file", async () => {
     const events: string[] = [];
     const harness = createHarness({

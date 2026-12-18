@@ -589,6 +589,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         floating={!showsCommandMenu}
         error={voiceInput.state.error}
         code={voiceInput.state.errorCode}
+        recordingUri={voiceInput.state.recordingUri}
+        onRetry={startVoiceInput}
         onDismiss={voiceInput.cancel}
       />
     ) : null;

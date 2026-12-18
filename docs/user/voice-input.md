@@ -42,6 +42,15 @@ The **Model** line downloads the selected model. To pick another, open **Advance
 - Configure tap vs. hold behavior in **Settings → Voice → Advanced → Dictation shortcut** (**Auto**, **Hold**, or **Toggle**), or remap the chord in [Keybindings](./keybindings.md).
 - Pressing **Send** (or Save/Comment/Submit) while recording finishes transcription and submits automatically.
 
+## If a recording can't be transcribed
+
+T3 Code keeps the audio until it is transcribed or you discard it. Losing your connection while you record doesn't stop the recording.
+
+- **Offline**: The recording is saved and sent automatically when the connection returns.
+- **Any other failure**: Read the reason, then choose **Retry**, save or share the audio file, or discard it.
+
+T3 Code holds one unfinished recording at a time. Pressing the microphone in another draft offers that recording before starting a new one. On mobile, a finished recording is still there after you close and reopen the app. On web and desktop, closing the tab or window loses it, so save the audio file first.
+
 ## Improve recognition and cleanup
 
 - **Language & translation**: Pick a language or **Auto** (plus **Translate to English** where supported).

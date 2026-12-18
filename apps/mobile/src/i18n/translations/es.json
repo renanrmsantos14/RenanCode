@@ -14886,5 +14886,19 @@
       }
     ]
   ],
-  "983ead12dff8d7cd": ["Subagentes · ", ["count"], " · ", ["running"], " en ejecución"]
+  "983ead12dff8d7cd": ["Subagentes · ", ["count"], " · ", ["running"], " en ejecución"],
+  "626787d2530a07c0": "Tienes una grabación guardada que no se transcribió.",
+  "6fab8fa1b42050dd": "Tienes una grabación guardada de otro borrador. Vuelve a intentarlo para añadirla aquí o descártala.",
+  "28b324e0da99ffe5": "El servicio de transcripción alcanzó su límite de uso. Vuelve a intentarlo en un momento.",
+  "cd3cf67ef96b90be": "Añade una clave de API de transcripción en Ajustes → Voz y vuelve a intentarlo.",
+  "929f10e8bce90f07": "El servicio de transcripción rechazó la clave de API. Revísala en Ajustes → Voz.",
+  "980e0958caebd47b": "Esta grabación supera el límite de transcripción de 25 MB.",
+  "82039613077964f5": "El servicio de transcripción no pudo procesar esta grabación.",
+  "61871f2f4b157ff3": "Sin conexión. Tu grabación está guardada y se enviará cuando vuelva la conexión.",
+  "db5d29ff0329ce9b": "Compartir audio",
+  "8da2cb2319c96a81": "Descartar",
+  "c78dc0538d1b2375": "Descartar grabación",
+  "9967de8680e75000": "Grabación de voz",
+  "038e5a67ff30f308": "¿Descartar la grabación?",
+  "9a4201909c2c07a5": "No se transcribió y no se podrá recuperar."
 }

@@ -14927,5 +14927,19 @@
       }
     ]
   ],
-  "983ead12dff8d7cd": ["Subagenten · ", ["count"], " · ", ["running"], " laufen"]
+  "983ead12dff8d7cd": ["Subagenten · ", ["count"], " · ", ["running"], " laufen"],
+  "626787d2530a07c0": "Du hast eine gespeicherte Aufnahme, die nicht transkribiert wurde.",
+  "6fab8fa1b42050dd": "Du hast eine gespeicherte Aufnahme aus einem anderen Entwurf. Versuche es erneut, um sie hier einzufügen, oder verwirf sie.",
+  "28b324e0da99ffe5": "Der Transkriptionsdienst hat sein Nutzungslimit erreicht. Versuche es gleich noch einmal.",
+  "cd3cf67ef96b90be": "Füge unter Einstellungen → Spracheingabe einen API-Schlüssel für die Transkription hinzu und versuche es erneut.",
+  "929f10e8bce90f07": "Der Transkriptionsdienst hat den API-Schlüssel abgelehnt. Prüfe ihn unter Einstellungen → Spracheingabe.",
+  "980e0958caebd47b": "Diese Aufnahme überschreitet das Transkriptionslimit von 25 MB.",
+  "82039613077964f5": "Der Transkriptionsdienst konnte diese Aufnahme nicht verarbeiten.",
+  "61871f2f4b157ff3": "Keine Verbindung. Deine Aufnahme ist gespeichert und wird gesendet, sobald die Verbindung wieder besteht.",
+  "db5d29ff0329ce9b": "Audio teilen",
+  "8da2cb2319c96a81": "Verwerfen",
+  "c78dc0538d1b2375": "Aufnahme verwerfen",
+  "9967de8680e75000": "Sprachaufnahme",
+  "038e5a67ff30f308": "Aufnahme verwerfen?",
+  "9a4201909c2c07a5": "Sie wurde nicht transkribiert und kann nicht wiederhergestellt werden."
 }

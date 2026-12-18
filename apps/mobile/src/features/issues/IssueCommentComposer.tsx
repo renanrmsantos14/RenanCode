@@ -296,6 +296,8 @@ export function IssueCommentComposer(props: {
               <ComposerDictationError
                 error={voiceInput.state.phase === "error" ? voiceInput.state.error : null}
                 code={voiceInput.state.errorCode}
+                recordingUri={voiceInput.state.recordingUri}
+                onRetry={voiceInput.start}
                 onDismiss={voiceInput.cancel}
               />
               {props.audiences ? (

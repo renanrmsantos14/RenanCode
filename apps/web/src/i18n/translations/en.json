@@ -24450,5 +24450,18 @@
   ],
   "be41848fa9d8cf13": ["Spec ", ["done"], "/", ["total"]],
   "8534da3db6973172": [["count"], " requirements without a scenario"],
-  "ed0e83be5c4c238b": "Show"
+  "ed0e83be5c4c238b": "Show",
+  "626787d2530a07c0": "You have a saved recording that was not transcribed.",
+  "6fab8fa1b42050dd": "You have a saved recording from another draft. Try again to add it here, or discard it.",
+  "28b324e0da99ffe5": "The transcription service reached its usage limit. Try again in a moment.",
+  "cd3cf67ef96b90be": "Add a transcription API key in Settings → Voice, then try again.",
+  "929f10e8bce90f07": "The transcription service rejected the API key. Check it in Settings → Voice.",
+  "980e0958caebd47b": "This recording is larger than the 25 MB transcription limit.",
+  "82039613077964f5": "The transcription service could not process this recording.",
+  "61871f2f4b157ff3": "No connection. Your recording is saved and will be sent when the connection returns.",
+  "038e5a67ff30f308": "Discard recording?",
+  "9a4201909c2c07a5": "It was not transcribed and cannot be recovered.",
+  "3c1fd8b29e97d7ba": "No connection",
+  "dc18397e5d6259f4": "Audio saved",
+  "d2efd9142b2eb19b": "Save audio"
 }

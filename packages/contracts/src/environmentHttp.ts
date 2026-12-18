@@ -1211,7 +1211,9 @@ export class EnvironmentVoiceHttpApi extends HttpApiGroup.make("voice")
         EnvironmentScopeRequiredError,
         EnvironmentInternalError,
       ],
-    }).middleware(EnvironmentAuthenticatedAuth),
+    })
+      .middleware(EnvironmentVoiceBodyLimit)
+      .middleware(EnvironmentAuthenticatedAuth),
   ) {}
 
 class EnvironmentConnectHttpApi extends HttpApiGroup.make("connect")

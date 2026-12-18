@@ -24878,5 +24878,18 @@
   ],
   "be41848fa9d8cf13": ["Spec ", ["done"], "/", ["total"]],
   "8534da3db6973172": [["count"], " exigences sans scénario"],
-  "ed0e83be5c4c238b": "Afficher"
+  "ed0e83be5c4c238b": "Afficher",
+  "626787d2530a07c0": "Un enregistrement sauvegardé n’a pas été transcrit.",
+  "6fab8fa1b42050dd": "Un enregistrement sauvegardé provient d’un autre brouillon. Réessayez pour l’ajouter ici ou supprimez-le.",
+  "28b324e0da99ffe5": "Le service de transcription a atteint sa limite d’utilisation. Réessayez dans un instant.",
+  "cd3cf67ef96b90be": "Ajoutez une clé API de transcription dans Paramètres → Voix, puis réessayez.",
+  "929f10e8bce90f07": "Le service de transcription a refusé la clé API. Vérifiez-la dans Paramètres → Voix.",
+  "980e0958caebd47b": "Cet enregistrement dépasse la limite de transcription de 25 Mo.",
+  "82039613077964f5": "Le service de transcription n’a pas pu traiter cet enregistrement.",
+  "61871f2f4b157ff3": "Aucune connexion. Votre enregistrement est sauvegardé et sera envoyé au retour de la connexion.",
+  "038e5a67ff30f308": "Supprimer l’enregistrement ?",
+  "9a4201909c2c07a5": "Il n’a pas été transcrit et ne pourra pas être récupéré.",
+  "3c1fd8b29e97d7ba": "Aucune connexion",
+  "dc18397e5d6259f4": "Audio sauvegardé",
+  "d2efd9142b2eb19b": "Enregistrer l’audio"
 }

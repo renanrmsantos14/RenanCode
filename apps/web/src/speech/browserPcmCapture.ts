@@ -75,7 +75,6 @@ export function createBrowserPcmCapture(
       if (!captureSignal) throw translatableError(msg("Voice transcription is not prepared."));
       signal = captureSignal;
       captureSignal.throwIfAborted();
-      if (recordingUri) URL.revokeObjectURL(recordingUri);
       recordingUri = null;
       chunks = [];
       const microphoneId = await input.getMicrophoneId();
@@ -120,8 +119,8 @@ export function createBrowserPcmCapture(
             input.onLevel(data);
             return;
           }
-          if (feed) feed(data);
-          else chunks.push(data);
+          chunks.push(data);
+          feed?.(data);
         };
         node.onprocessorerror = () => {
           const error = translatableError(msg("Microphone processing failed."));
@@ -158,7 +157,14 @@ export function createBrowserPcmCapture(
     },
     stop: async () => {
       if (!worklet) return;
+      const saveRecording = () => {
+        if (chunks.length)
+          recordingUri = URL.createObjectURL(
+            new Blob(chunks, { type: "application/octet-stream" }),
+          );
+      };
       if (signal?.aborted) {
+        saveRecording();
         cleanupCapture();
         return;
       }
@@ -173,12 +179,9 @@ export function createBrowserPcmCapture(
       worklet.port.postMessage("stop");
       try {
         await pending;
-        if (!feed && chunks.length) {
-          const blob = new Blob(chunks, { type: "application/octet-stream" });
-          recordingUri = URL.createObjectURL(blob);
-        }
       } finally {
         clearTimeout(timeout);
+        saveRecording();
         cleanupCapture();
       }
     },
@@ -194,7 +197,7 @@ export function createBrowserPcmCapture(
     transcriber: {
       prepare: async (options: VoiceTranscriptionOptions): Promise<PreparedVoiceTranscription> => {
         signal = options.signal;
-        let acceptingAudio = true;
+        let acceptingAudio = !options.recorded;
         stopAcceptingAudio = () => {
           acceptingAudio = false;
         };
@@ -212,11 +215,12 @@ export function createBrowserPcmCapture(
               streaming = prepared.streaming;
               feed = prepared.streaming.feed;
               for (const chunk of chunks) feed(chunk);
-              chunks = [];
             }
             return prepared;
           })
           .catch((cause: unknown) => {
+            // Without a connection the recording goes on and is transcribed when it returns.
+            if (isVoiceTranscriptionError(cause) && cause.code === "offline") throw cause;
             const error = new VoiceTranscriptionError({
               code: "preparation-failed",
               ...(isVoiceTranscriptionError(cause)

@@ -1987,7 +1987,7 @@ function ThreadDetailBody(
                           <ComposerQueuedEditBanner
                             saving={props.isSavingQueuedEdit}
                             onCancel={() => {
-                              voiceInputSession.cancel(props.composerDraftKey);
+                              voiceInputSession.leave(props.composerDraftKey);
                               props.onCancelQueuedRunEdit();
                             }}
                           />

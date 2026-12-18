@@ -133,6 +133,7 @@ export function useVoiceInputController(input: {
     global.pendingSendOwnerKey !== null && global.pendingSendOwnerKey === input.ownerKey;
   const isAvailable =
     isBusy ||
+    state.recordingUri !== undefined ||
     (!global.isBusy &&
       (!!input.recordingHandler ||
         (global.isAvailable &&
@@ -167,7 +168,8 @@ export function useVoiceInputController(input: {
     start,
     stop: global.stop,
     cancel: global.cancel,
-    discard: useCallback(() => session.cancel(input.ownerKey), [session, input.ownerKey]),
+    /** For a draft that goes away: ends its dictation but keeps the recorded audio. */
+    leave: useCallback(() => session.leave(input.ownerKey), [session, input.ownerKey]),
     sendPending,
     /** Finishes dictation and calls `send` once the transcript is in the draft. */
     queueSend: (send: () => void) =>

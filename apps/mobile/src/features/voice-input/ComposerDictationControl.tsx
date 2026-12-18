@@ -27,6 +27,7 @@ import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSi
 import { cn } from "../../lib/cn";
 import { InspectorSheetContext } from "../layout/workspace-inspector-sheet";
 import { VOICE_WAVEFORM_SAMPLE_COUNT } from "./voiceInputMetering";
+import { useKeptRecordingActions } from "./useKeptRecordingActions";
 import { voiceInputAtom } from "./VoiceInputProvider";
 
 const WAVEFORM_BAR_HEIGHT = 32;
@@ -216,6 +217,29 @@ function VoiceActionButton(props: {
   );
 }
 
+function KeptRecordingAction(props: {
+  readonly label: string;
+  readonly muted?: boolean;
+  readonly onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      className="min-h-[44px] justify-center px-2 active:opacity-70"
+      onPress={props.onPress}
+    >
+      <Text
+        className={cn(
+          "font-t3-medium text-sm",
+          props.muted ? "text-foreground-muted" : "text-foreground",
+        )}
+      >
+        {props.label}
+      </Text>
+    </Pressable>
+  );
+}
+
 /**
  * What a failed dictation has to say. Silence is not a failure: it is a quiet note that clears
  * itself. `floating` gives the row its own surface for use above the composer, so it adds no height.
@@ -224,9 +248,14 @@ export function ComposerDictationError(props: {
   readonly error: string | null;
   readonly code?: VoiceInputErrorCode | undefined;
   readonly floating?: boolean;
+  /** The audio kept after the failure. It replaces the dismiss button with what can be done with it. */
+  readonly recordingUri?: string | undefined;
+  readonly onRetry?: () => void;
   readonly onDismiss: () => void;
 }) {
   const gt = useGT();
+  const kept = useKeptRecordingActions();
+  const { recordingUri } = props;
   const heardNothing = props.error !== null && props.code === "no-speech";
   const { session } = useAtomValue(voiceInputAtom);
   const note = heardNothing ? props.error : null;
@@ -237,6 +266,38 @@ export function ComposerDictationError(props: {
     if (Platform.OS === "ios") AccessibilityInfo.announceForAccessibility(note);
   }, [note, session]);
   if (!props.error) return null;
+  if (recordingUri !== undefined) {
+    return (
+      <View
+        className={cn(
+          "min-w-0 gap-1 px-4 pb-1 pt-3",
+          props.floating && "rounded-3xl border border-border bg-card",
+        )}
+      >
+        <Text
+          accessibilityLiveRegion="polite"
+          accessibilityRole="alert"
+          className="text-sm text-danger-foreground"
+        >
+          {props.error}
+        </Text>
+        <View className="-mx-2 flex-row flex-wrap items-center">
+          {props.onRetry ? (
+            <KeptRecordingAction label={gt`Try again`} onPress={props.onRetry} />
+          ) : null}
+          <KeptRecordingAction
+            label={gt`Share audio`}
+            onPress={() => void kept.share(recordingUri)}
+          />
+          <KeptRecordingAction
+            label={gt`Discard`}
+            muted
+            onPress={() => kept.confirmDiscard(props.onDismiss)}
+          />
+        </View>
+      </View>
+    );
+  }
   return (
     <View
       className={cn(
@@ -309,6 +370,7 @@ export function ComposerDictationButton(props: {
   const openSettings = phase === "error" && props.state.errorAction === "settings";
   const busy = phase === "preparing" || phase === "transcribing" || phase === "post-processing";
   const recording = phase === "recording";
+  const resends = props.state.recordingUri !== undefined;
 
   return (
     <VoiceActionButton
@@ -320,12 +382,14 @@ export function ComposerDictationButton(props: {
             ? gt`Stop voice input`
             : openSettings
               ? gt`Open microphone settings`
-              : props.rawAudio
-                ? gt`Raw audio`
-                : gt`Start dictation`
+              : resends
+                ? gt`Try again`
+                : props.rawAudio
+                  ? gt`Raw audio`
+                  : gt`Start dictation`
       }
       disabled={busy || (!recording && props.disabled)}
-      icon={recording ? "stop.fill" : "mic"}
+      icon={recording ? "stop.fill" : resends ? "arrow.clockwise" : "mic"}
       loading={busy}
       onCancel={busy || recording ? props.onCancel : undefined}
       onPress={

@@ -60,9 +60,13 @@ export type VoiceInputSessionDependencies = Omit<
   | "getTranscriber"
   | "getRecordingHandler"
   | "canStart"
+  | "retryFailedRecording"
+  | "retryWhenOnline"
 > & {
   readonly canStart: (rawAudio: boolean) => boolean;
   readonly getTranscriber: (environmentId: EnvironmentId | null) => VoiceTranscriber | null;
+  /** Whether a recording waiting for this environment could be sent now. */
+  readonly isOnline: (environmentId: EnvironmentId | null) => boolean;
   /** Reads the live recorder, or null when it is not capturing. */
   readonly sampleRecording: () => VoiceRecordingSample | null;
   /** Levels change every metering tick, so they bypass React state. */
@@ -132,9 +136,13 @@ export class VoiceInputSession {
     this.dependencies = dependencies;
     this.controller = new VoiceInputController({
       ...dependencies,
+      retryFailedRecording: true,
+      retryWhenOnline: () => {
+        if (dependencies.isOnline(this.environmentId)) void this.retry();
+      },
       canStart: () => dependencies.canStart(this.snapshot.rawAudio),
       getRecordingHandler: () => this.target?.recordingHandler ?? null,
-      getTranscriber: () => dependencies.getTranscriber(this.target?.environmentId ?? null),
+      getTranscriber: () => dependencies.getTranscriber(this.environmentId),
       onStateChange: (state) => this.handleStateChange(state),
       waitForDraft: (signal) => this.target?.waitForDraft?.(signal),
       readDraft: () => {
@@ -201,6 +209,10 @@ export class VoiceInputSession {
     return this.target?.label ?? null;
   }
 
+  get environmentId(): EnvironmentId | null {
+    return this.target?.environmentId ?? null;
+  }
+
   openDraft(): void {
     this.target?.open?.();
   }
@@ -231,6 +243,30 @@ export class VoiceInputSession {
     if (ownerKey !== null && this.ownerKey === ownerKey) this.controller.cancel();
   }
 
+  /** The draft is going away. Stops capturing for it, but keeps what was already said. */
+  leave(ownerKey: string | null): void {
+    if (ownerKey !== null && this.ownerKey === ownerKey) this.controller.ownerChanged();
+  }
+
+  /** Brings back a recording kept from an earlier launch. */
+  restore(recording: {
+    readonly uri: string;
+    readonly ownerKey: string;
+    readonly label: string | null;
+    readonly environmentId: EnvironmentId | null;
+    /** How to reach its draft without its screen; without one, retrying waits for the composer. */
+    readonly draft: Pick<VoiceInputTarget, "readDraft" | "commitDraft"> | null;
+  }): void {
+    this.target = {
+      ownerKey: recording.ownerKey,
+      environmentId: recording.environmentId,
+      ...(recording.label === null ? {} : { label: recording.label }),
+      readDraft: recording.draft?.readDraft ?? (() => null),
+      commitDraft: recording.draft?.commitDraft ?? (() => {}),
+    };
+    this.controller.restoreRecording(recording);
+  }
+
   // The first visible note starts the deadline. Moving between the composer and pill
   // must not restart it or announce the same result twice.
   showSilenceNote(): boolean {
@@ -244,7 +280,11 @@ export class VoiceInputSession {
 
   retry(): Promise<void> {
     // A fresh recording needs the composer's current model and attachment limits.
-    if (!this.target || this.target.recordingHandler || this.snapshot.state.phase !== "error")
+    if (
+      !this.target ||
+      (this.target.recordingHandler && !this.controller.hasKeptRecording) ||
+      this.snapshot.state.phase !== "error"
+    )
       return Promise.resolve();
     return this.start(this.target);
   }
@@ -267,7 +307,8 @@ export class VoiceInputSession {
 
   start(target: VoiceInputTarget): Promise<void> {
     const rawAudio = Boolean(target.recordingHandler);
-    if (!this.dependencies.canStart(rawAudio)) return Promise.resolve();
+    if (!this.controller.hasKeptRecording && !this.dependencies.canStart(rawAudio))
+      return Promise.resolve();
     if (voiceInputBlocksSubmission(this.controller.currentState)) return Promise.resolve();
     this.pendingSend = null;
     this.transcript = null;
