@@ -260,11 +260,7 @@ function ScenarioRow({ scenario, done }: { scenario: SpecScenario; done?: boolea
       </span>
       <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         <div
-          className={cn(
-            "text-pretty",
-            done && "text-muted-foreground",
-            retired && "line-through",
-          )}
+          className={cn("text-pretty", done && "text-muted-foreground", retired && "line-through")}
         >
           <InlineText text={scenario.text} />
         </div>
