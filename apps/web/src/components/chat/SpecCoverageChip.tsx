@@ -427,7 +427,7 @@ function SpecTree({ snapshot }: { snapshot: SpecSnapshot }) {
                     />
                     <ModuleStatusIcon progress={module.progress} />
                   </span>
-                  <span className="line-clamp-2 min-w-0 flex-1 text-pretty">{module.name}</span>
+                  <span className="min-w-0 flex-1 text-pretty">{module.name}</span>
                   <span className="flex h-5 shrink-0 items-center gap-2">
                     <ProgressBar progress={module.progress ?? { passed: 0, total: 0 }} />
                     <span className="text-muted-foreground w-9 text-right text-xs tabular-nums">
