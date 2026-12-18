@@ -150,7 +150,8 @@ function useSpecSnapshot(
       const now = Date.now();
       if (now - lastRun < REFETCH_MIN_INTERVAL_MS) return;
       lastRun = now;
-      const runId = ++latestRun;
+      latestRun += 1;
+      const runId = latestRun;
       void load(() => active && runId === latestRun).catch(() => undefined);
     };
     run();
