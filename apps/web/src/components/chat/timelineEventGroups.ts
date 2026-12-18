@@ -53,7 +53,7 @@ const NEEDS_USER_ITEM_TYPES = new Set(["approval_request", "user_input_request"]
 const IMAGE_PATTERN = /!\[|<img\b/i;
 const QUESTION_PATTERN = /[?？؟](?=[\s*_~)\]"'”’»]|$)/u;
 const REQUEST_PATTERN =
-  /(?<!\p{L})(?:responda|aprove|confirme|me (?:diga|avise|confirma)|(?:um|seu) ok|com você|(?:preciso|aguard\p{L}+|esper\p{L}+|falta) (?:(?:d[eoa]|[oa]) )?(?:seu|sua|você)|reply|let me know|please confirm|(?:waiting (?:for|on)|need) you|your (?:ok|approval|go-ahead))(?!\p{L})/iu;
+  /(?<!\p{L})(?:responda|aprove|confirme|me (?:diga|avise|confirma)|(?:um|seu) ok|com você|(?:preciso|aguard\p{L}+|esper\p{L}+|falta) (?:(?:d[eoa]|[oa]) )?(?:seu|sua|você)|por favor|reply|let me know|please|(?:waiting (?:for|on)|need) you|your (?:ok|approval|go-ahead))(?!\p{L})/iu;
 
 /** Errs toward true: a wrong guess shows a routine reply, a miss hides what the person must see. */
 function replyNeedsPerson(text: string): boolean {

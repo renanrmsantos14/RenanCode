@@ -4386,6 +4386,7 @@ describe("event turn groups", () => {
     ["**Com você:** aprovar o deploy.", true],
     ["Preciso de você para liberar o merge.", true],
     ["Reply `ok` and the merge goes ahead.", true],
+    ["Please merge the PR.", true],
     ["Veja https://example.com/a?b=1, CI verde.", false],
     ["CI verde, nada a fazer.", false],
   ])("decides whether %j asks the person something", (text, asks) => {
