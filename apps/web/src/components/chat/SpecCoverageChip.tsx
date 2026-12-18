@@ -240,7 +240,7 @@ function InlineText({ text }: { text: string }) {
       <code
         // oxlint-disable-next-line react/no-array-index-key -- the split of a fixed string never reorders
         key={index}
-        className="bg-muted rounded px-1 py-px font-mono"
+        className="bg-muted rounded box-decoration-clone px-1 py-px font-mono"
       >
         {part}
       </code>
@@ -398,11 +398,11 @@ function SpecTree({ snapshot }: { snapshot: SpecSnapshot }) {
         ) : null}
       </div>
       {single?.scenarios ? (
-        <div className="-mr-2 max-h-[min(28rem,60vh)] overflow-y-auto pr-2">
+        <div className="-mr-2 max-h-[min(32rem,70vh)] overflow-y-auto pr-2">
           <ModuleScenarios scenarios={single.scenarios} nested={false} />
         </div>
       ) : (
-        <ul className="-mr-2 flex max-h-[min(28rem,60vh)] flex-col overflow-y-auto pr-2">
+        <ul className="-mr-2 flex max-h-[min(32rem,70vh)] flex-col overflow-y-auto pr-2">
           {snapshot.modules.map((module) => {
             const open = module.scenarios !== null && isOpen(module.key);
             return (
@@ -491,7 +491,12 @@ export const SpecCoverageChip = memo(function SpecCoverageChip({
         <ProgressRing progress={snapshot.total} />
         {label}
       </PopoverTrigger>
-      <PopoverPopup align="start" width="xl">
+      <PopoverPopup
+        align="start"
+        width="xl"
+        // A mouse open would paint a focus ring on the first group nobody asked for.
+        initialFocus={(openType) => openType === "keyboard"}
+      >
         <SpecTree snapshot={snapshot} />
       </PopoverPopup>
     </Popover>
