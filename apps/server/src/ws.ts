@@ -3504,7 +3504,9 @@ const layerWsRpc = (
         const processResourceMonitor = yield* ProcessResourceMonitor.ProcessResourceMonitor;
         const relayClient = yield* RelayClient.RelayClient;
         // Webhook URLs start agents; expose them only to operate-scoped sessions while keeping tasks readable.
-        const withVisibleWebhookUrls = (result: ScheduledTaskListResult): ScheduledTaskListResult =>
+        const withVisibleWebhookUrls = (
+          result: ScheduledTaskListResult,
+        ): ScheduledTaskListResult =>
           currentSession.scopes.includes(AuthOrchestrationOperateScope)
             ? result
             : {
@@ -5318,8 +5320,14 @@ export const layer = Layer.unwrap(
     const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
     const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
     const whatsappInbox = yield* WhatsAppInbox.WhatsAppInbox;
-    const repositoryWebhooks = yield* Effect.serviceOption(
-      GitHubRepositoryWebhooks.GitHubRepositoryWebhooks,
+    // Handlers are built per connection, where an optional service is otherwise absent.
+    const layerRepositoryWebhooks: Layer.Layer<never> = Option.match(
+      yield* Effect.serviceOption(GitHubRepositoryWebhooks.GitHubRepositoryWebhooks),
+      {
+        onNone: () => Layer.empty,
+        onSome: (webhooks) =>
+          Layer.succeed(GitHubRepositoryWebhooks.GitHubRepositoryWebhooks, webhooks),
+      },
     );
     const sql = yield* SqlClient.SqlClient;
     return makeWsRoute((connection) =>
@@ -5373,14 +5381,7 @@ export const layer = Layer.unwrap(
               Layer.provide(Layer.succeed(PeerClientPairing.PeerClientPairing, peerClientPairing)),
               Layer.provide(Layer.succeed(ThreadHandoff.ThreadHandoff, threadHandoff)),
               Layer.provide(Layer.succeed(WhatsAppInbox.WhatsAppInbox, whatsappInbox)),
-              // Handlers are built per connection, where an optional service is otherwise absent.
-              Layer.provide(
-                Option.match(repositoryWebhooks, {
-                  onNone: () => Layer.empty,
-                  onSome: (webhooks) =>
-                    Layer.succeed(GitHubRepositoryWebhooks.GitHubRepositoryWebhooks, webhooks),
-                }),
-              ),
+              Layer.provide(layerRepositoryWebhooks),
               Layer.provide(
                 SourceControlDiscovery.layer.pipe(
                   Layer.provide(
