@@ -118,6 +118,7 @@ export function ReadOnlyThreadTimeline(props: {
     timelineAnchorMessageId: null,
     setTimelineAnchor: ignore,
   });
+  const scrollToEnd = useStableCallback(() => follow.scrollToEnd(true));
   const reviewSource = { cwd: undefined, hostImageUrl: props.review?.hostImageUrl ?? null };
   const reviewMode = useReviewMode(threadKey);
   const review = props.review ? reviewMode : { ...reviewMode, active: false };
@@ -203,14 +204,10 @@ export function ReadOnlyThreadTimeline(props: {
             />
           </SideThreadsOpenContext>
           {follow.showScrollToBottom ? (
-            <ScrollToEndButton
-              summary={null}
-              bottom={4}
-              onScrollToEnd={() => follow.scrollToEnd(true)}
-            />
+            <ScrollToEndButton summary={null} bottom={4} onScrollToEnd={scrollToEnd} />
           ) : null}
         </div>
-        {props.children({ scrollToEnd: () => follow.scrollToEnd(true) })}
+        {props.children({ scrollToEnd })}
       </div>
     </div>
   );

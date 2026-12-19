@@ -6,6 +6,7 @@ import {
   type PreviewMiniPlayerFrame,
   resizePreviewMiniPlayer,
 } from "./previewMiniPlayerLayout";
+import { isPressMove } from "~/lib/pressPointer";
 
 const HANDLE_TAP_SLOP_PX = 6;
 
@@ -26,6 +27,8 @@ export interface PreviewMiniPlayerGesture {
 
 interface GesturePointer {
   readonly pointerId: number;
+  readonly pointerType: string;
+  readonly currentTarget?: EventTarget | null;
   readonly buttons: number;
   readonly clientX: number;
   readonly clientY: number;
@@ -44,7 +47,7 @@ export function stepPreviewMiniPlayerGesture(
   container: PreviewMiniPlayerSize,
   options: { readonly freeEdges?: boolean } = {},
 ): PreviewMiniPlayerGestureStep {
-  if (pointer.pointerId !== gesture.pointerId) return { kind: "ignore" };
+  if (!isPressMove(gesture, pointer)) return { kind: "ignore" };
   // A release the handle never saw (over a native view, another window) leaves only this trace.
   if ((pointer.buttons & 1) === 0) return { kind: "end" };
   const delta = { x: pointer.clientX - gesture.pointerX, y: pointer.clientY - gesture.pointerY };
