@@ -754,10 +754,12 @@ it("stays in HTML source mode when the file cannot be decoded", async () => {
       file={file}
     />,
   );
-  await screen.getByRole("button", { name: "Show HTML source" }).click();
+  await screen.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Show HTML source" }).click();
   await expect.element(screen.getByText("No preview for this file")).toBeVisible();
   expect(screen.container.querySelector("iframe")).toBeNull();
-  await screen.getByRole("button", { name: "Show rendered page" }).click();
+  await screen.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Show rendered page" }).click();
   await vi.waitFor(() => expect(screen.container.querySelector("iframe")).not.toBeNull());
 });
 
