@@ -217,6 +217,33 @@ it.effect("the peer names a linked environment by its current name after it is r
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
+it.effect("keeps where to wake a peer while it shares it, and forgets it once it stops", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const b = yield* serveB(box);
+      const a = yield* makeA(laptop);
+      yield* a.links.link({
+        url: b.url,
+        pairingCode: (yield* b.auth.issuePairingCredential({
+          access: "auto",
+          purpose: "peer-link",
+        })).credential,
+        access: "auto",
+      });
+      const canWake = a.links.list.pipe(Effect.map((links) => links[0]?.canWake));
+      expect(yield* canWake).toBe(false);
+      expect((yield* Effect.flip(a.links.wake(box.environmentId))).reason).toBe("incompatible");
+
+      const wakeOnLan = { macs: ["aa:bb:cc:dd:ee:ff"], broadcasts: ["192.168.15.255"] };
+      yield* Ref.update(b.descriptor, (current) => ({ ...current, wakeOnLan }));
+      expect(yield* canWake).toBe(true);
+
+      yield* Ref.update(b.descriptor, ({ wakeOnLan: _gone, ...current }) => current);
+      expect(yield* canWake).toBe(false);
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
 /** A bare HTTP server on a socket of its own, answering with `handle`. */
 const serveRaw = <E, R>(
   handle: (
