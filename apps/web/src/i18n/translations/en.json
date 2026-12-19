@@ -10540,6 +10540,9 @@
   "23fefe40b683dceb": "Accessibility data",
   "6bf2a0fd092728b2": "Structured accessibility elements were included, but they have no readable names or values.",
   "2b3277dfb1df94a4": "The app or capture backend did not provide verified accessibility data.",
+  "b6d5fb92537fda88": "No scenario yet",
+  "a4be57978d3326a2": "Scenarios without a requirement",
+  "0a0bfcbd1f40ec2d": ["REQs ", ["done"], "/", ["total"]],
   "89052811c1c99cf6": "idle",
   "912e2ec7f0916961": "pending",
   "ee09132fd00f7052": "running",
@@ -24466,7 +24469,6 @@
       }
     ]
   ],
-  "be41848fa9d8cf13": ["Spec ", ["done"], "/", ["total"]],
   "8534da3db6973172": [["count"], " requirements without a scenario"],
   "f375755981ab2e2b": "Resolve duplicate key names before sending.",
   "32137d14e14a2f21": "Secure or remove pending keys before sending.",

@@ -10804,6 +10804,9 @@
   "23fefe40b683dceb": "Barrierefreiheitsdaten",
   "6bf2a0fd092728b2": "Strukturierte Barrierefreiheitselemente wurden einbezogen, haben aber keine lesbaren Namen oder Werte.",
   "2b3277dfb1df94a4": "Die App oder das Aufnahme-Backend hat keine verifizierten Barrierefreiheitsdaten geliefert.",
+  "b6d5fb92537fda88": "Noch kein Szenario",
+  "a4be57978d3326a2": "Szenarien ohne Anforderung",
+  "0a0bfcbd1f40ec2d": ["REQs ", ["done"], "/", ["total"]],
   "89052811c1c99cf6": "inaktiv",
   "912e2ec7f0916961": "ausstehend",
   "ee09132fd00f7052": "läuft",
@@ -24844,7 +24847,6 @@
       }
     ]
   ],
-  "be41848fa9d8cf13": ["Spec ", ["done"], "/", ["total"]],
   "8534da3db6973172": [["count"], " Anforderungen ohne Szenario"],
   "f375755981ab2e2b": "Behebe vor dem Senden doppelte Schlüsselnamen.",
   "32137d14e14a2f21": "Schütze oder entferne die ausstehenden Schlüssel vor dem Senden.",

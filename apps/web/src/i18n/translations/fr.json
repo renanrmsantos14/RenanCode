@@ -10774,6 +10774,9 @@
   "23fefe40b683dceb": "Données d’accessibilité",
   "6bf2a0fd092728b2": "Des éléments d’accessibilité structurés ont été inclus, mais ils n’ont aucun nom ni aucune valeur lisible.",
   "2b3277dfb1df94a4": "L’app ou le backend de capture n’a pas fourni de données d’accessibilité vérifiées.",
+  "b6d5fb92537fda88": "Pas encore de scénario",
+  "a4be57978d3326a2": "Scénarios sans exigence",
+  "0a0bfcbd1f40ec2d": ["REQs ", ["done"], "/", ["total"]],
   "89052811c1c99cf6": "inactif",
   "912e2ec7f0916961": "en attente",
   "ee09132fd00f7052": "en cours",
@@ -24893,7 +24896,6 @@
       }
     ]
   ],
-  "be41848fa9d8cf13": ["Spec ", ["done"], "/", ["total"]],
   "8534da3db6973172": [["count"], " exigences sans scénario"],
   "f375755981ab2e2b": "Résolvez les doublons de noms de clés avant l’envoi.",
   "32137d14e14a2f21": "Protégez ou supprimez les clés en attente avant l’envoi.",
