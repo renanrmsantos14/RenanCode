@@ -17,6 +17,9 @@
     "branchNameInstructions": { "value": "", "locked": true },
     "branchNamePrefix": { "value": "corp", "locked": false },
     "branchNamingMode": { "value": "static", "locked": true },
+    "claudeCloudAutoRouting": { "value": false, "locked": true },
+    "claudeCloudExtraRepositories": { "value": [], "locked": true },
+    "claudeCloudSessionsEnabled": { "value": false, "locked": true },
     "cloudSpeechCredentials": {
       "value": { "openai": "", "xai": "", "openrouter": "", "elevenlabs": "" },
       "locked": true
@@ -44,6 +47,7 @@
     "dismissedMcpSignIns": { "value": [], "locked": true },
     "easDeviceHosts": { "value": [], "locked": true },
     "enableAgentBrowserAccess": { "value": false, "locked": true },
+    "enableAgentComputerUse": { "value": false, "locked": true },
     "enableAgentDeviceAccess": { "value": false, "locked": true },
     "enableDeviceSupport": { "value": false, "locked": true },
     "enablePreviewTunnel": { "value": false, "locked": true },
@@ -63,7 +67,9 @@
     "mcpGatewayEnabled": { "value": false, "locked": true },
     "mcpServers": { "value": {}, "locked": true },
     "newWorktreesStartFromOrigin": { "value": true, "locked": true },
+    "nextActionSuggestionsEnabled": { "value": null, "locked": true },
     "offeredSourceControlProviders": { "value": {}, "locked": true },
+    "pinnedMcpServers": { "value": [], "locked": true },
     "previousWorktreesDirectories": { "value": [], "locked": true },
     "projectSettingsFolded": { "value": false, "locked": true },
     "promptSuggestionsEnabled": { "value": true, "locked": true },
@@ -71,6 +77,7 @@
     "providerHealthRefreshInterval": { "value": 300000, "locked": true },
     "providerInstances": { "value": {}, "locked": true },
     "providerModelPreferences": { "value": null, "locked": true },
+    "providerTeams": { "value": {}, "locked": true },
     "pullRequestMergeMethod": { "value": "squash", "locked": true },
     "removeAgentCreditsOnMerge": { "value": false, "locked": true },
     "requireConnectDeviceApproval": { "value": true, "locked": true },
@@ -123,6 +130,7 @@
       },
       "locked": true
     },
+    "subagentModel": { "value": null, "locked": true },
     "textGenerationModelSelection": {
       "value": {
         "instanceId": "codex",
@@ -142,6 +150,26 @@
       "locked": true
     },
     "usagePriceOverrides": { "value": {}, "locked": true },
+    "voiceTranscription": {
+      "value": {
+        "apiKey": "",
+        "baseUrl": "https://api.groq.com/openai/v1",
+        "model": "whisper-large-v3-turbo",
+        "language": ""
+      },
+      "locked": true
+    },
+    "wasteReceipt": {
+      "value": {
+        "enabled": true,
+        "repeatedReads": 3,
+        "largeOutputKb": 32,
+        "heavyModels": ["opus"],
+        "searchSubagents": ["Explore"],
+        "searchOnlyTools": 5
+      },
+      "locked": true
+    },
     "workflowSkippedRunsKept": { "value": 500, "locked": true },
     "workflowsEnabled": { "value": false, "locked": true },
     "worktreeCleanup": { "value": { "mode": "off" }, "locked": true },
