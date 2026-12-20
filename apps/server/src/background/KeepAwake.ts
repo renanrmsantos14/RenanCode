@@ -1,6 +1,7 @@
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -451,32 +452,47 @@ export const wakeAlarmLayer = Layer.effectDiscard(
     if (platform !== "linux" || (yield* isWslHost(platform))) return;
     const fileSystem = yield* FileSystem.FileSystem;
     const sql = yield* SqlClient.SqlClient;
-    const armed = yield* Ref.make(false);
+    // Due time (epoch ms) of the task whose alarm this process set, and of the last failed write.
+    const armedFor = yield* Ref.make<number | undefined>(undefined);
+    const failedFor = yield* Ref.make<number | undefined | null>(null);
     // "+N" is relative to the RTC's own clock, so an RTC kept in local time still wakes on time.
     // The kernel refuses "+N" while an alarm is set, hence the clear first.
     const write = (value: string) => fileSystem.writeFileString(WAKE_ALARM_PATH, value);
-    // A new process starts with armed = false, so an alarm left behind would never be cleared.
-    yield* Effect.addFinalizer(() => Effect.when(write("0").pipe(Effect.ignore), Ref.get(armed)));
-    const arm = Effect.fn("KeepAwake.armWakeAlarm")(
-      function* (next: DateTime.Utc | undefined) {
-        const delay =
-          next === undefined ? undefined : wakeAlarmDelaySeconds(next, yield* DateTime.now);
-        if (delay === undefined) {
-          if (yield* Ref.get(armed)) yield* write("0");
-          yield* Ref.set(armed, false);
-          return;
-        }
-        yield* write("0");
-        yield* write(`+${delay}`);
-        yield* Ref.set(armed, true);
-        yield* Effect.logInfo("wake alarm set for the next scheduled task", {
-          next: next === undefined ? undefined : DateTime.formatIso(next),
-        });
-      },
-      Effect.catchCause((cause) =>
-        Effect.logWarning("could not set the wake alarm", { path: WAKE_ALARM_PATH, cause }),
+    // A new process starts unarmed, so an alarm left behind would never be cleared.
+    yield* Effect.addFinalizer(() =>
+      Effect.when(
+        write("0").pipe(Effect.ignore),
+        Ref.get(armedFor).pipe(Effect.map((due) => due !== undefined)),
       ),
     );
+    // Runs every minute but writes only when the target changes; a failed write (e.g. before the
+    // permission rule is added) is retried on the next minute and warned about once per target.
+    const arm = Effect.fn("KeepAwake.armWakeAlarm")(function* (next: DateTime.Utc | undefined) {
+      const due = next?.epochMilliseconds;
+      if (due === (yield* Ref.get(armedFor))) return;
+      const delay =
+        next === undefined ? undefined : wakeAlarmDelaySeconds(next, yield* DateTime.now);
+      if (delay === undefined && (yield* Ref.get(armedFor)) === undefined) return;
+      const result = yield* Effect.exit(
+        delay === undefined ? write("0") : write("0").pipe(Effect.andThen(write(`+${delay}`))),
+      );
+      if (Exit.isFailure(result)) {
+        if ((yield* Ref.getAndSet(failedFor, due)) !== due) {
+          yield* Effect.logWarning("could not set the wake alarm", {
+            path: WAKE_ALARM_PATH,
+            cause: result.cause,
+          });
+        }
+        return;
+      }
+      yield* Ref.set(failedFor, null);
+      yield* Ref.set(armedFor, delay === undefined ? undefined : due);
+      if (next !== undefined && delay !== undefined) {
+        yield* Effect.logInfo("wake alarm set for the next scheduled task", {
+          next: DateTime.formatIso(next),
+        });
+      }
+    });
     const nextTask = Stream.tick("1 minute").pipe(
       Stream.mapEffect(() =>
         DateTime.now.pipe(
@@ -492,7 +508,6 @@ export const wakeAlarmLayer = Layer.effectDiscard(
         nextTask,
         (on, next) => (on ? next : undefined),
       ).pipe(
-        Stream.changesWith((a, b) => a?.epochMilliseconds === b?.epochMilliseconds),
         Stream.runForEach(arm),
         Effect.catchCause((cause) => Effect.logWarning("wake alarm stopped", { cause })),
       ),
