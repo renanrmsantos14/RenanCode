@@ -658,6 +658,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.allowWakeOnLan !== DEFAULT_UNIFIED_SETTINGS.allowWakeOnLan
       ? [gt`Allow linked machines to wake this one`]
       : []),
+    ...(settings.wakeForScheduledTasks !== DEFAULT_UNIFIED_SETTINGS.wakeForScheduledTasks
+      ? [gt`Wake from sleep for scheduled tasks`]
+      : []),
     ...(settings.defaultThreadEnvMode !== DEFAULT_UNIFIED_SETTINGS.defaultThreadEnvMode
       ? [gt`New thread mode`]
       : []),
@@ -797,6 +800,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       backgroundActivity: DEFAULT_UNIFIED_SETTINGS.backgroundActivity,
       keepAwakeWhileAgentsWork: DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileAgentsWork,
       allowWakeOnLan: DEFAULT_UNIFIED_SETTINGS.allowWakeOnLan,
+      wakeForScheduledTasks: DEFAULT_UNIFIED_SETTINGS.wakeForScheduledTasks,
       backgroundActivityProfile: DEFAULT_UNIFIED_SETTINGS.backgroundActivityProfile,
       automaticGitFetchInterval: DEFAULT_UNIFIED_SETTINGS.automaticGitFetchInterval,
       providerHealthRefreshInterval: DEFAULT_UNIFIED_SETTINGS.providerHealthRefreshInterval,
@@ -2782,6 +2786,34 @@ export function MaintenanceSettingsPanel() {
               checked={settings.allowWakeOnLan}
               onCheckedChange={(checked) => updateSettings({ allowWakeOnLan: Boolean(checked) })}
               aria-label={gt`Allow linked machines to wake this one`}
+            />
+          }
+        />
+        <SettingsRow
+          serverScoped
+          settingKeys={["wakeForScheduledTasks"]}
+          {...setting("wake-for-scheduled-tasks")}
+          description={gt`On Linux, set the computer's wake alarm so it wakes from sleep two minutes before the next scheduled task. Needs a one-time permission; see the remote access guide.`}
+          resetAction={
+            settings.wakeForScheduledTasks !== DEFAULT_UNIFIED_SETTINGS.wakeForScheduledTasks ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset wake from sleep for scheduled tasks to default`}
+                onClick={() =>
+                  updateSettings({
+                    wakeForScheduledTasks: DEFAULT_UNIFIED_SETTINGS.wakeForScheduledTasks,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <ScopedSwitch
+              settingKeys={["wakeForScheduledTasks"]}
+              checked={settings.wakeForScheduledTasks}
+              onCheckedChange={(checked) =>
+                updateSettings({ wakeForScheduledTasks: Boolean(checked) })
+              }
+              aria-label={gt`Wake from sleep for scheduled tasks`}
             />
           }
         />
