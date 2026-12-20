@@ -1,3 +1,4 @@
+import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -239,6 +240,43 @@ export const hasProviderWork = Effect.gen(function* () {
   return rows[0]?.active === 1;
 });
 
+/**
+ * Suspending moments before a scheduled task would skip it until the machine is woken again, so
+ * an enabled task due within this window (or overdue and not yet run) holds the machine awake.
+ */
+const SCHEDULED_TASK_HOLD = Duration.minutes(30);
+
+export const hasScheduledTaskSoon = Effect.fn("KeepAwake.hasScheduledTaskSoon")(function* (
+  now: DateTime.Utc,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const until = DateTime.formatIso(DateTime.addDuration(now, SCHEDULED_TASK_HOLD));
+  const rows = yield* sql<{ readonly soon: number }>`
+    SELECT EXISTS (
+      SELECT 1 FROM scheduled_tasks
+      WHERE enabled = 1 AND next_run_at IS NOT NULL AND next_run_at <= ${until}
+        -- The scheduler skips 'running' rows; expanded years such as +010000 sort before 2026.
+        AND last_run_status <> 'running' AND next_run_at NOT LIKE '+%'
+    ) AS soon
+  `.pipe(NodeSqliteClient.readOnly);
+  return rows[0]?.soon === 1;
+});
+
+/** Whether a scheduled task is due soon, read again every minute. */
+const scheduledTaskSoon = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  return Stream.tick("1 minute").pipe(
+    Stream.mapEffect(() =>
+      DateTime.now.pipe(
+        Effect.flatMap(hasScheduledTaskSoon),
+        Effect.provideService(SqlClient.SqlClient, sql),
+        Effect.orElseSucceed(() => false),
+      ),
+    ),
+    Stream.changes,
+  );
+});
+
 /** Whether this server has active work, read again on every event that can change it. */
 export const activeWork = Effect.fn("KeepAwake.activeWork")(function* (
   check: typeof hasActiveWork,
@@ -287,7 +325,11 @@ export const layer = Layer.effectDiscard(
     if (command === undefined) return;
     const settings = yield* Settings.ServerSettingsService;
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const active = yield* activeWork(hasActiveWork);
+    const active = Stream.zipLatestWith(
+      yield* activeWork(hasActiveWork),
+      yield* scheduledTaskSoon,
+      (busy, taskSoon) => busy || taskSoon,
+    );
     const enabled = Stream.unwrap(
       Effect.gen(function* () {
         const changes = yield* settings.subscribeChanges;

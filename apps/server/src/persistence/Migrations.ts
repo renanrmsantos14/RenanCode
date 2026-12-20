@@ -481,16 +481,17 @@ const migrationEntries = [
     "TimelineHistoryReadIndexes",
     () => import("./Migrations/168_TimelineHistoryReadIndexes.ts"),
   ],
+  [169, "PeerLinkWakeTarget", () => import("./Migrations/169_PeerLinkWakeTarget.ts")],
   [
-    169,
+    170,
     "LegacyCommandReceiptsIndex",
-    () => import("./Migrations/169_LegacyCommandReceiptsIndex.ts"),
+    () => import("./Migrations/170_LegacyCommandReceiptsIndex.ts"),
   ],
-  [170, "ThreadMessageCjkSearch", () => import("./Migrations/170_ThreadMessageCjkSearch.ts")],
+  [171, "ThreadMessageCjkSearch", () => import("./Migrations/171_ThreadMessageCjkSearch.ts")],
   [
-    171,
+    172,
     "ProviderThreadNativeIdIndex",
-    () => import("./Migrations/171_ProviderThreadNativeIdIndex.ts"),
+    () => import("./Migrations/172_ProviderThreadNativeIdIndex.ts"),
   ],
 ] as const;
 
@@ -500,7 +501,7 @@ export const migrationManifest = migrationEntries.map(([id, name]) => [id, name]
 // database while the rest took milliseconds. Startup screens warn before these, so tag new ones.
 const LONG_MIGRATION_IDS: ReadonlySet<number> = new Set([
   60, 62, 64, 66, 68, 69, 72, 73, 82, 83, 86, 87, 89, 93, 95, 96, 100, 135, 138, 140, 145, 155, 160,
-  168, 170,
+  168, 171,
 ]);
 
 // SQLite skips overflow pages during index builds, defeating filesystem read-ahead.

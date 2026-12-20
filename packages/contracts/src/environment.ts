@@ -278,6 +278,13 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
 });
 export type ExecutionEnvironmentCapabilities = typeof ExecutionEnvironmentCapabilities.Type;
 
+/** Where a Wake-on-LAN packet reaches this machine: its network cards and their LAN broadcasts. */
+export const WakeOnLanTarget = Schema.Struct({
+  macs: Schema.Array(Schema.String.check(Schema.isPattern(/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/))),
+  broadcasts: Schema.Array(Schema.String.check(Schema.isPattern(/^(\d{1,3}\.){3}\d{1,3}$/))),
+});
+export type WakeOnLanTarget = typeof WakeOnLanTarget.Type;
+
 export const ExecutionEnvironmentDescriptor = Schema.Struct({
   environmentId: EnvironmentId,
   label: TrimmedNonEmptyString,
@@ -292,6 +299,8 @@ export const ExecutionEnvironmentDescriptor = Schema.Struct({
    * for it or report it as failing. Absent on older servers and until two days are measured.
    */
   alwaysOn: Schema.optionalKey(Schema.Boolean),
+  /** Present only when the machine's owner allows linked environments to wake it. */
+  wakeOnLan: Schema.optionalKey(WakeOnLanTarget),
   capabilities: ExecutionEnvironmentCapabilities,
 });
 export type ExecutionEnvironmentDescriptor = typeof ExecutionEnvironmentDescriptor.Type;
