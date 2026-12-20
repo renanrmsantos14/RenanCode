@@ -1202,7 +1202,11 @@ const ThinkingRow = memo(function ThinkingRow(props: {
         paddingRight: 16,
       }}
     >
-      <ShimmerWorkContent active label={label} icon="brain" />
+      <ShimmerWorkContent
+        active
+        label={label}
+        icon={props.entry.waitingOnSubagents ? "robot" : "brain"}
+      />
     </View>
   );
 });
@@ -2061,25 +2065,29 @@ function TimelineEntryContent(props: { readonly row: TimelineRow }) {
 function SentMessageEntry(props: { readonly itemId: string; readonly text: string }) {
   const theme = useTheme();
   const { threadRef, workspaceRoot, canQuote, onQuote } = useActions();
+  const hasText = props.text.trim().length > 0;
   return (
     <View layout={SENT_MESSAGE_OUTER}>
       <MessageMarkdown threadRef={threadRef} workspaceRoot={workspaceRoot} text={props.text} />
-      {canQuote ? (
+      {hasText ? (
         <View layout={ASSISTANT_META_LAYOUT}>
-          <Pressable
-            onPress={() =>
-              openQuoteAssistantMessageSheet({
-                environmentId: threadRef.environmentId,
-                threadId: threadRef.threadId,
-                messageId: MessageId.make(props.itemId),
-                markdown: props.text,
-                onCite: onQuote,
-              })
-            }
-            layout={COPY_LAYOUT_30}
-          >
-            <Icon name="text.bubble" size={13} color={theme.iconSubtle} />
-          </Pressable>
+          <CopyButton text={props.text} size={30} />
+          {canQuote ? (
+            <Pressable
+              onPress={() =>
+                openQuoteAssistantMessageSheet({
+                  environmentId: threadRef.environmentId,
+                  threadId: threadRef.threadId,
+                  messageId: MessageId.make(props.itemId),
+                  markdown: props.text,
+                  onCite: onQuote,
+                })
+              }
+              layout={COPY_LAYOUT_30}
+            >
+              <Icon name="text.bubble" size={13} color={theme.iconSubtle} />
+            </Pressable>
+          ) : null}
         </View>
       ) : null}
     </View>

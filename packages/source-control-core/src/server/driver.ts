@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
 import type { HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
 import * as Layer from "effect/Layer";
+import type * as Redacted from "effect/Redacted";
 import type * as Scope from "effect/Scope";
 import type * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 
@@ -98,6 +99,13 @@ export interface SourceControlDriverInstance {
   readonly repositoryWebhooks?: SourceControlRepositoryWebhooks;
   /** Absent for a host without CI runs this build can read. */
   readonly actions?: SourceControlActionsApi;
+  /**
+   * Variables an agent working in the checkout at `cwd` gets, so the host's CLI acts as the
+   * account Settings chose for the repository there. Empty when nothing was chosen.
+   */
+  readonly agentEnvironment?: (
+    cwd: string,
+  ) => Effect.Effect<Readonly<Record<string, Redacted.Redacted<string>>>>;
 }
 
 /** What the server gives every driver. A driver builds anything else it needs itself. */

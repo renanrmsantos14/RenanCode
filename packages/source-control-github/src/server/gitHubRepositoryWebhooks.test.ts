@@ -74,6 +74,7 @@ function fakeRest(input: { readonly hooks?: ReadonlyArray<Hook>; readonly refuse
         source: "app" as const,
       }),
     appCredential: () => Effect.succeedNone,
+    withRepositoryAccount: (_input, effect) => effect,
   });
   return { rest, hooks, calls };
 }

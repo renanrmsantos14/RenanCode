@@ -148,6 +148,9 @@ describe("V2 preview upgrade", () => {
         [167, "ProjectSettledThreadsIndex"],
         [168, "TimelineHistoryReadIndexes"],
         [169, "PeerLinkWakeTarget"],
+        [170, "LegacyCommandReceiptsIndex"],
+        [171, "ThreadMessageCjkSearch"],
+        [172, "ProviderThreadNativeIdIndex"],
       ]);
       assert.deepStrictEqual(yield* runMigrations(), []);
       assert.deepStrictEqual(yield* sql`SELECT * FROM orchestration_v2_legacy_imports`, imports);
