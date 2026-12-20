@@ -69,7 +69,7 @@ import { proposedPlanTitle, stripDisplayedPlanMarkdown } from "@t3tools/shared/p
 import { hostedThreadLink } from "@t3tools/shared/threadLinks";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { msg, plural, part } from "gt-i18n";
-import { createContext, memo, useContext, useEffect, useRef, useState } from "react";
+import { createContext, memo, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useSecondClock } from "../../lib/useSecondClock.ts";
 import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";
 import { Text, View } from "nitro-ui-renderer";
@@ -105,7 +105,11 @@ import { GuestBubbleTint, GuestMessageName } from "./guestMessageStyle.tsx";
 import { MessageMarkdown, useThreadLinkPress } from "./MessageMarkdown.tsx";
 import { useLinkedThreadReach } from "./ThreadAgentsScreen.tsx";
 import { useThreadInspectorPreviewOpener } from "./threadInspectorContext.ts";
-import { inlineReferencedAttachmentIds, userMessageMarkdown } from "./userMessageText.ts";
+import {
+  inlineReferencedAttachmentIds,
+  userMessageMarkdown,
+  withSecretNames,
+} from "./userMessageText.ts";
 import { HomeWidgetCard } from "./HomeWidgetCard.tsx";
 import { TimelineHtmlRender } from "./HtmlRender.tsx";
 import { TimelineMcpApp } from "./McpApp.tsx";
@@ -156,6 +160,18 @@ function useActions(): TimelineActions {
   const actions = useContext(TimelineContext);
   if (actions === null) throw new Error("Timeline rows render inside TimelineContext");
   return actions;
+}
+
+/**
+ * The Cite handler of one message. Its identity has to hold across renders: the
+ * memoized markdown below re-renders and rebinds its native listeners when it changes.
+ */
+function useCiteSelection(messageId: MessageId) {
+  const { threadRef, canQuote, onQuote } = useActions();
+  return useMemo(
+    () => (canQuote ? citeSelection({ ...threadRef, messageId }, onQuote) : undefined),
+    [canQuote, threadRef, messageId, onQuote],
+  );
 }
 
 /** One feed entry as a list cell, with the screen state that changes how it draws. */
@@ -599,7 +615,10 @@ const AutomationMessage = memo(function AutomationMessage(props: {
       : undefined;
   const presentation = resolveUserMessagePresentation(message);
   const taskTitle = useScheduledTaskTitle(threadRef.environmentId, presentation.scheduledTaskId);
-  const body = splitUserMessageFileQuotes(presentation.text, message.context?.records);
+  const body = splitUserMessageFileQuotes(
+    withSecretNames(presentation.text),
+    message.context?.records,
+  );
   const citations = collectAssistantCitations(body.text);
   const withoutRefs = replaceComposerContextReferences(
     body.text,
@@ -730,7 +749,9 @@ const UserMessage = memo(function UserMessage(props: {
       ? message.projectedItem.item.modelSwitch
       : undefined;
   const body = splitUserMessageFileQuotes(
-    withoutVoiceReferences(presentation.text, message.context, message.attachments ?? []),
+    withSecretNames(
+      withoutVoiceReferences(presentation.text, message.context, message.attachments ?? []),
+    ),
     message.context?.records,
   );
   const citations = collectAssistantCitations(body.text);
@@ -898,6 +919,7 @@ const AssistantMessage = memo(function AssistantMessage(props: {
       ? environmentThreadDetails.assistantMessageTextAtom(threadRef, itemId)
       : noStreamingText,
   );
+  const onCite = useCiteSelection(message.id);
   const text = withoutLocalSessionRequest(liveText ?? message.text, message.streaming);
   const attachments = message.attachments ?? [];
   const hasText = text.trim().length > 0;
@@ -911,9 +933,7 @@ const AssistantMessage = memo(function AssistantMessage(props: {
           text={text}
           streaming={message.streaming}
           mediaSizes={message.mediaSizes}
-          onCite={
-            canQuote ? citeSelection({ ...threadRef, messageId: message.id }, onQuote) : undefined
-          }
+          onCite={onCite}
           reply={message.projectedItem}
         />
       ) : null}
@@ -1724,6 +1744,7 @@ function ProposedPlan(props: { readonly planId: string; readonly markdown: strin
   const theme = useTheme();
   const m = useMessages();
   const { threadRef, workspaceRoot, canQuote, onQuote } = useActions();
+  const onCite = useCiteSelection(MessageId.make(props.planId));
   const canWrite = useAtomValue(
     projectEnvironment.writeFile.permissionAtom(threadRef.environmentId),
   );
@@ -1793,11 +1814,7 @@ function ProposedPlan(props: { readonly planId: string; readonly markdown: strin
         <MessageMarkdown
           threadRef={threadRef}
           workspaceRoot={workspaceRoot}
-          onCite={
-            canQuote
-              ? citeSelection({ ...threadRef, messageId: MessageId.make(props.planId) }, onQuote)
-              : undefined
-          }
+          onCite={onCite}
           text={stripDisplayedPlanMarkdown(props.markdown)}
         />
         <View layout={{ flexDirection: "row" }}>
@@ -2052,17 +2069,14 @@ function TimelineEntryContent(props: { readonly row: TimelineRow }) {
 function SentMessageEntry(props: { readonly itemId: string; readonly text: string }) {
   const theme = useTheme();
   const { threadRef, workspaceRoot, canQuote, onQuote } = useActions();
+  const onCite = useCiteSelection(MessageId.make(props.itemId));
   const hasText = props.text.trim().length > 0;
   return (
     <View layout={SENT_MESSAGE_OUTER}>
       <MessageMarkdown
         threadRef={threadRef}
         workspaceRoot={workspaceRoot}
-        onCite={
-          canQuote
-            ? citeSelection({ ...threadRef, messageId: MessageId.make(props.itemId) }, onQuote)
-            : undefined
-        }
+        onCite={onCite}
         text={props.text}
       />
       {hasText ? (

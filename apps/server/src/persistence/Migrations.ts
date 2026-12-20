@@ -502,6 +502,17 @@ const migrationEntries = [
   [175, "RemoteDelegatedTaskIndex", () => import("./Migrations/175_RemoteDelegatedTaskIndex.ts")],
   [176, "TurnPlanningIndexes", () => import("./Migrations/176_TurnPlanningIndexes.ts")],
   [177, "LiveWindowReadIndexes", () => import("./Migrations/177_LiveWindowReadIndexes.ts")],
+  [178, "TaskFolderBaseBranch", () => import("./Migrations/178_TaskFolderBaseBranch.ts")],
+  [
+    179,
+    "DeletedThreadWorktreeIndex",
+    () => import("./Migrations/179_DeletedThreadWorktreeIndex.ts"),
+  ],
+  [
+    180,
+    "PullRequestWatchCandidateIndex",
+    () => import("./Migrations/180_PullRequestWatchCandidateIndex.ts"),
+  ],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
@@ -512,6 +523,14 @@ const LONG_MIGRATION_IDS: ReadonlySet<number> = new Set([
   60, 62, 64, 66, 68, 69, 72, 73, 82, 83, 86, 87, 89, 93, 95, 96, 100, 135, 138, 140, 145, 155, 160,
   168, 171, 173, 176,
 ]);
+
+// The newest migration that can outlast the fixed 30-minute deadline of older service launchers on
+// a large database. Under one, a remote update refuses a large database with it pending. Move this
+// to a newer migration that rebuilds indexes over every turn item, event, or message.
+export const LATEST_DEADLINE_BREAKING_MIGRATION_ID = 139;
+
+// Node accounts for the process's cgroup limit. Leave room for the WAL and other allocations.
+export const migrationPrefetchBytes = (availableBytes: number) => Math.floor(availableBytes * 0.75);
 
 // SQLite skips overflow pages during index builds, defeating filesystem read-ahead.
 // Closing another descriptor here would drop SQLite's POSIX locks. Only a child opens the file.
@@ -547,11 +566,10 @@ const migrationPrefetch = Effect.fn("migrationPrefetch")(
       return;
     }
 
-    // Node accounts for the process's cgroup limit. Leave room for the WAL and other allocations.
     const available = yield* HostProcess.AvailableMemoryBytes;
     const count = Math.min(
       Math.ceil(db.bytes / (4 * MiB)),
-      Math.floor((available() * 0.75) / (4 * MiB)),
+      Math.floor(migrationPrefetchBytes(available()) / (4 * MiB)),
     );
     if (count < 1) return;
     // exitCode scopes each child to its read so a failure stops the other readers before migrations run.
