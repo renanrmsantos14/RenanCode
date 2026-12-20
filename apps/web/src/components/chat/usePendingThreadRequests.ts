@@ -37,7 +37,7 @@ import {
   startAttachmentUpload,
   useAttachmentUploadStore,
 } from "../../lib/attachmentUploadQueue";
-import { stripInlineContextReferences } from "../../lib/composerContextReferences";
+import { stripInlineContextReferences } from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import { cloneComposerImageForRetry } from "../ChatView.logic";
 import { composerDraftContentChanged } from "./composerSend.logic";
 import {

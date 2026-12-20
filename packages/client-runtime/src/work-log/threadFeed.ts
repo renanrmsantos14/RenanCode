@@ -348,6 +348,8 @@ type ThreadFeedEntryContent =
       readonly createdAt: string;
       readonly runId: RunId | null;
       readonly label?: string;
+      /** The label says the run waits on its foreground subagents, not a thought preview. */
+      readonly waitingOnSubagents?: true;
       /** Shown instead of "Thinking" while the provider has not started a turn. */
       readonly providerStartingLabel?: string;
       /** The starting provider's driver, whose logo replaces the thinking icon. */
@@ -2823,6 +2825,7 @@ export function deriveThreadFeedPresentation(
           activeWorkStartedAt,
           activeRunId,
           waitingOn > 0 ? waitingOnSubagentsLabel(waitingOn, resolve) : (zenPreview?.line ?? null),
+          waitingOn > 0,
           providerStartingLabel,
           latestRun?.providerStarting?.driver,
           zenPreview?.streamingSource,
@@ -2963,6 +2966,7 @@ function thinkingRow(
   createdAt: string,
   runId: RunId | null,
   label: string | null,
+  waitingOnSubagents: boolean,
   providerStartingLabel: string | undefined,
   providerStartingDriver: string | undefined,
   streamingSource?: ThreadFeedStreamingTextSource,
@@ -2971,6 +2975,7 @@ function thinkingRow(
     cachedThinkingRow?.createdAt !== createdAt ||
     cachedThinkingRow.runId !== runId ||
     (cachedThinkingRow.label ?? null) !== label ||
+    (cachedThinkingRow.waitingOnSubagents ?? false) !== waitingOnSubagents ||
     cachedThinkingRow.providerStartingLabel !== providerStartingLabel ||
     cachedThinkingRow.providerStartingDriver !== providerStartingDriver ||
     cachedThinkingRow.streamingSource?.type !== streamingSource?.type ||
@@ -2982,6 +2987,7 @@ function thinkingRow(
       createdAt,
       runId,
       ...(label === null ? {} : { label }),
+      ...(waitingOnSubagents ? { waitingOnSubagents: true as const } : {}),
       ...(providerStartingLabel === undefined ? {} : { providerStartingLabel }),
       ...(providerStartingLabel === undefined || providerStartingDriver === undefined
         ? {}
