@@ -24,6 +24,7 @@ import {
   useEnvironmentStateHeldFor,
 } from "../../hooks/useEnvironmentDisconnectDelay";
 import { serverEnvironment } from "../../state/server";
+import { useWakeEnvironment } from "../../state/peerLinks";
 import { type EnvironmentPresentation } from "../../state/environments";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
 import { ENVIRONMENT_RECONNECT_WARNING_GRACE_MS } from "../ChatView.logic";
@@ -125,6 +126,34 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
   const handleReconnectActiveEnvironmentStable = useStableCallback(
     handleReconnectActiveEnvironment,
   );
+  // A machine asleep looks offline or stuck reconnecting; one awaiting approval is awake.
+  const wakeTarget = useWakeEnvironment(
+    activeEnvironmentUnavailableState !== null &&
+      activeEnvironmentUnavailableState.connection.awaitingApproval !== true
+      ? activeEnvironmentUnavailableState.environmentId
+      : null,
+  );
+  const handleWakeActiveEnvironment = async (label: string) => {
+    const result = await wakeTarget.wake();
+    if (result === null || isAtomCommandInterrupted(result)) return;
+    toastManager.add(
+      stackedThreadToast(
+        result._tag === "Failure"
+          ? {
+              type: "error",
+              title: messages(msg("Could not turn on the machine")),
+              description:
+                thrownErrorMessage(squashAtomCommandFailure(result), messages) ??
+                messages(msg("The wake packet was not sent.")),
+            }
+          : {
+              type: "info",
+              title: gt`Turning on ${{ environment: label }}`,
+              description: gt`It reconnects on its own once it is up, usually within a minute.`,
+            },
+      ),
+    );
+  };
   const disconnectDelayElapsed = useEnvironmentDisconnectDelay(
     activeEnvironmentUnavailable && activeEnvironment ? activeEnvironment.environmentId : null,
   );
@@ -258,6 +287,19 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
               </Button>
             ) : null}
             {disconnectAction}
+            {wakeTarget.available ? (
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={wakeTarget.waking}
+                title={gt`Send a Wake-on-LAN packet from a linked machine on the same network.`}
+                onClick={() =>
+                  void handleWakeActiveEnvironment(activeEnvironmentUnavailableState.label)
+                }
+              >
+                {wakeTarget.waking ? gt`Turning on…` : gt`Turn on`}
+              </Button>
+            ) : null}
             <Button
               size="xs"
               variant="ghost"

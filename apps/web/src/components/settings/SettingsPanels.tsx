@@ -655,6 +655,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.keepAwakeWhileAgentsWork !== DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileAgentsWork
       ? [gt`Keep awake while agents work`]
       : []),
+    ...(settings.allowWakeOnLan !== DEFAULT_UNIFIED_SETTINGS.allowWakeOnLan
+      ? [gt`Allow linked machines to wake this one`]
+      : []),
     ...(settings.defaultThreadEnvMode !== DEFAULT_UNIFIED_SETTINGS.defaultThreadEnvMode
       ? [gt`New thread mode`]
       : []),
@@ -793,6 +796,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       continueThreadsAfterServerUpdate: DEFAULT_UNIFIED_SETTINGS.continueThreadsAfterServerUpdate,
       backgroundActivity: DEFAULT_UNIFIED_SETTINGS.backgroundActivity,
       keepAwakeWhileAgentsWork: DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileAgentsWork,
+      allowWakeOnLan: DEFAULT_UNIFIED_SETTINGS.allowWakeOnLan,
       backgroundActivityProfile: DEFAULT_UNIFIED_SETTINGS.backgroundActivityProfile,
       automaticGitFetchInterval: DEFAULT_UNIFIED_SETTINGS.automaticGitFetchInterval,
       providerHealthRefreshInterval: DEFAULT_UNIFIED_SETTINGS.providerHealthRefreshInterval,
@@ -2754,6 +2758,30 @@ export function MaintenanceSettingsPanel() {
                 updateSettings({ keepAwakeWhileAgentsWork: Boolean(checked) })
               }
               aria-label={gt`Keep awake while agents work`}
+            />
+          }
+        />
+        <SettingsRow
+          serverScoped
+          settingKeys={["allowWakeOnLan"]}
+          {...setting("allow-wake-on-lan")}
+          description={gt`Publish this computer's network card address in its environment info, so a linked machine on the same network can turn it on with Wake-on-LAN when it is asleep. Anyone who can reach this server can read that address. Its offline notice in the chat then offers Turn on.`}
+          resetAction={
+            settings.allowWakeOnLan !== DEFAULT_UNIFIED_SETTINGS.allowWakeOnLan ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset allow linked machines to wake this one to default`}
+                onClick={() =>
+                  updateSettings({ allowWakeOnLan: DEFAULT_UNIFIED_SETTINGS.allowWakeOnLan })
+                }
+              />
+            ) : null
+          }
+          control={
+            <ScopedSwitch
+              settingKeys={["allowWakeOnLan"]}
+              checked={settings.allowWakeOnLan}
+              onCheckedChange={(checked) => updateSettings({ allowWakeOnLan: Boolean(checked) })}
+              aria-label={gt`Allow linked machines to wake this one`}
             />
           }
         />

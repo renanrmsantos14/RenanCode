@@ -1098,6 +1098,15 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("caffeinate sleep prevent stay awake power laptop lid inhibit")],
   },
   {
+    id: "allow-wake-on-lan",
+    title: msg("Allow linked machines to wake this one"),
+    to: "/settings/maintenance",
+    scope: "environment-defaults",
+    searchTerms: [
+      msg("wake on lan wol turn on power on sleep suspend magic packet linked machine"),
+    ],
+  },
+  {
     id: "background-activity",
     title: msg("Background activity"),
     to: "/settings/maintenance",

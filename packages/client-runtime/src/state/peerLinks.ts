@@ -146,6 +146,11 @@ export function createPeerLinkEnvironmentAtoms<R, E>(
       tag: WS_METHODS.peerLinksUnlink,
       onSuccess: ({ environmentId }, registry) => refreshLinks(registry, environmentId),
     }),
+    /** Sends Wake-on-LAN packets from this environment to a linked one that is asleep. */
+    wake: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:peer-links:wake",
+      tag: WS_METHODS.peerLinksWake,
+    }),
     threadView: (target: LinkedThreadViewTarget) => threadView(threadViewKey(target)),
     lastThreadView: (target: LinkedThreadViewTarget) => lastThreadView(threadViewKey(target)),
     /** One item of a linked environment's thread in full, for a row the reader opened. */

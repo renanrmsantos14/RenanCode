@@ -481,6 +481,7 @@ const migrationEntries = [
     "TimelineHistoryReadIndexes",
     () => import("./Migrations/168_TimelineHistoryReadIndexes.ts"),
   ],
+  [169, "PeerLinkWakeTarget", () => import("./Migrations/169_PeerLinkWakeTarget.ts")],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

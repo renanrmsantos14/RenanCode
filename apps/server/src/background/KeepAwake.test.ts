@@ -1,5 +1,6 @@
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { describe, expect, it } from "@effect/vitest";
+import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -226,5 +227,37 @@ it.effect("only preparing, starting, and running runs keep the machine awake", (
       yield* sql`DELETE FROM orchestration_v2_projection_runs WHERE run_id = ${id}`;
       expect(yield* KeepAwake.hasActiveWork).toBe(false);
     }
+  }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
+);
+
+it.effect("an enabled scheduled task due within 30 minutes keeps the machine awake", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const now = DateTime.makeUnsafe("2026-09-01T12:00:00.000Z");
+    const insertTask = (id: string, enabled: boolean, nextRunAt: string | null) =>
+      sql`
+        INSERT INTO scheduled_tasks (
+          task_id, title, prompt, enabled, schedule_json, project_id, workspace_strategy_json,
+          model_selection_json, runtime_mode, interaction_mode, created_by, creation_source,
+          created_at, updated_at, next_run_at, last_run_status, run_count
+        ) VALUES (
+          ${id}, ${id}, 'prompt', ${enabled ? 1 : 0}, '{}', 'project-1', '{}', '{}',
+          'full-access', 'default', 'user', 'ui', ${DateTime.formatIso(now)}, ${DateTime.formatIso(now)},
+          ${nextRunAt}, 'idle', 0
+        )
+      `;
+
+    yield* insertTask("unscheduled", true, null);
+    yield* insertTask("later", true, "2026-09-01T12:31:00.000Z");
+    yield* insertTask("disabled-soon", false, "2026-09-01T12:05:00.000Z");
+    expect(yield* KeepAwake.hasScheduledTaskSoon(now)).toBe(false);
+
+    yield* insertTask("soon", true, "2026-09-01T12:29:00.000Z");
+    expect(yield* KeepAwake.hasScheduledTaskSoon(now)).toBe(true);
+    yield* sql`DELETE FROM scheduled_tasks WHERE task_id = 'soon'`;
+
+    // Overdue and not yet run: the machine is about to run it.
+    yield* insertTask("overdue", true, "2026-09-01T11:00:00.000Z");
+    expect(yield* KeepAwake.hasScheduledTaskSoon(now)).toBe(true);
   }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );

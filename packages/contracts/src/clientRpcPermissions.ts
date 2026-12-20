@@ -131,6 +131,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.whatsappUnlink]: AuthOrchestrationOperateScope,
   [WS_METHODS.peerLinksLink]: AuthAccessWriteScope,
   [WS_METHODS.peerLinksUnlink]: AuthAccessWriteScope,
+  // Waking a linked machine is what starting work there needs, no more.
+  [WS_METHODS.peerLinksWake]: AuthOrchestrationOperateScope,
   // A link lets every agent here reach the other environment: Settings' bar.
   [WS_METHODS.peerLinksAnswerRequest]: AuthAccessWriteScope,
   [WS_METHODS.peerLinksPairClient]: AuthAccessWriteScope,
