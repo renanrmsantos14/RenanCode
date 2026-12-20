@@ -151,6 +151,19 @@ const serverConfigEnvironmentIdsAtom = Atom.make((get) => {
   return previous !== null && sameEnvironmentIdSet(previous, next) ? previous : next;
 }).pipe(Atom.withLabel("web-server-config-environment-ids"));
 
+const chatWorkspaceRootsAtom = Atom.make((get) => {
+  const next = new Map<EnvironmentId, string>();
+  for (const [environmentId, config] of get(environmentPresentations.serverConfigsAtom)) {
+    if (config.chatWorkspaceRoot) next.set(environmentId, config.chatWorkspaceRoot);
+  }
+  const previous = Option.getOrNull(get.self<ReadonlyMap<EnvironmentId, string>>());
+  return previous !== null &&
+    previous.size === next.size &&
+    [...next].every(([id, root]) => previous.get(id) === root)
+    ? previous
+    : next;
+}).pipe(Atom.withLabel("web-chat-workspace-roots"));
+
 const projectOrganizationEnvironmentIdsAtom = Atom.make((get) => {
   const next = new Set<EnvironmentId>();
   for (const [environmentId, config] of get(environmentPresentations.serverConfigsAtom)) {
@@ -165,6 +178,11 @@ const projectOrganizationEnvironmentIdsAtom = Atom.make((get) => {
 /** Enabled environments whose server config has loaded; skips unrelated config pushes. */
 export function useServerConfigEnvironmentIds(): ReadonlySet<EnvironmentId> {
   return useAtomValue(serverConfigEnvironmentIdsAtom);
+}
+
+/** Each environment's Chat workspace folder; skips unrelated config pushes. */
+export function useChatWorkspaceRoots(): ReadonlyMap<EnvironmentId, string> {
+  return useAtomValue(chatWorkspaceRootsAtom);
 }
 
 /** Enabled environments whose server supports pinning and archiving projects. */

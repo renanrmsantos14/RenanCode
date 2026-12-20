@@ -166,8 +166,8 @@ import {
   useDelegatedUnderParent,
   useNestedSubsessions,
   useProjects,
+  useChatWorkspaceRoots,
   useServerConfigEnvironmentIds,
-  useServerConfigs,
   useQuietThreadShells,
   readEnvironmentThreadGroupsEnabled,
 } from "../state/entities";
@@ -933,11 +933,11 @@ function useSidebarLookups(excludedEnvironmentIds: ReadonlySet<EnvironmentId>) {
       : new Set([...allServerConfigs].filter((id) => !excludedEnvironmentIds.has(id)));
   const providerEntriesByEnvironment = useAtomValue(sidebarProviderEntriesAtom);
   const allProjectGroups = useSidebarProjectGroups(excludedEnvironmentIds);
-  const serverConfigById = useServerConfigs();
+  const chatWorkspaceRoots = useChatWorkspaceRoots();
   // The Chats project lists as its own section, so it is no folder, scope or "new thread" target.
   const chatProjectKeys = new Set(
     projects.flatMap((project) =>
-      isChatProject(project, serverConfigById.get(project.environmentId)?.chatWorkspaceRoot)
+      isChatProject(project, chatWorkspaceRoots.get(project.environmentId))
         ? [`${project.environmentId}:${project.id}`]
         : [],
     ),
