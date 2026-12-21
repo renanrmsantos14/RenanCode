@@ -10737,6 +10737,9 @@
   "23fefe40b683dceb": "Dados de acessibilidade",
   "6bf2a0fd092728b2": "Elementos de acessibilidade estruturados foram incluídos, mas não têm nomes nem valores legíveis.",
   "2b3277dfb1df94a4": "O app ou o backend de captura não forneceu dados de acessibilidade verificados.",
+  "b6d5fb92537fda88": "Ainda sem cenário",
+  "a4be57978d3326a2": "Cenários sem requisito",
+  "0a0bfcbd1f40ec2d": ["REQs ", ["done"], "/", ["total"]],
   "89052811c1c99cf6": "ocioso",
   "912e2ec7f0916961": "pendente",
   "ee09132fd00f7052": "em execução",
@@ -24788,7 +24791,6 @@
       }
     ]
   ],
-  "be41848fa9d8cf13": ["Spec ", ["done"], "/", ["total"]],
   "8534da3db6973172": [["count"], " requisitos sem cenário"],
   "f375755981ab2e2b": "Resolva os nomes de chave duplicados antes de enviar.",
   "32137d14e14a2f21": "Proteja ou remova as chaves pendentes antes de enviar.",
