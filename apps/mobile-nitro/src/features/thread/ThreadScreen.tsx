@@ -13,6 +13,7 @@ import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { iosThreadMenuTitle } from "@t3tools/client-runtime/mobile-thread-title";
 import { resolveProjectDisplayTitle } from "@t3tools/client-runtime/state/project-grouping";
+import { scratchProjectDefaultLabel } from "@t3tools/client-runtime/state/scratch-project-title";
 import {
   executeAtomQuery,
   isAtomCommandInterrupted,
@@ -519,16 +520,18 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     [accentTitle, accentIcon, accentChoice],
   );
   const projectGroupingMode = useAtomValue(preferencesAtom, (p) => p.projectGroupingMode);
+  const m = useMessages();
   // A stable selector runs once per change to the project list, not once per render.
   const selectProjectTitle = useCallback(
     (projects: ReadonlyArray<EnvironmentProject>) =>
       project === null
         ? null
-        : resolveProjectDisplayTitle(project, projects, {
+        : (scratchProjectDefaultLabel(project, m) ??
+          resolveProjectDisplayTitle(project, projects, {
             sidebarProjectGroupingMode: projectGroupingMode,
             sidebarProjectGroupingOverrides: {},
-          }),
-    [project, projectGroupingMode],
+          })),
+    [m, project, projectGroupingMode],
   );
   // The route's subtitle stands in until the project reaches this client.
   const projectTitle =
@@ -676,7 +679,6 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     if (canUseInspectorColumn) toggleInspectorMode("agents");
     else navigation.push("ThreadAgents", threadRef);
   }, [canUseInspectorColumn, navigation, threadRef, toggleInspectorMode]);
-  const m = useMessages();
   const hasDevin = useAtomValue(
     serverEnvironment.configValueAtom(environmentId),
     (config) => config?.availableEditors.includes("devin") === true,

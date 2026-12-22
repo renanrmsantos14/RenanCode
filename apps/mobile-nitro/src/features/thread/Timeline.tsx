@@ -108,6 +108,7 @@ import { useThreadInspectorPreviewOpener } from "./threadInspectorContext.ts";
 import {
   inlineReferencedAttachmentIds,
   userMessageMarkdown,
+  withoutAssistantCitations,
   withSecretNames,
 } from "./userMessageText.ts";
 import { HomeWidgetCard } from "./HomeWidgetCard.tsx";
@@ -118,7 +119,7 @@ import { ThreadGuestPendingMessage } from "./ThreadGuestShareBar.tsx";
 import {
   ContextDividerLabel,
   ThreadHandoffRow,
-  ThreadModelSwitchDivider,
+  ThreadModelSwitchNote,
   ThreadMovedDivider,
 } from "./ThreadHandoffRow.tsx";
 import { ViewedImages } from "./ViewedImages.tsx";
@@ -310,6 +311,7 @@ const USER_OUTER_LAYOUT = {
   alignItems: "flex-end",
   gap: 6,
 } as const;
+const MOVED_NOTE_LAYOUT = { alignItems: "flex-end", paddingRight: 16 } as const;
 const USER_ATTRIBUTION_LAYOUT = { marginRight: 4 } as const;
 const USER_BUBBLE_LAYOUT = {
   gap: 8,
@@ -510,6 +512,8 @@ function UserMessageBubbleContent(props: {
     readonly record: ReviewCommentContextRecord;
     readonly start: number;
   }>;
+  /** Inherited history (a side chat's parent) resolves its links in the thread it was sent in. */
+  readonly reply: OrchestrationV2ProjectedTurnItem | undefined;
 }) {
   const { workspaceRoot } = useActions();
   const theme = useTheme();
@@ -584,6 +588,7 @@ function UserMessageBubbleContent(props: {
           workspaceRoot={workspaceRoot}
           text={props.markdown}
           variant="userBubble"
+          reply={props.reply}
         />
       ) : props.text.length > 0 ? (
         <Text fontSize={16} lineHeight={22} color={theme.userBubbleForeground}>
@@ -624,7 +629,9 @@ const AutomationMessage = memo(function AutomationMessage(props: {
     body.text,
     (reference) => reference.label || reference.kind,
   );
-  const shown = citations.length > 0 ? assistantCitationsToPlainText(withoutRefs) : withoutRefs;
+  // Copy takes the quoted text along; the bubble shows it as a chip instead.
+  const copied = citations.length > 0 ? assistantCitationsToPlainText(withoutRefs) : withoutRefs;
+  const shown = citations.length > 0 ? withoutAssistantCitations(withoutRefs) : withoutRefs;
   const text = shown.trim();
   const markdown = text.length > 0 ? userMessageMarkdown(body.text, shown) : null;
   const attachments = message.attachments ?? [];
@@ -637,12 +644,6 @@ const AutomationMessage = memo(function AutomationMessage(props: {
 
   return (
     <View>
-      {modelSwitch ? (
-        <ThreadModelSwitchDivider
-          environmentId={threadRef.environmentId}
-          modelSwitch={modelSwitch}
-        />
-      ) : null}
       <View layout={USER_OUTER_LAYOUT}>
         <View
           layout={
@@ -690,10 +691,17 @@ const AutomationMessage = memo(function AutomationMessage(props: {
                 text={text}
                 shown={shown}
                 quotes={body.quotes}
+                reply={message.projectedItem}
               />
             </View>
           ) : null}
         </View>
+        {modelSwitch ? (
+          <ThreadModelSwitchNote
+            environmentId={threadRef.environmentId}
+            modelSwitch={modelSwitch}
+          />
+        ) : null}
         {props.expanded ? (
           <View layout={AUTOMATION_META_LAYOUT}>
             {scheduledTaskId !== undefined ? (
@@ -709,7 +717,7 @@ const AutomationMessage = memo(function AutomationMessage(props: {
             <Text fontSize={12} fontWeight="medium" color={theme.secondary}>
               {formatMessageTime(message.createdAt)}
             </Text>
-            {text.length > 0 ? <CopyButton text={shown} /> : null}
+            {copied.trim().length > 0 ? <CopyButton text={copied} /> : null}
           </View>
         ) : null}
       </View>
@@ -736,18 +744,28 @@ const UserMessage = memo(function UserMessage(props: {
   // The column right of USER_OUTER_LAYOUT's 56 pt inset.
   const mediaWidth = Math.max(0, useTimelineEmbedWidth() - 40);
   const bubbleViews = useState(() => new Map<string, NativeView>())[0];
-  if (isThreadMoveMessage(message)) {
-    return (
-      <ThreadMovedDivider
-        fromEnvironmentId={message.linkedSender?.environmentId}
-        toEnvironmentId={threadRef.environmentId}
-      />
-    );
-  }
   const modelSwitch =
     message.projectedItem?.item.type === "user_message"
       ? message.projectedItem.item.modelSwitch
       : undefined;
+  if (isThreadMoveMessage(message)) {
+    return (
+      <View>
+        <ThreadMovedDivider
+          fromEnvironmentId={message.linkedSender?.environmentId}
+          toEnvironmentId={threadRef.environmentId}
+        />
+        {modelSwitch ? (
+          <View layout={MOVED_NOTE_LAYOUT}>
+            <ThreadModelSwitchNote
+              environmentId={threadRef.environmentId}
+              modelSwitch={modelSwitch}
+            />
+          </View>
+        ) : null}
+      </View>
+    );
+  }
   const body = splitUserMessageFileQuotes(
     withSecretNames(
       withoutVoiceReferences(presentation.text, message.context, message.attachments ?? []),
@@ -760,7 +778,9 @@ const UserMessage = memo(function UserMessage(props: {
     body.text,
     (reference) => reference.label || reference.kind,
   );
-  const shown = citations.length > 0 ? assistantCitationsToPlainText(withoutRefs) : withoutRefs;
+  // Copy takes the quoted text along; the bubble shows it as a chip instead.
+  const copied = citations.length > 0 ? assistantCitationsToPlainText(withoutRefs) : withoutRefs;
+  const shown = citations.length > 0 ? withoutAssistantCitations(withoutRefs) : withoutRefs;
   const text = shown.trim();
   // Null for text that markdown would draw the same, which keeps its plain text node.
   const markdown = text.length > 0 ? userMessageMarkdown(body.text, shown) : null;
@@ -793,12 +813,6 @@ const UserMessage = memo(function UserMessage(props: {
     bubbleAttachments.every((attachment) => voiceMessageDuration(attachment) !== null);
   return (
     <View>
-      {modelSwitch ? (
-        <ThreadModelSwitchDivider
-          environmentId={threadRef.environmentId}
-          modelSwitch={modelSwitch}
-        />
-      ) : null}
       <View layout={USER_OUTER_LAYOUT}>
         {presentation.attribution === "t3code" ? (
           <Text
@@ -887,15 +901,22 @@ const UserMessage = memo(function UserMessage(props: {
                 text={text}
                 shown={shown}
                 quotes={body.quotes}
+                reply={message.projectedItem}
               />
             </View>
           </ThemeOverrideContext>
+        ) : null}
+        {modelSwitch ? (
+          <ThreadModelSwitchNote
+            environmentId={threadRef.environmentId}
+            modelSwitch={modelSwitch}
+          />
         ) : null}
         <View layout={USER_META_LAYOUT}>
           <Text fontSize={12} fontWeight="medium" color={theme.secondary}>
             {formatMessageTime(message.createdAt)}
           </Text>
-          {text.length > 0 ? <CopyButton text={shown} /> : null}
+          {copied.trim().length > 0 ? <CopyButton text={copied} /> : null}
         </View>
       </View>
     </View>

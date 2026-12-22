@@ -17,6 +17,12 @@ import { useIncrementalTimelineEntries } from "~/hooks/useIncrementalTimelineEnt
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { SideThreadsOpenContext } from "~/hooks/useSideThreadTrigger";
 import { useTheme } from "~/hooks/useTheme";
+import { useOwnerWindow } from "~/lib/ownerWindow";
+import { cn } from "~/lib/utils";
+import {
+  lockSelectionDuringTimelineDrag,
+  TIMELINE_SELECTION_DRAG_LOCK_CLASS,
+} from "~/lib/timelineSelectionDragLock";
 import { deriveActiveWorkStartedAt, derivePhase } from "~/session-logic";
 import type { ChatFileAttachment } from "~/types";
 
@@ -30,7 +36,6 @@ import { ReviewViewer } from "./review/ReviewViewer";
 import { ReviewSheetHandle, reviewChatColumnClassName } from "./review/reviewLayout";
 import { useMockupViewer } from "./review/useMockupViewer";
 import { MediaReviewContext, useReviewMode, useThreadOpenMedia } from "./review/useReviewMode";
-import { cn } from "~/lib/utils";
 
 // The timeline needs an environment id to key its rows. No environment answers to this one, so a
 // row that would ask the thread's environment for something gets nothing.
@@ -84,6 +89,8 @@ export function ReadOnlyThreadTimeline(props: {
 }) {
   const { threadKey, projection } = props;
   const listRef = useRef<LegendListRef | null>(null);
+  const composerSlotRef = useRef<HTMLDivElement | null>(null);
+  const ownerWindow = useOwnerWindow();
   const { resolvedTheme } = useTheme();
   // The rest is what ChatView derives from the same projection.
   const [projectQuestionHistory] = useState(() => createQuestionHistoryProjector());
@@ -160,7 +167,13 @@ export function ReadOnlyThreadTimeline(props: {
         )}
       >
         <ReviewSheetHandle review={viewerChat} peekLabel={props.review?.peekLabel ?? null} />
-        <div className="relative min-h-0 flex-1">
+        <div
+          className="relative min-h-0 flex-1"
+          onPointerDownCapture={(event) => {
+            if (!event.isPrimary || event.button !== 0) return;
+            lockSelectionDuringTimelineDrag(composerSlotRef.current, ownerWindow);
+          }}
+        >
           <SideThreadsOpenContext value={false}>
             <MessagesTimeline
               listRef={listRef}
@@ -207,7 +220,9 @@ export function ReadOnlyThreadTimeline(props: {
             <ScrollToEndButton summary={null} bottom={4} onScrollToEnd={scrollToEnd} />
           ) : null}
         </div>
-        {props.children({ scrollToEnd })}
+        <div ref={composerSlotRef} className={cn("contents", TIMELINE_SELECTION_DRAG_LOCK_CLASS)}>
+          {props.children({ scrollToEnd })}
+        </div>
       </div>
     </div>
   );

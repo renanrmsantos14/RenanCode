@@ -1,4 +1,5 @@
 {
+  "f22d1ebb0e5c1d35": "RenanCode läser in gränssnittet vid start. Du kan byta tillbaka när som helst via Visa.",
   "eb7a98801da6a8d7": "Den här T3-hemkatalogen är inte tillgänglig",
   "a296e790f9a214aa": ["Byt till ", ["requestedApp"], "?"],
   "0ce4afa127b42905": [
@@ -183,7 +184,6 @@
   "212f81a832f97856": "Lägg alla överst",
   "b6cdad5a66a21f36": "Hjälp",
   "cfbdf75fdb0c8102": "Anpassat gränssnitt",
-  "a2177e063575e325": "T3 Code läser in gränssnittet vid start. Du kan byta tillbaka när som helst via Visa.",
   "8186594f19285dea": "Utvecklingsserverns URL eller byggmapp",
   "d0e24bc088b596e9": "Bläddra…",
   "823f1de841139edb": "Använd bara kod du litar på.",

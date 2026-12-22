@@ -2,7 +2,7 @@ import type { SpeechSynthesisProvider, SpeechSynthesisRequest } from "@t3tools/c
 import {
   encodeSpeechPcmRequest,
   speechPcm16ToFloat32,
-  type SpeechPcm,
+  type SpeechUpload,
 } from "@t3tools/shared/speech";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
@@ -35,7 +35,7 @@ import {
   makeEnvironmentHttpApiUrlBuilder,
 } from "../rpc/http.ts";
 import { executeAuthenticatedEnvironmentHttpRequest } from "../state/environmentHttpAuth.ts";
-import { partialTranscript, splitPcmRecording } from "./recordingParts.ts";
+import { partialTranscript, splitMp4Recording, splitPcmRecording } from "./recordingParts.ts";
 import { VoiceTranscriptionError } from "./transcription.ts";
 
 const INFERENCE_OR_DOWNLOAD_TIMEOUT_MS = 30 * 60_000;
@@ -199,7 +199,7 @@ export const getOpenRouterSignInStatus = (prepared: PreparedConnection, state: s
   });
 
 // Older servers read only Float32, so 16-bit PCM is widened for them before upload.
-const uploadablePcm = (prepared: PreparedConnection, pcm: SpeechPcm) =>
+const uploadableAudio = (prepared: PreparedConnection, pcm: SpeechUpload) =>
   "s16le" in pcm && prepared.descriptor?.capabilities.voicePcm16 !== true
     ? speechPcm16ToFloat32(pcm.s16le)
     : pcm;
@@ -207,7 +207,7 @@ const uploadablePcm = (prepared: PreparedConnection, pcm: SpeechPcm) =>
 const transcribeCloudPart = (
   prepared: PreparedConnection,
   provider: CloudSpeechProvider,
-  pcm: SpeechPcm,
+  pcm: SpeechUpload,
   options: SpeechTranscriptionOptions,
   canSend: () => boolean,
   model?: CloudSpeechModelId,
@@ -225,7 +225,7 @@ const transcribeCloudPart = (
         headers,
         params: { provider },
         query,
-        payload: encodeSpeechPcmRequest(uploadablePcm(prepared, pcm), options),
+        payload: encodeSpeechPcmRequest(uploadableAudio(prepared, pcm), options),
       }),
   }).pipe(
     Effect.mapError((error) =>
@@ -244,20 +244,24 @@ export const transcribeCloudPcm = Effect.fn("clientRuntime.voiceInput.transcribe
   function* (
     prepared: PreparedConnection,
     provider: CloudSpeechProvider,
-    pcm: SpeechPcm,
+    audio: SpeechUpload,
     options: SpeechTranscriptionOptions,
     canSend: () => boolean,
     model?: CloudSpeechModelId,
   ) {
     const transcript = partialTranscript(
-      "s16le" in pcm ? pcm.s16le : pcm,
+      "m4a" in audio ? audio.m4a : "s16le" in audio ? audio.s16le : audio,
       `${provider}:${model ?? ""}`,
     );
-    for (const part of splitPcmRecording(pcm).slice(transcript.done)) {
+    const parts: ReadonlyArray<() => SpeechUpload> =
+      "m4a" in audio
+        ? splitMp4Recording(audio.m4a).map((part) => () => ({ m4a: part() }))
+        : splitPcmRecording(audio).map((part) => () => part);
+    for (const part of parts.slice(transcript.done)) {
       const { text } = yield* transcribeCloudPart(
         prepared,
         provider,
-        part,
+        part(),
         options,
         canSend,
         model,
@@ -358,7 +362,7 @@ export const cancelEnvironmentSpeechModelDownload = (
 
 export const transcribeEnvironmentPcm = (
   prepared: PreparedConnection,
-  pcm: SpeechPcm,
+  pcm: SpeechUpload,
   options: SpeechTranscriptionOptions,
   canSend: () => boolean,
 ) =>
@@ -372,7 +376,7 @@ export const transcribeEnvironmentPcm = (
     run: ({ client, headers }) =>
       client.transcribe({
         headers,
-        payload: encodeSpeechPcmRequest(uploadablePcm(prepared, pcm), options),
+        payload: encodeSpeechPcmRequest(uploadableAudio(prepared, pcm), options),
       }),
   });
 
