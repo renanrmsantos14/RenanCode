@@ -5,6 +5,7 @@ import {
   type PendingSubagentRequest,
   presentThreadShell,
 } from "@t3tools/client-runtime/state/models";
+import { resolveThreadAlertKinds } from "@t3tools/client-runtime/state/thread-alert-kinds";
 import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
 import type { AnyRouter } from "@tanstack/react-router";
 import { createCloudAlertCopyFilter } from "@t3tools/client-runtime/state/claudeCloud";
@@ -194,7 +195,14 @@ export function startThreadNotifications(
       return;
     const alertKey = kind === "completion" ? kind : `${status}:${state.requestId ?? ""}`;
     if (!firstCloudAlert(thread.id, alertKey, Date.now())) return;
-    const { notificationMode: mode, inAppNotificationsEnabled } = getClientSettings();
+    const { notificationMode, inAppNotificationsEnabled, notificationsOnlyWhenNeeded } =
+      getClientSettings();
+    // Only when needed quiets sounds and system notifications for finished turns; toasts are their own setting.
+    const mode =
+      kind === "completion" &&
+      !resolveThreadAlertKinds(notificationsOnlyWhenNeeded).notifyOnCompletion
+        ? "off"
+        : notificationMode;
     const active = activeThread();
     const title =
       kind === "completion"

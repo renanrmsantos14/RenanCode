@@ -271,7 +271,7 @@ it.layer(NodeServices.layer)("service preflight database", (it) => {
         }).status,
       ).toBe("ready");
 
-      // Only migration 145 (upstream 139) is too slow on a large database; the ones after it fit the deadline.
+      // Only migration 145 is too slow on a large database; the ones after it fit the deadline.
       const largeTrial = (latest: number) => {
         db.prepare("DELETE FROM effect_sql_migrations WHERE migration_id > ?").run(latest);
         return runServicePreflight({

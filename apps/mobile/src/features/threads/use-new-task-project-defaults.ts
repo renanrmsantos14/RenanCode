@@ -80,6 +80,11 @@ export function useNewTaskProjectDefaults(project: EnvironmentProject | null) {
   const defaultWorkspaceModeSettled =
     projectSettings.sources.defaultThreadEnvMode !== "environment" ||
     (!t3ProjectFileQuery.isPending && !fileAccessPending);
+  const retryFailedProjectFile = () => {
+    if (t3ProjectFileQuery.error !== null && !t3ProjectFileQuery.isPending) {
+      t3ProjectFileQuery.refresh();
+    }
+  };
   return {
     serverConfig,
     isScratch,
@@ -87,5 +92,6 @@ export function useNewTaskProjectDefaults(project: EnvironmentProject | null) {
     projectSettings,
     defaultWorkspaceMode,
     defaultWorkspaceModeSettled,
+    retryFailedProjectFile,
   };
 }

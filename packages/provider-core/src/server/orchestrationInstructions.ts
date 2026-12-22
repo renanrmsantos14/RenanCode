@@ -151,11 +151,11 @@ export function t3AcpPromptWithInstructions(input: {
 const T3_PROMPT_START = /^<t3_code(?:_orchestration)?_instructions>/;
 const T3_PROMPT_INSTRUCTIONS_ENVELOPE =
   /^<t3_code(?:_orchestration)?_instructions>[\s\S]*?<\/t3_code(?:_orchestration)?_instructions>\s*<user_request>(?:\r?\n([\s\S]*)\r?\n|([\s\S]*))<\/user_request>(?=\s*$|\s*<runtime_info>)/;
-// The fork brands the block RenanCode; history from before the rename still says T3 Code.
+// The fork names itself RenanCode; older history still carries the upstream name.
 const T3_RUNTIME_STARTS = [
   "<runtime_info>In case you're asked: you are running in RenanCode",
   "<runtime_info>In case you're asked: you are running in T3 Code",
-];
+] as const;
 const FEEDBACK_LINES = Object.values(AGENT_FEEDBACK_INSTRUCTIONS).filter((line) => line !== "");
 
 /** Skips an optional `open...close` section; indexOf keeps the scan linear. */

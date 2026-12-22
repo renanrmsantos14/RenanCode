@@ -507,6 +507,7 @@ export const makeClaudeCloudQueryRunner = Effect.fn("makeClaudeCloudQueryRunner"
         applyFlagSettings: () => Effect.void,
         setPermissionMode: () => Effect.void,
         renameSession: () => Effect.void,
+        hasListeningServer: Effect.succeed(false),
         mcpServerStatus: Effect.succeed([]),
         toggleMcpServer: () => notSupported("toggleMcpServer"),
         stopTask: () => notSupported("stopTask"),

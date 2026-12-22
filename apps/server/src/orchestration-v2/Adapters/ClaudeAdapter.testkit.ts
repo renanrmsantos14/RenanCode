@@ -851,6 +851,7 @@ function makeReplayQueryRunner(
           replayEffect(() => {
             assertNextOutboundFrame({ type: "query.background_tasks", toolUseId });
           }).pipe(Effect.as(true)),
+        hasListeningServer: Effect.succeed(false),
         // Recorded CLIs predate MCP Apps capabilities, so replays never reach these.
         readMcpResource: () => Effect.die("unexpected MCP resource read in replay"),
         mcpAuthenticate: () => Effect.die("unexpected MCP sign-in in replay"),
