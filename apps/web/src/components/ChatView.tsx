@@ -355,6 +355,7 @@ import {
 import { chatGitStatusAtom, NO_CHAT_GIT_STATUS_ATOM, vcsEnvironment } from "../state/vcs";
 import {
   type EnvironmentPresentation,
+  useEnvironment,
   useEnvironmentLabel,
   useEnvironmentProvidersIgnoringCheckedAt,
   useEnvironments,

@@ -503,6 +503,16 @@ const migrationEntries = [
   [176, "TurnPlanningIndexes", () => import("./Migrations/176_TurnPlanningIndexes.ts")],
   [177, "LiveWindowReadIndexes", () => import("./Migrations/177_LiveWindowReadIndexes.ts")],
   [178, "TaskFolderBaseBranch", () => import("./Migrations/178_TaskFolderBaseBranch.ts")],
+  [
+    179,
+    "DeletedThreadWorktreeIndex",
+    () => import("./Migrations/179_DeletedThreadWorktreeIndex.ts"),
+  ],
+  [
+    180,
+    "PullRequestWatchCandidateIndex",
+    () => import("./Migrations/180_PullRequestWatchCandidateIndex.ts"),
+  ],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

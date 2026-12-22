@@ -927,13 +927,13 @@ function useSidebarLookups(excludedEnvironmentIds: ReadonlySet<EnvironmentId>) {
   const projects = useProjects();
   const environments = useEnvironmentIdentities();
   const allServerConfigs = useServerConfigEnvironmentIds();
-  const chatWorkspaceRoots = useChatWorkspaceRoots();
   const serverConfigs =
     excludedEnvironmentIds.size === 0
       ? allServerConfigs
       : new Set([...allServerConfigs].filter((id) => !excludedEnvironmentIds.has(id)));
   const providerEntriesByEnvironment = useAtomValue(sidebarProviderEntriesAtom);
   const allProjectGroups = useSidebarProjectGroups(excludedEnvironmentIds);
+  const chatWorkspaceRoots = useChatWorkspaceRoots();
   // The Chats project lists as its own section, so it is no folder, scope or "new thread" target.
   const chatProjectKeys = new Set(
     projects.flatMap((project) =>

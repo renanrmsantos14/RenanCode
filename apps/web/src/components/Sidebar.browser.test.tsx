@@ -49,9 +49,9 @@ import {
   useDescendantSubagentShells,
   useProjects,
   useQuietThreadShells,
-  useServerConfigEnvironmentIds,
   useSubsessionRows,
   useThreadShell,
+  useServerConfigEnvironmentIds,
 } from "../state/entities";
 import { projectFaviconUrlAtom } from "../state/assets";
 import { useEnvironmentIdentities } from "../state/environments";

@@ -4,8 +4,8 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   classifyToolActivity,
-  dynamicToolTitle,
   commandNotificationLabel,
+  dynamicToolTitle,
   fileChangeOperation,
   mergeToolActivityData,
   truncatedCommandNotificationPrefix,
