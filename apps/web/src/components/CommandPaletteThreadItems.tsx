@@ -164,7 +164,6 @@ function useThreadActionItems(input: {
       ? threads.find((thread) => thread.id === input.activeThread?.id)
       : undefined;
   const activeThread = openCloudSession ?? input.activeThread;
-  const { environments } = useEnvironments();
   const { projectEnvironmentLocationById } = useEnvironmentLookups();
   const providerEntryByEnvironmentAndInstanceId = useAtomValue(
     providerEntryByEnvironmentAndInstanceIdAtom,
@@ -173,7 +172,7 @@ function useThreadActionItems(input: {
   return buildThreadActionItems(
     {
       threads,
-      ...(environments.length > 1
+      ...(projectEnvironmentLocationById.size > 1
         ? {
             environmentLabelOf: (thread: (typeof threads)[number]) =>
               isClaudeCloudThreadId(thread.id)
