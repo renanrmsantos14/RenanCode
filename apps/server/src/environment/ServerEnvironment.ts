@@ -252,6 +252,7 @@ export const make = Effect.gen(function* () {
       threadAutoSettlement: true,
       storageCleanup: true,
       storageCleanupRun: true,
+      deleteOldToolCalls: true,
       databaseStorage: true,
       otlpEndpointCheck: true,
       textGeneratorUpdates: true,
@@ -337,6 +338,8 @@ export const make = Effect.gen(function* () {
       htmlPreviewTheme: true,
       agentFeedback: true,
       subsessions: true,
+      cloudMintKeyManifests: true,
+      telemetryTiers: true,
       wsAckWindow: MAX_SOCKET_ACK_WINDOW,
     },
   };

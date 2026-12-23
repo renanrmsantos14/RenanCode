@@ -42,7 +42,6 @@ import {
   resolveGuestMessage,
   cancelQueuedRun,
   confirmSideChatTurn,
-  createThread,
   deleteThread,
   editQueuedRun,
   interruptThreadTurn,
@@ -286,7 +285,6 @@ export function createThreadEnvironmentAtoms<R, E, StateError>(
   const sent = {
     armTitleRegeneration: threadCommand("regenerate-title", armTitleRegeneration),
 
-    create: threadCommand("create", createThread),
     delete: threadCommand("delete", deleteThread),
     closeGuestShare: threadCommand("close-guest-share", closeGuestShare),
     resolveGuestMessage: threadCommand("resolve-guest-message", resolveGuestMessage),
@@ -431,6 +429,7 @@ export function createThreadEnvironmentAtoms<R, E, StateError>(
     unsnooze: rowAction(sent.unsnooze),
     pin: rowAction(sent.pin),
     unpin: rowAction(sent.unpin),
+    setGroup: rowAction(sent.setGroup),
   };
   const readFamily = createEnvironmentRpcCommand(runtime, {
     label: "environment-data:commands:thread:read-family",

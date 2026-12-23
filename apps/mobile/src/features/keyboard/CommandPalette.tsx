@@ -4,6 +4,7 @@ import { uuidv4 } from "../../lib/uuid";
 import { useNavigation } from "@react-navigation/native";
 import {
   filterSearchableThreads,
+  leadFor,
   nextShownOrder,
   type EnvironmentThreadSearchMatch,
   type ShownOrder,
@@ -12,6 +13,7 @@ import { dedupeClaudeCloudThreads } from "@t3tools/client-runtime/state/claudeCl
 import { isClaudeCloudThreadId, THREAD_JUMP_KEYBINDING_COMMANDS } from "@t3tools/contracts";
 import {
   foldSearchQuery,
+  isMessageWordMatch,
   PALETTE_MESSAGE_LIMIT,
   projectSearchPathTerm,
   rankMessageMatches,
@@ -66,6 +68,7 @@ import {
   threadCanStartHandoff,
 } from "@t3tools/client-runtime/state/peerLinks";
 import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
+import { pickTriageEnvironment } from "@t3tools/client-runtime/state/triage-target";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { serverEnvironment } from "../../state/server";
@@ -73,7 +76,6 @@ import { useWorkspaceEnvironments } from "../../state/workspace";
 import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { ThreadSearchMatchExcerpt } from "../threads/thread-search-match";
-import { pickTriageEnvironment } from "../triage/triageTarget";
 import { useStartTriage } from "../triage/useStartTriage";
 import { useActiveNewTaskEnvironmentId } from "../../state/active-new-task";
 import {
@@ -261,9 +263,7 @@ export function CommandPalette(props: {
   const visitThread = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const boringSidebarEnabled = useAtomValue(mobilePreferencesAtom, (prefs) =>
-    AsyncResult.isSuccess(prefs) && prefs.value.labsWarningAccepted
-      ? prefs.value.boringSidebarEnabled === true
-      : null,
+    AsyncResult.isSuccess(prefs) ? prefs.value.boringSidebarEnabled === true : null,
   );
   const environments = useWorkspaceEnvironments();
   const { savedConnectionsById } = useSavedRemoteConnections();
@@ -647,9 +647,16 @@ export function CommandPalette(props: {
     search.query,
     rankedMessageKeys,
     PALETTE_MESSAGE_LIMIT,
-    { locked: selection !== null || search.isSettled },
+    {
+      locked: selection !== null || search.isSettled,
+      canLead: (key) =>
+        isMessageWordMatch(contentMatchByKey.get(key)?.quality) &&
+        (activeThread == null ||
+          key !== scopedThreadKey(activeThread.environmentId, activeThread.id)),
+    },
   );
   if (messageOrder !== shownOrder) setShownOrder(messageOrder);
+  const leadKey = leadFor(messageOrder, query);
   const messageMatchKeys = useMemo(
     () => messageOrder.keys.slice(0, messageOrder.shown),
     [messageOrder.keys, messageOrder.shown],
@@ -661,10 +668,11 @@ export function CommandPalette(props: {
       messageMatchKeys,
       now,
       search.query === query.trim() ? contentMatchByKey : undefined,
+      leadKey,
     );
     // Recent threads leave out the open one, which would always lead them.
     return query.trim() ? ranked : ranked.filter((item) => !item.secondary);
-  }, [contentMatchByKey, items, messageMatchKeys, now, query, search.query]);
+  }, [contentMatchByKey, items, messageMatchKeys, leadKey, now, query, search.query]);
   const runResult = (item: CommandPaletteResult) => {
     const thread =
       item.kind === "thread" && query.trim() && !query.startsWith(">")
@@ -858,7 +866,7 @@ export function CommandPalette(props: {
                 }
                 renderItem={({ item, index }) => (
                   <>
-                    {item.fromMessages && !results[index - 1]?.fromMessages ? (
+                    {item.fromMessages && !item.leads && !results[index - 1]?.fromMessages ? (
                       <Text
                         className="px-5 pt-2 text-xs text-foreground-muted"
                         style={{ minHeight: 26 }}

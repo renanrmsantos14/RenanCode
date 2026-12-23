@@ -108,6 +108,8 @@ export function BrowserDeviceToolbar({
   };
 
   const applyCustomSize = () => {
+    // Disabling the focused input mid-commit blurs it; a second commit would undo the first's lock.
+    if (pending) return;
     if (!customValid || (customWidth === setting.width && customHeight === setting.height)) {
       setCustomSize(null);
       return;
@@ -163,9 +165,10 @@ export function BrowserDeviceToolbar({
     );
   };
 
+  const hasCustomSize =
+    customValid && (customWidth !== setting.width || customHeight !== setting.height);
+
   const rotate = () => {
-    const hasCustomSize =
-      customValid && (customWidth !== setting.width || customHeight !== setting.height);
     const source = hasCustomSize
       ? ({ _tag: "freeform", width: customWidth, height: customHeight } as const)
       : setting;
@@ -176,6 +179,13 @@ export function BrowserDeviceToolbar({
   };
 
   const toggleAspectRatio = () => {
+    if (aspectRatio === null && hasCustomSize) {
+      apply(
+        { _tag: "freeform", width: customWidth, height: customHeight },
+        customWidth / customHeight,
+      );
+      return;
+    }
     onAspectRatioChange(aspectRatio === null ? customWidth / customHeight : null);
   };
 

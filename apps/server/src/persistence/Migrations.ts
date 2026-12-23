@@ -517,6 +517,19 @@ const migrationEntries = [
   [182, "DeletedThreadIndex", () => import("./Migrations/182_DeletedThreadIndex.ts")],
   [183, "RunProviderInstanceIndex", () => import("./Migrations/183_RunProviderInstanceIndex.ts")],
   [184, "WorkflowStepThreadIndexes", () => import("./Migrations/184_WorkflowStepThreadIndexes.ts")],
+  [
+    185,
+    "ProviderAutoUpdateReleases",
+    () => import("./Migrations/185_ProviderAutoUpdateReleases.ts"),
+  ],
+  [186, "ScheduledTaskCreatedFrom", () => import("./Migrations/186_ScheduledTaskCreatedFrom.ts")],
+  [187, "ContextHandoffWindowIndex", () => import("./Migrations/187_ContextHandoffWindowIndex.ts")],
+  [
+    188,
+    "ScopedMessageSearchThreadTriggers",
+    () => import("./Migrations/188_ScopedMessageSearchThreadTriggers.ts"),
+  ],
+  [189, "RefreshEscapeSearchText", () => import("./Migrations/189_RefreshEscapeSearchText.ts")],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
@@ -525,7 +538,7 @@ export const migrationManifest = migrationEntries.map(([id, name]) => [id, name]
 // database while the rest took milliseconds. Startup screens warn before these, so tag new ones.
 const LONG_MIGRATION_IDS: ReadonlySet<number> = new Set([
   60, 62, 64, 66, 68, 69, 72, 73, 82, 83, 86, 87, 89, 93, 95, 96, 100, 135, 138, 140, 145, 155, 160,
-  168, 171, 173, 176,
+  168, 171, 173, 176, 189,
 ]);
 
 // The newest migration that can outlast the fixed 30-minute deadline of older service launchers on
