@@ -18,11 +18,19 @@ const decodeEnvelope = Schema.decodeUnknownEffect(
 );
 const decodeRow = Schema.decodeUnknownEffect(OrchestrationV2ThreadShellJson);
 
-const { modelSelection, group, tags, opens, pendingBackgroundTasks, providerInstanceHistory } =
-  OrchestrationV2ThreadShellJson.fields;
+const {
+  modelSelection,
+  interactionMode,
+  group,
+  tags,
+  opens,
+  pendingBackgroundTasks,
+  providerInstanceHistory,
+} = OrchestrationV2ThreadShellJson.fields;
 // Common fields that only their own codec can read.
 const fieldDecoders = Object.entries({
   modelSelection: Schema.decodeUnknownOption(modelSelection),
+  interactionMode: Schema.decodeUnknownOption(interactionMode),
   group: Schema.decodeUnknownOption(group),
   tags: Schema.decodeUnknownOption(tags),
   opens: Schema.decodeUnknownOption(opens),
