@@ -1097,13 +1097,20 @@ it.layer(NodeServices.layer)("discoverClaudeSkills", (it) => {
       const path = yield* Path.Path;
       const { counts, provide } = yield* countingFileSystem();
       yield* TestClock.setTime(Date.UTC(2200, 0, 1));
+      // One scan reads several folders, so a lone discovery of the same layout sets the measure.
+      const referenceDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-claude-skills-" });
+      yield* writeSkill(path.join(referenceDir, "skills"), "alpha", "# Alpha");
+      yield* provide(discoverClaudeSkills({ homePath: referenceDir }));
+      const scansPerDiscovery = counts.scans;
+      assert.isAbove(scansPerDiscovery, 0);
+
       const configDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-claude-skills-" });
       yield* writeSkill(path.join(configDir, "skills"), "alpha", "# Alpha");
       const discover = provide(discoverClaudeSkills({ homePath: configDir }));
 
       const [left, right] = yield* Effect.all([discover, discover], { concurrency: "unbounded" });
       assert.deepEqual(left, right);
-      assert.equal(counts.scans, 1);
+      assert.equal(counts.scans, scansPerDiscovery * 2);
     }),
   );
 });

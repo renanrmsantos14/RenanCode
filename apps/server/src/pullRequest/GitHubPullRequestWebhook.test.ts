@@ -5,6 +5,7 @@ import * as Mac from "effect/crypto/Mac";
 import * as Effect from "effect/Effect";
 import * as Hex from "effect/encoding/Hex";
 import * as Etag from "effect/http/Etag";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpPlatform from "effect/http/HttpPlatform";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpApi from "effect/http-api/HttpApi";
@@ -145,7 +146,7 @@ const makeHandler = (refreshes: Refreshes, actionsRefreshes?: Queue.Queue<Action
   return HttpRouter.toWebHandler(
     HttpApiBuilder.layer(WebhookTestApi).pipe(
       Layer.provide(WebhookRoute.layer),
-      Layer.provide(RelayDeliveryProof.layer),
+      Layer.provide(RelayDeliveryProof.layer.pipe(Layer.provide(FetchHttpClient.layer))),
       Layer.provide(GitHubPullRequestWebhook.layer),
       Layer.provide(Layer.mock(ScheduledTaskService.ScheduledTaskService)({})),
       Layer.provide([Layer.mock(Workflows.Workflows)({}), ManagedPolicy.layerTest()]),

@@ -9,7 +9,7 @@ import { useNavigate } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 import { T } from "gt-react";
 import { PanelRightIcon } from "lucide-react";
-import { Suspense, useState } from "react";
+import { Suspense, use, useState } from "react";
 
 import type { DraftId } from "../../composerDraftStore";
 import { readLocalStorageValue, writeLocalStorageValue } from "../../hooks/useLocalStorage";
@@ -24,6 +24,7 @@ import {
   makeThreadOverlayAtom,
   useThreadOverlay,
 } from "../chat/ChatOverlayHosts";
+import { MediaReviewContext } from "../chat/review/useReviewMode";
 import { Button } from "../ui/button";
 import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
 import { FileLinkOpenerContext } from "./fileLinkOpener";
@@ -137,6 +138,7 @@ export function FilePreviewDialogHost(props: {
     setWasOpen(open);
     if (open) setOpener(readOpener(doc));
   }
+  const openMedia = use(MediaReviewContext);
   const navigate = useNavigate();
   const openPanelFile = (relativePath: string, line?: number) => {
     useRightPanelStore.getState().openFile(threadRef, relativePath, line);
@@ -190,29 +192,37 @@ export function FilePreviewDialogHost(props: {
               </Button>
             </div>
             <FileLinkOpenerContext value={openFileLinkFromChat}>
-              <Suspense fallback={null}>
-                <FilePreviewPanel
-                  dialog
-                  environmentId={threadRef.environmentId}
-                  cwd={workspaceRoot}
-                  projectName={projectName}
-                  projectId={props.projectId}
-                  threadRef={threadRef}
-                  composerDraftTarget={props.composerDraftTarget}
-                  keybindings={props.keybindings}
-                  availableEditors={props.availableEditors}
-                  openInShortcutEnabled
-                  relativePath={file.relativePath}
-                  revealLine={file.line ?? null}
-                  revealRequestId={file.revealRequestId}
-                  onOpenFile={(path) => openFileLinkFromChat(threadRef, path, undefined)}
-                  onNavigateFolder={(path) => openPanelFile(path || ".")}
-                  folderTrail={undefined}
-                  onPendingChange={props.onPendingChange}
-                  selectedFilePending={props.pendingSurfaceIds.has(`file:${file.relativePath}`)}
-                  workspaceMutationId={props.workspaceMutationId}
-                />
-              </Suspense>
+              {/* Review mode opens in the chat column, behind this dialog. */}
+              <MediaReviewContext
+                value={(preview, options) => {
+                  closeThreadOverlay(filePreviewDialogAtom);
+                  openMedia(preview, options);
+                }}
+              >
+                <Suspense fallback={null}>
+                  <FilePreviewPanel
+                    dialog
+                    environmentId={threadRef.environmentId}
+                    cwd={workspaceRoot}
+                    projectName={projectName}
+                    projectId={props.projectId}
+                    threadRef={threadRef}
+                    composerDraftTarget={props.composerDraftTarget}
+                    keybindings={props.keybindings}
+                    availableEditors={props.availableEditors}
+                    openInShortcutEnabled
+                    relativePath={file.relativePath}
+                    revealLine={file.line ?? null}
+                    revealRequestId={file.revealRequestId}
+                    onOpenFile={(path) => openFileLinkFromChat(threadRef, path, undefined)}
+                    onNavigateFolder={(path) => openPanelFile(path || ".")}
+                    folderTrail={undefined}
+                    onPendingChange={props.onPendingChange}
+                    selectedFilePending={props.pendingSurfaceIds.has(`file:${file.relativePath}`)}
+                    workspaceMutationId={props.workspaceMutationId}
+                  />
+                </Suspense>
+              </MediaReviewContext>
             </FileLinkOpenerContext>
           </>
         ) : null}

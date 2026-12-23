@@ -178,15 +178,17 @@ export function HtmlRenderFrame(props: {
               awaitingHeight={knownHeight === undefined}
               onContentHeight={(displayHeight, measured) => {
                 const contentWidth = measured.width;
+                const scaledDown = contentWidth !== undefined && contentWidth > width + 1;
                 // Older published pages only send a height. A fixed-width page is looked up by
-                // the frame's width, not by the wider one it lays out at.
+                // the frame's width, not by the wider one it lays out at, and remembered at the
+                // height it shows scaled down.
                 rememberRenderHeight(
                   renderHeightKey(
                     props.environmentId,
                     attachmentId,
-                    contentWidth === undefined || contentWidth > width + 1 ? width : contentWidth,
+                    contentWidth === undefined || scaledDown ? width : contentWidth,
                   ),
-                  measured.height,
+                  scaledDown ? (measured.height * width) / contentWidth : measured.height,
                 );
                 setContentHeight(displayHeight);
                 if (contentWidth === undefined) return;
