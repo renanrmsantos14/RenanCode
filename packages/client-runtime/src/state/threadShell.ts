@@ -16,6 +16,7 @@ import {
   isSubsessionLineage,
   type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts";
+import { requestOutlivesRun } from "@t3tools/shared/agentAwareness";
 import { backgroundWorkNeedsUserAction } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
@@ -236,12 +237,9 @@ export function subagentRequest(thread: OrchestrationV2ThreadShell): PendingSuba
   ) {
     return null;
   }
-  // A link card still asks the user after the run that posted it ends.
   return (
     // A Claude cloud session's turn runs in the cloud, so its ask is live with no T3 run.
-    (isChildRunLive(thread) ||
-    isClaudeCloudThreadId(thread.id) ||
-    thread.pendingRuntimeRequest?.userOnly === true
+    (isChildRunLive(thread) || isClaudeCloudThreadId(thread.id) || requestOutlivesRun(thread)
       ? requestOf(thread)
       : null) ?? (waitsOnUser(thread) ? "user_input" : null)
   );

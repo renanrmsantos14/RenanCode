@@ -1,4 +1,4 @@
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { AssetResource, EnvironmentId, ThreadId } from "@t3tools/contracts";
 import {
   htmlRenderFileName,
   htmlRenderFrameHeight,
@@ -15,7 +15,7 @@ import { Text, View } from "nitro-ui-renderer";
 import { useMessages } from "../../i18n/messages.ts";
 import { t3Platform } from "../../platform/native.ts";
 import type { DetailRoutes } from "../../routes.ts";
-import { refreshAssetUrl, useAssetUrlState } from "../../state/assets.ts";
+import { refreshAssetUrl, useAssetUrlState, useNewSession } from "../../state/assets.ts";
 import { ActivityIndicator } from "../../ui/ActivityIndicator.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
@@ -74,6 +74,7 @@ function htmlRenderResource(attachmentId: string, title: string) {
 function HtmlRenderFrame(props: {
   readonly uri: string;
   readonly nested: boolean;
+  readonly onLoad: () => void;
   readonly onLoadError?: () => void;
 }) {
   const theme = useHtmlRenderTheme();
@@ -125,6 +126,7 @@ function HtmlRenderFrame(props: {
         }}
         onLoadEnd={() => {
           setLoaded(true);
+          props.onLoad();
           shownTheme.current = theme;
           if (theme !== initialTheme) post.current?.(htmlRenderThemeMessage(theme));
         }}
@@ -154,6 +156,79 @@ function HtmlRenderFrame(props: {
   );
 }
 
+/** A page's URL while it can be shown. A failed load is tried once more by itself. */
+function useHtmlRenderPage(environmentId: EnvironmentId, resource: AssetResource) {
+  const asset = useAssetUrlState(environmentId, resource);
+  // Signed URLs are re-minted periodically; following them would reload the page.
+  const [uri, setUri] = useState<string | null>(null);
+  if (uri === null && asset._tag === "Success") setUri(asset.url);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const retried = useRef(false);
+  const loaded = useRef(false);
+  const handleLoadError = () => {
+    if (retried.current) {
+      setFailed(true);
+      return;
+    }
+    retried.current = true;
+    void refreshAssetUrl(environmentId, resource).then((next) => {
+      loaded.current = false;
+      setFailed(next === null);
+      if (next === null) return;
+      if (next !== uri) setUri(next);
+      else setAttempt((value) => value + 1);
+    });
+  };
+  const reload = () => {
+    retried.current = false;
+    setFailed(false);
+    if (uri === null) {
+      void refreshAssetUrl(environmentId, resource).then((next) => next !== null && setUri(next));
+    }
+  };
+  return {
+    uri: failed ? null : uri,
+    key: `${uri}:${attempt}`,
+    failed: failed || (uri === null && asset._tag === "Failure"),
+    handleLoad: () => {
+      loaded.current = true;
+    },
+    handleLoadError,
+    /** Loads a page again that failed or has not finished. */
+    handleNewSession: () => {
+      if (uri === null || (loaded.current && !failed)) return;
+      retried.current = false;
+      handleLoadError();
+    },
+    reload,
+  };
+}
+
+/** Mounted only for a page that failed: a thread can show many that need not follow the connection. */
+function NewSessionListener(props: {
+  readonly environmentId: EnvironmentId;
+  readonly onSession: () => void;
+}) {
+  useNewSession(props.environmentId, props.onSession);
+  return null;
+}
+
+function PageUnavailable(props: { readonly onReload: () => void }) {
+  const theme = useTheme();
+  const m = useMessages();
+  return (
+    <Pressable
+      onPress={props.onReload}
+      layout={{ flex: 1, alignItems: "center", justifyContent: "center" }}
+    >
+      <Text fontSize={14} color={theme.muted}>
+        {m(msg("Page unavailable"))}
+      </Text>
+    </Pressable>
+  );
+}
+
 /** apps/mobile's ThreadHtmlRender: the page at its measured height, with a full-screen button. */
 export function TimelineHtmlRender(props: {
   readonly environmentId: EnvironmentId;
@@ -167,36 +242,8 @@ export function TimelineHtmlRender(props: {
   const { attachmentId, title } = props.render;
   const height = htmlRenderFrameHeight(props.render, width);
   const resource = htmlRenderResource(attachmentId, title);
-  const asset = useAssetUrlState(props.environmentId, resource);
-  // Signed URLs are re-minted periodically; following them would reload the page.
-  const [uri, setUri] = useState<string | null>(null);
-  if (uri === null && asset._tag === "Success") setUri(asset.url);
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const retried = useRef(false);
-  const handleLoadError = () => {
-    if (retried.current) {
-      setFailed(true);
-      return;
-    }
-    retried.current = true;
-    void refreshAssetUrl(props.environmentId, resource).then((next) => {
-      if (next === null) setFailed(true);
-      else if (next !== uri) setUri(next);
-      else setAttempt((value) => value + 1);
-    });
-  };
-  const showing = uri !== null && !failed;
-  const unavailable = failed || asset._tag === "Failure";
-  const retry = () => {
-    retried.current = false;
-    setFailed(false);
-    if (uri === null) {
-      void refreshAssetUrl(props.environmentId, resource).then(
-        (next) => next !== null && setUri(next),
-      );
-    }
-  };
+  const page = useHtmlRenderPage(props.environmentId, resource);
+  const showing = page.uri !== null;
   const openInBrowser = () => {
     void refreshAssetUrl(props.environmentId, resource).then((next) => {
       if (next !== null) void t3Platform().openURL(next);
@@ -215,50 +262,57 @@ export function TimelineHtmlRender(props: {
         layout={{ height, borderWidth: 1, overflow: "hidden" }}
         style={{ background: theme.card, borderColor: theme.border, cornerRadius: 12 }}
       >
-        {showing ? (
+        {page.uri !== null ? (
           <HtmlRenderFrame
-            key={`${uri}:${attempt}`}
-            uri={uri}
+            key={page.key}
+            uri={page.uri}
             nested
-            onLoadError={handleLoadError}
+            onLoad={page.handleLoad}
+            onLoadError={page.handleLoadError}
           />
-        ) : unavailable ? (
-          <View
-            layout={{
-              flex: 1,
-              alignItems: "center",
-              justifyContent: "center",
-              padding: 24,
-              gap: 6,
-            }}
-          >
-            <Icon name="exclamationmark.triangle" size={18} color={theme.muted} />
-            <Text fontSize={14} fontWeight="medium" color={theme.foreground} numberOfLines={1}>
-              {m(msg`Unable to load ${{ title }}`)}
-            </Text>
-            <Text fontSize={12} color={theme.muted}>
-              {m(msg("The link may have expired or the environment is offline."))}
-            </Text>
-            <Pressable
-              onPress={retry}
+        ) : page.failed ? (
+          <>
+            <NewSessionListener
+              environmentId={props.environmentId}
+              onSession={page.handleNewSession}
+            />
+            <View
               layout={{
-                marginTop: 6,
-                height: 28,
-                paddingLeft: 10,
-                paddingRight: 10,
-                flexDirection: "row",
+                flex: 1,
                 alignItems: "center",
+                justifyContent: "center",
+                padding: 24,
                 gap: 6,
-                borderWidth: 1,
               }}
-              style={{ borderColor: theme.border, cornerRadius: 8 }}
             >
-              <Icon name="arrow.clockwise" size={12} color={theme.foreground} />
-              <Text fontSize={12} fontWeight="medium" color={theme.foreground}>
-                {m(msg("Try again"))}
+              <Icon name="exclamationmark.triangle" size={18} color={theme.muted} />
+              <Text fontSize={14} fontWeight="medium" color={theme.foreground} numberOfLines={1}>
+                {m(msg`Unable to load ${{ title }}`)}
               </Text>
-            </Pressable>
-          </View>
+              <Text fontSize={12} color={theme.muted}>
+                {m(msg("The link may have expired or the environment is offline."))}
+              </Text>
+              <Pressable
+                onPress={page.reload}
+                layout={{
+                  marginTop: 6,
+                  height: 28,
+                  paddingLeft: 10,
+                  paddingRight: 10,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 6,
+                  borderWidth: 1,
+                }}
+                style={{ borderColor: theme.border, cornerRadius: 8 }}
+              >
+                <Icon name="arrow.clockwise" size={12} color={theme.foreground} />
+                <Text fontSize={12} fontWeight="medium" color={theme.foreground}>
+                  {m(msg("Try again"))}
+                </Text>
+              </Pressable>
+            </View>
+          </>
         ) : (
           <View layout={{ flex: 1, padding: 16, gap: 10 }}>
             <View
@@ -332,23 +386,23 @@ function CaptionAction(props: {
 /** A render full screen, as apps/mobile's attachment screen shows one. */
 export function HtmlRenderScreen() {
   const theme = useTheme();
-  const m = useMessages();
   const params = useRoute().params as DetailRoutes["HtmlRender"];
   const resource = htmlRenderResource(params.attachmentId, params.title);
-  const asset = useAssetUrlState(params.environmentId, resource);
-  const [uri, setUri] = useState<string | null>(null);
-  if (uri === null && asset._tag === "Success") setUri(asset.url);
-  const [failed, setFailed] = useState(false);
+  const page = useHtmlRenderPage(params.environmentId, resource);
+  // Android sets no time limit, so a load over a connection that went silent never fails.
+  useNewSession(params.environmentId, page.handleNewSession);
   return (
     <View layout={{ flex: 1 }} style={{ background: theme.screen }}>
-      {uri !== null && !failed ? (
-        <HtmlRenderFrame uri={uri} nested={false} onLoadError={() => setFailed(true)} />
-      ) : failed || asset._tag === "Failure" ? (
-        <View layout={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-          <Text fontSize={14} color={theme.muted}>
-            {m(msg("Page unavailable"))}
-          </Text>
-        </View>
+      {page.uri !== null ? (
+        <HtmlRenderFrame
+          key={page.key}
+          uri={page.uri}
+          nested={false}
+          onLoad={page.handleLoad}
+          onLoadError={page.handleLoadError}
+        />
+      ) : page.failed ? (
+        <PageUnavailable onReload={page.reload} />
       ) : (
         <View layout={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
           <ActivityIndicator />

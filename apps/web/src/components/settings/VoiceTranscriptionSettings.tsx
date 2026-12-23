@@ -72,7 +72,6 @@ function VoiceTranscriptionForm() {
           definition={DEFINITION}
           value={draft ?? saved}
           idPrefix="voice-transcription"
-          variant="settings"
           onChange={(next) => setDraft(next ?? {})}
         />
         <div className="flex justify-end">

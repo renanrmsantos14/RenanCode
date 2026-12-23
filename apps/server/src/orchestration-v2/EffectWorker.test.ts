@@ -46,7 +46,7 @@ import * as RuntimeRequestService from "./RuntimeRequestService.ts";
 import * as NextActionSuggestionService from "./NextActionSuggestionService.ts";
 import * as ThreadTitleRegenerationService from "./ThreadTitleRegenerationService.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
-import { makePersistenceLayers } from "../../testkit/PersistenceFixtures.ts";
+import { makePersistenceLayers } from "../../testkit/PersistenceLayers.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 
 const threadId = ThreadId.make("thread:effect-worker-restart");

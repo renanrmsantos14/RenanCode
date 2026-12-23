@@ -3,7 +3,7 @@ import {
   type HtmlRenderReference,
   HTML_RENDER_COLUMN_WIDTH,
   HTML_RENDER_CONTAIN_SCROLL_FRAGMENT,
-  htmlRenderFrameHeight,
+  htmlRenderFitHeight,
   htmlRenderHeightFollower,
   htmlRenderResult,
   htmlRenderThemeFragment,
@@ -99,7 +99,7 @@ export function GuestHtmlRender({
           : {
               height: Math.max(
                 minHeight ?? 0,
-                htmlRenderFrameHeight(reference, width, contentHeight),
+                htmlRenderFitHeight(reference, width, contentHeight),
               ),
             }
       }

@@ -110,7 +110,9 @@ function listenForFonts() {
 function reportSize() {
   let lastHeight;
   let lastWidth;
+  let lastContentWidth;
   function measure() {
+    const width = window.innerWidth;
     const root = document.documentElement;
     const boxHeight = root.getBoundingClientRect().height;
     // scrollHeight is rounded, so alone it can leave the frame a fraction short. Chromium then
@@ -118,12 +120,13 @@ function reportSize() {
     const height = Math.ceil(
       root.scrollHeight > root.clientHeight ? Math.max(root.scrollHeight, boxHeight) : boxHeight,
     );
-    const width = Math.ceil(root.scrollWidth);
-    if (height === lastHeight && width === lastWidth) return;
+    const contentWidth = Math.ceil(root.scrollWidth);
+    if (width === lastWidth && contentWidth === lastContentWidth && height === lastHeight) return;
+    lastContentWidth = contentWidth;
     lastHeight = height;
     lastWidth = width;
     window.parent.postMessage(
-      { jsonrpc: "2.0", method: SIZE_CHANGED_METHOD, params: { height, width } },
+      { jsonrpc: "2.0", method: SIZE_CHANGED_METHOD, params: { height, width, contentWidth } },
       "*",
     );
   }
@@ -135,6 +138,10 @@ function reportSize() {
     measure();
   });
   window.addEventListener("load", measure);
+  // A fixed-width document can keep both observed boxes unchanged as its frame resizes.
+  window.addEventListener("resize", () => {
+    if (window.innerWidth !== lastWidth) measure();
+  });
 }
 
 const sheet = document.getElementById("t3-theme");

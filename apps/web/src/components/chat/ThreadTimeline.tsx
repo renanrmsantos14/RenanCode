@@ -11,6 +11,8 @@ import {
   timelineHasEphemeralPreviewUrls,
 } from "../ChatView.logic";
 import type { ExpandedImagePreview } from "./ExpandedImagePreview";
+import { FileLinkOpenerContext } from "../files/fileLinkOpener";
+import { openFileLinkFromChat } from "../files/FilePreviewDialog";
 import { MessagesTimeline } from "./MessagesTimeline";
 
 /**
@@ -69,11 +71,13 @@ export function ThreadTimeline({
     onImageExpand(preview, displayedEntries),
   );
   return (
-    <MessagesTimeline
-      {...timelineProps}
-      syncing={syncing}
-      timelineEntries={displayedEntries}
-      onImageExpand={onTimelineImageExpand}
-    />
+    <FileLinkOpenerContext value={openFileLinkFromChat}>
+      <MessagesTimeline
+        {...timelineProps}
+        syncing={syncing}
+        timelineEntries={displayedEntries}
+        onImageExpand={onTimelineImageExpand}
+      />
+    </FileLinkOpenerContext>
   );
 }

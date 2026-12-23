@@ -1,6 +1,7 @@
 import {
   isOrchestrationV2WorkActive,
   isToolLifecycleItemType,
+  type AssetImageDimensions,
   type AssetResource,
   type RuntimeItemStatus,
   type ToolActivitySource,
@@ -21,6 +22,7 @@ import { classifyMarkdownImageSource } from "@t3tools/client-runtime/markdown-im
 import { formatConjunctionList } from "@t3tools/client-runtime/list-format";
 import { resolveMediaSource } from "@t3tools/client-runtime/media-source";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import { viewedImageMarkdownSource } from "@t3tools/shared/markdownLinks";
 import { viewedImagePreviewPath } from "@t3tools/shared/mediaPreview";
 import { formatTokens } from "@t3tools/shared/usageFormat";
 import {
@@ -581,6 +583,32 @@ export function toolGroupAction(entry: WorkLogPresentationEntry): ToolGroupActio
   return (checksFor(entry).action ??= computeToolGroupAction(entry));
 }
 
+/**
+ * The entry a live row names: the latest running one. A provider can mark a whole batch of calls
+ * running at once, and a file read or search ends almost as soon as it starts, so one that still
+ * looks running beside another running tool is waiting for it and gives way.
+ */
+export function latestRunningWork<T>(
+  items: ReadonlyArray<T>,
+  runningEntryOf: (item: T) => WorkLogPresentationEntry | null,
+): T | undefined {
+  let latest: T | undefined;
+  for (let index = items.length - 1; index >= 0; index -= 1) {
+    const item = items[index]!;
+    const entry = runningEntryOf(item);
+    if (entry === null) continue;
+    const action = toolGroupAction(entry);
+    const lookup = action === "read" || action === "file-search" || action === "code-search";
+    if (latest === undefined) {
+      if (!lookup) return item;
+      latest = item;
+    } else if (!lookup && action !== "update") {
+      return item;
+    }
+  }
+  return latest;
+}
+
 function computeToolGroupAction(entry: WorkLogPresentationEntry): ToolGroupAction {
   if (entry.itemType === "thread_created") return "thread-create";
   const presentation = resolveWorkEntryToolPresentation(entry);
@@ -643,6 +671,14 @@ function workEntryViewedImagePath(entry: WorkLogPresentationEntry): string | nul
   return entry.toolLifecycleStatus === "failed" || entry.toolLifecycleStatus === "inProgress"
     ? null
     : viewedImagePathOf(entry);
+}
+
+/** The size the image's tool call recorded, used until the asset URL brings the file's own. */
+export function workEntryViewedImageDimensions(
+  entry: WorkLogPresentationEntry,
+): AssetImageDimensions | undefined {
+  const item = entry.structuredPayload;
+  return item?.type === "dynamic_tool" ? item.viewedImageDimensions : undefined;
 }
 
 function viewedImagePathOf(entry: WorkLogPresentationEntry): string | null {
@@ -728,6 +764,7 @@ function viewedImageRef(entry: WorkLogPresentationEntry, path: string): ViewedIm
 export interface ViewedImage extends ViewedImageRef {
   /** Only running Reads opened it, so its file may not exist yet; show a placeholder, not a request. */
   readonly pending: boolean;
+  readonly dimensions?: AssetImageDimensions;
 }
 
 /** Distinct images the agent opened across a tool group, in viewing order. */
@@ -737,17 +774,23 @@ export function workEntriesViewedImages(
   const images = new Map<string, ViewedImage>();
   for (const entry of entries) {
     const pending = entry.toolLifecycleStatus === "inProgress";
+    const dimensions = workEntryViewedImageDimensions(entry);
     const path = entry.toolLifecycleStatus === "failed" ? null : viewedImagePathOf(entry);
     for (const image of path === null
       ? workEntrySentImages(entry)
       : [viewedImageRef(entry, path)]) {
       const known = images.get(image.path);
       if (known === undefined) {
-        images.set(image.path, { ...image, pending });
+        images.set(image.path, { ...image, pending, ...(dimensions ? { dimensions } : {}) });
         continue;
       }
       const preferred = known.itemId === undefined && image.itemId !== undefined ? image : known;
-      images.set(image.path, { ...preferred, pending: known.pending && pending });
+      const size = dimensions ?? known.dimensions;
+      images.set(image.path, {
+        ...preferred,
+        pending: known.pending && pending,
+        ...(size ? { dimensions: size } : {}),
+      });
     }
   }
   return [...images.values()];
@@ -757,14 +800,6 @@ export interface ViewedImageAsset {
   readonly resource: Extract<AssetResource, { readonly _tag: "media-file" | "tool-output-image" }>;
   readonly alt: string;
   readonly srcFragment: string;
-}
-
-/**
- * A tool reports the literal path it read, not a markdown destination. Escape what markdown
- * resolution would decode or split off, so a name like Grok's `sessions/%2FUsers...` survives.
- */
-export function viewedImageMarkdownSource(path: string): string {
-  return /^file:/i.test(path) ? path : path.replace(/[%#?]/g, encodeURIComponent);
 }
 
 /** An item id means the bytes come from the item's output instead of a file on the host. */

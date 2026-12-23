@@ -19,6 +19,7 @@ import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as PullRequestSyncReactor from "../orchestration-v2/PullRequestSyncReactor.ts";
 import * as PullRequestWatchReactor from "../orchestration-v2/PullRequestWatchReactor.ts";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as RelayDeliveryProof from "../scheduledTasks/RelayDeliveryProof.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
@@ -168,7 +169,7 @@ const makeHandler = (refreshes: Refreshes, actionsRefreshes?: Queue.Queue<Action
           Layer.provideMerge(Etag.layerWeak),
         ),
       ),
-      Layer.provide([NodeServices.layer, PlatformNodeCrypto.layer]),
+      Layer.provide([NodeServices.layer, PlatformNodeCrypto.layer, FetchHttpClient.layer]),
     ),
     { disableLogger: true },
   );
