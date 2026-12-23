@@ -44,6 +44,7 @@ import {
   toolGroupSummaryKind,
   contextCompactionTokenCounts,
   workEntriesSentVideos,
+  latestRunningWork,
   workEntriesViewedImages,
   workEntrySendsImages,
   type ToolGroupSummaryKind,
@@ -77,6 +78,7 @@ import {
   isOrchestrationV2WorkActive,
   type MessageId,
   type OrchestrationV2IdleCompaction,
+  type OrchestrationV2ThreadReference,
   type WorktreeSetupSnapshot,
   type OrchestrationV2ProjectedTurnItem,
   type RunAttemptId,
@@ -819,6 +821,8 @@ type MessagesTimelineRowContent =
       subagents?: ReadonlyArray<OrchestrationV2ProjectedTurnItem>;
       agentDisclosure?: AgentDisclosure | undefined;
       resourceSummary?: boolean;
+      /** On a stopped run's result, the thread whose agent asked for the stop. */
+      stoppedBy?: OrchestrationV2ThreadReference | undefined;
     }
   | {
       kind: "proposed-plan";
@@ -2202,6 +2206,7 @@ function deriveBaseTimelineRows(
   const nextRows: MessagesTimelineRow[] = [];
   const { terminal: terminalAssistantMessageIds, latest: latestResponseMessageIds } =
     deriveAssistantResponseMessageIds(timelineEntries);
+  const pendingSecrets: MessagesTimelineRow[] = [];
   const failedRunIds = failedTimelineRunIds(timelineEntries, input.latestRun ?? null);
   const liveSubagentEntryIds = liveSubagentCardEntryIds(timelineEntries);
   const retainedAssistantReplyIds = retainedAssistantReplyEntryIds(timelineEntries);
@@ -2417,8 +2422,8 @@ function deriveBaseTimelineRows(
   const latestVisibleToolEntry = visibleActiveToolEntries.findLast(
     (entry) => entry.entry.itemType !== "notification",
   );
-  const latestRunningToolEntry = visibleActiveToolEntries.findLast((entry) =>
-    workEntryIsActiveTurnActivity(entry.entry),
+  const latestRunningToolEntry = latestRunningWork(visibleActiveToolEntries, ({ entry }) =>
+    workEntryIsActiveTurnActivity(entry) ? entry : null,
   );
   const latestToolKeepsActivityLive =
     latestRunningToolEntry !== undefined ||
@@ -2460,6 +2465,7 @@ function deriveBaseTimelineRows(
   // A bare `/compact` turn is the compaction itself: one compaction row stands in for its prompt
   // and working indicator, from the moment the turn starts. Likewise an answered "compact before
   // continuing?" question folds into the compaction it asked for.
+  const stoppedByRunId = new Map<RunId, OrchestrationV2ThreadReference>();
   const compactionRuns = new Map<RunId, OrchestrationV2IdleCompaction | undefined>();
   const compactedRunIds = new Set<RunId>();
   const pendingResumeCompactionAgeByRunId = new Map<RunId, string>();
@@ -2471,6 +2477,11 @@ function deriveBaseTimelineRows(
       isCompactionCommandMessage(entry.message)
     ) {
       compactionRuns.set(entry.message.runId, idleCompactionOf(entry.message));
+    } else if (entry.kind === "event") {
+      const { item } = entry.projectedItem;
+      if (item.type === "run_interrupt_request" && item.runId !== null && item.stoppedBy) {
+        stoppedByRunId.set(item.runId, item.stoppedBy);
+      }
     } else if (entry.kind === "work" && entry.entry.runId) {
       if (timelineEntryIsCompaction(entry)) {
         compactedRunIds.add(entry.entry.runId);
@@ -2799,11 +2810,12 @@ function deriveBaseTimelineRows(
         ),
       );
       if (visibleGroupedEntries.length > 0) {
-        const activeInProgressToolEntries = visibleGroupedEntries.filter(workEntryIsInActiveRun);
-        if (activeInProgressToolEntries.length > 0) {
+        const latestActiveToolEntry = latestRunningWork(visibleGroupedEntries, (entry) =>
+          workEntryIsInActiveRun(entry) ? entry : null,
+        );
+        if (latestActiveToolEntry !== undefined) {
           const groupId = workGroupId(timelineEntry.id);
           const expanded = input.expandedWorkGroupIds?.has(groupId) ?? false;
-          const latestActiveToolEntry = activeInProgressToolEntries.at(-1)!;
           nextRows.push({
             kind: "work-live",
             id: `work-live:${timelineEntry.id}`,
@@ -3021,12 +3033,20 @@ function deriveBaseTimelineRows(
         };
         continue;
       }
-      nextRows.push({
+      const { item, visibility } = timelineEntry.projectedItem;
+      const rows =
+        visibility === "local" && item.type === "secret_request" && item.secretStatus === "pending"
+          ? pendingSecrets
+          : nextRows;
+      rows.push({
         kind: "event",
         id: timelineEntry.id,
         createdAt: timelineEntry.createdAt,
         projectedItem: timelineEntry.projectedItem,
         agentDisclosure: agentDisclosures.get(timelineEntry.id),
+        ...(item.type === "run_interrupt_result" && item.runId !== null
+          ? { stoppedBy: stoppedByRunId.get(item.runId) }
+          : {}),
       });
       continue;
     }
@@ -3210,6 +3230,7 @@ function deriveBaseTimelineRows(
     }
   }
 
+  nextRows.push(...pendingSecrets);
   for (const steer of pendingSteers) {
     nextRows.push({
       ...steer,
@@ -3650,7 +3671,8 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
             image.path === bv.images[index]?.path &&
             image.itemId === bv.images[index]?.itemId &&
             image.index === bv.images[index]?.index &&
-            image.pending === bv.images[index]?.pending,
+            image.pending === bv.images[index]?.pending &&
+            image.dimensions === bv.images[index]?.dimensions,
         ) &&
         a.videos.length === bv.videos.length &&
         a.videos.every((video, index) => video.attachmentId === bv.videos[index]?.attachmentId)
@@ -3714,6 +3736,7 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
       return (
         a.projectedItem === (b as typeof a).projectedItem &&
         a.resourceSummary === (b as typeof a).resourceSummary &&
+        a.stoppedBy === (b as typeof a).stoppedBy &&
         shallow(a.agentDisclosure, (b as typeof a).agentDisclosure) &&
         Equal.equals(a.subagents, (b as typeof a).subagents)
       );

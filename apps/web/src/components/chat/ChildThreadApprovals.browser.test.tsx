@@ -54,7 +54,9 @@ function setup() {
 
 it("reports a failed decision as a toast and lets the user retry", async () => {
   const thread = setup();
-  await using screen = await render(<ChildThreadApprovals threadRef={thread} />);
+  await using screen = await render(
+    <ChildThreadApprovals threadRef={thread} onOpenThread={() => {}} />,
+  );
   await screen.getByRole("button", { name: "Approve", exact: true }).click();
   await vi.waitFor(() =>
     expect(state.addToast).toHaveBeenCalledWith(

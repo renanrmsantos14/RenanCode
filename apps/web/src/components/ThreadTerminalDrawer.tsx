@@ -812,7 +812,6 @@ function TerminalSessionViewport({
         onLinkActivate: (text) => handleLinkActivate(text),
         canActivateLink: (text) => canActivateTerminalLink(text),
         validateLink: (text) => validateTerminalLink(text),
-        linkFolder: cwd,
         onLinkHover: (text, ...fallbacks) =>
           setHoveredLink(text !== null && !isTerminalUrl(text) ? [text, ...fallbacks] : null),
         // Surface listeners start before WASM loading finishes and the terminal handler exists.

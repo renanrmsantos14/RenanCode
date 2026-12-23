@@ -2,12 +2,14 @@ import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environ
 import { dedupeClaudeCloudThreads } from "@t3tools/client-runtime/state/claudeCloud";
 import { findForMessageMatch, openThreadFindOnQuery } from "./chat/threadFindStore";
 import {
+  leadFor,
   nextShownOrder,
   type EnvironmentThreadSearchMatch,
   type ShownOrder,
 } from "@t3tools/client-runtime/state/thread-search";
 import {
   foldSearchQuery,
+  isMessageWordMatch,
   PALETTE_MESSAGE_LIMIT,
   pickedQuery,
   rankMessageMatches,
@@ -321,15 +323,21 @@ export function useCommandPaletteThreadItems(input: {
     ];
   });
 
+  const messageItemByValue = new Map(rankedMessageItems.map((item) => [item.value, item]));
   const order = nextShownOrder(
     shownOrder,
     messageSearch.query,
     rankedMessageItems.map((item) => item.value),
     PALETTE_MESSAGE_LIMIT,
-    { locked: hasInteractedWithResults || messageSearch.isSettled },
+    {
+      locked: hasInteractedWithResults || messageSearch.isSettled,
+      canLead: (value) => {
+        const item = messageItemByValue.get(value);
+        return !item?.secondary && isMessageWordMatch(item?.threadContentMatch.quality);
+      },
+    },
   );
   if (order !== shownOrder) setShownOrder(order);
-  const messageItemByValue = new Map(rankedMessageItems.map((item) => [item.value, item]));
   const threadMessageItems = order.keys
     .slice(0, order.shown)
     .flatMap((value) => messageItemByValue.get(value) ?? []);
@@ -340,6 +348,7 @@ export function useCommandPaletteThreadItems(input: {
     openThreadValue: activeThread
       ? `thread:${activeThread.environmentId}:${activeThread.id}`
       : null,
+    leadingMessageValue: leadFor(order, threadSearchQuery),
     now,
     isSearchPending: messageSearch.isPending,
     isSearchFailed: messageSearch.failed,
