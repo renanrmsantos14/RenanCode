@@ -7,7 +7,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import "~/index.css";
 import { render, stubGlobal } from "../../../test/render";
 import { ConfirmDialogHost } from "../ConfirmDialogHost";
-import { Sidebar, SidebarProvider } from "../ui/sidebar";
+import { Sidebar, SidebarProvider, SidebarTrigger } from "../ui/sidebar";
 import { SidebarChromeFooter } from "./SidebarChrome";
 import { SidebarUpdatePill } from "./SidebarUpdatePill";
 import type { UpdateEverythingRow } from "./updateEverything.logic";
@@ -217,19 +217,22 @@ describe("SidebarUpdatePill install", () => {
 
 describe("SidebarChromeFooter at the narrowest sidebar", () => {
   it.each([
-    ["one update button", "up-to-date", 5],
-    ["the manual update notice and Update everything", "manual", 6],
+    ["one update button", "up-to-date", 6],
+    ["the manual update notice and Update everything", "manual", 7],
   ] as const)("keeps every button inside with %s", async (_, status, count) => {
-    await page.viewport(1280, 800);
+    // Wide screens show these buttons in the icon rail instead.
+    await page.viewport(320, 800);
     setup({ ...nightlyUpdate([]), status }, { hasUpdates: true });
     await using screen = await render(
       <SidebarProvider style={{ "--sidebar-width": "13rem" } as CSSProperties}>
         <Sidebar>
           <SidebarChromeFooter isElectron />
         </Sidebar>
+        <SidebarTrigger aria-label="Open sidebar" />
       </SidebarProvider>,
     );
-    const last = screen.getByRole("button", { name: "Update everything" });
+    await userEvent.click(screen.getByRole("button", { name: "Open sidebar" }));
+    const last = page.getByRole("button", { name: "Update everything" });
     await expect.element(last).toBeVisible();
     const footer = last.element().closest('[data-sidebar="footer"]')!;
     expect(footer.querySelectorAll("button")).toHaveLength(count);
