@@ -1,4 +1,4 @@
-import type { ActionsJob } from "@t3tools/contracts";
+import type { ActionsJob } from "@t3tools/contracts/actions";
 import { describe, expect, it } from "vite-plus/test";
 
 import { layoutActionsGraph } from "./actionsGraph.logic";

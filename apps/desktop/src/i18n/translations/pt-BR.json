@@ -1,21 +1,11 @@
 {
   "eb7a98801da6a8d7": "Este T3 home não está disponível",
   "a296e790f9a214aa": ["Mudar para ", ["requestedApp"], "?"],
-  "0ce4afa127b42905": [
-    "Ao mudar, ",
-    ["runningApp"],
-    " será fechado. Os comandos nos terminais locais vão parar, e os agentes em execução podem ser interrompidos."
-  ],
+  "0ce4afa127b42905": ["Ao mudar, ", ["runningApp"], " será fechado. Os comandos nos terminais locais vão parar, e os agentes em execução podem ser interrompidos."],
   "ca6445ddae9080f7": ["Mudar para ", ["requestedApp"]],
   "a1f25b9eb19f653d": ["Não é possível mudar para ", ["requestedApp"]],
   "e596d72661bcd5cc": "Verifique se o aplicativo ainda está instalado e se você tem permissão para abri-lo.",
-  "bc6141a0927f0417": [
-    "Depois desta mensagem, ",
-    ["runningApp"],
-    " será fechado. Abra ",
-    ["requestedApp"],
-    " manualmente para continuar."
-  ],
+  "bc6141a0927f0417": ["Depois desta mensagem, ", ["runningApp"], " será fechado. Abra ", ["requestedApp"], " manualmente para continuar."],
   "64e0499bb84f2dbc": "Digite a URL raiz de um servidor de desenvolvimento do T3 Code ativo neste dispositivo, na sua rede local ou na sua tailnet.",
   "be9c862bf6362cf6": "Digite o caminho completo de uma pasta de compilação com index.html.",
   "2fcf62b16083c240": "Não foi possível salvar a preferência da interface",
@@ -31,6 +21,7 @@
   "2a1bb6d6e945a5e9": "Copiar detalhes",
   "36376190a4b2e0fa": "Sair",
   "8ac85f6f6b935f15": "O servidor não gerou saída.",
+  "7ac6c5e098aabe51": "O tempo de espera do wslpath pela resposta do WSL se esgotou.",
   "4b99117c06a10209": ["Versão ", ["version"], ". Logs: ", ["logDir"]],
   "4f12f349194f1c68": "O backend do WSL continua indisponível",
   "1d2cdba7f33a334f": "O backend do WSL não pôde iniciar",
@@ -38,26 +29,6 @@
     "Outro servidor do T3 Code, como o serviço em segundo plano, está usando este diretório de dados, ou um serviço em segundo plano mais antigo está configurado para ele. Pare esse servidor ou tente `t3 update`. Se o inicializador mais antigo não conseguir atualizar, execute `t3 service uninstall` e, se quiser, reinstale com `t3 service install` a partir de uma CLI atual. Use `npx t3@latest` se o `t3` estiver ausente ou desatualizado e passe `",
     ["flag"],
     "` em cada comando. Depois, reabra o T3 Code. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
-  ],
-  "f04e0695e575d9fb": [
-    "O serviço em segundo plano do RenanCode está usando este T3 home (PID ",
-    ["pid"],
-    ", porta ",
-    ["port"],
-    ", versão ",
-    ["version"],
-    "). Pare-o com `",
-    ["command"],
-    "` e reabra o RenanCode. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
-  ],
-  "e0f0daf8ef6737be": [
-    "O serviço em segundo plano do RenanCode está usando este T3 home (PID ",
-    ["pid"],
-    ", porta ",
-    ["port"],
-    "). Pare-o com `",
-    ["command"],
-    "` e reabra o RenanCode. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
   ],
   "8d0e24a49eef1cd1": "Verifique o servidor de desenvolvimento e tente novamente.",
   "84da4a267b180590": "Compile o app web nesta pasta. A janela recarrega quando o index.html aparecer.",
@@ -93,10 +64,7 @@
   "68efd8afc5acda41": "Permitir",
   "b99b41c2bbd45a69": "Bloquear",
   "50f30c68d9047924": [["origin"], " quer saber sua localização"],
-  "d2531b5fc19c58b3": [
-    ["origin"],
-    " quer ver textos e imagens copiados para a área de transferência"
-  ],
+  "d2531b5fc19c58b3": [["origin"], " quer ver textos e imagens copiados para a área de transferência"],
   "3e5d36d1fd7f2bf4": "Permita o T3 Code em Ajustes do Sistema › Privacidade e Segurança e reinicie o T3 Code.",
   "3dc72d36f773ee32": "Sair",
   "21da1557b49dac2b": "Permanecer",
@@ -106,6 +74,7 @@
   "5fc83e63e028cfed": "Pré-visualização do navegador",
   "9a977b37cce7d9ea": "Chave de acesso sem nome",
   "8cfcc2b2943aae3e": "Escolha uma chave de acesso",
+  "1cf3eda3c00343a1": "Se você extraiu um AppImage, altere o atalho para abrir o AppImage original ou instale o pacote .deb no Ubuntu ou Debian. Se usou um gerenciador de pacotes, atualize por ele.",
   "936b24e87270b744": "Nightly",
   "e0b83984bb26f730": "Estável",
   "401d077e95c45668": "Você está atualizado!",
@@ -125,17 +94,7 @@
   "2a756fa33474e953": "Reiniciar",
   "ff98238d55935e08": "Falha ao verificar atualizações",
   "fd5639b545281ae6": "Não foi possível verificar atualizações.",
-  "e370358afa225f8f": [
-    "Esta build ",
-    ["build"],
-    " não consegue se atualizar sozinha pelo canal ",
-    ["saved"],
-    ". Volte o canal de atualização para ",
-    ["build"],
-    " ou use Revisar ao lado de Canal de atualização para tentar de novo a mudança para ",
-    ["saved"],
-    "."
-  ],
+  "e370358afa225f8f": ["Esta build ", ["build"], " não consegue se atualizar sozinha pelo canal ", ["saved"], ". Volte o canal de atualização para ", ["build"], " ou use Revisar ao lado de Canal de atualização para tentar de novo a mudança para ", ["saved"], "."],
   "1f5f812f6dfbddce": "Ocorreu um erro desconhecido. Tente novamente mais tarde.",
   "21f3082feec7a4a3": "Atualizações indisponíveis",
   "f50c240922fc42a6": "As atualizações automáticas não estão disponíveis no momento.",
@@ -182,7 +141,6 @@
   "212f81a832f97856": "Trazer tudo para a frente",
   "b6cdad5a66a21f36": "Ajuda",
   "cfbdf75fdb0c8102": "Interface personalizada",
-  "a2177e063575e325": "O T3 Code carregará esta interface ao iniciar. Você pode voltar à anterior em Exibir.",
   "8186594f19285dea": "URL do servidor de desenvolvimento ou pasta de compilação",
   "d0e24bc088b596e9": "Procurar…",
   "823f1de841139edb": "Use apenas código em que você confia.",
@@ -201,15 +159,16 @@
   "7b82ecc522028dbb": "Copiar imagem",
   "a99041bf11de0677": "Configuração do desktop",
   "4188ef53a7b02ef1": "Imagens",
+  "c38ec1ad5100c82e": "Atualização manual necessária",
+  "50423d47fe8e463f": "Esta cópia não pode instalar atualizações. Execute o AppImage diretamente ou instale o pacote .deb no Ubuntu ou Debian.",
+  "9836bb67559ddebc": "Abrir página de downloads",
+  "f22d1ebb0e5c1d35": "O RenanCode carregará esta interface ao iniciar. Você pode voltar à anterior em Exibir.",
+  "f04e0695e575d9fb": ["O serviço em segundo plano do RenanCode está usando este T3 home (PID ", ["pid"], ", porta ", ["port"], ", versão ", ["version"], "). Pare-o com `", ["command"], "` e reabra o RenanCode. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."],
+  "e0f0daf8ef6737be": ["O serviço em segundo plano do RenanCode está usando este T3 home (PID ", ["pid"], ", porta ", ["port"], "). Pare-o com `", ["command"], "` e reabra o RenanCode. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."],
   "013744f178d99e87": "O RenanCode não conseguiu iniciar",
   "992a77a9538e74e6": "A política gerenciada da sua organização impediu o RenanCode de iniciar. Envie os detalhes abaixo para o administrador de TI.",
   "f0165108540da32f": "O RenanCode não pôde iniciar",
-  "6616cc147febdff8": [
-    "Versão ",
-    ["version"],
-    ". O RenanCode tenta novamente em segundo plano. Logs: ",
-    ["logDir"]
-  ],
+  "6616cc147febdff8": ["Versão ", ["version"], ". O RenanCode tenta novamente em segundo plano. Logs: ", ["logDir"]],
   "807407d1521d2ae8": "O RenanCode vai usar o backend do Windows nesta execução e tentar o WSL de novo na próxima vez que o app iniciar.",
   "71828fa2965dd9f6": "Usando o backend do Windows para que o RenanCode possa abrir. Reative o backend do WSL em Configurações > Compartilhamento e acesso quando a distro do WSL for corrigida.",
   "2340a45f38312069": "Outro servidor do RenanCode, como o serviço em segundo plano, está usando este diretório de dados, ou um serviço em segundo plano mais antigo está configurado para ele. Pare esse servidor ou tente `t3 update`. Se o inicializador mais antigo não conseguir atualizar, execute `t3 service uninstall` e, se quiser, reinstale com `t3 service install` a partir de uma CLI atual. Use `npx t3@latest` se o `t3` estiver ausente ou desatualizado e passe `--base-dir` com o T3 home do serviço em cada comando. Depois, reabra o RenanCode. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução.",
@@ -231,9 +190,5 @@
   ],
   "70e57cbf9f16bb58": "↑ Arraste o RenanCode para a lista acima",
   "efca92fe08402266": "Arraste o RenanCode para os Ajustes do Sistema ou clique para mostrar no Finder",
-  "95a61408ed8a48fe": ["O RenanCode ", ["version"], " é a versão mais recente disponível."],
-  "1cf3eda3c00343a1": "Se você extraiu um AppImage, altere o atalho para abrir o AppImage original ou instale o pacote .deb no Ubuntu ou Debian. Se usou um gerenciador de pacotes, atualize por ele.",
-  "c38ec1ad5100c82e": "Atualização manual necessária",
-  "50423d47fe8e463f": "Esta cópia não pode instalar atualizações. Execute o AppImage diretamente ou instale o pacote .deb no Ubuntu ou Debian.",
-  "9836bb67559ddebc": "Abrir página de downloads"
+  "95a61408ed8a48fe": ["O RenanCode ", ["version"], " é a versão mais recente disponível."]
 }

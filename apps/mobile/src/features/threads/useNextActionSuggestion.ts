@@ -8,9 +8,9 @@ import {
   type NextActionDisplay,
 } from "@t3tools/client-runtime/state/next-action-suggestion";
 import { deriveLatestThreadRun } from "@t3tools/client-runtime/state/thread-execution";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { nextActionSuggestionsMigrationPatch } from "@t3tools/shared/serverSettings";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useEffect, useSyncExternalStore } from "react";
 
 import { environmentCatalog } from "../../connection/catalog";

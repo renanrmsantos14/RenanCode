@@ -27,17 +27,15 @@ import {
 import { useAtomValue } from "@effect/atom-react";
 import { useRef, useState } from "react";
 
-import {
-  type EnvironmentId,
-  type ProviderApprovalDecision,
-  type RuntimeRequestId,
-  type ScopedThreadRef,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId, RuntimeRequestId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ProviderApprovalDecision } from "@t3tools/contracts/providerPolicy";
 import {
   type PendingThreadRequests,
   type ThreadUserInputQuestion,
   appendUnsentAnswers,
+  displacedCustomAnswer,
   onThreadRequestsResolved,
   respondFailureMessage,
   pruneResolvedUserInputDrafts,
@@ -47,9 +45,8 @@ import {
   unsentCustomAnswers,
   userInputDraftKey,
 } from "@t3tools/client-runtime/state/thread-requests";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { environmentThreadDetails, threadEnvironment } from "./threads";
 import {
@@ -83,23 +80,20 @@ function seededDraft(
   return seedUserInputDraftAnswers([question], drafts ?? {})[question.id];
 }
 
+/** Returns the typed answer text the option replaced, "" when none. */
 function setUserInputDraftOption(
   requestKey: string,
   question: ThreadUserInputQuestion,
   value: string,
-): void {
+): string {
   const current = appAtomRegistry.get(userInputDraftsByRequestKeyAtom);
+  const draft = seededDraft(current[requestKey], question);
+  const next = togglePendingUserInputOptionSelection(question, draft, value);
   appAtomRegistry.set(userInputDraftsByRequestKeyAtom, {
     ...current,
-    [requestKey]: {
-      ...current[requestKey],
-      [question.id]: togglePendingUserInputOptionSelection(
-        question,
-        seededDraft(current[requestKey], question),
-        value,
-      ),
-    },
+    [requestKey]: { ...current[requestKey], [question.id]: next },
   });
+  return displacedCustomAnswer(draft, next);
 }
 
 function setUserInputDraftCustomAnswer(
@@ -160,7 +154,7 @@ function pruneResolvedRequestDrafts(
 }
 
 /**
- * Stop cancels an open question and a provider timeout expires it; neither sent
+ * A question closed by Stop, a provider timeout or a dismissal never sent
  * its typed answers or attachments, so they move to the thread's own draft before pruning.
  */
 function returnUnsentAnswersToThreadDraft(
@@ -370,7 +364,15 @@ export function useSelectedThreadRequests() {
         return;
       }
     }
-    setUserInputDraftOption(requestKey, question, value);
+    // The typed text is the user's own words: keep it in the thread's draft, not nowhere.
+    const displaced = setUserInputDraftOption(requestKey, question, value);
+    if (displaced) {
+      const threadKey = scopedThreadKey(selectedThreadShell.environmentId, selectedThreadShell.id);
+      setComposerDraftText(
+        threadKey,
+        appendUnsentAnswers(getComposerDraftSnapshot(threadKey).text, [displaced]),
+      );
+    }
   };
 
   const onChangeUserInputCustomAnswer = (
@@ -452,7 +454,7 @@ export function useSelectedThreadRequests() {
     if (userInputResponsesInFlight.current.has(responseKey)) return;
     const attachmentsByQuestionId = new Map<
       string,
-      import("@t3tools/contracts").UserInputAttachments[string]
+      import("@t3tools/contracts/providerPolicy").UserInputAttachments[string]
     >();
     for (const question of activePendingUserInput.questions) {
       const key = questionAttachmentDraftKey(
@@ -550,13 +552,6 @@ export function useSelectedThreadRequests() {
       activePendingUserInput.requestId,
       m(msg("Failed to dismiss the question.")),
     );
-    if (result._tag === "Success") {
-      collectAnsweredRequestDrafts(
-        selectedThreadShell.environmentId,
-        selectedThreadShell.id,
-        activePendingUserInput.requestId,
-      );
-    }
     return result;
   };
 

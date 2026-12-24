@@ -1,6 +1,7 @@
-import { AuthSettingsWriteScope, isManagedSettingPath } from "@t3tools/contracts";
+import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import { isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
 import { useAtomValue } from "@effect/atom-react";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg, T, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { TextInput, View } from "react-native";

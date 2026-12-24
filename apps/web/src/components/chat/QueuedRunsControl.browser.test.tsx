@@ -4,10 +4,10 @@ import {
   CommandId,
   EnvironmentId,
   MessageId,
-  OrchestrationV2DispatchCommandError,
   RunId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { OrchestrationV2DispatchCommandError } from "@t3tools/contracts/orchestrationV2";
 import { serializeAssistantCitation } from "@t3tools/shared/assistantCitations";
 import {
   formatComposerContextReference,
@@ -16,7 +16,9 @@ import {
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
-import { AsyncResult, type Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import type * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { createRef, Profiler, type ComponentProps } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -52,8 +54,8 @@ vi.mock(import("../../state/entities"), async (importOriginal) => ({
 
 vi.mock(import("../../state/environments"), async (importOriginal) => ({
   ...(await importOriginal()),
-  useEnvironment: ((environmentId: string | null) =>
-    environmentId === "environment:linked" ? { environmentId } : null) as never,
+  useEnvironmentLabel: ((environmentId: string | null) =>
+    environmentId === "environment:linked" ? "Linked" : null) as never,
 }));
 
 vi.mock(import("../../state/query"), async (importOriginal) => ({
@@ -62,6 +64,32 @@ vi.mock(import("../../state/query"), async (importOriginal) => ({
     data: { tasks: [{ id: "task:webhook", title: "PR dispatcher" }] },
   })) as never,
 }));
+
+// Model mention chips read the environment's provider models from its server config.
+vi.mock(import("../../state/server"), async (importOriginal) => {
+  const actual = await importOriginal();
+  const { Atom } = await import("effect/reactivity");
+  const config = Atom.make({
+    environment: { platform: { os: "linux" }, capabilities: {} },
+    availableEditors: [],
+    settings: { providerInstances: {} },
+    providers: [
+      {
+        instanceId: "codex",
+        driver: "codex",
+        displayName: "Codex",
+        models: [{ slug: "gpt-6.1", name: "GPT-6.1", isCustom: false, capabilities: {} }],
+      },
+    ],
+  });
+  return {
+    ...actual,
+    serverEnvironment: {
+      ...actual.serverEnvironment,
+      configValueAtom: (() => config) as never,
+    },
+  };
+});
 
 // The thread detail atoms are real, fed by one state atom the test writes.
 vi.mock(import("../../state/threads"), async (importOriginal) => {
@@ -337,12 +365,11 @@ it("shows who sent a queued message and folds automation and agent prompts", asy
   await expect.element(page.getByText(/Follow the runbook/)).toBeVisible();
   await expect.element(page.getByRole("link", { name: "Open automation" })).toBeInTheDocument();
 
-  await expect.element(page.getByRole("button", { name: /Release lead/ })).toBeVisible();
-  await page.getByRole("button", { name: "Open thread" }).nth(0).click({ force: true });
+  // The sender's name opens its thread.
+  await page.getByRole("button", { name: "Release lead", exact: true }).click();
   expect(onOpenThread).toHaveBeenCalledExactlyOnceWith("thread:lead", "environment:test");
   // A sender in a connected linked environment keeps the title it sent and opens there.
-  await expect.element(page.getByRole("button", { name: /Title when sent/ })).toBeVisible();
-  await page.getByRole("button", { name: "Open thread" }).nth(1).click({ force: true });
+  await page.getByRole("button", { name: "Title when sent", exact: true }).click();
   expect(onOpenThread).toHaveBeenLastCalledWith("thread:linked-lead", "environment:linked");
 
   await expect.element(page.getByText("Sent by RenanCode")).toBeVisible();
@@ -688,4 +715,28 @@ it("shows a queued code fragment with its first line's indentation", async () =>
   const bubble = page.getByText("retries: 3", { exact: false });
   await expect.element(bubble).toBeVisible();
   expect(bubble.element().textContent).toBe(fragment);
+});
+
+it("shows model mentions in a queued message as chips", async () => {
+  setup();
+  state.workflow = {
+    activeRun: { id: "run:active" },
+    canPromoteToSteer: false,
+    queuedRuns: [
+      {
+        run: { id: RunId.make("run:mention"), userMessageId: "message:mention" },
+        text: "Compare with model:codex/gpt-6.1 next",
+        attachments: [],
+        stopBlocksPromotion: false,
+      },
+    ],
+  };
+  await using _screen = await renderQueue();
+
+  await expect
+    .element(page.getByRole("button", { name: "Model GPT-6.1. Show details" }))
+    .toBeVisible();
+  await expect
+    .element(page.getByText("model:codex/gpt-6.1", { exact: false }))
+    .not.toBeInTheDocument();
 });

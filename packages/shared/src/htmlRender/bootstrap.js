@@ -5,6 +5,7 @@ import {
   CONTAIN_SCROLL_FRAGMENT_KEY,
   FONTS_METHOD,
   HOST_CONTEXT_CHANGED_METHOD,
+  INERT_LINKS_FRAGMENT_KEY,
   OPEN_LINK_METHOD,
   SIZE_CHANGED_METHOD,
   THEME_FRAGMENT_KEY,
@@ -43,7 +44,7 @@ function installTheme(sheet) {
   });
 }
 
-function listenForLinks() {
+function listenForLinks(inertLinks) {
   let nextId = 0;
   document.addEventListener(
     "click",
@@ -55,6 +56,11 @@ function listenForLinks() {
       try {
         url = new URL(link.getAttribute("href"), document.baseURI);
       } catch {
+        return;
+      }
+      // A desktop frame shows an error page in place of the report for a scheme its policy blocks.
+      if (inertLinks && !/^(?:https?|blob|javascript):$/.test(url.protocol)) {
+        event.preventDefault();
         return;
       }
       if (!/^https?:$/.test(url.protocol) || url.href.split("#")[0] === location.href.split("#")[0])
@@ -108,19 +114,20 @@ function listenForFonts() {
 }
 
 function reportSize() {
-  let lastHeight;
   let lastWidth;
+  let lastHeight;
   function measure() {
     const root = document.documentElement;
+    const boxHeight = root.getBoundingClientRect().height;
+    // scrollHeight is rounded, so alone it can leave the frame a fraction short. Chromium then
+    // gives trackpad swipes to the frame instead of the thread.
     const height = Math.ceil(
-      root.scrollHeight > root.clientHeight
-        ? root.scrollHeight
-        : root.getBoundingClientRect().height,
+      root.scrollHeight > root.clientHeight ? Math.max(root.scrollHeight, boxHeight) : boxHeight,
     );
-    const width = Math.ceil(root.scrollWidth);
-    if (height === lastHeight && width === lastWidth) return;
-    lastHeight = height;
+    const width = Math.max(window.innerWidth, Math.ceil(root.scrollWidth));
+    if (width === lastWidth && height === lastHeight) return;
     lastWidth = width;
+    lastHeight = height;
     window.parent.postMessage(
       { jsonrpc: "2.0", method: SIZE_CHANGED_METHOD, params: { height, width } },
       "*",
@@ -134,13 +141,18 @@ function reportSize() {
     measure();
   });
   window.addEventListener("load", measure);
+  // A fixed-width document can keep both observed boxes unchanged as its frame resizes.
+  window.addEventListener("resize", () => {
+    if (window.innerWidth !== lastWidth) measure();
+  });
 }
 
 const sheet = document.getElementById("t3-theme");
 if (sheet) {
   const containScroll = new RegExp(`[#&]${CONTAIN_SCROLL_FRAGMENT_KEY}(?:&|$)`).test(location.hash);
+  const inertLinks = new RegExp(`[#&]${INERT_LINKS_FRAGMENT_KEY}(?:&|$)`).test(location.hash);
   installTheme(sheet);
-  listenForLinks();
+  listenForLinks(inertLinks);
   document.addEventListener(
     "click",
     (event) => {

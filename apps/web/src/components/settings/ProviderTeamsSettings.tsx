@@ -1,12 +1,12 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   PROVIDER_TEAM_MAX_MEMBERS,
   type ProviderTeam,
   type ProviderTeamId,
   type ProviderTeamMember,
   type ProviderTeamRole,
-  type ServerProvider,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerTeam";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { pickModelSelection } from "@t3tools/shared/model";
 import { useGT } from "gt-react";
 import { MoreVertical, PlusIcon, Trash2Icon } from "lucide-react";

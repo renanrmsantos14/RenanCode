@@ -1,5 +1,6 @@
 import { deriveComposerTaskPlan } from "@t3tools/client-runtime/state/turn-item-presentation";
-import type { OrchestrationV2PlanStep, ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { OrchestrationV2PlanStep } from "@t3tools/contracts/orchestrationV2";
 import * as Haptics from "expo-haptics";
 import { useGT } from "gt-react-native";
 import { useState } from "react";

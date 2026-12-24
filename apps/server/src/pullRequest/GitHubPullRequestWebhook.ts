@@ -1,4 +1,4 @@
-import type { ActionsRefreshEvent } from "@t3tools/contracts";
+import type { ActionsRefreshEvent } from "@t3tools/contracts/actions";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as Mac from "effect/crypto/Mac";

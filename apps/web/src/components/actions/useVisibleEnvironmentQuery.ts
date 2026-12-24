@@ -1,4 +1,5 @@
-import type { Atom, AsyncResult } from "effect/reactivity";
+import type * as Atom from "effect/reactivity/Atom";
+import type * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 
 import { useEnvironmentQuery } from "../../state/query";

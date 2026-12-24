@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
 import {
   type ClaudeAccountUsage,
@@ -8,12 +8,12 @@ import {
   limitMeterLabel,
   tightestLimitWindow,
 } from "@t3tools/shared/usageLimits";
-import { useGT } from "gt-react";
+import { mSource, useGT } from "gt-react";
 import { GaugeIcon } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { cn } from "../../lib/utils";
-import { formatRelativeTimeLabel } from "../../timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { Button } from "../ui/button";
 import { Popover, PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { toastManager } from "../ui/toast";
@@ -48,7 +48,9 @@ export function createClaudeUsageDetail() {
 export type ClaudeUsageDetailControl = ReturnType<typeof createClaudeUsageDetail>;
 
 function accountSummary(account: ClaudeAccountUsage, now: number): string {
-  return claudeAccountText(account, (checkedAt) => formatRelativeTimeLabel(checkedAt, now));
+  return claudeAccountText(account, (checkedAt) =>
+    formatRelativeTimeLabel(checkedAt, mSource, now),
+  );
 }
 
 /** "Claude Betinhos" → "B": the badge tells accounts apart; the full name stays in the title. */

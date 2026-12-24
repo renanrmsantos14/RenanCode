@@ -1,4 +1,9 @@
-import type { ActionsAnnotation, ActionsJob, ActionsRun, ActionsStepLog } from "@t3tools/contracts";
+import type {
+  ActionsAnnotation,
+  ActionsJob,
+  ActionsRun,
+  ActionsStepLog,
+} from "@t3tools/contracts/actions";
 import {
   SourceControlActionsError,
   type SourceControlActionsApi,

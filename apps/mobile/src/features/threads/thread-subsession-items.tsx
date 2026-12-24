@@ -1,5 +1,5 @@
 import { isSubagentShellActive } from "@t3tools/client-runtime/state/thread-subagents";
-import type { ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { part, plural, useGT } from "gt-react-native";
 import { memo } from "react";
 import { Pressable, View } from "react-native";

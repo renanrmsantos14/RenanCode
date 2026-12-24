@@ -2,20 +2,23 @@ import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environ
 import { dedupeClaudeCloudThreads } from "@t3tools/client-runtime/state/claudeCloud";
 import { findForMessageMatch, openThreadFindOnQuery } from "./chat/threadFindStore";
 import {
+  leadFor,
   nextShownOrder,
   type EnvironmentThreadSearchMatch,
   type ShownOrder,
 } from "@t3tools/client-runtime/state/thread-search";
 import {
   foldSearchQuery,
+  isMessageWordMatch,
   PALETTE_MESSAGE_LIMIT,
   pickedQuery,
   rankMessageMatches,
 } from "@t3tools/shared/paletteSearch";
-import { isClaudeCloudThreadId, type EnvironmentId, type ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { isClaudeCloudThreadId } from "@t3tools/contracts/orchestrationV2";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { MessageSquareIcon } from "lucide-react";
 import { createContext, use, useState } from "react";
 import { useGT, useMessages } from "gt-react";
@@ -35,7 +38,7 @@ import { threadEnvironment } from "../state/threads";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { useAtomCommand } from "../state/use-atom-command";
 import { buildThreadRouteParams } from "../threadRoutes";
-import { formatRelativeTimeLabel } from "../timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import type { SidebarThreadSummary } from "../types";
 import { buildThreadActionItems, ITEM_ICON_CLASS } from "./CommandPalette.logic";
 import { useEnvironmentLookups, useProjectLookups } from "./CommandPaletteLookups";
@@ -164,7 +167,6 @@ function useThreadActionItems(input: {
       ? threads.find((thread) => thread.id === input.activeThread?.id)
       : undefined;
   const activeThread = openCloudSession ?? input.activeThread;
-  const { environments } = useEnvironments();
   const { projectEnvironmentLocationById } = useEnvironmentLookups();
   const providerEntryByEnvironmentAndInstanceId = useAtomValue(
     providerEntryByEnvironmentAndInstanceIdAtom,
@@ -173,7 +175,7 @@ function useThreadActionItems(input: {
   return buildThreadActionItems(
     {
       threads,
-      ...(environments.length > 1
+      ...(projectEnvironmentLocationById.size > 1
         ? {
             environmentLabelOf: (thread: (typeof threads)[number]) =>
               isClaudeCloudThreadId(thread.id)
@@ -302,7 +304,7 @@ export function useCommandPaletteThreadItems(input: {
         ...rest,
         // When the matching message was written, not when the thread last moved.
         ...(match.messageCreatedAt
-          ? { timestamp: formatRelativeTimeLabel(match.messageCreatedAt, undefined, messages) }
+          ? { timestamp: formatRelativeTimeLabel(match.messageCreatedAt, messages) }
           : {}),
         threadContentMatch: {
           source: match.source,
@@ -322,15 +324,21 @@ export function useCommandPaletteThreadItems(input: {
     ];
   });
 
+  const messageItemByValue = new Map(rankedMessageItems.map((item) => [item.value, item]));
   const order = nextShownOrder(
     shownOrder,
     messageSearch.query,
     rankedMessageItems.map((item) => item.value),
     PALETTE_MESSAGE_LIMIT,
-    { locked: hasInteractedWithResults || messageSearch.isSettled },
+    {
+      locked: hasInteractedWithResults || messageSearch.isSettled,
+      canLead: (value) => {
+        const item = messageItemByValue.get(value);
+        return !item?.secondary && isMessageWordMatch(item?.threadContentMatch.quality);
+      },
+    },
   );
   if (order !== shownOrder) setShownOrder(order);
-  const messageItemByValue = new Map(rankedMessageItems.map((item) => [item.value, item]));
   const threadMessageItems = order.keys
     .slice(0, order.shown)
     .flatMap((value) => messageItemByValue.get(value) ?? []);
@@ -341,6 +349,7 @@ export function useCommandPaletteThreadItems(input: {
     openThreadValue: activeThread
       ? `thread:${activeThread.environmentId}:${activeThread.id}`
       : null,
+    leadingMessageValue: leadFor(order, threadSearchQuery),
     now,
     isSearchPending: messageSearch.isPending,
     isSearchFailed: messageSearch.failed,

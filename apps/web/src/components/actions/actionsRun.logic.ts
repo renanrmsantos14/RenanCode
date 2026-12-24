@@ -1,11 +1,11 @@
-import {
-  ProjectId,
-  type ActionsJob,
-  type ActionsListRunsInput,
-  type ActionsRepositoryErrorKind,
-  type ActionsRun,
-  type ActionsStatus,
-} from "@t3tools/contracts";
+import type {
+  ActionsJob,
+  ActionsListRunsInput,
+  ActionsRepositoryErrorKind,
+  ActionsRun,
+  ActionsStatus,
+} from "@t3tools/contracts/actions";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import { isActionsStatusActive } from "@t3tools/client-runtime/state/actions";
 import { msg } from "gt-react";
 

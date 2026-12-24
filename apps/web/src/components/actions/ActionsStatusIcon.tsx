@@ -1,4 +1,4 @@
-import type { ActionsStatus } from "@t3tools/contracts";
+import type { ActionsStatus } from "@t3tools/contracts/actions";
 import {
   CircleCheckIcon,
   CircleDashedIcon,

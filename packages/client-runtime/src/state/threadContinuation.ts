@@ -1,15 +1,15 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
 import {
   THREAD_CONTINUATION_MAX_MESSAGES,
   THREAD_CONTINUATION_MAX_TEXT_BYTES,
-  type EnvironmentId,
-  type OrchestrationV2ThreadProjection,
-  type ScopedThreadRef,
   type ThreadContinuationMessage,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/threadContinuation";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import type { Atom } from "effect/reactivity";
+import type * as Atom from "effect/reactivity/Atom";
 import { restoreSnapshotBodies } from "@t3tools/shared/orchestrationV2DedupedBodies";
 
 import * as Persistence from "../platform/persistence.ts";

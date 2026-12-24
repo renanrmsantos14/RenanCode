@@ -1,4 +1,7 @@
-import type { ComputerMouseButton, ComputerToolUnavailableError } from "@t3tools/contracts";
+import type {
+  ComputerMouseButton,
+  ComputerToolUnavailableError,
+} from "@t3tools/contracts/computer";
 import type * as Effect from "effect/Effect";
 
 export interface ScreenSize {

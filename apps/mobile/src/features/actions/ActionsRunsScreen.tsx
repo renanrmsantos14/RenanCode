@@ -1,4 +1,5 @@
-import { EnvironmentId, type ActionsListRunsInput, type ActionsRun } from "@t3tools/contracts";
+import type { ActionsListRunsInput, ActionsRun } from "@t3tools/contracts/actions";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { formatSecondsDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { useNavigation } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";

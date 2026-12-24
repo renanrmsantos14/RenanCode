@@ -1,11 +1,12 @@
-import type { ActionsListRunsInput, ActionsRun, EnvironmentId } from "@t3tools/contracts";
+import type { ActionsListRunsInput, ActionsRun } from "@t3tools/contracts/actions";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { part, plural, T, useGT, useMessages } from "gt-react";
 import { CalendarIcon, ClockIcon, PlayIcon } from "lucide-react";
 import { useState } from "react";
 
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { actionsEnvironment } from "../../state/actions";
-import { formatRelativeTimeLabel } from "../../timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
 import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
@@ -160,7 +161,7 @@ function RunsChunk({
                       )}
                       <span className="flex min-w-20 items-center gap-1 max-sm:hidden">
                         <CalendarIcon aria-hidden className="size-3.5 shrink-0" />
-                        {formatRelativeTimeLabel(run.startedAt ?? run.createdAt, nowMs, resolve)}
+                        {formatRelativeTimeLabel(run.startedAt ?? run.createdAt, resolve, nowMs)}
                       </span>
                       <span className="flex min-w-16 items-center gap-1 max-sm:hidden">
                         {duration === null ? null : (

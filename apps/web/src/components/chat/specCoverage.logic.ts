@@ -12,6 +12,28 @@ export interface SpecScenario {
   readonly text: string;
   readonly state: SpecScenarioState;
   readonly proof: string;
+  /** IDs of the requirements this scenario proves, upper-cased; empty in specs without REQs. */
+  readonly requirements: ReadonlyArray<string>;
+}
+
+export interface SpecRequirement {
+  readonly id: string;
+  readonly text: string;
+  readonly scenarios: ReadonlyArray<SpecScenario>;
+  /**
+   * `passou` once every scenario of it that was not retired passed, `retirado` when all of them
+   * were retired (it leaves the total). One with no scenario stays `pendente`.
+   */
+  readonly state: SpecScenarioState;
+}
+
+export interface SpecCoverage {
+  readonly scenarios: ReadonlyArray<SpecScenario>;
+  /** Empty when the spec predates REQs; each scenario then counts as one requirement. */
+  readonly requirements: ReadonlyArray<SpecRequirement>;
+  /** Scenarios of a spec with REQs that point at no known requirement; they count for nothing. */
+  readonly unlinked: ReadonlyArray<SpecScenario>;
+  readonly progress: SpecProgress;
 }
 
 export interface SpecProgress {
@@ -67,7 +89,28 @@ function splitRow(line: string): string[] | null {
 
 const SCENARIO_ID = /^[a-z]{0,3}\d+[a-z]?$/i;
 const SCENARIO_ITEM = /^(?:[-*]\s+)?([a-z]{0,3}\d+[a-z]?)[.):]\s+(.*\S)/i;
+const REQUIREMENT_ID = /^[a-z]{0,3}-?\d+[a-z]?$/i;
+const REQUIREMENT_COLUMN = /^(?:reqs?|requisitos?)$/;
 const WRAPPED_LINE = /^\s+(?=\S)(?![-*+]\s|\d+[.)]\s)/;
+
+function requirementId(value: string): string | null {
+  const id = value.replace(/[`*_]/g, "").trim();
+  return REQUIREMENT_ID.test(id) ? id.toUpperCase() : null;
+}
+
+/** Tells, line by line, whether the text is inside a section whose heading matches `title`. */
+function sectionTracker(title: RegExp): (line: string) => boolean {
+  let sectionLevel = 0;
+  return (line) => {
+    const heading = /^(#{1,6})\s+(.*)$/.exec(line);
+    const level = heading?.[1]?.length ?? 0;
+    if (heading && (sectionLevel === 0 || level <= sectionLevel)) {
+      const name = normalizeKey(heading[2] ?? "").replace(/^[\d.]+\)?\s+/, "");
+      sectionLevel = title.test(name) ? level : 0;
+    }
+    return sectionLevel > 0;
+  };
+}
 
 /**
  * Reads the scenario table with an `Estado` column. Specs written before that template list their
@@ -76,49 +119,114 @@ const WRAPPED_LINE = /^\s+(?=\S)(?![-*+]\s|\d+[.)]\s)/;
 export function parseSpecScenarios(markdown: string): SpecScenario[] {
   const tracked: SpecScenario[] = [];
   const untracked: SpecScenario[] = [];
-  let sectionLevel = 0;
-  let header: string[] | null = null;
-  let openItem: { id: string; text: string; state: "não provado"; proof: string } | null = null;
+  const inSection = sectionTracker(/^cenarios\b/);
+  let columns: { header: string[]; stateAt: number; requirementAt: number } | null = null;
+  let openItem: (SpecScenario & { text: string }) | null = null;
   for (const line of markdown.split(/\r?\n/)) {
-    const heading = /^(#{1,6})\s+(.*)$/.exec(line);
-    if (heading) {
-      const level = heading[1]?.length ?? 0;
-      if (sectionLevel === 0 || level <= sectionLevel) {
-        sectionLevel = /^cenarios\b/.test(normalizeKey(heading[2] ?? "")) ? level : 0;
-      }
-    }
+    const scenarioSection = inSection(line);
     const cells = splitRow(line);
     if (!cells) {
-      header = null;
+      columns = null;
       if (openItem && WRAPPED_LINE.test(line)) {
         openItem.text += ` ${line.trim()}`;
         continue;
       }
-      const item = sectionLevel > 0 ? SCENARIO_ITEM.exec(line) : null;
-      openItem = item ? { id: item[1]!, text: item[2]!, state: "não provado", proof: "" } : null;
+      const item = scenarioSection ? SCENARIO_ITEM.exec(line) : null;
+      openItem = item
+        ? { id: item[1]!, text: item[2]!, state: "não provado", proof: "", requirements: [] }
+        : null;
       if (openItem) untracked.push(openItem);
       continue;
     }
     openItem = null;
-    header ??= cells.map(normalizeKey);
+    if (!columns) {
+      const header = cells.map(normalizeKey);
+      const stateAt = Math.max(2, header.indexOf("estado"));
+      const requirementAt = header.findIndex(
+        (key, index) => index > 0 && index !== stateAt && REQUIREMENT_COLUMN.test(key),
+      );
+      columns = { header, stateAt, requirementAt };
+    }
     if (cells.length < 2) continue;
-    const stateAt = Math.max(2, header.indexOf("estado"));
+    const { header, stateAt, requirementAt } = columns;
     const id = cells[0] ?? "";
-    const proof = cells[stateAt + 1] ?? "";
+    const proof = cells[requirementAt === stateAt + 1 ? stateAt + 2 : stateAt + 1] ?? "";
     const state = STATE_BY_KEY.get(normalizeKey(cells[stateAt] ?? ""));
     if (state && id.length > 0 && !/^[-: ]+$/.test(id)) {
-      const text = cells.slice(1, stateAt).filter(Boolean).join(" → ");
-      tracked.push({ id, text, state, proof });
-    } else if (sectionLevel > 0 && !header.includes("estado") && SCENARIO_ID.test(id)) {
+      const text = cells
+        .slice(1, stateAt)
+        .filter((cell, index) => cell.length > 0 && index + 1 !== requirementAt)
+        .join(" → ");
+      const requirements = (cells[requirementAt] ?? "")
+        .split(/[,;/+\s]+/)
+        .flatMap((reference) => requirementId(reference) ?? []);
+      tracked.push({ id, text, state, proof, requirements });
+    } else if (scenarioSection && !header.includes("estado") && SCENARIO_ID.test(id)) {
       untracked.push({
         id,
         text: cells.slice(1).filter(Boolean).join(" → "),
         state: "não provado",
         proof: "",
+        requirements: [],
       });
     }
   }
   return tracked.length > 0 ? tracked : untracked;
+}
+
+function parseSpecRequirements(markdown: string): Array<Pick<SpecRequirement, "id" | "text">> {
+  const requirements = new Map<string, string>();
+  const inSection = sectionTracker(/^(?:requisitos|reqs)\b/);
+  // A "Cenários" heading nested under the requirements one holds scenarios, not REQs.
+  let inScenarios = sectionTracker(/^cenarios\b/);
+  for (const line of markdown.split(/\r?\n/)) {
+    if (!inSection(line)) {
+      inScenarios = sectionTracker(/^cenarios\b/);
+      continue;
+    }
+    const cells = inScenarios(line) ? null : splitRow(line);
+    const id = requirementId(cells?.[0] ?? "");
+    if (!cells || !id || requirements.has(id)) continue;
+    requirements.set(id, cells.slice(1).filter(Boolean).join(" → "));
+  }
+  return Array.from(requirements, ([id, text]) => ({ id, text }));
+}
+
+function requirementState(scenarios: ReadonlyArray<SpecScenario>): SpecScenarioState {
+  const states = new Set(scenarios.map((scenario) => scenario.state));
+  const retired = states.delete("retirado");
+  if (states.size === 0) return retired ? "retirado" : "pendente";
+  if (states.size === 1 && states.has("passou")) return "passou";
+  if (states.has("falhou")) return "falhou";
+  if (states.has("em andamento") || states.has("passou") || states.has("passou (local)")) {
+    return "em andamento";
+  }
+  return states.has("não provado") ? "não provado" : "pendente";
+}
+
+/**
+ * Coverage counts requirements (what the client asked for), not scenarios: a requirement is met
+ * once every scenario that proves it passed, and one nobody wrote a scenario for stays open.
+ * A spec whose scenarios point at no listed requirement predates REQs and counts scenarios.
+ */
+export function specCoverage(markdown: string): SpecCoverage {
+  const scenarios = parseSpecScenarios(markdown);
+  const listed = parseSpecRequirements(markdown);
+  const known = new Set(listed.map((requirement) => requirement.id));
+  const linked = (scenario: SpecScenario) => scenario.requirements.some((id) => known.has(id));
+  if (listed.length === 0 || (scenarios.length > 0 && !scenarios.some(linked))) {
+    return { scenarios, requirements: [], unlinked: [], progress: specProgress(scenarios) };
+  }
+  const requirements = listed.map((requirement): SpecRequirement => {
+    const own = scenarios.filter((scenario) => scenario.requirements.includes(requirement.id));
+    return { ...requirement, scenarios: own, state: requirementState(own) };
+  });
+  return {
+    scenarios,
+    requirements,
+    unlinked: scenarios.filter((scenario) => scenario.state !== "retirado" && !linked(scenario)),
+    progress: specProgress(requirements),
+  };
 }
 
 /**
@@ -144,13 +252,15 @@ export function threadSpecPath(
 }
 
 /** Coverage is `passou` over every scenario not `retirado`; `passou (local)` does not count. */
-export function specProgress(scenarios: ReadonlyArray<SpecScenario>): SpecProgress {
+export function specProgress(
+  items: ReadonlyArray<{ readonly state: SpecScenarioState }>,
+): SpecProgress {
   let passed = 0;
   let total = 0;
-  for (const scenario of scenarios) {
-    if (scenario.state === "retirado") continue;
+  for (const item of items) {
+    if (item.state === "retirado") continue;
     total += 1;
-    if (scenario.state === "passou") passed += 1;
+    if (item.state === "passou") passed += 1;
   }
   return { passed, total };
 }

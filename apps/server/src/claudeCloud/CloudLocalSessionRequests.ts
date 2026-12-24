@@ -1,15 +1,16 @@
 import {
-  ClaudeCloudLocalSessionRequestError,
   CommandId,
-  ExecutionEnvironmentPlatform,
-  isClaudeCloudThreadId,
   IsoDateTime,
   MessageId,
   NonNegativeInt,
   ProjectId,
-  ProviderDriverKind,
-  RepositoryIdentity,
   TrimmedNonEmptyString,
+  type EnvironmentId,
+  type RuntimeRequestId,
+  type ThreadId,
+} from "@t3tools/contracts/baseSchemas";
+import {
+  ClaudeCloudLocalSessionRequestError,
   type ClaudeCloudAddLocalSessionProjectInput,
   type ClaudeCloudAddLocalSessionProjectResult,
   type ClaudeCloudAnswerLocalSessionRequestInput,
@@ -17,17 +18,19 @@ import {
   type ClaudeCloudDiagnoseLocalSessionRequestInput,
   type ClaudeCloudDiagnoseLocalSessionRequestResult,
   type ClaudeCloudLocalSessionMachineState,
-  type EnvironmentId,
+} from "@t3tools/contracts/claudeCloud";
+import { ExecutionEnvironmentPlatform, RepositoryIdentity } from "@t3tools/contracts/environment";
+import {
+  isClaudeCloudThreadId,
   type OrchestrationV2AppThread,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2LocalSessionPlatform,
   type OrchestrationV2LocalSessionProgress,
   type OrchestrationV2LocalSessionRequestStatus,
   type OrchestrationV2TurnItem,
-  type PeerLinkName,
-  type RuntimeRequestId,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { PeerLinkName } from "@t3tools/contracts/peerLink";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";

@@ -1,4 +1,4 @@
-import type { ActionsGraphState, ActionsStatus } from "@t3tools/contracts";
+import type { ActionsGraphState, ActionsStatus } from "@t3tools/contracts/actions";
 import { parse as parseYaml } from "yaml";
 
 /** GitHub reports `status` and, once completed, `conclusion`; clients see one literal. */

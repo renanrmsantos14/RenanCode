@@ -1,4 +1,4 @@
-import { CALM_HOST_PRESSURE } from "@t3tools/contracts";
+import { CALM_HOST_PRESSURE } from "@t3tools/contracts/resourceTelemetry";
 import { describe, expect, it } from "vite-plus/test";
 
 import { isMachineOverloaded } from "./overloadedMachine";

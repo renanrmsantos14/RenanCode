@@ -1,4 +1,5 @@
-import type { ClaudeCloudPlacementResult, EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ClaudeCloudPlacementResult } from "@t3tools/contracts/claudeCloud";
 import { useEffect, useRef, useState } from "react";
 
 import { type DraftId, useComposerDraftStore } from "../../composerDraftStore";

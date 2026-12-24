@@ -2,7 +2,7 @@ import {
   CLAUDE_SUBAGENT_MODEL_ALIASES,
   type ClaudeSubagentModelAlias,
   type SubagentModelPolicy,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import { useGT } from "gt-react";
 
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";

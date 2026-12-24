@@ -1,4 +1,5 @@
-import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useGT } from "gt-react";
 import {
   CheckIcon,
@@ -18,13 +19,13 @@ import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import {
   parseProjectSpec,
-  parseSpecScenarios,
-  specProgress,
+  specCoverage,
   specTitle,
   sumProgress,
   threadSpecPath,
   type ProjectSpec,
   type SpecProgress,
+  type SpecRequirement,
   type SpecScenario,
   type SpecScenarioState,
 } from "./specCoverage.logic";
@@ -37,6 +38,8 @@ interface SpecModuleView {
   readonly key: string;
   readonly name: string;
   readonly scenarios: ReadonlyArray<SpecScenario> | null;
+  readonly requirements: ReadonlyArray<SpecRequirement>;
+  readonly unlinked: ReadonlyArray<SpecScenario>;
   readonly progress: SpecProgress | null;
 }
 
@@ -111,12 +114,10 @@ function useSpecSnapshot(
     const viewOf = (path: string, name?: string): SpecModuleView | null => {
       const markdown = contents.get(path);
       if (markdown == null) return null;
-      const scenarios = parseSpecScenarios(markdown);
       return {
         key: path,
         name: name ?? specTitle(markdown, path.split("/").at(-2) ?? path),
-        scenarios,
-        progress: specProgress(scenarios),
+        ...specCoverage(markdown),
       };
     };
     if (!isCurrent()) return;
@@ -132,6 +133,8 @@ function useSpecSnapshot(
           key: `module:${module.name}`,
           name: module.name,
           scenarios: null,
+          requirements: [],
+          unlinked: [],
           progress: null,
         },
       );
@@ -309,7 +312,7 @@ function ScenarioRow({ scenario }: { scenario: SpecScenario }) {
   );
 }
 
-function ModuleScenarios({
+function ScenarioList({
   scenarios,
   nested,
 }: {
@@ -321,6 +324,48 @@ function ModuleScenarios({
       {scenarios.map((scenario) => (
         <ScenarioRow key={`${scenario.id}:${scenario.text}`} scenario={scenario} />
       ))}
+    </ol>
+  );
+}
+
+function ModuleScenarios({ module, nested }: { module: SpecModuleView; nested: boolean }) {
+  const gt = useGT();
+  if (module.requirements.length === 0) {
+    return <ScenarioList scenarios={module.scenarios ?? []} nested={nested} />;
+  }
+  return (
+    <ol className={cn("flex flex-col", nested && "mb-2 ml-6")}>
+      {module.requirements.map((requirement) => (
+        <li key={requirement.id}>
+          <div className="flex gap-2.5 px-1 pt-2 pb-1 text-sm leading-snug font-medium">
+            <ScenarioIcon state={requirement.state} />
+            <span className="text-muted-foreground shrink-0 font-normal tabular-nums">
+              {requirement.id}
+            </span>
+            <span
+              className={cn(
+                "min-w-0 flex-1 text-pretty [overflow-wrap:anywhere]",
+                requirement.state === "retirado" && "text-muted-foreground line-through",
+              )}
+            >
+              <InlineText text={requirement.text} />
+            </span>
+          </div>
+          {requirement.scenarios.length > 0 ? (
+            <ScenarioList scenarios={requirement.scenarios} nested />
+          ) : (
+            <div className="text-warning-foreground mb-2 ml-7.5 text-xs">{gt`No scenario yet`}</div>
+          )}
+        </li>
+      ))}
+      {module.unlinked.length > 0 ? (
+        <li>
+          <div className="text-muted-foreground px-1 pt-2 pb-1 text-xs font-medium">
+            {gt`Scenarios without a requirement`}
+          </div>
+          <ScenarioList scenarios={module.unlinked} nested />
+        </li>
+      ) : null}
     </ol>
   );
 }
@@ -360,8 +405,13 @@ function SpecTree({ snapshot }: { snapshot: SpecSnapshot }) {
   const isOpen = (key: string) => (key === relevant?.key) !== toggled.has(key);
   const missing = snapshot.project?.requirementsWithoutScenario ?? 0;
   const counts = new Map<SpecScenarioState, number>();
-  for (const scenario of snapshot.modules.flatMap((module) => module.scenarios ?? [])) {
-    counts.set(scenario.state, (counts.get(scenario.state) ?? 0) + 1);
+  // The summary counts the same units as the total: requirements where the
+  // spec has them, scenarios in an older spec.
+  for (const module of snapshot.modules) {
+    const units = module.requirements.length > 0 ? module.requirements : (module.scenarios ?? []);
+    for (const { state } of units) {
+      counts.set(state, (counts.get(state) ?? 0) + 1);
+    }
   }
   return (
     <div className="flex flex-col gap-3 text-sm">
@@ -370,7 +420,7 @@ function SpecTree({ snapshot }: { snapshot: SpecSnapshot }) {
           <span className="line-clamp-2 min-w-0 text-pretty">
             {single
               ? single.name
-              : gt`Spec ${{ done: snapshot.total.passed }}/${{ total: snapshot.total.total }}`}
+              : gt`REQs ${{ done: snapshot.total.passed }}/${{ total: snapshot.total.total }}`}
           </span>
           {single ? (
             <span className="text-muted-foreground text-xs leading-5 font-normal tabular-nums">
@@ -395,7 +445,7 @@ function SpecTree({ snapshot }: { snapshot: SpecSnapshot }) {
       </div>
       {single?.scenarios ? (
         <div className="-mr-2 max-h-[min(32rem,70vh)] overflow-y-auto pr-2">
-          <ModuleScenarios scenarios={single.scenarios} nested={false} />
+          <ModuleScenarios module={single} nested={false} />
         </div>
       ) : (
         <ul className="-mr-2 flex max-h-[min(32rem,70vh)] flex-col overflow-y-auto pr-2">
@@ -437,9 +487,7 @@ function SpecTree({ snapshot }: { snapshot: SpecSnapshot }) {
                     </span>
                   </span>
                 </button>
-                {open && module.scenarios ? (
-                  <ModuleScenarios scenarios={module.scenarios} nested />
-                ) : null}
+                {open && module.scenarios ? <ModuleScenarios module={module} nested /> : null}
               </li>
             );
           })}
@@ -468,7 +516,7 @@ export const SpecCoverageChip = memo(function SpecCoverageChip({
     `${turns.at(-1)?.checkpointRef ?? ""}:${headSha ?? ""}:${openCount}`,
   );
   if (snapshot === null) return null;
-  const label = gt`Spec ${{ done: snapshot.total.passed }}/${{ total: snapshot.total.total }}`;
+  const label = gt`REQs ${{ done: snapshot.total.passed }}/${{ total: snapshot.total.total }}`;
   return (
     <Popover
       onOpenChange={(open) => {

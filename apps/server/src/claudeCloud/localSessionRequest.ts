@@ -2,22 +2,19 @@
 import * as NodeCrypto from "node:crypto";
 import * as Effect from "effect/Effect";
 
+import { EnvironmentId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
-  EnvironmentId,
-  ProviderDriverKind,
-  ThreadId,
-  TurnItemId,
-  type HostPressure,
-  type HostResourcesSnapshot,
-  type ModelSelection,
   type OrchestrationV2AppThreadLineage,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2LocalSessionPlatform,
   type OrchestrationV2LocalSessionProgress,
   type OrchestrationV2UserInputQuestion,
-  type ServerProvider,
   isClaudeCloudThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { HostPressure, HostResourcesSnapshot } from "@t3tools/contracts/resourceTelemetry";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import {
   LOCAL_SESSION_FENCE,
   LOCAL_SESSION_RESULT_PATTERN,

@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { PreparedVoiceTranscription } from "@t3tools/client-runtime/voice-input";
 import { resetVoiceInputGlobalsForTests } from "../../../../../packages/client-runtime/src/voice-input/controller";
@@ -34,6 +34,7 @@ function createSession(
       | "canStart"
       | "isOnline"
       | "configureRecording"
+      | "deleteRecording"
       | "releaseRecording"
       | "sampleRecording"
       | "getTranscriber"
@@ -492,5 +493,26 @@ describe("global voice input", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("keeps a dictation whose transcription failed and retries the same audio", async () => {
+    const deleteRecording = vi.fn();
+    const { session, recorder, prepare } = createSession({ deleteRecording });
+    const transcribe = vi
+      .fn<PreparedVoiceTranscription["transcribe"]>()
+      .mockRejectedValueOnce(new Error("Voice transcription failed."))
+      .mockResolvedValue("spoken text");
+    // The environment transcriber's start resolves null: the whole file is sent after Stop.
+    prepare.mockResolvedValue({ locale: "en-US", start: async () => null, transcribe });
+    const commit = vi.fn();
+    await session.start(createVoiceInputTarget("draft", () => "", commit, { start: 0, end: 0 }));
+    await session.controller.stop();
+    expect(session.controller.currentState.phase).toBe("error");
+    expect(deleteRecording).not.toHaveBeenCalled();
+
+    await session.retry();
+    expect(recorder.record).toHaveBeenCalledOnce();
+    expect(transcribe).toHaveBeenCalledTimes(2);
+    expect(commit).toHaveBeenCalledOnce();
   });
 });

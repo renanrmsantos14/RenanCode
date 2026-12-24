@@ -1,10 +1,12 @@
 import { passkeys } from "@clerk/electron/passkeys";
 import { ClerkFailed, ClerkLoaded, ClerkProvider } from "@clerk/electron/react";
+import { clerkUIScriptUrl } from "@clerk/react/internal";
 import { useEffect, type ReactNode } from "react";
 
 import { ManagedRelayAuthProvider } from "../../cloud/managedAuth";
 import { clerkAppearance } from "./clerkAppearance";
 import { nextClerkLoadRecoveryStep } from "./clerkLoadRecovery";
+import { preloadClerkScript } from "./preloadClerkScript";
 
 const CLERK_CLIENT_JWT_KEY = "__clerk_client_jwt";
 const FAILED_RELOADS_KEY = "t3code:clerk-load-failed-reloads";
@@ -62,6 +64,7 @@ export default function ElectronManagedAuthShell({
   readonly publishableKey: string;
   readonly children: ReactNode;
 }) {
+  preloadClerkScript(clerkUIScriptUrl({ publishableKey }));
   return (
     <ClerkProvider appearance={clerkAppearance} publishableKey={publishableKey} passkeys={passkeys}>
       <ClerkFailed>

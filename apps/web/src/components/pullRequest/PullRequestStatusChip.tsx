@@ -1,7 +1,8 @@
+import { allowedPullRequestMergeMethods } from "@t3tools/client-runtime/pull-request-actions";
 import { resolvePullRequestDetailChecks } from "@t3tools/client-runtime/pull-request-checks";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { selectEnvironmentQueryData } from "@t3tools/client-runtime/state/runtime";
-import { AuthSourceControlWriteScope } from "@t3tools/contracts";
+import { AuthSourceControlWriteScope } from "@t3tools/contracts/auth";
 import { T, useGT, useMessages } from "gt-react";
 import { cloneElement, use, useState, type ComponentProps } from "react";
 
@@ -29,7 +30,6 @@ import {
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 import {
-  allowedPullRequestMergeMethods,
   resolvePullRequestMergeMethod,
   resolveThreadPanelPullRequestAction,
 } from "./pullRequestDetail.logic";
