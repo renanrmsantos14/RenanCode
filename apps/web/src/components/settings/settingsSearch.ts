@@ -1124,6 +1124,13 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "wake-for-scheduled-tasks",
+    title: msg("Wake from sleep for scheduled tasks"),
+    to: "/settings/maintenance",
+    scope: "environment-defaults",
+    searchTerms: [msg("rtc wake alarm rtcwake suspend sleep scheduled task timer linux")],
+  },
+  {
     id: "background-activity",
     title: msg("Background activity"),
     to: "/settings/maintenance",

@@ -283,6 +283,14 @@ it.effect("an enabled scheduled task due within 30 minutes keeps the machine awa
     // Overdue and not yet run: the machine is about to run it.
     yield* insertTask("overdue", true, "2026-09-01T11:00:00.000Z");
     expect(yield* KeepAwake.hasScheduledTaskSoon(now)).toBe(true);
+
+    // The wake alarm targets the next future task, two minutes early, skipping disabled ones.
+    const next = yield* KeepAwake.nextScheduledTaskAt(now);
+    expect(next && DateTime.formatIso(next)).toBe("2026-09-01T12:31:00.000Z");
+    expect(next && KeepAwake.wakeAlarmDelaySeconds(next, now)).toBe(29 * 60);
+    expect(
+      KeepAwake.wakeAlarmDelaySeconds(DateTime.makeUnsafe("2026-09-01T12:02:30.000Z"), now),
+    ).toBeUndefined();
   }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
 

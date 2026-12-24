@@ -1739,6 +1739,8 @@ export const ServerSettings = Schema.Struct({
    * network can wake it with a Wake-on-LAN packet when it is asleep.
    */
   allowWakeOnLan: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  /** Linux: sets the RTC wake alarm so a suspended machine wakes before its next scheduled task. */
+  wakeForScheduledTasks: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** New T3 Connect device keys wait for approval from someone already trusted here. */
   requireConnectDeviceApproval: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(false)),
@@ -2602,6 +2604,7 @@ export const ServerSettingsPatch = Schema.Struct({
   continueThreadsAfterServerUpdate: Schema.optionalKey(Schema.Boolean),
   keepAwakeWhileAgentsWork: Schema.optionalKey(Schema.Boolean),
   allowWakeOnLan: Schema.optionalKey(Schema.Boolean),
+  wakeForScheduledTasks: Schema.optionalKey(Schema.Boolean),
   requireConnectDeviceApproval: Schema.optionalKey(Schema.Boolean),
   enableAgentBrowserAccess: Schema.optionalKey(Schema.Boolean),
   enablePreviewTunnel: Schema.optionalKey(Schema.Boolean),

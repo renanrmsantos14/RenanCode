@@ -79,6 +79,15 @@ T3 Code learns which machines stay online. A machine that is online less than 22
 
 A desktop that sleeps when idle can be turned on from the web or desktop app. On that machine, enable **Wake-on-LAN** in its BIOS and network card, then turn on **Settings → Maintenance → Allow linked machines to wake this one** (this publishes its network card address to anyone who can reach it) and make sure another machine on the same home network is linked to it. While it sleeps, its offline notice in the chat shows **Turn on**: the linked machine sends the Wake-on-LAN packet and the chat reconnects once it is up. The linked machine must be awake and on the same network. T3 Code keeps a machine awake while agents work, or when a scheduled task is due within 30 minutes; a task that comes due while the machine sleeps runs when it wakes.
 
+On Linux, a sleeping machine can also wake itself for its scheduled tasks: turn on **Settings → Maintenance → Wake from sleep for scheduled tasks**, and it sets the computer's wake alarm two minutes before the next one. Leave **Keep awake while agents work** on too, so the machine stays up until the task has run. Writing that alarm needs root, so allow it once on that machine (this lets any local user set the wake alarm):
+
+```sh
+echo 'ACTION=="add", SUBSYSTEM=="rtc", KERNEL=="rtc0", RUN+="/bin/chmod 0666 /sys%p/wakealarm"' | sudo tee /etc/udev/rules.d/90-t3code-wakealarm.rules
+sudo udevadm trigger --subsystem-match=rtc --action=add
+```
+
+Check it with `cat /proc/driver/rtc` after a task is scheduled: `alrm_date` and `alrm_time` show the next wake (in the clock's own time zone).
+
 ## Desktop-managed SSH
 
 In the desktop app, open **Settings → Environments → Add environment → SSH** and enter a host or SSH alias (e.g. `user@example.com`). T3 Code downloads its runtime to `~/.t3/runtime` on the Linux or Apple Silicon macOS host, starts or reuses a server, and manages port forwarding automatically.
