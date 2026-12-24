@@ -3794,10 +3794,23 @@ export const make = Effect.gen(function* () {
                     : null,
                 };
               }),
+              // A dropped connection gets one more try, and still fails only this check's log,
+              // so the other checks' logs come back.
+              Effect.retry({
+                times: 1,
+                while: (error) => error._tag === "GitHubApiRequestError",
+              }),
               // Sign-in and rate-limit failures fail the call; the rest are this check's.
               Effect.catchTags({
                 GitHubApiNotFoundError: (error) => missingLog(check, jobId, error.withinRepository),
                 GitHubApiResponseError: (error) => missingLog(check, jobId, error.message),
+                GitHubApiRequestError: (error) =>
+                  Effect.succeed({
+                    ...check,
+                    log: null,
+                    truncated: false,
+                    detail: `${error.message} Try ci_logs again.`,
+                  }),
               }),
             );
         },

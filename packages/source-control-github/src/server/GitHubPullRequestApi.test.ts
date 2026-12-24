@@ -809,6 +809,7 @@ layer("GitHubPullRequestApi.layer", (it) => {
           { id: 52, conclusion: "failure" },
         ],
       };
+      let job17Calls = 0;
       mockedExecute.mockImplementation((call) => {
         if (call.kind !== "rest") return Effect.succeed(output("{}"));
         const log = /actions\/jobs\/(\d+)\/logs$/.exec(call.path);
@@ -819,6 +820,25 @@ layer("GitHubPullRequestApi.layer", (it) => {
             new GitHubRequestPolicy.GitHubApiAuthenticationError({
               host: "github.com",
               operation: "readCheckLog",
+            }),
+          );
+        }
+        // Job 17's connection drops once and recovers; job 18's never does.
+        if (log?.[1] === "17" && ++job17Calls === 1) {
+          return Effect.fail(
+            new GitHubRequestPolicy.GitHubApiRequestError({
+              host: "github.com",
+              operation: "readCheckLog",
+              cause: new Error("socket hang up"),
+            }),
+          );
+        }
+        if (log?.[1] === "18") {
+          return Effect.fail(
+            new GitHubRequestPolicy.GitHubApiRequestError({
+              host: "github.com",
+              operation: "readCheckLog",
+              cause: new Error("socket hang up"),
             }),
           );
         }
@@ -882,6 +902,17 @@ layer("GitHubPullRequestApi.layer", (it) => {
       expect(huge?.log?.length).toBe(32_000);
       expect(huge?.truncated).toBe(true);
       expect(refused._tag).toBe("GitHubApiAuthenticationError");
+      // A dropped connection is retried once, and a log that stays unreachable leaves the rest.
+      const flaky = yield* api.readCheckLogs({
+        ...capped,
+        checks: [job(17, 30), job(18, 30), job(19, 30)],
+      });
+      expect(flaky).toMatchObject([
+        { name: "job 17", log: "setup\nbuild\nError: boom", detail: null },
+        { name: "job 18", log: null },
+        { name: "job 19", log: "setup\nbuild\nError: boom" },
+      ]);
+      expect(flaky[1]?.detail).toContain("Could not reach GitHub");
 
       const reruns = yield* api.rerunChecks({
         host: "github.com",

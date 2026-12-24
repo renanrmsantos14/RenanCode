@@ -815,13 +815,25 @@ const make = Effect.gen(function* () {
               (targetRepository === undefined ||
                 link.repository.toLowerCase() === targetRepository.toLowerCase()),
           );
+    // A fork's project resolves to its upstream, so a bare number would miss a PR this thread
+    // linked on the fork. With no repository named, a single linked PR of that number wins.
+    const linkedByNumber =
+      input.number === undefined || input.repository !== undefined || matchedLinks.length > 0
+        ? []
+        : visibleThreadPullRequests(links).filter(
+            (link) =>
+              link.number === input.number &&
+              (projectHost == null || link.host.toLowerCase() === projectHost),
+          );
     // A known PR's own URL names its host, which a project without a recognised remote cannot.
     const known =
       input.number === undefined
         ? branchPullRequest
         : matchedLinks.length === 1
           ? matchedLinks[0]
-          : undefined;
+          : linkedByNumber.length === 1
+            ? linkedByNumber[0]
+            : undefined;
     const named =
       known != null
         ? { url: known.url, repository: known.repository, number: known.number }
