@@ -1,4 +1,4 @@
-import { VoiceTranscriptionError } from "@t3tools/contracts";
+import { VoiceTranscriptionError } from "@t3tools/contracts/voiceTranscription";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import type * as Option from "effect/Option";

@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 

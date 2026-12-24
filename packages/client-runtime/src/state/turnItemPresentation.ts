@@ -3,7 +3,7 @@ import {
   type OrchestrationV2PlanStep,
   type OrchestrationV2Run,
   type OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 
 import type { ThreadStructureTurnItem } from "./models.ts";
 

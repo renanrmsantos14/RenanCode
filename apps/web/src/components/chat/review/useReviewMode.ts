@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import { Schema } from "effect";
-import { Atom } from "effect/reactivity";
+import * as Schema from "effect/Schema";
+import * as Atom from "effect/reactivity/Atom";
 import { createContext, useEffect, useState } from "react";
 
 import { useLocalStorage } from "~/hooks/useLocalStorage";

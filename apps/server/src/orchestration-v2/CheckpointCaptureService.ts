@@ -1,6 +1,5 @@
+import { CheckpointScopeId, CommandId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  CheckpointScopeId,
-  CommandId,
   isClaudeCloudThreadId,
   type OrchestrationV2Checkpoint,
   type OrchestrationV2CheckpointScope,
@@ -8,9 +7,7 @@ import {
   type OrchestrationV2ProviderThread,
   type OrchestrationV2Run,
   type OrchestrationV2TurnItem,
-  RunId,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

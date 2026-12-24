@@ -21,7 +21,7 @@ import {
   type RefObject,
 } from "react";
 
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useAssetUrlState } from "../../../assets/assetUrls";
 import { isCommandPaletteOpen } from "../../../commandPaletteBus";
 import { isContextMenuOpen } from "../../../contextMenuFallback";

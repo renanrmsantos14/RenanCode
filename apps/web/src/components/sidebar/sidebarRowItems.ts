@@ -1,4 +1,4 @@
-import type { ClientSettings } from "@t3tools/contracts";
+import type { ClientSettings } from "@t3tools/contracts/settings";
 import { msg } from "gt-react";
 
 import type { SidebarRowItemId } from "./sidebarRowLayout";

@@ -8,12 +8,10 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
-import type {
-  AssetResource,
-  ContextMenuSource,
-  EnvironmentId,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
+import type { AssetResource } from "@t3tools/contracts/assets";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ContextMenuSource } from "@t3tools/contracts/ipc";
 import { DownloadIcon, FolderIcon } from "lucide-react";
 import { memo, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { type M, msg, useGT, useMessages } from "gt-react";

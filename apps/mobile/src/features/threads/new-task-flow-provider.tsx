@@ -1,4 +1,3 @@
-import { CLAUDE_DRIVER } from "../settings/claude-accounts";
 import { ActiveNewTaskContext, ActiveNewTaskEnvironmentContext } from "../../state/active-new-task";
 import { orderPinnedEnvironmentsFirst } from "@t3tools/client-runtime/state/presentation";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
@@ -11,27 +10,27 @@ import type { MessageResolver } from "../../i18n/messages";
 import * as Dialog from "../../components/ui/Dialog";
 import React, { useEffect, useEffectEvent, useRef, useState } from "react";
 
-import type {
-  EnvironmentId,
-  ModelSelection,
-  ProjectId,
-  ProviderOptionSelection,
-  RuntimeMode,
-  ServerProvider,
-  ThreadContextRecord,
-} from "@t3tools/contracts";
 import {
+  type EnvironmentId,
+  type ProjectId,
   CommandId,
-  DEFAULT_PROVIDER_INTERACTION_MODE,
   MessageId,
-  repositoryGroupingKeyOf,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type { ThreadContextRecord } from "@t3tools/contracts/composerContext";
+import { repositoryGroupingKeyOf } from "@t3tools/contracts/environment";
+import type { ProviderOptionSelection } from "@t3tools/contracts/model";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import {
+  type RuntimeMode,
+  DEFAULT_PROVIDER_INTERACTION_MODE,
+} from "@t3tools/contracts/providerPolicy";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { threadContextsOutsideEnvironment } from "@t3tools/shared/composerContextReferences";
 import { isTriagePrompt, replaceTriagePlaybookLink } from "@t3tools/shared/triagePrompt";
 import * as Arr from "effect/Array";
-import { pipe } from "effect/Function";
-import { AsyncResult } from "effect/reactivity";
+import * as Function from "effect/Function";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { loadBalancingCandidateEnvironments } from "@t3tools/client-runtime/load-balancing";
 
 import { useProjects, useServerConfigs, useThreadShells } from "../../state/entities";
@@ -387,7 +386,7 @@ export function NewTaskFlowProvider(
     projects.some((project) => project.environmentId === selectedEnvironmentIdOverride)
       ? selectedEnvironmentIdOverride
       : (projects[0]?.environmentId ?? null));
-  const projectsForEnvironment = pipe(
+  const projectsForEnvironment = Function.pipe(
     projects,
     Arr.filter((project) => project.environmentId === selectedEnvironmentId),
   );
@@ -469,7 +468,7 @@ export function NewTaskFlowProvider(
   });
   const branchesLoading = branchState.isPending && branchState.data === null;
   const allBranchRefs = branchState.refs;
-  const availableBranches = pipe(
+  const availableBranches = Function.pipe(
     allBranchRefs,
     Arr.filter((branch) => !branch.isRemote),
   );
@@ -614,7 +613,7 @@ export function NewTaskFlowProvider(
   // Chats run on Claude only.
   const providerGroups = groupByProvider(
     isChatDraft
-      ? modelOptions.filter((option) => option.providerDriver === CLAUDE_DRIVER)
+      ? modelOptions.filter((option) => option.providerDriver === "claudeAgent")
       : modelOptions,
   );
   const setPrompt = (value: string) => {

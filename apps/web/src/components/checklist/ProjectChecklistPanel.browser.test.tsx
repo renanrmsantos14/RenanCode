@@ -1,5 +1,5 @@
-import type { ProjectChecklistItem } from "@t3tools/contracts";
-import { ProjectChecklistItemId, ProjectId } from "@t3tools/contracts";
+import { ProjectChecklistItemId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ProjectChecklistItem } from "@t3tools/contracts/projectChecklist";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";

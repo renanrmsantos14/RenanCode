@@ -1,6 +1,6 @@
-import type { PreviewViewportPresetId, PreviewViewportSetting } from "@t3tools/contracts";
+import type { PreviewViewportPresetId, PreviewViewportSetting } from "@t3tools/contracts/preview";
 import { PREVIEW_VIEWPORT_PRESETS } from "@t3tools/shared/previewViewport";
-import { Schema } from "effect";
+import * as Schema from "effect/Schema";
 
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 

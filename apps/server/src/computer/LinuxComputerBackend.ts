@@ -1,4 +1,7 @@
-import { ComputerToolUnavailableError, type ComputerMouseButton } from "@t3tools/contracts";
+import {
+  ComputerToolUnavailableError,
+  type ComputerMouseButton,
+} from "@t3tools/contracts/computer";
 import * as Effect from "effect/Effect";
 
 import type { ProcessRunInput, ProcessRunner } from "../processRunner.ts";

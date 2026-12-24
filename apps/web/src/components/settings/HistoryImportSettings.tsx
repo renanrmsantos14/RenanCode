@@ -1,6 +1,7 @@
 import { RegistryContext } from "@effect/atom-react";
-import type { AgentSessionProjectCandidate, EnvironmentId } from "@t3tools/contracts";
-import { AuthOrchestrationOperateScope, CommandId } from "@t3tools/contracts";
+import type { AgentSessionProjectCandidate } from "@t3tools/contracts/agentSessions";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { type EnvironmentId, CommandId } from "@t3tools/contracts/baseSchemas";
 import { T, useGT, plural, part } from "gt-react";
 import { ChevronRightIcon } from "lucide-react";
 import { useContext, useState } from "react";

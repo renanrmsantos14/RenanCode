@@ -1,10 +1,10 @@
+import type { BackgroundDemand } from "@t3tools/contracts/background";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import {
-  type BackgroundDemand,
   DEFAULT_PROVIDER_HEALTH_REFRESH_INTERVAL,
-  type ProviderInstanceId,
-  type ServerProvider,
   ServerSettingsError,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import { resolveServerBackgroundActivitySettings } from "@t3tools/shared/backgroundActivitySettings";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -158,6 +158,8 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
   readonly awaitEnrichmentOnRefresh?: boolean;
   readonly refreshInterval?: Duration.Input;
   readonly refreshOnInterval?: boolean | ((snapshot: ServerProvider) => boolean);
+  /** Counts the first interval from the end of the startup check instead of from creation. */
+  readonly delayFirstInterval?: boolean;
   readonly checkProviderOnSettingsChange?: (previous: Settings, next: Settings) => boolean;
   /** A published check this accepts is retried after 30 seconds instead of the full interval. */
   readonly retryCheckSoon?: (snapshot: ServerProvider) => boolean;
@@ -186,6 +188,7 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
   const settingsRef = yield* Ref.make(initialSettings);
   const recheckPendingRef = yield* Ref.make(false);
   const refreshIntervalChanges = yield* Queue.sliding<void>(1);
+  const firstCheck = yield* Deferred.make<void>();
   const enrichmentFiberRef = yield* Ref.make<Fiber.Fiber<void, unknown> | null>(null);
   const enrichmentBarrierRef = yield* Ref.make<{
     readonly generation: number;
@@ -787,6 +790,7 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
       Effect.ignoreCause({ log: true }),
     ),
   ).pipe(
+    (loop) => (input.delayFirstInterval ? Effect.andThen(Deferred.await(firstCheck), loop) : loop),
     // Runs for the provider's lifetime; under this span every check would join one endless trace.
     Effect.updateContext(Context.omit(Tracer.ParentSpan)<never>),
     Effect.forkScoped,
@@ -803,6 +807,7 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
       ),
     ),
     Effect.ignoreCause({ log: true }),
+    Effect.ensuring(Deferred.succeed(firstCheck, undefined)),
     Effect.forkScoped,
   );
 

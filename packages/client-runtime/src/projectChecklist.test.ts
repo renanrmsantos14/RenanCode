@@ -1,5 +1,6 @@
 // oxlint-disable effecttsgo/global-date -- fixtures compare due dates against the real clock
-import { ProjectChecklistItemId, ProjectId, type ProjectChecklistItem } from "@t3tools/contracts";
+import { ProjectChecklistItemId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ProjectChecklistItem } from "@t3tools/contracts/projectChecklist";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

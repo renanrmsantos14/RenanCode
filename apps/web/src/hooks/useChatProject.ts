@@ -9,12 +9,10 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
-  type ServerProvider,
-} from "@t3tools/contracts";
-import type { AtomRegistry } from "effect/reactivity";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { getMessages, msg, useGT } from "gt-react";
 import { useContext } from "react";
 

@@ -1,23 +1,26 @@
 import { AppAtomRegistryProvider } from "../../rpc/atomRegistry";
-import { NodeId } from "@t3tools/contracts";
-import { type OrchestrationV2ThreadProjection } from "@t3tools/contracts";
-import { RuntimeRequestId } from "@t3tools/contracts";
-import { page } from "vite-plus/test/browser";
+import {
+  NodeId,
+  RuntimeRequestId,
+  GuestShareId,
+  MessageId,
+  RunId,
+  TurnItemId,
+} from "@t3tools/contracts/baseSchemas";
 import {
   GUEST_COMMAND_OUTPUT_ROUTE,
   GUEST_HISTORY_ROUTE,
   GUEST_RENDER_ROUTE,
-  GuestShareId,
-  GuestStreamEvent,
-  MessageId,
+} from "@t3tools/contracts/guestShare";
+import { GuestStreamEvent, type GuestShareView } from "@t3tools/contracts/guestStream";
+import {
+  type OrchestrationV2ThreadProjection,
   OrchestrationV2ThreadHistoryPage,
-  ProviderDriverKind,
-  RunId,
-  TurnItemId,
-  type GuestShareView,
   type OrchestrationV2Run,
   type OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { page } from "vite-plus/test/browser";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import { describe, expect, it, vi } from "vite-plus/test";

@@ -1,4 +1,4 @@
-import type { WasteReceiptRules } from "@t3tools/contracts";
+import type { WasteReceiptRules } from "@t3tools/contracts/settings";
 
 import type { ThreadStructureTurnItem } from "../state/models.ts";
 

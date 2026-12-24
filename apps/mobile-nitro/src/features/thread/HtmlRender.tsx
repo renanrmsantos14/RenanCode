@@ -1,4 +1,5 @@
-import type { AssetResource, EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { AssetResource } from "@t3tools/contracts/assets";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   htmlRenderFileName,
   htmlRenderFrameHeight,
@@ -362,6 +363,7 @@ function CaptionAction(props: {
   return (
     <Pressable
       onPress={props.onPress}
+      accessibilityTitle={props.label}
       layout={{
         height: 28,
         paddingLeft: 8,

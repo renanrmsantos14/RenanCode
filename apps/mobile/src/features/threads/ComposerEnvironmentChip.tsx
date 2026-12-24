@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import { isClaudeCloudThreadId, type EnvironmentId, type ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { isClaudeCloudThreadId } from "@t3tools/contracts/orchestrationV2";
 import { useGT } from "gt-react-native";
 import { Text, View } from "react-native";
 

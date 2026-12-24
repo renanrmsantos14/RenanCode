@@ -1,37 +1,43 @@
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import {
-  CLAUDE_CLOUD_THREAD_ID_PREFIX,
   CommandId,
-  DEFAULT_MODEL,
-  DEFAULT_MODEL_BY_PROVIDER,
-  DEFAULT_PROVIDER_INTERACTION_MODE,
-  DEFAULT_RUNTIME_MODE,
   EventId,
   MessageId,
   NodeId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   RuntimeRequestId,
   ThreadId,
   TurnItemId,
-  defaultInstanceIdForDriver,
+  type ProjectId,
+} from "@t3tools/contracts/baseSchemas";
+import {
+  ClaudeCloudStartSessionError,
+  type ClaudeCloudPlacementInput,
+  type ClaudeCloudPlacementResult,
+  type ClaudeCloudStartSessionInput,
+} from "@t3tools/contracts/claudeCloud";
+import { DEFAULT_MODEL, DEFAULT_MODEL_BY_PROVIDER } from "@t3tools/contracts/model";
+import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
+import {
+  CLAUDE_CLOUD_THREAD_ID_PREFIX,
   isClaudeCloudThreadId,
   isOrchestrationV2WorkActive,
-  type OrchestrationProjectShell,
   type OrchestrationV2AppThread,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2RuntimeRequest,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
+} from "@t3tools/contracts/orchestrationV2";
+import {
+  ProviderDriverKind,
+  ProviderInstanceId,
+  defaultInstanceIdForDriver,
+} from "@t3tools/contracts/providerInstance";
+import {
+  DEFAULT_PROVIDER_INTERACTION_MODE,
+  DEFAULT_RUNTIME_MODE,
   type ProviderUserInputAnswers,
-  type ProjectId,
-  ClaudeCloudStartSessionError,
-  type ClaudeCloudPlacementInput,
-  type ClaudeCloudPlacementResult,
-  type ClaudeCloudStartSessionInput,
-  type HostPressure,
-  CALM_HOST_PRESSURE,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerPolicy";
+import { type HostPressure, CALM_HOST_PRESSURE } from "@t3tools/contracts/resourceTelemetry";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import {
   endOrphanedNativeSubagent,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { SourceControlProviderKind } from "@t3tools/contracts";
+import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import type { SourceControlRepositoryWebhooks } from "@t3tools/source-control-core/server/driver";
 import { fakeSourceControlDriverInstance } from "@t3tools/source-control-testing/fakeSourceControlDriver";
 import * as Effect from "effect/Effect";

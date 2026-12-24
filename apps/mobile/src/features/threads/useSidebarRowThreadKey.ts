@@ -1,8 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import { parseScopedThreadKey } from "@t3tools/client-runtime/environment";
 import { resolveListedAncestorThreadRef } from "@t3tools/client-runtime/state/threads";
-import { isClaudeCloudThreadId } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import { isClaudeCloudThreadId } from "@t3tools/contracts/orchestrationV2";
+import * as Atom from "effect/reactivity/Atom";
 
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { environmentThreadShells, listedCloudSessionEnvironmentAtom } from "../../state/threads";

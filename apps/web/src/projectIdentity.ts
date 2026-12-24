@@ -1,4 +1,4 @@
-import type { ProjectIconColor } from "@t3tools/contracts";
+import type { ProjectIconColor } from "@t3tools/contracts/project";
 import { deriveProjectIconColor } from "@t3tools/shared/projectAccentColor";
 import { projectMonogram } from "@t3tools/shared/projectMonogram";
 

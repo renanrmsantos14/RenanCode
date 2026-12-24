@@ -10,7 +10,7 @@ import {
   type UiCard,
   type UiCardResponse,
 } from "@t3tools/shared/uiCard";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { plural, part, useGT } from "gt-react";
 import {
   CheckIcon,

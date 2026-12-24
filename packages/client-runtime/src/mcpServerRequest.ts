@@ -2,7 +2,7 @@ import {
   mcpServerIsOn,
   type OrchestrationV2ProviderMcpServer,
   type OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import { mSource, msg, type M, type Msg } from "gt-i18n";
 
 export type McpServerRequestItem = Extract<

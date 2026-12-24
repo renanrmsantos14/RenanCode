@@ -1,10 +1,5 @@
-import {
-  EnvironmentId,
-  RunId,
-  ThreadId,
-  TurnItemId,
-  type OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
+import { EnvironmentId, RunId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
@@ -22,7 +17,7 @@ vi.mock(import("../../state/entities"), async (original) => ({
 }));
 // The real hook subscribes to the environment connection, which retries discovery forever here.
 vi.mock(import("~/hooks/useSettings"), async (original) => {
-  const { DEFAULT_UNIFIED_SETTINGS } = await import("@t3tools/contracts");
+  const { DEFAULT_UNIFIED_SETTINGS } = await import("@t3tools/contracts/settings");
   return {
     ...(await original()),
     useEnvironmentSettings: ((_environmentId: unknown, selector: (settings: unknown) => unknown) =>

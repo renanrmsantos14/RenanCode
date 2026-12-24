@@ -1,9 +1,7 @@
 import type { SDKControlGetUsageResponse } from "@anthropic-ai/claude-agent-sdk";
-import type {
-  BackgroundDemand,
-  ServerProvider,
-  ServerProviderUsageLimits,
-} from "@t3tools/contracts";
+import type { BackgroundDemand } from "@t3tools/contracts/background";
+import type { ServerProviderUsageLimits } from "@t3tools/contracts/providerUsageLimits";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import type { ManagedServerProvider } from "@t3tools/provider-core/server/snapshot";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
@@ -13,7 +11,9 @@ import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
-import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import { parseRetryAfterMillis } from "../cloud/relayResponse.ts";
 import {

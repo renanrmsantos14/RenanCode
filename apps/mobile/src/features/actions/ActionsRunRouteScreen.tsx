@@ -1,11 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { isActionsStatusActive } from "@t3tools/client-runtime/state/actions";
-import {
-  EnvironmentId,
-  type ActionsAnnotation,
-  type ActionsJob,
-  type ActionsRerunInput,
-} from "@t3tools/contracts";
+import type { ActionsAnnotation, ActionsJob, ActionsRerunInput } from "@t3tools/contracts/actions";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { formatSecondsDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";

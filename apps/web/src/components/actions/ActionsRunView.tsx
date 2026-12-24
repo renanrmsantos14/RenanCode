@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { isActionsStatusActive } from "@t3tools/client-runtime/state/actions";
-import type { ActionsJob, ActionsRerunInput, EnvironmentId } from "@t3tools/contracts";
+import type { ActionsJob, ActionsRerunInput } from "@t3tools/contracts/actions";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { formatSecondsDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { T, useGT, useMessages } from "gt-react";
 import {

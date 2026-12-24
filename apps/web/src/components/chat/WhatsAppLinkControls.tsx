@@ -3,19 +3,19 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
   WHATSAPP_GROUP_NAME_MAX_LENGTH,
   WhatsAppInboxError,
-  type ScopedThreadRef,
   type ThreadWhatsAppLink,
   type WhatsAppInboxAccount,
   type WhatsAppInboxContact,
   type WhatsAppParticipant,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/whatsappLink";
 import { msg, useGT, useMessages } from "gt-react";
 import { MessageCircleIcon, XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import * as Schema from "effect/Schema";
 
 import { serverEnvironment } from "~/state/server";

@@ -7,7 +7,7 @@ import { preparingStageLabel } from "./composerSend.logic";
 import { resolveTaskPlacement } from "./composerSend.logic";
 import { signalPromise } from "./composerSend.logic";
 import { startedOnToastTitle } from "./composerSend.logic";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { describe, expect, it } from "vite-plus/test";
 import type { ComposerThreadDraftState } from "../../composerDraftStore";

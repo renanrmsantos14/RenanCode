@@ -1,4 +1,4 @@
-import type { ThreadWhatsAppLink, WhatsAppParticipant } from "@t3tools/contracts";
+import type { ThreadWhatsAppLink, WhatsAppParticipant } from "@t3tools/contracts/whatsappLink";
 
 // What the agent reads for a WhatsApp link. Kept apart from the listener so evals import it alone.
 const SENDER_NAME_MAX_LENGTH = 60;

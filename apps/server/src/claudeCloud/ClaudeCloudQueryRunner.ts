@@ -1,10 +1,12 @@
 import type { PermissionResult, SDKMessage, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import {
-  CLAUDE_CLOUD_THREAD_ID_PREFIX,
-  isClaudeCloudThreadId,
   isProviderSendTurnSupportedImageMimeType,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/chatAttachment";
+import {
+  CLAUDE_CLOUD_THREAD_ID_PREFIX,
+  isClaudeCloudThreadId,
+} from "@t3tools/contracts/orchestrationV2";
 import * as Clock from "effect/Clock";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Duration from "effect/Duration";

@@ -1,4 +1,4 @@
-import type { OrchestrationV2RunStatus } from "@t3tools/contracts";
+import type { OrchestrationV2RunStatus } from "@t3tools/contracts/orchestrationV2";
 import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
 
 export type MascotState =

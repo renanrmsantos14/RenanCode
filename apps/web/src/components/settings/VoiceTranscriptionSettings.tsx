@@ -1,4 +1,4 @@
-import { VoiceTranscriptionSettings as VoiceTranscriptionSettingsSchema } from "@t3tools/contracts";
+import { VoiceTranscriptionSettings as VoiceTranscriptionSettingsSchema } from "@t3tools/contracts/settings";
 import { useAtomValue } from "@effect/atom-react";
 import { T, useGT } from "gt-react";
 import { useState } from "react";

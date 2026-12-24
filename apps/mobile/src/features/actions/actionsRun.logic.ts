@@ -1,10 +1,6 @@
 import { isActionsStatusActive } from "@t3tools/client-runtime/state/actions";
-import {
-  ProjectId,
-  type ActionsListRunsInput,
-  type ActionsRun,
-  type ActionsStatus,
-} from "@t3tools/contracts";
+import type { ActionsListRunsInput, ActionsRun, ActionsStatus } from "@t3tools/contracts/actions";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import { msg } from "gt-react-native";
 
 import type { AppSymbolName } from "../../components/ui/AppSymbol";

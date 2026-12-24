@@ -1,14 +1,11 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { pendingSubagentIds } from "@t3tools/client-runtime/state/subsessions";
 import { isSubagentShellActive } from "@t3tools/client-runtime/state/thread-subagents";
-import type {
-  EnvironmentId,
-  OrchestrationV2ThreadShell,
-  ScopedThreadRef,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import { useParams } from "@tanstack/react-router";
-import { DateTime } from "effect";
+import * as DateTime from "effect/DateTime";
 import { part, plural, useGT } from "gt-react";
 import { BotIcon, ChevronDownIcon, LaptopIcon } from "lucide-react";
 import type { CSSProperties, MouseEvent as ReactMouseEvent } from "react";

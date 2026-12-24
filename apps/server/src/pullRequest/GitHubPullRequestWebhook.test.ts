@@ -14,7 +14,9 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 
-import { type ActionsRefreshEvent, EnvironmentHttpApi, EnvironmentId } from "@t3tools/contracts";
+import type { ActionsRefreshEvent } from "@t3tools/contracts/actions";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentHttpApi } from "@t3tools/contracts/environmentHttp";
 import * as ActionsRefreshes from "../actions/ActionsRefreshes.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";

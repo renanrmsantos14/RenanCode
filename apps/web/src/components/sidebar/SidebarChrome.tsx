@@ -158,7 +158,8 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
       {utilityItems.map((item) => {
         const active = pathname === item.route || pathname.startsWith(`${item.route}/`);
         return (
-          <SidebarMenuItem className="md:hidden" key={item.key}>
+          // Shrinks only when the footer row runs out of room.
+          <SidebarMenuItem className="min-w-0 *:max-w-full md:hidden" key={item.key}>
             <SharedTooltipTrigger
               render={
                 <SidebarMenuButton
@@ -184,8 +185,8 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
         );
       })}
       <SidebarThreadUndoNotice />
-      {isMobile ? <SidebarUpdatePill /> : null}
       <SidebarHostPressureWarning />
+      {isMobile ? <SidebarUpdatePill /> : null}
     </SidebarMenu>
   );
 });

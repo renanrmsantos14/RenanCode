@@ -1,4 +1,5 @@
-import type { ActionsListRunsInput, ActionsRun, EnvironmentId } from "@t3tools/contracts";
+import type { ActionsListRunsInput, ActionsRun } from "@t3tools/contracts/actions";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { part, plural, T, useGT, useMessages } from "gt-react";
 import { CalendarIcon, ClockIcon, PlayIcon } from "lucide-react";
 import { useState } from "react";
