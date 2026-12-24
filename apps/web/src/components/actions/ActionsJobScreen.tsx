@@ -1,5 +1,6 @@
 import { isActionsStatusActive } from "@t3tools/client-runtime/state/actions";
-import type { ActionsJob, EnvironmentId } from "@t3tools/contracts";
+import type { ActionsJob } from "@t3tools/contracts/actions";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { formatSecondsDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { useGT, useMessages } from "gt-react";
 import {

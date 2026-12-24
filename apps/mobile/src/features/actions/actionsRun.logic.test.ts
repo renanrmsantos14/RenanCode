@@ -8,7 +8,7 @@ import {
   runTitle,
   sortRunsByStart,
 } from "./actionsRun.logic";
-import type { ActionsRun } from "@t3tools/contracts";
+import type { ActionsRun } from "@t3tools/contracts/actions";
 
 const run = (overrides: Partial<ActionsRun>) =>
   ({

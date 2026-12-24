@@ -1,5 +1,4 @@
 {
-  "f22d1ebb0e5c1d35": "RenanCode 将在启动时加载此前端。你可以随时通过“视图”菜单切换回来。",
   "eb7a98801da6a8d7": "此 T3 主目录不可用",
   "a296e790f9a214aa": ["切换到 ", ["requestedApp"], "？"],
   "0ce4afa127b42905": ["切换将关闭 ", ["runningApp"], "。本地终端中的命令将停止，正在运行的智能体可能会被中断。"],
@@ -22,6 +21,7 @@
   "2a1bb6d6e945a5e9": "复制详情",
   "36376190a4b2e0fa": "退出",
   "8ac85f6f6b935f15": "服务器没有输出任何内容。",
+  "7ac6c5e098aabe51": "wslpath 等待 WSL 响应超时。",
   "4b99117c06a10209": ["版本 ", ["version"], "。日志：", ["logDir"]],
   "4f12f349194f1c68": "WSL 后端仍不可用",
   "1d2cdba7f33a334f": "WSL 后端无法启动",
@@ -30,8 +30,6 @@
     ["flag"],
     "`。然后重新打开 T3 Code。你也可以设置单独的 T3CODE_HOME，并与正在运行的服务器配对。"
   ],
-  "f04e0695e575d9fb": ["RenanCode 后台服务正在使用此 T3 主目录（PID ", ["pid"], "，端口 ", ["port"], "，版本 ", ["version"], "）。请使用 `", ["command"], "` 停止它，然后重新打开 RenanCode。你也可以设置单独的 T3CODE_HOME 并与正在运行的服务器配对。"],
-  "e0f0daf8ef6737be": ["RenanCode 后台服务正在使用此 T3 主目录（PID ", ["pid"], "，端口 ", ["port"], "）。请使用 `", ["command"], "` 停止它，然后重新打开 RenanCode。你也可以设置单独的 T3CODE_HOME 并与正在运行的服务器配对。"],
   "8d0e24a49eef1cd1": "请检查开发服务器，然后重试。",
   "84da4a267b180590": "将 Web 应用构建到此文件夹。出现 index.html 后窗口会重新加载。",
   "248cca9d2ff58753": "自定义前端不可用",
@@ -161,6 +159,12 @@
   "7b82ecc522028dbb": "复制图片",
   "a99041bf11de0677": "桌面配置",
   "4188ef53a7b02ef1": "图片",
+  "c38ec1ad5100c82e": "需要手动更新",
+  "50423d47fe8e463f": "此副本无法安装更新。请直接运行 AppImage，或在 Ubuntu 或 Debian 上安装 .deb 软件包。",
+  "9836bb67559ddebc": "打开下载页面",
+  "f22d1ebb0e5c1d35": "RenanCode 将在启动时加载此前端。你可以随时通过“视图”菜单切换回来。",
+  "f04e0695e575d9fb": ["RenanCode 后台服务正在使用此 T3 主目录（PID ", ["pid"], "，端口 ", ["port"], "，版本 ", ["version"], "）。请使用 `", ["command"], "` 停止它，然后重新打开 RenanCode。你也可以设置单独的 T3CODE_HOME 并与正在运行的服务器配对。"],
+  "e0f0daf8ef6737be": ["RenanCode 后台服务正在使用此 T3 主目录（PID ", ["pid"], "，端口 ", ["port"], "）。请使用 `", ["command"], "` 停止它，然后重新打开 RenanCode。你也可以设置单独的 T3CODE_HOME 并与正在运行的服务器配对。"],
   "013744f178d99e87": "RenanCode 启动失败",
   "992a77a9538e74e6": "你的组织托管策略阻止了 RenanCode 启动。请将以下详细信息发送给你的 IT 管理员。",
   "f0165108540da32f": "RenanCode 无法启动",
@@ -186,8 +190,5 @@
   ],
   "70e57cbf9f16bb58": "↑ 将 RenanCode 拖入上方列表",
   "efca92fe08402266": "将 RenanCode 拖入系统设置，或点击在 Finder 中显示",
-  "95a61408ed8a48fe": ["RenanCode ", ["version"], " 已是最新版本。"],
-  "c38ec1ad5100c82e": "需要手动更新",
-  "50423d47fe8e463f": "此副本无法安装更新。请直接运行 AppImage，或在 Ubuntu 或 Debian 上安装 .deb 软件包。",
-  "9836bb67559ddebc": "打开下载页面"
+  "95a61408ed8a48fe": ["RenanCode ", ["version"], " 已是最新版本。"]
 }

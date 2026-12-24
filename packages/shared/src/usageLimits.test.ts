@@ -1,4 +1,9 @@
-import { type ServerProviderUsageLimits } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProviderUsageLimits } from "@t3tools/contracts/providerUsageLimits";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
+import { UsageLimitSourceId } from "@t3tools/contracts/usageLimitSourceId";
 import { claudeAccountValue } from "./usageLimits.ts";
 import { claudeGoalSummary } from "./usageLimits.ts";
 import { claudeUsageStatusText } from "./usageLimits.ts";
@@ -17,14 +22,6 @@ import { resolveSubagentModel } from "./usageLimits.ts";
 import { selectClaudeUsageAccounts } from "./usageLimits.ts";
 import { tightestLimitWindow } from "./usageLimits.ts";
 import { weeklyBarLabel } from "./usageLimits.ts";
-import {
-  DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
-  UsageLimitSourceId,
-} from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

@@ -5,7 +5,8 @@ import { getThreadListOrderedSection } from "@t3tools/client-runtime/state/threa
 import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
 import { showThreadUndoNotice } from "./thread-undo-notice";
 import { canSnooze } from "@t3tools/client-runtime/state/thread-settled";
-import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import * as Cause from "effect/Cause";
 import * as Haptics from "expo-haptics";
 import { type M, useMessages, msg, part, plural } from "gt-react-native";

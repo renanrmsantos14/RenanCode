@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
-import { type ActionsRefreshEvent, SourceControlProviderKind } from "@t3tools/contracts";
+import type { ActionsRefreshEvent } from "@t3tools/contracts/actions";
+import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import { SourceControlActionsError } from "@t3tools/source-control-core/server/Actions";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

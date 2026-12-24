@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { ProviderThreadId, ThreadId } from "@t3tools/contracts";
+import { ProviderThreadId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { KEEP_WARM_PING_TEXT } from "@t3tools/shared/promptCache";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";

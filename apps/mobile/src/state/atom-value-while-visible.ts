@@ -1,5 +1,5 @@
 import { RegistryContext } from "@effect/atom-react";
-import type { Atom } from "effect/reactivity";
+import type * as Atom from "effect/reactivity/Atom";
 import { useContext, useRef, useSyncExternalStore } from "react";
 
 /** Reads `atom` live while `visible`; otherwise keeps the last value and stops listening. */

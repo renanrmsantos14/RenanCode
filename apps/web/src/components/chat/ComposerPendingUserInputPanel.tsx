@@ -1,9 +1,7 @@
 import { Mascot } from "../mascot/Mascot";
-import {
-  type QuestionPlacement,
-  type RuntimeRequestId,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import type { RuntimeRequestId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { QuestionPlacement } from "@t3tools/contracts/settings";
 import { PanelBottomIcon, PanelRightIcon } from "lucide-react";
 import { markdownFieldsDirection, markdownProseDirection, textDirection } from "~/textDirection";
 import { useGT } from "gt-react";

@@ -18,11 +18,11 @@ import {
   composerSubmissionIntentForKey,
 } from "../../composer-logic";
 import { promptSuggestionToAccept } from "./usePromptSuggestion";
-import {
-  type EnvironmentContextRecord,
-  type PreviewAnnotationPayload,
-  type ThreadContextRecord,
-} from "@t3tools/contracts";
+import type {
+  EnvironmentContextRecord,
+  ThreadContextRecord,
+} from "@t3tools/contracts/composerContext";
+import type { PreviewAnnotationPayload } from "@t3tools/contracts/ipc";
 import { type ReviewCommentContext } from "../../reviewCommentContext";
 import { composerTargetKey } from "../../composerDraftStore";
 import {

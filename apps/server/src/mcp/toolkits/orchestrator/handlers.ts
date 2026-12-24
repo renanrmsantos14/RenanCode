@@ -1,4 +1,5 @@
-import { OrchestratorMcpFailure, type WhatsAppInboxError } from "@t3tools/contracts";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import type { WhatsAppInboxError } from "@t3tools/contracts/whatsappLink";
 import { OrchestratorToolkit } from "./tools.ts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

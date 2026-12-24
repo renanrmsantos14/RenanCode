@@ -1,4 +1,4 @@
-import type { PullRequestChecksState } from "@t3tools/contracts";
+import type { PullRequestChecksState } from "@t3tools/contracts/pullRequest";
 
 import type { AppBarAction, AppBarMenu } from "../../components/ui/AppBar.types";
 

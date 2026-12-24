@@ -1,4 +1,4 @@
-import type { ActionsStatus } from "@t3tools/contracts";
+import type { ActionsStatus } from "@t3tools/contracts/actions";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { ACTIONS_STATUS_SYMBOLS, ACTIONS_TONE_ACCENT, actionsStatusTone } from "./actionsRun.logic";

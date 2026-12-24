@@ -14,9 +14,9 @@ import {
   type ActionsRunRef,
   type ActionsStepLog,
   type ActionsStepLogInput,
-  type RepositoryIdentity,
-  SourceControlProviderKind,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/actions";
+import type { RepositoryIdentity } from "@t3tools/contracts/environment";
+import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import type {
   SourceControlActionsApi,
   SourceControlActionsError,

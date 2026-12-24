@@ -1,6 +1,6 @@
 // Tool permission asks as the claude.ai session log records them, shared by the mirror and the
 // live runner.
-import type { OrchestrationV2RuntimeRequest } from "@t3tools/contracts";
+import type { OrchestrationV2RuntimeRequest } from "@t3tools/contracts/orchestrationV2";
 
 import { classifyClaudeNativeTool } from "../orchestration-v2/Adapters/ClaudeAdapter.ts";
 

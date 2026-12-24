@@ -1,10 +1,10 @@
 import type {
   PreviewAnnotationContextRecord,
-  PreviewAnnotationPayload,
   ReviewCommentContextRecord,
   TerminalContextRecord,
   ThreadContextRecord,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/composerContext";
+import type { PreviewAnnotationPayload } from "@t3tools/contracts/ipc";
 import {
   projectComposerContextForProvider,
   replaceComposerContextReferences,

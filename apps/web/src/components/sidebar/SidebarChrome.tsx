@@ -184,8 +184,8 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
         );
       })}
       <SidebarThreadUndoNotice />
-      {isMobile ? <SidebarUpdatePill /> : null}
       <SidebarHostPressureWarning />
+      {isMobile ? <SidebarUpdatePill /> : null}
     </SidebarMenu>
   );
 });

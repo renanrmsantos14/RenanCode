@@ -6,11 +6,9 @@ import {
   buildContinuationMessages,
   continuationMessagesFromItems,
 } from "@t3tools/client-runtime/state/threadContinuation";
-import {
-  AuthOrchestrationOperateScope,
-  type ProjectId,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { BotIcon } from "lucide-react";

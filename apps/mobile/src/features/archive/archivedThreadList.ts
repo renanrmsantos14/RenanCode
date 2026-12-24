@@ -7,7 +7,8 @@ import {
   type EnvironmentProject,
   type EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/shell";
-import { isClaudeCloudThreadId, type EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { isClaudeCloudThreadId } from "@t3tools/contracts/orchestrationV2";
 import {
   foldSearchQuery,
   projectSearchPathTerm,

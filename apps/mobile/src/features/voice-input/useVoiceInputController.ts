@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { StackActions, useFocusEffect, useRoute } from "@react-navigation/native";
 import { useAtomValue } from "@effect/atom-react";
 import { useCallback, useEffect, useRef } from "react";

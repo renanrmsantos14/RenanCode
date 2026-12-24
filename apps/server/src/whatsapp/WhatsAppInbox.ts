@@ -1,20 +1,20 @@
+import { CommandId, MessageId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   type ChatAttachment,
   ChatAttachmentId,
-  CommandId,
   isProviderSendTurnSupportedImageMimeType,
-  MessageId,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
-  type OrchestrationV2AppThread,
-  type ThreadId,
+} from "@t3tools/contracts/chatAttachment";
+import type { OrchestrationV2AppThread } from "@t3tools/contracts/orchestrationV2";
+import {
   type ThreadWhatsAppLink,
   type WhatsAppInboxAccount,
   type WhatsAppInboxContact,
   WhatsAppInboxError,
   type WhatsAppLinkInput,
   type WhatsAppUnlinkInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/whatsappLink";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

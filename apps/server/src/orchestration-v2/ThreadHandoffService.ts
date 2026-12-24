@@ -1,10 +1,9 @@
+import { CommandId, MessageId } from "@t3tools/contracts/baseSchemas";
 import {
-  CommandId,
-  MessageId,
   ThreadSummaryHandoffError,
   type ThreadSummaryHandoffInput,
   type ThreadSummaryHandoffResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/promptCache";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";

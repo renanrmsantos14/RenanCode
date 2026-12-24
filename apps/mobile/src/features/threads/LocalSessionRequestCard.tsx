@@ -5,13 +5,12 @@ import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  ThreadId,
-  type ClaudeCloudLocalSessionMachineState,
-  type EnvironmentId,
-  type OrchestrationV2LocalSessionPlatform,
-  type OrchestrationV2ProjectedTurnItem,
-} from "@t3tools/contracts";
+import { ThreadId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ClaudeCloudLocalSessionMachineState } from "@t3tools/contracts/claudeCloud";
+import type {
+  OrchestrationV2LocalSessionPlatform,
+  OrchestrationV2ProjectedTurnItem,
+} from "@t3tools/contracts/orchestrationV2";
 import { T, useGT } from "gt-react-native";
 import { useContext, useEffect, useRef, useState } from "react";
 import { Pressable, View, type ColorValue } from "react-native";

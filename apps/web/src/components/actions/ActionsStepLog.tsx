@@ -4,7 +4,7 @@ import {
   parseActionsLog,
   type ActionsLogLevel,
 } from "@t3tools/client-runtime/actions-log";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { T, useGT } from "gt-react";
 import { ChevronRightIcon } from "lucide-react";
 import { Fragment, useEffect, useState, type ReactNode } from "react";

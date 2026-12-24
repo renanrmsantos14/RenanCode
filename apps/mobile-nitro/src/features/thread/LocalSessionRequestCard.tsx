@@ -4,13 +4,12 @@ import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  ThreadId,
-  type ClaudeCloudLocalSessionMachineState,
-  type EnvironmentId,
-  type OrchestrationV2LocalSessionPlatform,
-  type OrchestrationV2ProjectedTurnItem,
-} from "@t3tools/contracts";
+import { ThreadId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ClaudeCloudLocalSessionMachineState } from "@t3tools/contracts/claudeCloud";
+import type {
+  OrchestrationV2LocalSessionPlatform,
+  OrchestrationV2ProjectedTurnItem,
+} from "@t3tools/contracts/orchestrationV2";
 import { msg } from "gt-i18n";
 import { useEffect, useRef, useState } from "react";
 import { Text, View } from "nitro-ui-renderer";

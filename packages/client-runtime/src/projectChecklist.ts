@@ -1,4 +1,4 @@
-import type { ProjectChecklistItem } from "@t3tools/contracts";
+import type { ProjectChecklistItem } from "@t3tools/contracts/projectChecklist";
 
 export type ChecklistFilter =
   | { readonly kind: "all" }

@@ -1,6 +1,6 @@
 import { useMessages } from "gt-react";
 import { CheckIcon, CircleIcon } from "lucide-react";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
 import {
   cancelPreparingDraft,

@@ -1,13 +1,15 @@
+import type {
+  OrchestratorMcpTarget,
+  OrchestratorMcpTaskRole,
+  OrchestratorMcpTeamCapability,
+} from "@t3tools/contracts/orchestratorMcp";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
   findProviderTeamMember,
-  type OrchestratorMcpTarget,
-  type OrchestratorMcpTaskRole,
-  type OrchestratorMcpTeamCapability,
-  type ProviderInstanceId,
   type ProviderTeam,
   type ProviderTeamMember,
-  type ServerProvider,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerTeam";
+import type { ServerProvider } from "@t3tools/contracts/server";
 
 /** Reasons this instance cannot run `model` now; empty when it can. */
 export type MemberConstraints = (provider: ServerProvider, model: string) => ReadonlyArray<string>;

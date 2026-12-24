@@ -1,4 +1,4 @@
-import { ComputerToolUnavailableError } from "@t3tools/contracts";
+import { ComputerToolUnavailableError } from "@t3tools/contracts/computer";
 import * as Effect from "effect/Effect";
 
 import * as ComputerService from "../../../computer/ComputerService.ts";

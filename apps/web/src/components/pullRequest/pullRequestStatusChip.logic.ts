@@ -1,4 +1,4 @@
-import type { PullRequestCheck, PullRequestDetail } from "@t3tools/contracts";
+import type { PullRequestCheck, PullRequestDetail } from "@t3tools/contracts/pullRequest";
 
 import { pullRequestChecksState } from "./pullRequestPresentation";
 

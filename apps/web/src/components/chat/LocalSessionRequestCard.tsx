@@ -5,15 +5,14 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import {
-  ThreadId,
-  type ClaudeCloudLocalSessionMachineState,
-  type EnvironmentId,
-  type OrchestrationV2LocalSessionPlatform,
-  type OrchestrationV2LocalSessionProgress,
-  type OrchestrationV2ProjectedTurnItem,
-  type OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
+import { ThreadId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ClaudeCloudLocalSessionMachineState } from "@t3tools/contracts/claudeCloud";
+import type {
+  OrchestrationV2LocalSessionPlatform,
+  OrchestrationV2LocalSessionProgress,
+  OrchestrationV2ProjectedTurnItem,
+  OrchestrationV2TurnItem,
+} from "@t3tools/contracts/orchestrationV2";
 import { T, msg, useGT, useMessages } from "gt-react";
 import { ChevronRightIcon, LockIcon, MonitorIcon } from "lucide-react";
 import { useContext, useEffect, useRef, useState } from "react";

@@ -1,15 +1,12 @@
 import { assert, describe, it, vi } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import {
-  MessageId,
-  ProjectId,
-  RunId,
-  TextGenerationError,
-  ThreadId,
-  type OrchestrationV2RunNextActionSuggestion,
-  type OrchestrationV2RunStatus,
-} from "@t3tools/contracts";
+import { MessageId, ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { TextGenerationError } from "@t3tools/contracts/git";
+import type {
+  OrchestrationV2RunNextActionSuggestion,
+  OrchestrationV2RunStatus,
+} from "@t3tools/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 

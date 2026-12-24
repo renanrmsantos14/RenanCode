@@ -1,8 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { ProjectIconColor } from "@t3tools/contracts";
+import type { ProjectIconColor } from "@t3tools/contracts/project";
 import { isProjectFaviconFallbackUrl } from "@t3tools/shared/projectFavicon";
 import { nearestProjectIconColor } from "@t3tools/shared/projectAccentColor";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useEffect, useSyncExternalStore } from "react";
 
 import { projectFaviconUrlAtom } from "./state/assets";

@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { CacheKeepWarmStatus, EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { CacheKeepWarmStatus } from "@t3tools/contracts/promptCache";
 import { minuteTick } from "@t3tools/client-runtime/clock";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { KEEP_WARM_DEFAULT_HOURS, supportsPromptCacheFeatures } from "@t3tools/shared/promptCache";

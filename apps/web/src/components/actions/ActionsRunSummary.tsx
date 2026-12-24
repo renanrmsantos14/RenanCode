@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { ActionsAnnotation, ActionsGraphState, ActionsRun } from "@t3tools/contracts";
+import type { ActionsAnnotation, ActionsGraphState, ActionsRun } from "@t3tools/contracts/actions";
 import { formatSecondsDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { useGT, useMessages } from "gt-react";
 import { CircleXIcon, InfoIcon, TriangleAlertIcon, type LucideIcon } from "lucide-react";

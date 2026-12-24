@@ -1,9 +1,9 @@
+import { MessageId } from "@t3tools/contracts/baseSchemas";
+import type { ClaudeCloudStartSessionError } from "@t3tools/contracts/claudeCloud";
 import {
-  MessageId,
   ORCHESTRATOR_MCP_RUNNING_TASK_NEXT,
   OrchestratorMcpFailure,
-  type ClaudeCloudStartSessionError,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestratorMcp";
 import * as Effect from "effect/Effect";
 
 import * as ClaudeCloudSessions from "../../../claudeCloud/ClaudeCloudSessions.ts";

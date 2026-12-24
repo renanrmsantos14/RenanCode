@@ -1,7 +1,7 @@
 import * as NodeDgram from "node:dgram";
 import type * as NodeOS from "node:os";
 
-import type { WakeOnLanTarget } from "@t3tools/contracts";
+import type { WakeOnLanTarget } from "@t3tools/contracts/environment";
 import * as Effect from "effect/Effect";
 
 import { isVirtualInterface } from "../environment/virtualInterfaces.ts";

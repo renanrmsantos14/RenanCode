@@ -1,5 +1,4 @@
 {
-  "f22d1ebb0e5c1d35": "RenanCode cargará esta interfaz al iniciarse. Puedes volver a la anterior desde Ver.",
   "eb7a98801da6a8d7": "Este directorio de T3 no está disponible",
   "a296e790f9a214aa": ["¿Cambiar a ", ["requestedApp"], "?"],
   "0ce4afa127b42905": ["Al cambiar, se cerrará ", ["runningApp"], ". Los comandos de los terminales locales se detendrán y los agentes en ejecución podrían interrumpirse."],
@@ -22,6 +21,7 @@
   "2a1bb6d6e945a5e9": "Copiar detalles",
   "36376190a4b2e0fa": "Salir",
   "8ac85f6f6b935f15": "El servidor no escribió ninguna salida.",
+  "7ac6c5e098aabe51": "Se agotó el tiempo de espera de wslpath mientras esperaba una respuesta de WSL.",
   "4b99117c06a10209": ["Versión ", ["version"], ". Registros: ", ["logDir"]],
   "4f12f349194f1c68": "El backend de WSL sigue sin estar disponible",
   "1d2cdba7f33a334f": "No se pudo iniciar el backend de WSL",
@@ -30,8 +30,6 @@
     ["flag"],
     "` a cada comando. Después vuelve a abrir T3 Code. También puedes definir otro T3CODE_HOME y emparejarte con el servidor en ejecución."
   ],
-  "f04e0695e575d9fb": ["El servicio en segundo plano de RenanCode está usando este directorio de T3 (PID ", ["pid"], ", puerto ", ["port"], ", versión ", ["version"], "). Detenlo con `", ["command"], "` y vuelve a abrir RenanCode. También puedes definir otro T3CODE_HOME y emparejarte con el servidor en ejecución."],
-  "e0f0daf8ef6737be": ["El servicio en segundo plano de RenanCode está usando este directorio de T3 (PID ", ["pid"], ", puerto ", ["port"], "). Detenlo con `", ["command"], "` y vuelve a abrir RenanCode. También puedes definir otro T3CODE_HOME y emparejarte con el servidor en ejecución."],
   "8d0e24a49eef1cd1": "Comprueba el servidor de desarrollo y vuelve a intentarlo.",
   "84da4a267b180590": "Compila la app web en esta carpeta. La ventana se recarga cuando aparece index.html.",
   "248cca9d2ff58753": "Frontend personalizado no disponible",
@@ -161,6 +159,12 @@
   "7b82ecc522028dbb": "Copiar imagen",
   "a99041bf11de0677": "Configuración de escritorio",
   "4188ef53a7b02ef1": "Imágenes",
+  "c38ec1ad5100c82e": "Se requiere una actualización manual",
+  "50423d47fe8e463f": "Esta copia no puede instalar actualizaciones. Ejecuta la AppImage directamente o instala el paquete .deb en Ubuntu o Debian.",
+  "9836bb67559ddebc": "Abrir descargas",
+  "f22d1ebb0e5c1d35": "RenanCode cargará esta interfaz al iniciarse. Puedes volver a la anterior desde Ver.",
+  "f04e0695e575d9fb": ["El servicio en segundo plano de RenanCode está usando este directorio de T3 (PID ", ["pid"], ", puerto ", ["port"], ", versión ", ["version"], "). Detenlo con `", ["command"], "` y vuelve a abrir RenanCode. También puedes definir otro T3CODE_HOME y emparejarte con el servidor en ejecución."],
+  "e0f0daf8ef6737be": ["El servicio en segundo plano de RenanCode está usando este directorio de T3 (PID ", ["pid"], ", puerto ", ["port"], "). Detenlo con `", ["command"], "` y vuelve a abrir RenanCode. También puedes definir otro T3CODE_HOME y emparejarte con el servidor en ejecución."],
   "013744f178d99e87": "RenanCode no pudo iniciarse",
   "992a77a9538e74e6": "La política gestionada de tu organización impidió que RenanCode se iniciara. Envía los detalles de abajo a tu administrador de TI.",
   "f0165108540da32f": "RenanCode no pudo iniciarse",
@@ -186,8 +190,5 @@
   ],
   "70e57cbf9f16bb58": "↑ Arrastra RenanCode a la lista de arriba",
   "efca92fe08402266": "Arrastra RenanCode a Ajustes del Sistema o haz clic para mostrarlo en el Finder",
-  "95a61408ed8a48fe": ["RenanCode ", ["version"], " es la versión más reciente disponible."],
-  "c38ec1ad5100c82e": "Se requiere una actualización manual",
-  "50423d47fe8e463f": "Esta copia no puede instalar actualizaciones. Ejecuta la AppImage directamente o instala el paquete .deb en Ubuntu o Debian.",
-  "9836bb67559ddebc": "Abrir descargas"
+  "95a61408ed8a48fe": ["RenanCode ", ["version"], " es la versión más reciente disponible."]
 }

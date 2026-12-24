@@ -1,4 +1,4 @@
-import { type ProviderTeam, ProviderTeamId } from "@t3tools/contracts";
+import { type ProviderTeam, ProviderTeamId } from "@t3tools/contracts/providerTeam";
 
 export type ProviderTeamDraftProblem = "name" | "members" | "member-name" | "duplicate-member";
 

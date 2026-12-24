@@ -1,4 +1,4 @@
-import type { OrchestrationV2LocalSessionPlatform } from "@t3tools/contracts";
+import type { OrchestrationV2LocalSessionPlatform } from "@t3tools/contracts/orchestrationV2";
 
 export const LOCAL_SESSION_FENCE = "t3-local-session";
 export const LOCAL_SESSION_RESULT_PREFIX = "t3-local-session-result";

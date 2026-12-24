@@ -1,21 +1,22 @@
+import { EventId, MessageId, TurnItemId } from "@t3tools/contracts/baseSchemas";
+import { DEFAULT_MODEL, DEFAULT_MODEL_BY_PROVIDER } from "@t3tools/contracts/model";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2DomainEvent,
+  OrchestrationV2TurnItem,
+} from "@t3tools/contracts/orchestrationV2";
 import {
-  DEFAULT_MODEL,
-  DEFAULT_MODEL_BY_PROVIDER,
-  EventId,
-  MessageId,
   ProviderDriverKind,
+  defaultInstanceIdForDriver,
+} from "@t3tools/contracts/providerInstance";
+import { isRuntimeModeAbove } from "@t3tools/contracts/providerPolicy";
+import {
   THREAD_CONTINUATION_MAX_TEXT_BYTES,
   ThreadContinuationError,
-  TurnItemId,
-  defaultInstanceIdForDriver,
-  isRuntimeModeAbove,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2TurnItem,
   type ThreadContinuationInput,
   type ThreadContinuationMessage,
   type ThreadContinuationResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/threadContinuation";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

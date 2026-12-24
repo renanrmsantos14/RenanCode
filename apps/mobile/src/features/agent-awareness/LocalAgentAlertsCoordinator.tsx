@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { createCloudAlertCopyFilter } from "@t3tools/client-runtime/state/claudeCloud";
 import { type AgentAwarenessState, projectThreadAwarenessV2 } from "@t3tools/shared/agentAwareness";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import * as Notifications from "expo-notifications";
 import { useEffect, useRef } from "react";
 import { Platform } from "react-native";

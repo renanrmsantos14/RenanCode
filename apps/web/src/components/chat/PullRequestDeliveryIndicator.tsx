@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { PullRequestPollingReason, ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { PullRequestPollingReason } from "@t3tools/contracts/pullRequest";
 import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
 import { useGT } from "gt-react";
 import { RadioIcon, TimerIcon } from "lucide-react";
