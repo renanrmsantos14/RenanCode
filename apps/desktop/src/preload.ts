@@ -11,6 +11,7 @@ import type {
 import { exposeClerkBridge } from "@clerk/electron/preload";
 import { contextBridge, ipcRenderer, webFrame, webUtils } from "electron";
 
+import { readClientNameArgument } from "./ipc/clientName.ts";
 import * as IpcChannels from "./ipc/channels.ts";
 import { mergeLegacyLocalStorage } from "./legacyLocalStorageMerge.ts";
 
@@ -47,6 +48,8 @@ try {
 
 // oxlint-disable-next-line t3code/no-global-process-runtime -- Electron exposes the client platform in its sandboxed preload process.
 const clientPlatform = process.platform;
+// DesktopWindow passes the computer's name in argv; the sandboxed preload cannot read it itself.
+const clientName = readClientNameArgument(process.argv);
 
 if (clientPlatform === "darwin") {
   // Native buttons ignore Chromium zoom; reserve native points even after reload.
@@ -133,6 +136,7 @@ contextBridge.exposeInMainWorld("desktopBridge", {
     ipcRenderer.send(IpcChannels.START_STAGED_FILE_DRAG_CHANNEL, token),
   copyStagedFile: (token) => ipcRenderer.invoke(IpcChannels.COPY_STAGED_FILE_CHANNEL, token),
   getClientPlatform: () => clientPlatform,
+  getClientName: () => clientName,
   restartAudioService: () => ipcRenderer.invoke(IpcChannels.RESTART_AUDIO_SERVICE_CHANNEL),
   setNotificationBadge: (badge) =>
     ipcRenderer.invoke(IpcChannels.SET_NOTIFICATION_BADGE_CHANNEL, badge),
