@@ -845,15 +845,31 @@ const make = Effect.gen(function* () {
             .changeRequestHost(project.repositoryIdentity, project.repositoryIdentity.provider)
             ?.toLowerCase();
     // A number names a PR on the project's own host when it has one; links only fill a missing host.
-    const matchedLinks = visibleThreadPullRequests(threadPullRequestsOf(thread)).filter(
+    const threadLinks = visibleThreadPullRequests(threadPullRequestsOf(thread));
+    const matchedLinks = threadLinks.filter(
       (link) =>
         link.number === input.number &&
         (projectHost == null || link.host.toLowerCase() === projectHost) &&
         (targetRepository === undefined ||
           link.repository.toLowerCase() === targetRepository.toLowerCase()),
     );
+    // A fork's project resolves to its upstream, so a bare number would miss a PR this thread
+    // linked on the fork. With no repository named, a single linked PR of that number wins.
+    const linkedByNumber =
+      input.repository !== undefined || matchedLinks.length > 0
+        ? []
+        : threadLinks.filter(
+            (link) =>
+              link.number === input.number &&
+              (projectHost == null || link.host.toLowerCase() === projectHost),
+          );
     // A known PR's own URL names its host, which a project without a recognised remote cannot.
-    const known = matchedLinks.length === 1 ? matchedLinks[0] : undefined;
+    const known =
+      matchedLinks.length === 1
+        ? matchedLinks[0]
+        : linkedByNumber.length === 1
+          ? linkedByNumber[0]
+          : undefined;
     const named =
       known !== undefined
         ? { url: known.url, repository: known.repository, number: known.number }

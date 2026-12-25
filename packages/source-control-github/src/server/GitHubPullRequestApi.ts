@@ -3974,32 +3974,45 @@ export const make = Effect.gen(function* () {
             });
           }
           // The log is a redirect to storage; fetch drops the credential when it leaves GitHub.
-          return api
-            .rest({
+          // `suspend` makes each retry send a fresh request.
+          const request = Effect.suspend(() =>
+            api.rest({
               host: input.host,
               operation: "readCheckLog",
               path: `repos/${owner}/${name}/actions/jobs/${jobId}/logs`,
               maxResponseBytes: CHECK_LOG_MAX_BYTES,
               timeout: "60 seconds",
-            })
-            .pipe(
-              Effect.map((response) => {
-                const tail = tailLogLines(response.body, input.tailLines);
-                return {
+            }),
+          );
+          return request.pipe(
+            Effect.map((response) => {
+              const tail = tailLogLines(response.body, input.tailLines);
+              return {
+                ...check,
+                log: tail.log,
+                truncated: tail.truncated || response.truncated,
+                detail: response.truncated ? "The log is too large; this is from its start." : null,
+              };
+            }),
+            // A dropped connection gets one more try, and still fails only this check's log,
+            // so the other checks' logs come back.
+            Effect.retry({
+              times: 1,
+              while: (error) => error._tag === "GitHubApiRequestError",
+            }),
+            // Sign-in and rate-limit failures fail the call; the rest are this check's.
+            Effect.catchTags({
+              GitHubApiNotFoundError: (error) => missingLog(check, jobId, error.withinRepository),
+              GitHubApiResponseError: (error) => missingLog(check, jobId, error.message),
+              GitHubApiRequestError: (error) =>
+                Effect.succeed({
                   ...check,
-                  log: tail.log,
-                  truncated: tail.truncated || response.truncated,
-                  detail: response.truncated
-                    ? "The log is too large; this is from its start."
-                    : null,
-                };
-              }),
-              // Sign-in and rate-limit failures fail the call; the rest are this check's.
-              Effect.catchTags({
-                GitHubApiNotFoundError: (error) => missingLog(check, jobId, error.withinRepository),
-                GitHubApiResponseError: (error) => missingLog(check, jobId, error.message),
-              }),
-            );
+                  log: null,
+                  truncated: false,
+                  detail: `${error.message} Try ci_logs again.`,
+                }),
+            }),
+          );
         },
         { concurrency: 4 },
       );
