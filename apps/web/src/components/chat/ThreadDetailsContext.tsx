@@ -28,6 +28,28 @@ export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowS
   const m = useMessages();
   const locale = useFormattingLocale();
   const usedTokens = formatContextWindowTokens(usage.usedTokens, locale);
+  // NVDA splits browse mode lines at 100 characters, so the spoken details stay shorter than the tooltip.
+  const description = [
+    maxTokens !== null
+      ? gt`${{ used: usedTokens }} of ${{ max: formatContextWindowTokens(maxTokens, locale) }} tokens`
+      : null,
+    inputTokens !== null
+      ? gt`Input: ${{ tokens: formatContextWindowTokens(inputTokens, locale) }}`
+      : null,
+    inputTokens !== null && cachedInputTokens !== null && cachedInputTokens > 0
+      ? gt({
+          context: "input tokens read from the cache",
+        })`Cached: ${{ tokens: formatContextWindowTokens(cachedInputTokens, locale) }}`
+      : null,
+    outputTokens !== null
+      ? gt`Output: ${{ tokens: formatContextWindowTokens(outputTokens, locale) }}`
+      : null,
+    threshold !== null && threshold > 0
+      ? gt({
+          context: "token count at which the context is compacted automatically",
+        })`Compacts at ${{ tokens: formatContextWindowTokens(threshold, locale) }}`
+      : null,
+  ].filter((detail) => detail !== null);
   return (
     <ThreadDetailsSection
       headingId="thread-details-context-heading"
@@ -47,6 +69,7 @@ export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowS
               : usedTokens
           }
           ariaValue={used !== null ? gt`${{ used }}% used` : gt`${{ usedTokens }} tokens used`}
+          description={description}
           tooltip={
             <>
               <span className="text-foreground">
@@ -92,6 +115,7 @@ export function UsageRow({
   tick = null,
   value,
   ariaValue = value,
+  description = [],
   tooltip,
   muted = false,
   stacked = false,
@@ -104,6 +128,8 @@ export function UsageRow({
   readonly tick?: number | null;
   readonly value: string;
   readonly ariaValue?: string;
+  /** Details spoken with the label. A description is only read on focus, so NVDA browse mode would skip them. */
+  readonly description?: ReadonlyArray<string>;
   readonly tooltip: ReactNode;
   readonly muted?: boolean;
   /** Label and value over the bar, for a narrow cell instead of a full-width row. */
@@ -114,9 +140,11 @@ export function UsageRow({
     <Tooltip>
       <TooltipTrigger
         render={
+          // Without a role, NVDA browse mode ignores the label and reads the visible text.
           <div
+            role="img"
             tabIndex={0}
-            aria-label={gt`${{ label }}: ${{ value: ariaValue }}`}
+            aria-label={[gt`${{ label }}: ${{ value: ariaValue }}`, ...description].join(". ")}
             className={cn(
               "cursor-default rounded-lg outline-none hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:data-popup-open:bg-white/[0.08]",
               stacked
@@ -177,7 +205,11 @@ export function UsageRow({
         </span>
       </TooltipTrigger>
       {/* Rows sit 8px inside the card; clear its edge instead of overlapping it. */}
-      <TooltipPopup side={stacked ? "top" : "left"} sideOffset={stacked ? 4 : 16}>
+      <TooltipPopup
+        side={stacked ? "top" : "left"}
+        sideOffset={stacked ? 4 : 16}
+        describesTrigger={description.length === 0}
+      >
         <div className="flex flex-col gap-0.5">{tooltip}</div>
       </TooltipPopup>
     </Tooltip>

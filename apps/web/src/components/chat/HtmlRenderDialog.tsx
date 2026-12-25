@@ -18,6 +18,8 @@ import { HtmlZoomControls } from "./HtmlZoomControls";
 import { MediaReviewContext } from "./review/useReviewMode";
 
 export function HtmlRenderDialog(props: {
+  readonly onAskInSideChat?: ((text: string) => boolean) | undefined;
+  readonly onCite?: ((text: string) => boolean) | undefined;
   readonly src: string;
   readonly htmlRender: HtmlRenderReference;
   readonly threadRef?: ScopedThreadRef | undefined;
@@ -85,7 +87,7 @@ export function HtmlRenderDialog(props: {
           {/* Keep the measured width fixed when a page reflows just enough to toggle the scrollbar. */}
           <div className="max-h-[min(86vh,calc(100vh-160px))] scrollbar-gutter-stable overflow-y-auto overscroll-contain p-4">
             <div ref={measureBox}>
-              <div style={{ zoom, height }}>
+              <div className="relative" style={{ zoom, height }}>
                 <MediaReviewContext
                   value={(preview, options) => {
                     props.onClose();
@@ -102,6 +104,9 @@ export function HtmlRenderDialog(props: {
                     awaitingHeight={contentHeight === undefined}
                     onContentHeight={(height) => setContentHeight(height)}
                     {...(props.onComplete ? { onComplete: props.onComplete } : {})}
+                    onCite={props.onCite}
+                    onAskInSideChat={props.onAskInSideChat}
+                    onSelectionHandled={props.onClose}
                     onUnhandledEscape={props.onClose}
                   />
                 </MediaReviewContext>
