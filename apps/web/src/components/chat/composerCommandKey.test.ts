@@ -173,6 +173,19 @@ describe.each([false, true])("prompt suggestion keys (rich text: %s)", (richText
   });
 });
 
+it.each([
+  ["README.md", true],
+  ["README.md an", false],
+])("Escape for an @%s search without results is taken: %s", (query, taken) => {
+  const { input } = setup({ prompt: `@${query}`, composerRichTextEnabled: true });
+  const onKey = composerCommandKeyHandler({
+    ...input,
+    resolveActiveComposerTrigger: () => ({
+      trigger: { kind: "path", query, rangeStart: 0, rangeEnd: query.length + 1 },
+    }),
+  });
+  expect(onKey("Escape", key("Escape"))).toBe(taken);
+});
 describe("composer menu arrows", () => {
   function setupOpenMenu(overrides: Partial<HandlerInput> = {}) {
     const { input, submitComposer } = setup({ prompt: "/\nSecond paragraph" });

@@ -29,6 +29,7 @@ import {
   OrchestrationV2ShellStreamItem,
   OrchestrationV2SubscribeThreadInput,
   OrchestrationV2ThreadHistoryPage,
+  OrchestrationV2ThreadLaunchWorkspaceStrategy,
   OrchestrationV2TurnItem,
   OrchestrationV2TurnItemJson,
   withMessageSenderNote,
@@ -53,6 +54,19 @@ const decodeOrchestrationV2ProviderCapabilities = Schema.decodeUnknownSync(
 );
 
 describe("orchestration V2 contracts", () => {
+  it("preserves trailing spaces in picked repository paths", () => {
+    const codec = Schema.toCodecJson(OrchestrationV2ThreadLaunchWorkspaceStrategy);
+    const decode = Schema.decodeUnknownSync(codec);
+    const encode = Schema.encodeSync(codec);
+    const strategy = {
+      type: "worktree",
+      baseRef: "main",
+      repositories: [{ path: "/shop/ui " }],
+    };
+
+    expect(encode(decode(strategy))).toEqual(strategy);
+  });
+
   it("decodes thread event types from a newer server as skippable items", () => {
     const decodeWireItems = Schema.decodeUnknownSync(
       Schema.toCodecJson(Schema.Array(OrchestrationV2RpcSchemas.subscribeThread.output)),
@@ -738,6 +752,30 @@ describe("withMessageSenderNote", () => {
       "[T3 Code: this message came through T3 Code's tools, not from the user typing in this chat.]\n\nHi",
     ],
     [{ createdBy: "user", creationSource: "web" }, "Hi", "Hi"],
+    [
+      { createdBy: "user", creationSource: "mobile" },
+      "Hi",
+      "[T3 Code: the user sent this message from the T3 Code mobile app.]\n\nHi",
+    ],
+    [{ createdBy: "user", creationSource: "mobile" }, "/compact", "/compact"],
+    [
+      {
+        createdBy: "user",
+        creationSource: "web",
+        senderDevice: 'the desktop app on computer "Studio-Mac" (macOS)',
+      },
+      "Hi",
+      '[T3 Code: the user sent this message from the desktop app on computer "Studio-Mac" (macOS).]\n\nHi',
+    ],
+    [
+      {
+        createdBy: "user",
+        creationSource: "mobile",
+        senderDevice: "the mobile app on device (Pixel 8, Android)",
+      },
+      "Hi",
+      "[T3 Code: the user sent this message from the mobile app on device (Pixel 8, Android).]\n\nHi",
+    ],
   ] as const)("labels %j's message %j for the provider", (message, text, expected) => {
     expect(withMessageSenderNote(message, text)).toBe(expected);
   });

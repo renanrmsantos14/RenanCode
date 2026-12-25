@@ -259,7 +259,10 @@ import { dedupeSnapshotBodies } from "@t3tools/shared/orchestrationV2DedupedBodi
 import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
 import * as ThreadSearch from "./orchestration-v2/ThreadSearch.ts";
 import * as OrchestrationEventStore from "./persistence/OrchestrationEventStore.ts";
-import { userFacingDispatchErrorMessage } from "./orchestration-v2/UserFacingErrors.ts";
+import {
+  dispatchErrorCode,
+  userFacingDispatchErrorMessage,
+} from "./orchestration-v2/UserFacingErrors.ts";
 import * as ProviderRegistry from "./provider/ProviderRegistry.ts";
 import * as SecretCheck from "./secrets/SecretCheck.ts";
 import * as AcpRegistrySessions from "./provider/AcpRegistrySessions.ts";
@@ -1505,6 +1508,51 @@ function readClientAnalyticsProps(request: HttpServerRequest.HttpServerRequest) 
     ...(isClientConnectionMethod(connectionMethod) ? { connectionMethod } : {}),
     ...(clientLabs.length > 0 ? { clientLabs } : {}),
   };
+}
+
+const MAX_CLIENT_DEVICE_NAME_LENGTH = 64;
+
+const readClientParam = (url: URL, name: string, maxLength: number) => {
+  const value =
+    url.searchParams
+      .get(name)
+      ?.replace(/\p{Cc}/gu, "")
+      .trim() ?? "";
+  return value === "" || value.length > maxLength ? undefined : value;
+};
+
+/** Names the device this socket's person types on, for the agent to read beside their messages. */
+export function readSenderDevice(url: URL): string | undefined {
+  const surface = url.searchParams.get("clientSurface");
+  const name = readClientParam(url, "clientDeviceName", MAX_CLIENT_DEVICE_NAME_LENGTH);
+  const os = readClientParam(url, "clientOs", MAX_CLIENT_BROWSER_LENGTH);
+  const named = name === undefined ? "" : ` ${JSON.stringify(name)}`;
+  switch (surface) {
+    case "desktop":
+      return `the desktop app on computer${named}${os === undefined ? "" : ` (${os})`}`;
+    case "mobile": {
+      const model = readClientParam(url, "clientDeviceModel", MAX_CLIENT_DEVICE_MODEL_LENGTH);
+      const details = [model, os].filter((part) => part !== undefined).join(", ");
+      return `the mobile app on device${named}${details === "" ? "" : ` (${details})`}`;
+    }
+    case "web": {
+      const browser = readClientParam(url, "clientBrowser", MAX_CLIENT_BROWSER_LENGTH);
+      const details = [browser, os].filter((part) => part !== undefined).join(" on ");
+      return `a web browser${details === "" ? "" : ` (${details})`}`;
+    }
+    default:
+      return undefined;
+  }
+}
+
+/** Only the server names the sending device, so a client's own value is dropped. */
+function withSenderDevice(
+  command: OrchestrationV2Command,
+  senderDevice: string | undefined,
+): OrchestrationV2Command {
+  if (command.type !== "message.dispatch") return command;
+  const { senderDevice: _client, ...rest } = command;
+  return senderDevice === undefined ? rest : { ...rest, senderDevice };
 }
 
 /**
@@ -3280,10 +3328,11 @@ export const layerOrchestrationReadWsRpc = OrchestrationReadWsRpcGroup.toLayer(
 export const layerOrchestrationDispatchWsRpc = (options: {
   readonly currentSession: EnvironmentAuth.AuthenticatedSession;
   readonly clientAnalyticsProps: Readonly<Record<string, unknown>>;
+  readonly senderDevice?: string | undefined;
 }) =>
   OrchestrationDispatchWsRpcGroup.toLayer(
     Effect.gen(function* () {
-      const { currentSession, clientAnalyticsProps: originProps } = options;
+      const { currentSession, clientAnalyticsProps: originProps, senderDevice } = options;
       const intakeContext = yield* Effect.context<
         | ThreadManagementService.ThreadManagementService
         | ThreadLaunchService.ThreadLaunchService
@@ -3337,12 +3386,15 @@ export const layerOrchestrationDispatchWsRpc = (options: {
                   (command.type === "prepared-run.retry"
                     ? threadLaunch.retryPreparation(command)
                     : ThreadMessageIntake.dispatchCommand(
-                        ThreadManagementService.withCreationProvenance(command, {
-                          createdBy: "user",
-                          creationSource:
-                            ("creationSource" in command ? command.creationSource : undefined) ??
-                            "web",
-                        }),
+                        withSenderDevice(
+                          ThreadManagementService.withCreationProvenance(command, {
+                            createdBy: "user",
+                            creationSource:
+                              ("creationSource" in command ? command.creationSource : undefined) ??
+                              "web",
+                          }),
+                          senderDevice,
+                        ),
                         {
                           managesProviders:
                             currentSession.scopes.includes(AuthProvidersManageScope),
@@ -3364,11 +3416,13 @@ export const layerOrchestrationDispatchWsRpc = (options: {
                   Effect.mapError((cause) => {
                     if (cause._tag === "EnvironmentAuthorizationError") return cause;
                     const detail = userFacingDispatchErrorMessage(cause);
+                    const code = dispatchErrorCode(detail);
                     return new OrchestrationV2DispatchCommandError({
                       commandId: command.commandId,
                       commandType: command.type,
                       message: detail ?? "Failed to dispatch orchestration V2 command",
                       ...(detail === undefined ? {} : { detail }),
+                      ...(code === undefined ? {} : { code }),
                       cause,
                     });
                   }),
@@ -3463,6 +3517,7 @@ const layerWsRpc = (
   settingsClient: ServerSettings.SettingsClient,
   /** A direct connection can upload files above the usual limit. */
   directFileAttachments?: ExecutionEnvironmentCapabilities["fileAttachments"],
+  senderDevice?: string,
 ) =>
   Layer.mergeAll(
     layerServerConfigWsRpc({
@@ -3476,6 +3531,7 @@ const layerWsRpc = (
     layerOrchestrationDispatchWsRpc({
       currentSession,
       clientAnalyticsProps,
+      senderDevice,
     }),
     layerVcsStatusAndWorkspaceWsRpc,
     layerTerminalWsRpc,
@@ -4796,7 +4852,7 @@ const layerWsRpc = (
           [WS_METHODS.threadsContinue]: (input) => threadContinuation.importContinuation(input),
           [WS_METHODS.claudeCloudStartSession]: (input) =>
             Option.isSome(claudeCloudSessions)
-              ? claudeCloudSessions.value.start(input)
+              ? claudeCloudSessions.value.start(input, undefined, senderDevice)
               : Effect.fail(
                   new ClaudeCloudStartSessionError({
                     reason: "unavailable",
@@ -5297,6 +5353,7 @@ export interface WsConnectionContext {
   readonly clientAnalyticsProps: Readonly<Record<string, unknown>>;
   readonly settingsClient: ServerSettings.SettingsClient;
   readonly directFileAttachments?: ExecutionEnvironmentCapabilities["fileAttachments"] | undefined;
+  readonly senderDevice?: string | undefined;
   readonly middleware: Layer.Layer<RpcScopeAuthorization | RpcInstrumentation.RpcInstrumentation>;
 }
 
@@ -5380,6 +5437,7 @@ export const makeWsRoute = <E, R>(
               ...(isTailscalePeerRequest(request) ? { tailscalePeer: true as const } : {}),
             }
           : undefined,
+        senderDevice: readSenderDevice(url.value),
         middleware,
       };
       const rpcWebSocketHttpEffect = yield* Effect.gen(function* () {
@@ -5462,6 +5520,7 @@ export const layer = Layer.unwrap(
                   reportProfiles,
                   connection.settingsClient,
                   connection.directFileAttachments,
+                  connection.senderDevice,
                 ),
               ),
             ).pipe(

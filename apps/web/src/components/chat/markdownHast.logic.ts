@@ -1,7 +1,6 @@
 import { chatMarkdownImageSource } from "@t3tools/shared/markdownHast";
 import { pageScreenshotUrl } from "@t3tools/shared/preview";
-import type { Element } from "hast";
-
+import type { Element, Nodes } from "hast";
 export function plainHastText(node: unknown): string | null {
   if (!node || typeof node !== "object" || !("children" in node) || !Array.isArray(node.children)) {
     return null;
@@ -53,4 +52,12 @@ export function isPageScreenshotLink(node: Element | undefined, href: string): b
     only.tagName === "img" &&
     pageScreenshotUrl(chatMarkdownImageSource(only.properties)?.classifiedSrc ?? "") === href
   );
+}
+
+/** Every link target in `node`. */
+export function hastUrls(node: Nodes): string[] {
+  if (node.type !== "element" && node.type !== "root") return [];
+  const href = node.type === "element" ? node.properties.href : undefined;
+  const nested = node.children.flatMap(hastUrls);
+  return typeof href === "string" ? [href, ...nested] : nested;
 }

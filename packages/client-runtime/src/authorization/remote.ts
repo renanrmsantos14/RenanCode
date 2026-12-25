@@ -92,6 +92,9 @@ export const appendClientAnalyticsParams = Effect.fnUntraced(function* (
   if (clientMetadata?.os) {
     set("clientOs", clientMetadata.os);
   }
+  if (clientMetadata?.deviceName) {
+    url.searchParams.set("clientDeviceName", clientMetadata.deviceName);
+  }
   if (clientMetadata?.surface === "web") {
     if (clientMetadata.webDeployment) {
       set("clientWebDeployment", clientMetadata.webDeployment);

@@ -1168,6 +1168,8 @@ export interface DesktopBridge {
   /** Puts a staged file on the OS clipboard so it pastes as a file. Older desktops lack it. */
   copyStagedFile?: (token: string) => Promise<boolean>;
   getClientPlatform: () => string;
+  /** The computer's name. Older desktop builds omit it. */
+  getClientName?: () => string | undefined;
   restartAudioService?: () => Promise<boolean>;
   setNotificationBadge: (badge: { count: number; image: string | null }) => Promise<void>;
   onNotificationBadgeClear: (listener: () => void) => () => void;
@@ -1201,7 +1203,8 @@ export interface DesktopBridge {
   setLocalEnvironmentEnabled: (enabled: boolean) => Promise<void>;
   /** The environment ID recorded in this app's T3 home, such as its own machine's background service. */
   getHostEnvironmentId?: () => Promise<string | null>;
-  getLocalEnvironmentBearerToken: () => Promise<string>;
+  /** `rejectedToken` is one the local server refused: it is replaced, never returned again. */
+  getLocalEnvironmentBearerToken: (rejectedToken?: string) => Promise<string>;
   getClientSettings: () => Promise<ClientSettings | null>;
   setClientSettings: (settings: ClientSettings) => Promise<void>;
   getConnectionCatalog: () => Promise<string | null>;
