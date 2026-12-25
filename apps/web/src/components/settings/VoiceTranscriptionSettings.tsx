@@ -1,4 +1,4 @@
-import { VoiceTranscriptionSettings as VoiceTranscriptionSettingsSchema } from "@t3tools/contracts";
+import { VoiceTranscriptionSettings as VoiceTranscriptionSettingsSchema } from "@t3tools/contracts/settings";
 import { useAtomValue } from "@effect/atom-react";
 import { T, useGT } from "gt-react";
 import { useState } from "react";
@@ -72,7 +72,6 @@ function VoiceTranscriptionForm() {
           definition={DEFINITION}
           value={draft ?? saved}
           idPrefix="voice-transcription"
-          variant="settings"
           onChange={(next) => setDraft(next ?? {})}
         />
         <div className="flex justify-end">

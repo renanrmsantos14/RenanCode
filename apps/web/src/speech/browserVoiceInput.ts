@@ -8,9 +8,12 @@ import {
   transcribeCloudPcm,
   getEnvironmentSpeechStatus,
   getEnvironmentSpeechStreamUrl,
+  isConnectionFailure,
+  offlineTranscriptionError,
   openSpeechStream,
   throwIfVoiceTranscriptionAborted,
   transcribeEnvironmentPcm,
+  unansweredTranscriptionError,
   type VoiceInputFailure,
   VoiceTranscriptionError,
   type VoiceTranscriptionOptions,
@@ -20,8 +23,9 @@ import type {
   SpeechTranscriptionOptions,
   SpeechStreamText,
   EnvironmentSpeechStatus,
-} from "@t3tools/contracts";
-import type { CloudSpeechModelId, CloudSpeechProvider } from "@t3tools/contracts";
+  CloudSpeechModelId,
+  CloudSpeechProvider,
+} from "@t3tools/contracts/speech";
 import * as Schema from "effect/Schema";
 
 import { readAppleSpeechLocales, resolveAppleSpeechLocale } from "./appleSpeech";
@@ -48,9 +52,17 @@ export function createBrowserVoiceInputPlatform(input: {
   readonly onText: (text: SpeechStreamText) => void;
   readonly onError: (failure: VoiceInputFailure) => void;
 }) {
-  return createBrowserPcmCapture(input, async (options, canStream, recording) => {
+  // A resend uses the language the recording was made with, not the one selected since.
+  let capturedOptions: SpeechTranscriptionOptions | undefined;
+  const prepare: Parameters<typeof createBrowserPcmCapture>[1] = async (
+    options,
+    canStream,
+    recording,
+  ) => {
     const onStatus = input.getStatusListener?.();
-    const recordingOptions = input.getTranscriptionOptions();
+    const recordingOptions =
+      (options.recorded ? capturedOptions : undefined) ?? input.getTranscriptionOptions();
+    capturedOptions = recordingOptions;
     const streamingEnabled = input.getStreamingEnabled();
     const transcribeRecording = async (
       uri: string,
@@ -86,6 +98,8 @@ export function createBrowserVoiceInputPlatform(input: {
       } catch (cause) {
         throwIfVoiceTranscriptionAborted(transcriptionSignal);
         if (isVoiceTranscriptionError(cause)) throw cause;
+        const unanswered = unansweredTranscriptionError(cause);
+        if (unanswered) throw unanswered;
         throw new VoiceTranscriptionError({
           code: "transcription-failed",
           ...translatableMessage(
@@ -158,10 +172,18 @@ export function createBrowserVoiceInputPlatform(input: {
         partialText: input.getPartialText?.() ?? true,
         signal: options.signal,
         onText: input.onText,
-        onError: (error) => input.onError(messageFromError(error)),
+        // A dropped stream leaves the recording running; it is transcribed from its audio instead.
+        onError: (error) => {
+          if (!input.hasAudioConsent()) input.onError(messageFromError(error));
+        },
       }),
     };
-  });
+  };
+  return createBrowserPcmCapture(input, (...args) =>
+    prepare(...args).catch((cause: unknown) => {
+      throw isConnectionFailure(cause) ? offlineTranscriptionError() : cause;
+    }),
+  );
 }
 
 async function waitForAppleSpeech<T>(request: Promise<T>, signal: AbortSignal): Promise<T> {

@@ -1,14 +1,15 @@
+import { CommandId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  CommandId,
   isOrchestrationV2WorkActive,
   type OrchestrationV2TurnItem,
-  type PullRequestSummary,
-  type ThreadId,
-  type ThreadPullRequestKey,
-  type ThreadPullRequestLink,
-  type ThreadPullRequestSnapshot,
-  type ThreadPullRequestStack,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { PullRequestSummary } from "@t3tools/contracts/pullRequest";
+import type {
+  ThreadPullRequestKey,
+  ThreadPullRequestLink,
+  ThreadPullRequestSnapshot,
+  ThreadPullRequestStack,
+} from "@t3tools/contracts/threadPullRequest";
 import { canonicalizeGitCafePullRequestUrl } from "@t3tools/source-control-definitions/registry";
 import { makeDrainableWorker } from "@t3tools/shared/DrainableWorker";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
@@ -29,6 +30,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Schedule from "effect/Schedule";
 import type * as Scope from "effect/Scope";
@@ -36,6 +38,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 
 import * as GitManager from "../git/GitManager.ts";
+import * as GitHubRepositoryWebhooks from "../pullRequest/GitHubRepositoryWebhooks.ts";
 import { PullRequestProviderError } from "@t3tools/source-control-core/server/PullRequestProvider";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import { forkParked } from "../serverActivation.ts";
@@ -567,6 +570,19 @@ function isUnsettled(thread: ProjectionStore.ProjectionThreadPullRequests): bool
   return thread.settledOverride !== "settled" && thread.settledAt === null;
 }
 
+// A side chat's unwatched copy of its parent's link (same linkedAt) syncs only while the parent does.
+function isActiveEntry(entry: LinkEntry, group: ReadonlyArray<LinkEntry>): boolean {
+  if (!isUnsettled(entry.thread)) return false;
+  const { lineage } = entry.thread;
+  if (lineage.sideChat !== true || entry.link.watch !== undefined) return true;
+  const parent = group.find(
+    (candidate) =>
+      candidate.thread.id === lineage.parentThreadId &&
+      candidate.link.linkedAt === entry.link.linkedAt,
+  );
+  return parent === undefined || isActiveEntry(parent, group);
+}
+
 export class PullRequestSyncReactor extends Context.Service<
   PullRequestSyncReactor,
   {
@@ -574,6 +590,12 @@ export class PullRequestSyncReactor extends Context.Service<
     readonly drain: Effect.Effect<void>;
     /** Forces reread on the next sweep, including terminal snapshots; rate-limited hosts wait until the pause ends. */
     readonly requestSync: (key: ThreadPullRequestKey) => Effect.Effect<void>;
+    /** Rereads what a host webhook named: its pull requests, else the repository's running checks. */
+    readonly refreshFromHost: (input: {
+      readonly host: string;
+      readonly repository: string;
+      readonly numbers?: ReadonlyArray<number>;
+    }) => Effect.Effect<void>;
   }
 >()("t3/orchestration-v2/PullRequestSyncReactor") {}
 
@@ -584,6 +606,9 @@ export const make = Effect.gen(function* () {
   const pullRequests = yield* PullRequestService.PullRequestService;
   const git = yield* GitManager.GitManager;
   const random = yield* SecureRandom.SecureRandom;
+  const webhooks = Option.getOrUndefined(
+    yield* Effect.serviceOption(GitHubRepositoryWebhooks.GitHubRepositoryWebhooks),
+  );
 
   const lastSyncedAt = new Map<string, number>();
   const requested = new Set<string>();
@@ -595,6 +620,11 @@ export const make = Effect.gen(function* () {
   const retryStacks = new Set<string>();
   // Pull requests with running checks, by host key, which the fast loop asks to refresh.
   const runningChecks = new Map<string, ThreadPullRequestKey>();
+  // Repositories whose webhook points here, as of the last sweep: their reads wait for a delivery
+  // and polling only backs it up.
+  const hookedRepositories = new Set<string>();
+  const repositoryKeyOf = (key: { readonly host: string; readonly repository: string }) =>
+    `${key.host.trim().toLowerCase()} ${key.repository.trim().toLowerCase()}`;
   const failedReads = new Map<string, { readonly retryAtMs: number; readonly backoffMs: number }>();
   // Group keys the host answered not-found for, or this server cannot read (no CLI, signed out,
   // unsupported host); they are read on the slow cadence until a read succeeds.
@@ -605,6 +635,15 @@ export const make = Effect.gen(function* () {
   const isDue = (key: string, entries: ReadonlyArray<LinkEntry>, nowMs: number): boolean => {
     if ((failedReads.get(key)?.retryAtMs ?? 0) > nowMs) return false;
     if (requested.has(key)) return true;
+    const syncedAt = lastSyncedAt.get(key);
+    if (
+      syncedAt !== undefined &&
+      nowMs - syncedAt < GitHubRepositoryWebhooks.HOOKED_FALLBACK_MS &&
+      hookedRepositories.has(repositoryKeyOf(normalizeThreadPullRequestKey(entries[0]!.link))) &&
+      entries.every((entry) => entry.link.snapshot !== null)
+    ) {
+      return false;
+    }
     // Settled threads count: merging often settles the thread before its deploy is known.
     const unfinishedAges = entries.flatMap(
       (entry) => unfinishedMergeChecksAgeMs(entry.link.snapshot, nowMs) ?? [],
@@ -619,7 +658,7 @@ export const make = Effect.gen(function* () {
           : SLOW_SYNC_INTERVAL_MS)
       );
     }
-    const active = entries.filter((entry) => isUnsettled(entry.thread));
+    const active = entries.filter((entry) => isActiveEntry(entry, entries));
     if (active.length === 0) return false;
     const last = lastSyncedAt.get(key);
     const sinceLastMs = last === undefined ? Number.POSITIVE_INFINITY : nowMs - last;
@@ -674,6 +713,19 @@ export const make = Effect.gen(function* () {
       if (failed !== undefined) failedReads.set(key, { ...failed, retryAtMs: nowMs });
     }
     pendingRequests.clear();
+
+    if (webhooks !== undefined) {
+      const repositories = new Map(
+        Array.from(groups.values(), (entries) => {
+          const key = normalizeThreadPullRequestKey(entries[0]!.link);
+          return [repositoryKeyOf(key), key] as const;
+        }),
+      );
+      hookedRepositories.clear();
+      for (const [repositoryKey, { host, repository }] of repositories) {
+        if (yield* webhooks.isHooked(host, repository)) hookedRepositories.add(repositoryKey);
+      }
+    }
 
     runningChecks.clear();
     for (const entries of groups.values()) {
@@ -1079,7 +1131,7 @@ export const make = Effect.gen(function* () {
   const start: PullRequestSyncReactor["Service"]["start"] = Effect.fn(
     "PullRequestSyncReactor.start",
   )(function* () {
-    const events = engine.streamDomainEvents;
+    const events = engine.streamReactorEvents("withTurnItems");
     // Linking and reopening dispatch under the thread's lock, so a busy thread delays only its
     // own reactions. Refreshes queue with them, so each thread's reactions keep event order.
     const threadReactions = yield* KeyedLock.makeRunner<ThreadId>();
@@ -1107,6 +1159,7 @@ export const make = Effect.gen(function* () {
         switch (event.type) {
           case "thread.pull-request-link-updated":
             return requestUnsyncedLinks(event.threadId, [event.payload]);
+          case "thread.created":
           case "thread.pull-request-synced":
             return requestUnsyncedLinks(
               event.threadId,
@@ -1160,7 +1213,13 @@ export const make = Effect.gen(function* () {
     );
     yield* forkParked(
       Effect.suspend(() =>
-        Effect.forEach([...runningChecks.values()], requestSync, { discard: true }),
+        Effect.forEach(
+          [...runningChecks.values()].filter(
+            (key) => !hookedRepositories.has(repositoryKeyOf(key)),
+          ),
+          requestSync,
+          { discard: true },
+        ),
       ).pipe(Effect.repeat(Schedule.spaced(RUNNING_CHECKS_SYNC_INTERVAL)), Effect.asVoid),
     );
   });
@@ -1173,7 +1232,29 @@ export const make = Effect.gen(function* () {
       return worker.enqueue("requested");
     });
 
-  return { start, drain: worker.drain, requestSync } satisfies PullRequestSyncReactor["Service"];
+  const refreshFromHost: PullRequestSyncReactor["Service"]["refreshFromHost"] = (input) =>
+    Effect.suspend(() => {
+      const repositoryKey = repositoryKeyOf(input);
+      const keys =
+        input.numbers !== undefined && input.numbers.length > 0
+          ? input.numbers.map((number) =>
+              normalizeThreadPullRequestKey({
+                host: input.host,
+                repository: input.repository,
+                number,
+              }),
+            )
+          : // A push's checks name no pull request, so the ones waiting on checks reread.
+            [...runningChecks.values()].filter((key) => repositoryKeyOf(key) === repositoryKey);
+      return Effect.forEach(keys, requestSync, { discard: true });
+    });
+
+  return {
+    start,
+    drain: worker.drain,
+    requestSync,
+    refreshFromHost,
+  } satisfies PullRequestSyncReactor["Service"];
 });
 
 export const layer = Layer.effect(PullRequestSyncReactor, make);

@@ -5,6 +5,8 @@ import * as Schema from "effect/Schema";
 /** Cancellation is cooperative: settle only after the underlying work has stopped. */
 export type VoiceTranscriptionOptions = {
   readonly signal: AbortSignal;
+  /** The audio is already in a file, so there is no capture to stream from. */
+  readonly recorded?: boolean;
 };
 
 export type VoiceStreamingSession = {
@@ -16,7 +18,7 @@ export type PreparedVoiceTranscription = {
   /**
    * Runs alongside capture once recording starts. Resolves with the transcript when it
    * transcribed live, or null when `transcribe` still runs after the recording stops.
-   * A rejection stops the recording.
+   * A rejection stops the recording unless the controller keeps failed recordings.
    */
   readonly start?: (uri: string, options: VoiceTranscriptionOptions) => Promise<string | null>;
   readonly transcribe: (uri: string, options: VoiceTranscriptionOptions) => Promise<string>;
@@ -35,6 +37,8 @@ const VoiceTranscriptionErrorCode = Schema.Literals([
   "transcription-failed",
   "not-configured",
   "rate-limited",
+  "offline",
+  "timed-out",
   "cancelled",
 ]);
 export type VoiceTranscriptionErrorCode = typeof VoiceTranscriptionErrorCode.Type;

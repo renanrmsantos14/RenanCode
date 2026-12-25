@@ -3,12 +3,12 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
   ClaudeCloudPlacementResult,
   ClaudeCloudStartSessionResult,
-  ThreadId,
-} from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+} from "@t3tools/contracts/claudeCloud";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import type { NewTaskDestination } from "./new-task-environment-routing";
 

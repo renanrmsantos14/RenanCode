@@ -30,6 +30,7 @@ import { appAtomRegistry } from "../state/registry.ts";
 import { t3Platform } from "../platform/native.ts";
 import { resolveNitroApplicationActiveWakeup } from "./appStateWakeups.ts";
 import * as EnvironmentCache from "./cache.ts";
+import * as EnvironmentOwnedData from "./environmentOwnedData.ts";
 
 const unsupported = (feature: string) =>
   new ConnectionBlockedError({
@@ -220,6 +221,7 @@ export const layer = Layer.mergeAll(
   layerPlatformConnectionSource,
   EnvironmentCache.layer,
   EnvironmentCache.queryStoreLayer,
+  EnvironmentOwnedData.layer,
 );
 
 function nitroDeviceName(): { readonly deviceName?: string } {

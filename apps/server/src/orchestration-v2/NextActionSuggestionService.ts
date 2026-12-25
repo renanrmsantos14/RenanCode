@@ -1,12 +1,10 @@
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import {
-  CommandId,
-  type OrchestrationV2Run,
-  type OrchestrationV2RunNextActionSuggestion,
-  type RunId,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { CommandId, type RunId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2Run,
+  OrchestrationV2RunNextActionSuggestion,
+} from "@t3tools/contracts/orchestrationV2";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

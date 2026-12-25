@@ -1,4 +1,4 @@
-import type { ProviderTeam, ProviderTeamId } from "@t3tools/contracts";
+import type { ProviderTeam, ProviderTeamId } from "@t3tools/contracts/providerTeam";
 import { useGT } from "gt-react";
 import { UsersIcon } from "lucide-react";
 

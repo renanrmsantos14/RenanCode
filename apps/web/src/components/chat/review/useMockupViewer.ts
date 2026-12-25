@@ -1,5 +1,5 @@
 import type { HtmlVariantReference } from "@t3tools/shared/htmlRender";
-import { Schema } from "effect";
+import * as Schema from "effect/Schema";
 import { useState } from "react";
 
 import { useLocalStorage } from "~/hooks/useLocalStorage";

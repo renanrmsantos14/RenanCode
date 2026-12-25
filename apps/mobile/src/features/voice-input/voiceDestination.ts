@@ -1,14 +1,14 @@
 import { translatableMessage } from "@t3tools/client-runtime/errors";
 import { msg } from "gt-react-native";
 
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { VoiceTranscriptionDestination } from "@t3tools/contracts/settings";
 import {
-  AuthOrchestrationOperateScope,
   type CloudSpeechModelId,
   type CloudSpeechProvider,
-  type EnvironmentId,
   DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
-  type VoiceTranscriptionDestination,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/speech";
 import {
   getEnvironmentSpeechModels,
   getCloudSpeechKeys,
@@ -16,17 +16,23 @@ import {
   requireCloudSpeechKey,
   transcribeCloudPcm,
   getEnvironmentSpeechStatus,
+  offlineTranscriptionError,
+  unansweredTranscriptionError,
   prewarmEnvironmentSpeech,
   transcribeEnvironmentPcm,
   VoiceTranscriptionError,
 } from "@t3tools/client-runtime/voice-input";
-import { FetchHttpClient, type HttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import type * as HttpClient from "effect/http/HttpClient";
 import type { PreparedConnection } from "@t3tools/client-runtime/connection";
-import { effectiveSpeechLanguage } from "@t3tools/shared/speech";
+import { voiceM4aMode, effectiveSpeechLanguage } from "@t3tools/shared/speech";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { Atom, AsyncResult, AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { requireOptionalNativeModule } from "expo";
+import { File } from "expo-file-system";
 import { fetch as expoFetch } from "expo/fetch";
 
 import { appAtomRegistry } from "../../state/atom-registry";
@@ -167,20 +173,35 @@ export function prewarmVoiceDestination(prepared: PreparedConnection, canStart: 
 }
 
 function environmentTranscriber(
-  prepared: PreparedConnection,
+  readConnection: () => PreparedConnection | null,
   canSend: () => boolean,
   cloud?: CloudDestination,
 ) {
+  // Read per request, so a recording outlives a reconnect between its start and its upload.
+  const request = async <A, E>(
+    read: (prepared: PreparedConnection) => Effect.Effect<A, E, HttpClient.HttpClient>,
+    signal: AbortSignal,
+  ) => {
+    const prepared = readConnection();
+    if (!prepared) throw offlineTranscriptionError();
+    try {
+      return await runSpeech(read(prepared), signal, canSend);
+    } catch (error) {
+      throw unansweredTranscriptionError(error) ?? error;
+    }
+  };
   const provider = cloud?.provider;
   const model = cloud?.provider === "openrouter" ? cloud.model : undefined;
+  const mode = voiceM4aMode(readConnection()?.descriptor?.capabilities);
+  const useM4a = mode === "decode" || (mode === "passthrough" && provider !== undefined);
   return createEnvironmentTranscriber({
     canSend,
     prepare: async (signal) => {
       if (provider) {
-        await runSpeech(requireCloudSpeechKey(prepared, provider), signal, canSend);
+        await request((prepared) => requireCloudSpeechKey(prepared, provider), signal);
         return "auto";
       }
-      const status = await runSpeech(getEnvironmentSpeechStatus(prepared), signal, canSend);
+      const status = await request(getEnvironmentSpeechStatus, signal);
       if (!status.supported)
         throw new VoiceTranscriptionError({ code: "unavailable", message: status.reason });
       if (status.state === "missing-model")
@@ -202,27 +223,28 @@ function environmentTranscriber(
           )
         : "auto";
     },
+    readM4a: useM4a ? (uri) => new File(uri).bytes() : undefined,
     decode: decodeRecording,
     upload: async (pcm, signal) =>
       (
-        await runSpeech(
-          provider
-            ? transcribeCloudPcm(
-                prepared,
-                provider,
-                pcm,
-                DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
-                canSend,
-                model,
-              )
-            : transcribeEnvironmentPcm(
-                prepared,
-                pcm,
-                DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
-                canSend,
-              ),
+        await request(
+          (prepared) =>
+            provider
+              ? transcribeCloudPcm(
+                  prepared,
+                  provider,
+                  pcm,
+                  DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
+                  canSend,
+                  model,
+                )
+              : transcribeEnvironmentPcm(
+                  prepared,
+                  pcm,
+                  DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
+                  canSend,
+                ),
           signal,
-          canSend,
         )
       ).text,
   });
@@ -266,7 +288,7 @@ export const voiceSpeechBenchmarksAtom = Atom.family((id: EnvironmentId) =>
   speechAtom(id, (prepared) => getEnvironmentSpeechModels(prepared, true)),
 );
 
-// null selects on-device; a grant with no usable transcriber must never fall back.
+// null selects on-device; a grant whose environment is disconnected must never fall back.
 export const voiceRouteAtom = Atom.make((get) => {
   const grant = get(voiceGrantAtom);
   if (!grant) return null;
@@ -274,15 +296,13 @@ export const voiceRouteAtom = Atom.make((get) => {
   const connectionAtom = (cloud ? cloudVoiceConnectionAtom : voiceConnectionAtom)(
     grant.destination.environmentId,
   );
-  const connection = get(connectionAtom);
   const registry = get.registry;
   return {
-    transcriber:
-      connection &&
-      environmentTranscriber(
-        connection,
-        () => registry.get(voiceGrantAtom) === grant && registry.get(connectionAtom) === connection,
-        cloud,
-      ),
+    connected: get(connectionAtom) !== null,
+    transcriber: environmentTranscriber(
+      () => registry.get(connectionAtom),
+      () => registry.get(voiceGrantAtom) === grant,
+      cloud,
+    ),
   };
 });

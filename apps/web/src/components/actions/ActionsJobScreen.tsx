@@ -1,5 +1,6 @@
 import { isActionsStatusActive } from "@t3tools/client-runtime/state/actions";
-import type { ActionsJob, EnvironmentId } from "@t3tools/contracts";
+import type { ActionsJob } from "@t3tools/contracts/actions";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { formatSecondsDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { useGT, useMessages } from "gt-react";
 import {
@@ -12,7 +13,7 @@ import {
 import { useState } from "react";
 
 import { cn } from "~/lib/utils";
-import { formatRelativeTimeLabel } from "../../timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { ActionsStatusIcon } from "./ActionsStatusIcon";
@@ -76,7 +77,7 @@ export function ActionsJobScreen({
   };
   const status = actionsStatusLabel(job.status, resolve);
   const when =
-    job.completedAt === null ? "" : formatRelativeTimeLabel(job.completedAt, nowMs, resolve);
+    job.completedAt === null ? "" : formatRelativeTimeLabel(job.completedAt, resolve, nowMs);
   const took = duration === null ? "" : formatSecondsDuration(duration, resolve);
   const phrase =
     active || job.completedAt === null

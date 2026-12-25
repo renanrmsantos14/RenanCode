@@ -13,19 +13,20 @@ const servers = THREAD_DETAILS_ITEMS.find((item) => item.id === "servers")!;
 
 describe("thread details items", () => {
   it.each([
-    { legacy: false, items: { repositories: false }, context: false, gitActions: true },
-    { legacy: true, items: { repositories: false }, context: true, gitActions: true },
+    { legacy: false, items: { repositories: false }, context: false, repositories: false },
+    { legacy: true, items: { repositories: false }, context: true, repositories: false },
+    { legacy: true, items: {}, context: true, repositories: true },
     {
       legacy: true,
       items: { context: false, gitActions: false },
       context: false,
-      gitActions: false,
+      repositories: false,
     },
     {
       legacy: false,
       items: { context: true, usage: true, gitActions: false },
       context: true,
-      gitActions: false,
+      repositories: false,
     },
   ])("resolves Context from overrides and the retired Labs flag: %o", (row) => {
     const visibility = resolveThreadDetailsVisibility({
@@ -34,8 +35,10 @@ describe("thread details items", () => {
     });
     expect(visibility.context).toBe(row.context);
     expect(visibility.servers).toBe(true);
-    expect(visibility.gitActions).toBe(row.gitActions);
-    expect(visibility.repositories).toBe(false);
+    expect(visibility.gitActions).toBe(false);
+    expect(visibility.branch).toBe(true);
+    expect(visibility.changes).toBe(true);
+    expect(visibility.repositories).toBe(row.repositories);
   });
 
   it("stores only choices that differ from the default", () => {
@@ -47,7 +50,7 @@ describe("thread details items", () => {
     expect(setThreadDetailsItem(hidden, servers, true)).toEqual({});
   });
 
-  it.each([{}, { gitActions: false }])(
+  it.each([{}, { gitActions: false }, { gitActions: true, repositories: false }])(
     "keeps Repositories where it was when Git actions changes: %o",
     (items) => {
       const settings = { threadDetailsItems: items, threadDetailsUsageEnabled: false };

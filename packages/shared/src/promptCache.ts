@@ -1,4 +1,4 @@
-import type { ProviderDriverKind } from "@t3tools/contracts";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 
 export const COLD_CACHE_WARNING_MIN_TOKENS = 100_000;
 

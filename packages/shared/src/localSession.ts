@@ -1,9 +1,11 @@
-import type { OrchestrationV2LocalSessionPlatform } from "@t3tools/contracts";
+import type { OrchestrationV2LocalSessionPlatform } from "@t3tools/contracts/orchestrationV2";
 
 export const LOCAL_SESSION_FENCE = "t3-local-session";
 export const LOCAL_SESSION_RESULT_PREFIX = "t3-local-session-result";
 
 export interface LocalSessionRequestBlock {
+  /** The block's `title`: one short sentence naming the work, shown as the card's heading. */
+  readonly summary?: string;
   readonly task: string;
   readonly reason: string;
   readonly model?: string;
@@ -59,7 +61,9 @@ function parseBlockBody(body: string): LocalSessionRequestBlock | undefined {
   const platform = requestedPlatform(record.platform);
   if (platform === undefined) return undefined;
   const model = nonEmptyString(record.model);
+  const summary = nonEmptyString(record.title);
   return {
+    ...(summary === undefined ? {} : { summary }),
     task,
     reason,
     ...(model === undefined ? {} : { model }),

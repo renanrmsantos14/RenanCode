@@ -1,13 +1,8 @@
-import {
-  resolveReportedProviderEnabled,
-  type HostPressure,
-  type HostResourcesSnapshot,
-  type ProjectId,
-  type ProviderDriverKind,
-  type ProviderInstanceId,
-  type ServerProvider,
-  type ServerSettings,
-} from "@t3tools/contracts";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { HostPressure, HostResourcesSnapshot } from "@t3tools/contracts/resourceTelemetry";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import { resolveReportedProviderEnabled, type ServerSettings } from "@t3tools/contracts/settings";
 
 export const DEFAULT_LOAD_BALANCING_WEIGHT = 50;
 

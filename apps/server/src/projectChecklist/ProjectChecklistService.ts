@@ -1,12 +1,11 @@
+import { ProjectChecklistItemId, type ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   type ProjectChecklistItem,
   ProjectChecklistError,
-  ProjectChecklistItemId,
   type ProjectChecklistMoveInput,
   type ProjectChecklistSnapshot,
   type ProjectChecklistUpsertInput,
-  type ProjectId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/projectChecklist";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";

@@ -1,5 +1,5 @@
 import { HeaderHeightContext } from "@react-navigation/elements";
-import { createContext, use } from "react";
+import { createContext, use, useLayoutEffect } from "react";
 import { Platform } from "react-native";
 
 import { useAdaptiveWorkspaceLayout } from "../../features/layout/adaptive-workspace-context";
@@ -9,7 +9,9 @@ import type { AppBarSearch } from "./AppBar.types";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { IOS_NAV_BAR_HEIGHT } from "../../lib/layoutMetrics";
-import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
+import { isDuoDevice } from "../../lib/device-type";
+import { useScreenOptionsWriter } from "../../native/StackHeader";
+import { useDeviceType, useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
 import { useToolbarLayout } from "./useToolbarLayout";
 
 /** The height of an Android bar that floats over the body instead of sitting above it; 0 in flow. */
@@ -41,6 +43,17 @@ export function useBarOverlap(): number {
   return Platform.OS === "android" ? floatingBarInset : barInset;
 }
 
+export function usePreventHeaderMinimization() {
+  const setOptions = useScreenOptionsWriter();
+  const duo = isDuoDevice(useDeviceType());
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keep the native bar expanded until the scrolling overlay unmounts
+  useLayoutEffect(() => {
+    if (!duo || !setOptions) return;
+    setOptions({ headerMinimizationDisabled: true });
+    return () => setOptions({ headerMinimizationDisabled: false });
+  }, [duo, setOptions]);
+}
+
 /**
  * The content's top safe area under the AppBar: the height of the iOS bar its column lays content
  * under, glass or solid. On Android the bar sits in flow, so it is zero unless the bar floats.
@@ -69,6 +82,13 @@ export function useSearchToolbarInset(search: AppBarSearch | undefined): number 
     usesNativeMailSearchToolbar
     ? NATIVE_MAIL_SEARCH_TOOLBAR_CONTENT_INSET
     : 0;
+}
+
+/** Where a full-screen list with an AppBar `search` ends: clear of its toolbar and the screen's edge. */
+export function useSearchListBottomInset(search: AppBarSearch | undefined): number {
+  const insets = useSafeAreaInsets();
+  const toolbar = useSearchToolbarInset(search);
+  return toolbar + (Platform.OS === "ios" ? 18 : Math.max(insets.bottom, 18) + 18);
 }
 
 /** Where a sheet's scrolling content ends: clear of the bottom safe area, with a little room. */

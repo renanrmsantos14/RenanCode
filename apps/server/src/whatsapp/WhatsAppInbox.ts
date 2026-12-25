@@ -1,20 +1,20 @@
+import { CommandId, MessageId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   type ChatAttachment,
   ChatAttachmentId,
-  CommandId,
   isProviderSendTurnSupportedImageMimeType,
-  MessageId,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
-  type OrchestrationV2AppThread,
-  type ThreadId,
+} from "@t3tools/contracts/chatAttachment";
+import type { OrchestrationV2AppThread } from "@t3tools/contracts/orchestrationV2";
+import {
   type ThreadWhatsAppLink,
   type WhatsAppInboxAccount,
   type WhatsAppInboxContact,
   WhatsAppInboxError,
   type WhatsAppLinkInput,
   type WhatsAppUnlinkInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/whatsappLink";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -1084,24 +1084,21 @@ const make = Effect.gen(function* () {
       );
     }
     const accounts = yield* connectedAccounts();
-    const found = (yield* Effect.forEach(
+    const groups = (yield* Effect.forEach(
       accounts,
       (account) =>
         call(account, HttpClientRequest.get("/api/chats"), InboxChats).pipe(
           Effect.map((chats) =>
-            chats
-              .filter(
-                (chat) =>
-                  chat.isGroup === true &&
-                  chat.name !== undefined &&
-                  chat.name !== null &&
-                  sameName(chat.name, input.groupName),
-              )
-              .map((chat) => ({ account, jid: chat.jid, name: chat.name ?? input.groupName })),
+            chats.flatMap((chat) =>
+              chat.isGroup === true && typeof chat.name === "string" && chat.name.trim() !== ""
+                ? [{ account, jid: chat.jid, name: chat.name }]
+                : [],
+            ),
           ),
         ),
       { concurrency: "unbounded" },
     )).flat();
+    const found = groups.filter((group) => sameName(group.name, input.groupName));
     if (found.length > 1) {
       return yield* refuse(
         `Several WhatsApp groups are named "${singleLine(input.groupName, 80)}" (accounts: ${quotedList(found.map((group) => group.account.name))}). Ask the owner to rename one or link it from the thread header.`,
@@ -1137,8 +1134,21 @@ const make = Effect.gen(function* () {
       return { link: linked, created: false, instructions: linkInstructions(linked, "agent") };
     }
     if (input.contactNames.length === 0) {
+      const similar =
+        wanted.length < 3
+          ? []
+          : groups.filter((group) => {
+              const name = foldName(group.name);
+              return name.includes(wanted) || wanted.includes(name);
+            });
+      const missing = `No WhatsApp group is named "${singleLine(input.groupName, 80)}".`;
       return yield* refuse(
-        `No WhatsApp group is named "${singleLine(input.groupName, 80)}". Check the exact name, or pass \`contacts\` to create the group with them.`,
+        similar.length > 0
+          ? `${missing} Groups with a similar name: ${quotedList(
+              similar.map((group) => group.name),
+              5,
+            )}. If the owner's words name one of them, link it by that exact name; otherwise ask the owner which group they meant. Do not create a new group while a similar one exists.`
+          : `${missing} If the owner said who to ask, call again with \`contacts\` set to those people's names to create this group with them. Otherwise ask the owner for the exact group name.`,
       );
     }
     const [account] = accounts;

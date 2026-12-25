@@ -16,7 +16,7 @@ import { buildPairingAppLink } from "@t3tools/shared/remote";
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
-import { HttpServer } from "effect/http";
+import * as HttpServer from "effect/http/HttpServer";
 import * as NetAddress from "effect/net/NetAddress";
 
 import * as ServerConfig from "./config.ts";
@@ -47,26 +47,10 @@ export const isLoopbackHost = (host: string | undefined): boolean => {
   );
 };
 
-/**
- * Container, VM and Kubernetes networks have private addresses only this machine
- * reaches. Docker bridges are `br-` plus 12 hex digits of the network ID; host
- * bridges such as `br0`, `br-lan` or Proxmox's `vmbr0` carry the LAN address.
- */
-const VIRTUAL_INTERFACE =
-  /^(docker|br-[0-9a-f]{12}$|veth|virbr|vmnet|vboxnet|vEthernet|podman|cni|flannel|cali|tunl|kube-ipvs|lxcbr|lxdbr|bridge[1-9]\d\d)/;
+// A leaf module, so the environment descriptor can use them without an import cycle.
+import { isVirtualInterface, WINDOWS_HOST_ADAPTER_MAC } from "./environment/virtualInterfaces.ts";
 
-// VirtualBox and VMware host-only adapters on Windows. Their names are mutable; Linux bridges can inherit these MACs.
-export const WINDOWS_HOST_ADAPTER_MAC = /^(0a:00:27|00:50:56:c0:00):/i;
-
-/**
- * systemd-nspawn's `ve-*`/`vz-*` and NixOS containers' `vb-*` name host-side
- * veths after the machine. Windows aliases are user-renameable, so these
- * prefixes only apply to Linux interface discovery.
- */
-const LINUX_CONTAINER_INTERFACE = /^(ve-|vb-|vz-)/;
-
-export const isVirtualInterface = (name: string, platform: NodeJS.Platform): boolean =>
-  VIRTUAL_INTERFACE.test(name) || (platform === "linux" && LINUX_CONTAINER_INTERFACE.test(name));
+export { isVirtualInterface, WINDOWS_HOST_ADAPTER_MAC };
 
 /**
  * Loopback or private-range IPv4 (LAN, tailnet, CGNAT), not link-local, in

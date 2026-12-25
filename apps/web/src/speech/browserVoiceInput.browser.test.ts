@@ -1,10 +1,10 @@
 import { BearerConnectionTarget } from "@t3tools/client-runtime/connection";
 import { VoiceInputController } from "@t3tools/client-runtime/voice-input";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
-  EnvironmentId,
   type EnvironmentSpeechStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/speech";
 import { decodeSpeechPcmRequest } from "@t3tools/shared/speech";
 import { expect, it, vi } from "vite-plus/test";
 
@@ -31,7 +31,7 @@ function capture() {
   resources.use(
     stubGlobal(
       "AudioContext",
-      class {
+      class extends EventTarget {
         audioWorklet = { addModule: async () => {} };
         createMediaStreamSource() {
           return { connect() {} };
@@ -196,8 +196,8 @@ it("retains all PCM until stop, retries batch audio, and captures preferences be
   microphone.feed(new Float32Array([0.4]));
   controller.cancel();
   await vi.waitFor(() => expect(microphone.stopTrack).toHaveBeenCalledTimes(2));
+  await vi.waitFor(() => expect(platform.recorder.uri).toBeNull());
   expect(requests).toHaveLength(2);
-  expect(platform.recorder.uri).toBeNull();
 });
 
 it("streams the opening audio in order when the destination becomes ready during capture", async () => {
@@ -235,7 +235,7 @@ it("streams the opening audio in order when the destination becomes ready during
   microphone.feed(continuing);
   await platform.recorder.stop();
   expect(feed.mock.calls).toEqual([[opening], [continuing]]);
-  expect(platform.recorder.uri).toBeNull();
+  expect(platform.recorder.uri).not.toBeNull();
   await expect(transcription.streaming?.finish({ signal: abort.signal })).resolves.toBe("hello");
 });
 

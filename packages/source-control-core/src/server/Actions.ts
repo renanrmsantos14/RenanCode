@@ -11,7 +11,7 @@ import type {
   ActionsRunDetail,
   ActionsRunRef,
   ActionsStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/actions";
 import * as Schema from "effect/Schema";
 import type * as Effect from "effect/Effect";
 

@@ -1,10 +1,15 @@
+import { ProjectId, type EnvironmentId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   isClaudeCloudThreadId,
-  ProjectId,
-  type EnvironmentId,
-  type ThreadId,
-} from "@t3tools/contracts";
-import { foldSearchQuery, rankSearchItems, scoreThreadSearch } from "@t3tools/shared/paletteSearch";
+  type OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
+import {
+  foldSearchQuery,
+  isMessageWordMatch,
+  rankSearchItems,
+  scoreThreadSearch,
+  type ThreadSearchSubject,
+} from "@t3tools/shared/paletteSearch";
 
 import { scopeThreadRef, scopedThreadKey } from "../environment/scoped.ts";
 import { threadKey as threadEntityKey } from "./entities.ts";
@@ -16,10 +21,19 @@ import {
   sortWorkingThreadsBySend,
 } from "./threadInbox.ts";
 import {
+  insertLead,
   threadSearchMatchKey,
   threadSearchSubject,
   type ThreadSearchShell,
+  type EnvironmentThreadSearchMatch,
 } from "./threadSearch.ts";
+import {
+  buildThreadListRowItems as buildThreadListLayoutRowItems,
+  threadListRowsAreEqual as threadListLayoutRowsAreEqual,
+  type ThreadListPendingTask,
+  type ThreadListRowItem as ThreadListLayoutRowItem,
+  type ThreadListThreadRow,
+} from "./threadListLayout.ts";
 import { adjacentGroupMembers, placePinnedGroups } from "./threadGroups.ts";
 import { effectiveSnoozed } from "./threadSettled.ts";
 import { isShownUnderParent, movedThreadCopyKeys } from "./threadShell.ts";
@@ -50,6 +64,7 @@ export interface FilterVisibleThreadListOptions {
 }
 
 const EMPTY_KEYS: ReadonlySet<string> = new Set();
+const NO_MESSAGE_MATCHES: ThreadListMessageMatches = new Map();
 const EMPTY_THREADS: ReadonlyArray<never> = [];
 
 function sortSnoozedThreads<T extends { readonly snoozedUntil?: string | null | undefined }>(
@@ -72,28 +87,55 @@ function sortTestingThreads<T extends { readonly testingAt?: string | null | und
     .map(({ thread }) => thread);
 }
 
+function sameElements<T>(left: readonly T[], right: readonly T[]) {
+  if (left === right) return true;
+  if (left.length !== right.length) return false;
+  for (let index = 0; index < left.length; index += 1) {
+    if (left[index] !== right[index]) return false;
+  }
+  return true;
+}
+
+/** Reuses the last sorted array while the input (and context) hold the same objects in order. */
+function reuseLastSort<T>(sort: (threads: readonly T[], context: readonly T[]) => readonly T[]) {
+  let last: { input: readonly T[]; context: readonly T[]; output: readonly T[] } | undefined;
+  return (threads: readonly T[], context: readonly T[] = threads): readonly T[] => {
+    if (
+      last !== undefined &&
+      sameElements(threads, last.input) &&
+      sameElements(context, last.context)
+    ) {
+      return last.output;
+    }
+    const output = sort(threads, context);
+    last = { input: threads, context, output };
+    return output;
+  };
+}
+
 /** Reuses the last sorted settled array when input elements are reference-identical. */
 export function createMemoizedSettledThreadSorter<
   T extends SettledThreadTimestampInput & { readonly id: string },
 >(): (settled: readonly T[]) => readonly T[] {
-  let lastInput: readonly T[] = [];
-  let lastOutput: readonly T[] = [];
-  return (settled) => {
-    if (settled.length === lastInput.length) {
-      let same = true;
-      for (let index = 0; index < settled.length; index += 1) {
-        if (settled[index] !== lastInput[index]) {
-          same = false;
-          break;
-        }
-      }
-      if (same) return lastOutput;
-    }
-    lastInput = settled;
-    lastOutput = sortSettledThreads(settled);
-    return lastOutput;
+  return reuseLastSort<T>((settled) => sortSettledThreads(settled));
+}
+
+/**
+ * Section order and the list layout sort the same pinned and active threads on each shell
+ * update; sharing these lets the second sort reuse the first while nothing in it changed.
+ */
+export function createMemoizedSectionThreadSorters<T extends PartitionableThread>() {
+  return {
+    pinned: reuseLastSort<T>((threads) => sortPinnedThreadsByOrderKey(threads)),
+    active: reuseLastSort<T>((threads, context) =>
+      sortActiveThreadsByOrderKey(threads, undefined, context),
+    ),
   };
 }
+
+export type ThreadListSectionSorters<T extends PartitionableThread> = ReturnType<
+  typeof createMemoizedSectionThreadSorters<T>
+>;
 
 /**
  * Visible threads for a thread list: unarchived, not shown under a listed parent
@@ -201,6 +243,7 @@ export interface PartitionThreadListInput<T extends PartitionableThread> {
   readonly isWorking?: ((thread: T) => boolean) | undefined;
   readonly inboxReturnAt?: ((thread: T) => number | undefined) | undefined;
   readonly sortSettled?: ((threads: readonly T[]) => readonly T[]) | undefined;
+  readonly sortSections?: ThreadListSectionSorters<T> | undefined;
   readonly overrideThread?:
     | ((
         thread: T,
@@ -277,14 +320,17 @@ export function partitionThreadList<T extends PartitionableThread>(
   }
 
   placePinnedGroups(pinned, active);
-  const pinnedThreads = adjacentGroupMembers(sortPinnedThreadsByOrderKey(pinned));
+  const pinnedThreads = adjacentGroupMembers(
+    input.sortSections?.pinned(pinned) ?? sortPinnedThreadsByOrderKey(pinned),
+  );
   // Project folders show flat rows, so hidden groups must not change send order.
   const activeThreads = input.sortActiveBySend
     ? sortWorkingThreadsBySend(active)
     : adjacentGroupMembers(
         workingShelfEnabled
           ? sortInboxThreadsByReturn(active, input.inboxReturnAt, visibleThreads)
-          : sortActiveThreadsByOrderKey(active, undefined, visibleThreads),
+          : (input.sortSections?.active(active, visibleThreads) ??
+              sortActiveThreadsByOrderKey(active, undefined, visibleThreads)),
         true,
       );
   const testingThreads = adjacentGroupMembers(sortTestingThreads(testing), true);
@@ -430,6 +476,9 @@ export function deriveThreadListShelves<
   };
 }
 
+/** Message matches by `threadSearchMatchKey`, best first; `leads` marks `leadFor`. */
+export type ThreadListMessageMatches = ReadonlyMap<string, { readonly leads?: boolean }>;
+
 export interface ThreadListSearchOptions<T> {
   readonly projectTitleOf?: (thread: T) => string | null | undefined;
   readonly environmentLabelOf?: (thread: T) => string | null | undefined;
@@ -439,7 +488,8 @@ export interface ThreadListSearchOptions<T> {
 /**
  * Thread list search results: title, branch, project, environment, and pull
  * request matches ranked as the command palette ranks them, then threads listed
- * only because their messages match, in `contentMatchKeys` order.
+ * only because their messages match (`contentMatches`), in `messageMatches` order. The one
+ * that leads goes above threads matched only by project or environment name, as in the palette.
  */
 export function searchThreadList<
   T extends ThreadSearchShell & {
@@ -449,13 +499,13 @@ export function searchThreadList<
 >(
   threads: readonly T[],
   query: string,
-  contentMatchKeys: ReadonlySet<string> = EMPTY_KEYS,
+  messageMatches: ThreadListMessageMatches = NO_MESSAGE_MATCHES,
   // oxlint-disable-next-line effecttsgo/global-date -- Search recency uses wall-clock time outside an Effect runtime.
   now = Date.now(),
   searchOptions?: ThreadListSearchOptions<T>,
-): { readonly titleMatches: T[]; readonly contentMatches: T[] } {
+): { readonly results: ReadonlyArray<T>; readonly contentMatches: ReadonlyArray<T> } {
   const normalizedQuery = foldSearchQuery(query);
-  if (normalizedQuery.length === 0) return { titleMatches: [], contentMatches: [] };
+  if (normalizedQuery.length === 0) return { results: [], contentMatches: [] };
   const rankedTitles = rankSearchItems(threads, (thread, options) =>
     scoreThreadSearch(
       normalizedQuery,
@@ -470,13 +520,13 @@ export function searchThreadList<
         picks: false,
       },
     ),
-  ).map(({ item }) => item);
+  );
   // Apply any title cap before excluding title matches from contentMatches so overflow message hits stay reachable.
   const titleMatches =
     searchOptions?.titleLimit === undefined
       ? rankedTitles
       : rankedTitles.slice(0, searchOptions.titleLimit);
-  const listed = new Set(titleMatches);
+  const listed = new Set(titleMatches.map(({ item }) => item));
   // In the order the server ranked their messages, as the palette lists them.
   const threadByKey = new Map(
     threads.map((thread) => [
@@ -484,11 +534,43 @@ export function searchThreadList<
       thread,
     ]),
   );
-  const contentMatches = [...contentMatchKeys].flatMap((key) => {
+  let lead: T | undefined;
+  const contentMatches = [...messageMatches].flatMap(([key, { leads }]) => {
     const thread = threadByKey.get(key);
+    if (leads) lead = thread;
     return thread && !listed.has(thread) ? [thread] : [];
   });
-  return { titleMatches, contentMatches };
+  const rows = [...titleMatches.map(({ item }) => item), ...contentMatches];
+  if (lead === undefined) return { results: rows, contentMatches };
+  const byName = new Set(
+    titleMatches.flatMap(({ item, match }) => (match.contextOnly ? [item] : [])),
+  );
+  const results = insertLead(rows, lead, (thread) => byName.has(thread));
+  // A title one typo away lists the lead too. Moved up for its messages, it shows one.
+  return results !== rows && listed.has(lead)
+    ? { results, contentMatches: [lead, ...contentMatches] }
+    : { results, contentMatches };
+}
+
+/**
+ * Whether a message match may lead a thread list (`nextShownOrder`'s `canLead`): not one for the
+ * open thread, nor for a thread the list already shows for its title, links, project or environment.
+ */
+export function canLeadThreadList(input: {
+  readonly match: EnvironmentThreadSearchMatch | undefined;
+  readonly subject: ThreadSearchSubject | undefined;
+  readonly openThreadKey: string | null;
+  readonly query: string;
+  readonly now: number;
+}): boolean {
+  const { match, subject } = input;
+  return (
+    match !== undefined &&
+    subject !== undefined &&
+    isMessageWordMatch(match.quality) &&
+    scopedThreadKey(scopeThreadRef(match.environmentId, match.threadId)) !== input.openThreadKey &&
+    scoreThreadSearch(foldSearchQuery(input.query), subject, input.now, { picks: false }) === null
+  );
 }
 
 /** The thread list's older-settled scope per environment: its scoped projects, or every project. */
@@ -522,3 +604,186 @@ export function resolveOlderSettledScopes(input: {
 }
 
 export * from "./threadListLayout.ts";
+
+export type ThreadListNestedThreadRow = ThreadListThreadRow & {
+  /** Set on a subsession listed under its parent: 1 for a direct child, 2 for its own child. */
+  readonly subsessionDepth?: number;
+};
+
+/** What a parent shows under its row: nested subsessions and its provider-native subagents. */
+export interface ThreadListSubsessionBlock {
+  readonly rows: ReadonlyArray<{
+    readonly thread: EnvironmentThreadShell;
+    readonly depth: number;
+  }>;
+  readonly subagents: ReadonlyArray<OrchestrationV2ThreadShell>;
+  readonly runningSubsessions: number;
+  readonly runningSubagents: number;
+  readonly expanded: boolean;
+  readonly subagentsExpanded: boolean;
+}
+
+export interface ThreadListSubsessionsToggleItem {
+  readonly type: "list-subsessions-toggle";
+  readonly key: string;
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly count: number;
+  readonly running: number;
+  readonly expanded: boolean;
+  readonly showTrailingDivider: boolean;
+}
+
+export interface ThreadListSubagentGroupItem {
+  readonly type: "list-subagent-group";
+  readonly key: string;
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly subagents: ReadonlyArray<OrchestrationV2ThreadShell>;
+  readonly running: number;
+  readonly expanded: boolean;
+  readonly showTrailingDivider: boolean;
+}
+
+export type ThreadListRowItem<P extends ThreadListPendingTask = ThreadListPendingTask> =
+  | Exclude<ThreadListLayoutRowItem<P>, ThreadListThreadRow>
+  | ThreadListNestedThreadRow
+  | ThreadListSubsessionsToggleItem
+  | ThreadListSubagentGroupItem;
+
+type ThreadListRowsInput<P extends ThreadListPendingTask> = Parameters<
+  typeof buildThreadListLayoutRowItems<P>
+>[0];
+
+export function buildThreadListRowItems<P extends ThreadListPendingTask>(
+  input: ThreadListRowsInput<P> & { readonly subsessions?: undefined },
+): ThreadListLayoutRowItem<P>[];
+export function buildThreadListRowItems<P extends ThreadListPendingTask>(
+  input: ThreadListRowsInput<P> & {
+    /** Subsessions listed under their parent, keyed by `environmentId:threadId`. */
+    readonly subsessions?: ReadonlyMap<string, ThreadListSubsessionBlock>;
+  },
+): ThreadListRowItem<P>[];
+export function buildThreadListRowItems<P extends ThreadListPendingTask>(
+  input: ThreadListRowsInput<P> & {
+    readonly subsessions?: ReadonlyMap<string, ThreadListSubsessionBlock> | undefined;
+  },
+): ThreadListRowItem<P>[] {
+  const rows: ThreadListRowItem<P>[] = buildThreadListLayoutRowItems(input);
+  const { subsessions, snoozeLabelNow } = input;
+  if (subsessions === undefined || subsessions.size === 0) return rows;
+  const nestedRows = rows.flatMap((entry): ThreadListRowItem<P>[] => {
+    if (entry.type !== "list-thread") return [entry];
+    const { thread } = entry.item;
+    const base = `${thread.environmentId}:${thread.id}`;
+    const block = subsessions.get(base);
+    if (block === undefined) return [entry];
+    const nested: ThreadListRowItem<P>[] = [
+      {
+        type: "list-subsessions-toggle",
+        key: `list-subsessions:${base}`,
+        environmentId: thread.environmentId,
+        threadId: thread.id,
+        count: block.rows.length,
+        running: block.runningSubsessions,
+        expanded: block.expanded,
+        showTrailingDivider: false,
+      },
+    ];
+    if (block.expanded) {
+      for (const child of block.rows) {
+        const [row] = buildThreadListLayoutRowItems<P>({
+          items: [
+            {
+              thread: child.thread,
+              variant: "card",
+              snoozed:
+                snoozeLabelNow !== undefined &&
+                effectiveSnoozed(child.thread, { now: snoozeLabelNow }),
+              pinned: child.thread.pinnedAt != null,
+              wokeAt: null,
+              isLast: false,
+            },
+          ],
+          pendingTasks: [],
+          ...(snoozeLabelNow === undefined ? {} : { snoozeLabelNow }),
+          ...(input.queuedThreadKeys === undefined
+            ? {}
+            : { queuedThreadKeys: input.queuedThreadKeys }),
+          ...(input.resolve === undefined ? {} : { resolve: input.resolve }),
+        });
+        if (row?.type === "list-thread") nested.push({ ...row, subsessionDepth: child.depth });
+      }
+      if (block.subagents.length > 0) {
+        nested.push({
+          type: "list-subagent-group",
+          key: `list-subagents:${base}`,
+          environmentId: thread.environmentId,
+          threadId: thread.id,
+          subagents: block.subagents,
+          running: block.runningSubagents,
+          expanded: block.subagentsExpanded,
+          showTrailingDivider: false,
+        });
+      }
+    }
+    return [entry, ...nested];
+  });
+  return nestedRows.map((entry, index) => {
+    if (
+      entry.type !== "list-thread" &&
+      entry.type !== "list-pending" &&
+      entry.type !== "list-subsessions-toggle" &&
+      entry.type !== "list-subagent-group"
+    ) {
+      return entry;
+    }
+    const next = nestedRows[index + 1];
+    // A parent and its nested rows read as one block; only the next root row earns a divider.
+    const showTrailingDivider =
+      (next?.type === "list-thread" && next.subsessionDepth === undefined) ||
+      (next?.type === "list-pending" && !next.showPendingDivider);
+    return showTrailingDivider === entry.showTrailingDivider
+      ? entry
+      : { ...entry, showTrailingDivider };
+  });
+}
+
+export function threadListRowsAreEqual<P extends ThreadListPendingTask>(
+  previous: ThreadListRowItem<P>,
+  item: ThreadListRowItem<P>,
+): boolean {
+  switch (item.type) {
+    case "list-subsessions-toggle":
+      return (
+        previous.type === "list-subsessions-toggle" &&
+        previous.key === item.key &&
+        previous.count === item.count &&
+        previous.running === item.running &&
+        previous.expanded === item.expanded &&
+        previous.showTrailingDivider === item.showTrailingDivider
+      );
+    case "list-subagent-group":
+      return (
+        previous.type === "list-subagent-group" &&
+        previous.key === item.key &&
+        previous.running === item.running &&
+        previous.expanded === item.expanded &&
+        previous.showTrailingDivider === item.showTrailingDivider &&
+        previous.subagents.length === item.subagents.length &&
+        previous.subagents.every((shell, index) => shell === item.subagents[index])
+      );
+    default:
+      if (previous.type === "list-subsessions-toggle" || previous.type === "list-subagent-group") {
+        return false;
+      }
+      if (
+        item.type === "list-thread" &&
+        previous.type === "list-thread" &&
+        previous.subsessionDepth !== item.subsessionDepth
+      ) {
+        return false;
+      }
+      return threadListLayoutRowsAreEqual(previous, item);
+  }
+}

@@ -11,8 +11,10 @@ import {
 } from "@t3tools/client-runtime/state/subsessions";
 import { isSubagentShellActive } from "@t3tools/client-runtime/state/thread-subagents";
 import type { SubsessionRow } from "@t3tools/client-runtime/state/threads";
-import type { OrchestrationV2ThreadShell, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import * as Atom from "effect/reactivity/Atom";
 
 import { appAtomRegistry } from "./registry.ts";
 import { environmentServerConfigsAtom } from "./threadList.ts";
@@ -149,7 +151,7 @@ export function setSubagentsExpanded(ref: ScopedThreadRef, expanded: boolean): v
 export function readRunningSubsessionRefs(ref: ScopedThreadRef): ScopedThreadRef[] {
   return runningSubsessionRefs(
     ref.environmentId,
-    appAtomRegistry.get(subsessionAtoms.subsessionRowsAtom(ref)),
+    appAtomRegistry.get(subsessionAtoms.allSubsessionRowsAtom(ref)),
   );
 }
 

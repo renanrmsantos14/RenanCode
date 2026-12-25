@@ -1,5 +1,6 @@
-import { NodeHttpServer } from "@effect/platform-node";
-import { type ExecutionEnvironmentDescriptor, OrchestratorMcpFailure } from "@t3tools/contracts";
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
+import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import { expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -13,14 +14,13 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
-import { Tool, Toolkit } from "effect/ai";
-import {
-  FetchHttpClient,
-  HttpClient,
-  HttpServer,
-  HttpServerRequest,
-  HttpServerResponse,
-} from "effect/http";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpServer from "effect/http/HttpServer";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
@@ -213,6 +213,33 @@ it.effect("the peer names a linked environment by its current name after it is r
 
       renamable.label = "Desk";
       expect((yield* probe(a)).caller).toBe("RenanCode · Desk");
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("keeps where to wake a peer while it shares it, and forgets it once it stops", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const b = yield* serveB(box);
+      const a = yield* makeA(laptop);
+      yield* a.links.link({
+        url: b.url,
+        pairingCode: (yield* b.auth.issuePairingCredential({
+          access: "auto",
+          purpose: "peer-link",
+        })).credential,
+        access: "auto",
+      });
+      const canWake = a.links.list.pipe(Effect.map((links) => links[0]?.canWake));
+      expect(yield* canWake).toBe(false);
+      expect((yield* Effect.flip(a.links.wake(box.environmentId))).reason).toBe("incompatible");
+
+      const wakeOnLan = { macs: ["aa:bb:cc:dd:ee:ff"], broadcasts: ["192.168.15.255"] };
+      yield* Ref.update(b.descriptor, (current) => ({ ...current, wakeOnLan }));
+      expect(yield* canWake).toBe(true);
+
+      yield* Ref.update(b.descriptor, ({ wakeOnLan: _gone, ...current }) => current);
+      expect(yield* canWake).toBe(false);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

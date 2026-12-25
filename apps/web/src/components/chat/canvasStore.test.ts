@@ -1,4 +1,4 @@
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 import {
   createChatCanvasStore,
@@ -166,7 +166,7 @@ describe("chat canvas model", () => {
 
     it("keeps the chat still while the panel slides past it", () => {
       const opening = transitioning(settled(1116), 576, 936);
-      expect(resolve(opening).chat).toEqual({ left: 56, width: 736, insetStart: 0, insetEnd: 88 });
+      expect(resolve(opening).chat).toEqual({ left: 52, width: 736, insetStart: 0, insetEnd: 96 });
     });
 
     it("carries on from the interrupted frame when a transition is replaced", () => {

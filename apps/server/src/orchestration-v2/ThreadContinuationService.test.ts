@@ -1,12 +1,8 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { expect, it } from "@effect/vitest";
-import {
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
-  THREAD_CONTINUATION_MAX_TEXT_BYTES,
-  ThreadId,
-} from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { THREAD_CONTINUATION_MAX_TEXT_BYTES } from "@t3tools/contracts/threadContinuation";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 

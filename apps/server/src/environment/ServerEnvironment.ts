@@ -1,11 +1,13 @@
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@t3tools/contracts/chatAttachment";
 import {
-  EnvironmentId,
   ORCHESTRATION_PROTOCOL_VERSION,
-  PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   type ExecutionEnvironmentDescriptor,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/environment";
+import { findVoiceDecoder } from "@t3tools/shared/m4a";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { MAX_SOCKET_ACK_WINDOW } from "@t3tools/shared/socketFrameParts";
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Deferred from "effect/Deferred";
@@ -31,6 +33,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import { isSpeechPlatformSupported } from "../speech/platform.ts";
 import { opensWindowsDrivePaths } from "../workspace/hostDrivePath.ts";
 import { resolveServerEnvironmentLabel } from "./ServerEnvironmentLabel.ts";
+import { wakeTargetOf } from "../peer/WakeOnLan.ts";
 import { detectServerEnvironmentMachineKind } from "./ServerEnvironmentMachine.ts";
 
 export class ServerEnvironmentIdPersistenceError extends Schema.TaggedError<ServerEnvironmentIdPersistenceError>()(
@@ -238,6 +241,7 @@ export const make = Effect.gen(function* () {
       linkedThreadRefreshes: true,
       issueLinkedThreads: true,
       gitLabIssueSummaries: true,
+      reviewFileGroups: true,
       issueTrackerAccounts: true,
       sideChats: true,
       vcsBranchStatus: true,
@@ -248,10 +252,12 @@ export const make = Effect.gen(function* () {
       threadAutoSettlement: true,
       storageCleanup: true,
       storageCleanupRun: true,
+      deleteOldToolCalls: true,
       databaseStorage: true,
       otlpEndpointCheck: true,
       textGeneratorUpdates: true,
       agentMcpServerUpdates: true,
+      projectMcpServerEdits: true,
       secretSourceCheck: true,
       projectWorktreeCleanup: true,
       settledWorktreeCleanup: true,
@@ -305,6 +311,7 @@ export const make = Effect.gen(function* () {
       voiceTranscription: isSpeechPlatformSupported(hostPlatform, hostArchitecture, hostLibc),
       cloudVoiceTranscription: true,
       voicePcm16: true,
+      voiceM4a: (yield* findVoiceDecoder) ? "decode" : "passthrough",
       ...(serverSelfUpdate === null ? {} : { serverSelfUpdate }),
       ...(serverInstallation === null ? {} : { serverInstallation }),
       ...(serverSelfUpdate === "boot-service" || desktopAppUpdate
@@ -314,6 +321,7 @@ export const make = Effect.gen(function* () {
       ...(desktopAppUpdate ? { desktopAppUpdate: true, desktopAppChannelSwitch: true } : {}),
       serverBrowser: true,
       peerLinks: true,
+      threadHandoffBlocked: true,
       threadGroups: true,
       mcpModeLimitHeader: true,
       linkFence: true,
@@ -331,6 +339,8 @@ export const make = Effect.gen(function* () {
       htmlPreviewTheme: true,
       agentFeedback: true,
       subsessions: true,
+      cloudMintKeyManifests: true,
+      telemetryTiers: true,
       wsAckWindow: MAX_SOCKET_ACK_WINDOW,
     },
   };
@@ -373,24 +383,43 @@ export const make = Effect.gen(function* () {
 
   // A settings `environmentName` renames this environment live; empty uses the machine's name.
   // Settings are cached in memory, but a reload can wait on disk, so a stall keeps the last name.
-  let lastEnvironmentName = "";
-  const environmentName = serverSettings.getSettings.pipe(
+  const networkInterfaces = yield* HostProcess.NetworkInterfaces;
+  // The descriptor is the clients' liveness probe; reading the cards once a minute is plenty.
+  let wakeTarget: { readonly at: number; readonly value: ReturnType<typeof wakeTargetOf> } | null =
+    null;
+  const currentWakeTarget = Clock.currentTimeMillis.pipe(
+    Effect.map((now) => {
+      if (wakeTarget === null || now - wakeTarget.at > 60_000) {
+        wakeTarget = { at: now, value: wakeTargetOf(networkInterfaces(), hostPlatform) };
+      }
+      return wakeTarget.value;
+    }),
+  );
+  let lastSettingsFields = { name: "", allowWakeOnLan: false };
+  const settingsFields = serverSettings.getSettings.pipe(
     Effect.map((settings) => {
-      lastEnvironmentName = settings.environmentName.trim();
-      return lastEnvironmentName;
+      lastSettingsFields = {
+        name: settings.environmentName.trim(),
+        allowWakeOnLan: settings.allowWakeOnLan,
+      };
+      return lastSettingsFields;
     }),
     Effect.timeoutOption("1 second"),
-    Effect.map(Option.getOrElse(() => lastEnvironmentName)),
-    Effect.orElseSucceed(() => lastEnvironmentName),
+    Effect.map(Option.getOrElse(() => lastSettingsFields)),
+    Effect.orElseSucceed(() => lastSettingsFields),
   );
 
   return ServerEnvironment.of({
     getEnvironmentId: Effect.succeed(environmentId),
     getDescriptor: Effect.gen(function* () {
-      const [{ label: machineLabel, machine }, { agentActivityPublishing, alwaysOn }, name] =
-        yield* Effect.all([Fiber.join(hostMetadataFiber), runtimeFields, environmentName], {
-          concurrency: "unbounded",
-        });
+      const [
+        { label: machineLabel, machine },
+        { agentActivityPublishing, alwaysOn },
+        { name, allowWakeOnLan },
+      ] = yield* Effect.all([Fiber.join(hostMetadataFiber), runtimeFields, settingsFields], {
+        concurrency: "unbounded",
+      });
+      const wakeOnLan = allowWakeOnLan ? yield* currentWakeTarget : undefined;
       return {
         ...baseDescriptor,
         label: name || machineLabel,
@@ -400,6 +429,7 @@ export const make = Effect.gen(function* () {
           ...(machine === null ? {} : { machine }),
         },
         ...(alwaysOn === undefined ? {} : { alwaysOn }),
+        ...(wakeOnLan === undefined ? {} : { wakeOnLan }),
         capabilities: { ...baseDescriptor.capabilities, agentActivityPublishing },
       };
     }),

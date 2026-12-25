@@ -1,4 +1,5 @@
-import { type AssistantCitation, EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts";
+import type { AssistantCitation } from "@t3tools/contracts/assistantCitations";
+import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   serializeAssistantCitation,
   withAssistantCitationComment,
@@ -49,6 +50,25 @@ vi.mock(import("../../state/environments"), async (importOriginal) => ({
   useEnvironment: ((environmentId: string | null) =>
     environmentId === environment.environmentId ? environment : null) as never,
 }));
+vi.mock(import("../../state/presentation"), async (importOriginal) => {
+  const actual = await importOriginal();
+  const { Atom } = await import("effect/reactivity");
+  const envPresentation = Atom.make({
+    entry: { target: { label: environment.environmentId } },
+    serverConfig: environment.serverConfig,
+  });
+  const emptyPresentation = Atom.make(null);
+  return {
+    ...actual,
+    environmentPresentations: {
+      ...actual.environmentPresentations,
+      presentationAtom: ((environmentId: string) =>
+        environmentId === environment.environmentId
+          ? envPresentation
+          : emptyPresentation) as typeof actual.environmentPresentations.presentationAtom,
+    },
+  };
+});
 vi.mock(import("../../speech/runEnvironmentSpeech"), () => ({
   runEnvironmentSpeech: Effect.runPromise as never,
 }));
@@ -90,6 +110,10 @@ vi.mock(import("../../speech/browserVoiceInput"), () => ({
     cancelRecording() {},
     deleteRecording() {},
   })) as never,
+}));
+vi.mock(import("../../localApi"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  readLocalApi: (() => ({ dialogs: { confirm: async () => true } })) as never,
 }));
 vi.mock(import("./AssistantCitationSource"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -401,7 +425,7 @@ describe("citation comment voice persistence across thread switches", () => {
     expect(storedPrompts["thread-b"]).toBe("Thread B draft");
   });
 
-  it("saves typed text and keeps transcribing when a KeepAlive thread hides, while Cancel and Escape discard dictation", async () => {
+  it("saves typed text and keeps transcribing when a KeepAlive thread hides, while Cancel and Escape write nothing", async () => {
     using source = setup();
     chooseAudioDestination({
       kind: "environment",
@@ -447,7 +471,7 @@ describe("citation comment voice persistence across thread switches", () => {
     await finishFirst("saved in background");
     await vi.waitFor(() => expect(storedPrompts["thread-keepalive"]).toBe(expectedSaved));
 
-    // Clicking Cancel while transcribing cancels instead of committing in the background.
+    // Clicking Cancel while transcribing keeps the audio but commits nothing in the background.
     const finishCancelled = deferTranscript();
     await screen.rerender(
       <CitationVoiceHarness
@@ -472,6 +496,15 @@ describe("citation comment voice persistence across thread switches", () => {
     // Pressing Escape on the popover after focus leaves the textarea also cancels dictation.
     const finishEscaped = deferTranscript();
     await act(async () => editTrigger.click());
+    // The cancelled dictation was already recorded, so it waits here until it is discarded.
+    const discardRecording = document.querySelector<HTMLButtonElement>(
+      'button[aria-label="Discard recording"]',
+    );
+    expect(discardRecording).not.toBeNull();
+    await act(async () => discardRecording!.click());
+    await vi.waitFor(() =>
+      expect(document.querySelector('button[aria-label="Start voice input"]')).not.toBeNull(),
+    );
     await startDictation();
     const outsideButton = [...document.querySelectorAll("button")].find(
       (element) => element.textContent?.trim() === "Outside",

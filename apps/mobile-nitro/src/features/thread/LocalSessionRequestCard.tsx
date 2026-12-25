@@ -4,13 +4,12 @@ import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  ThreadId,
-  type ClaudeCloudLocalSessionMachineState,
-  type EnvironmentId,
-  type OrchestrationV2LocalSessionPlatform,
-  type OrchestrationV2ProjectedTurnItem,
-} from "@t3tools/contracts";
+import { ThreadId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ClaudeCloudLocalSessionMachineState } from "@t3tools/contracts/claudeCloud";
+import type {
+  OrchestrationV2LocalSessionPlatform,
+  OrchestrationV2ProjectedTurnItem,
+} from "@t3tools/contracts/orchestrationV2";
 import { msg } from "gt-i18n";
 import { useEffect, useRef, useState } from "react";
 import { Text, View } from "nitro-ui-renderer";
@@ -99,7 +98,7 @@ function AnsweredLocalSessionRequest(props: {
         <Icon name="desktopcomputer" size={18} color={theme.iconSubtle} />
         <View layout={{ flex: 1, gap: 2 }}>
           <Text fontSize={14} fontWeight="medium" color={theme.foreground} numberOfLines={1}>
-            {item.task}
+            {item.summary ?? item.task}
           </Text>
           <Text
             fontSize={12}
@@ -363,7 +362,7 @@ function PendingLocalSessionRequest(props: {
     <Card>
       <View layout={{ gap: 4 }}>
         <Text fontSize={16} fontWeight="bold" color={theme.foreground}>
-          {m(msg("Open a local session?"))}
+          {item.summary ?? m(msg("Open a local session?"))}
         </Text>
         <RequestNote>
           {m(msg("The cloud session asks for work that needs this machine."))}

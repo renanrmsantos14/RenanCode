@@ -1,4 +1,4 @@
-import type { ActionsRepositoryErrorKind } from "@t3tools/contracts";
+import type { ActionsRepositoryErrorKind } from "@t3tools/contracts/actions";
 import { msg } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";

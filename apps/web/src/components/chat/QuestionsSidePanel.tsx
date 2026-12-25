@@ -1,10 +1,6 @@
-import type {
-  EnvironmentId,
-  QuestionPlacement,
-  RuntimeRequestId,
-  ScopedThreadRef,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, RuntimeRequestId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { QuestionPlacement } from "@t3tools/contracts/settings";
 import { useGT, useMessages } from "gt-react";
 import { MessageCircleQuestion } from "lucide-react";
 import type { PendingUserInput } from "../../session-logic";

@@ -10,19 +10,20 @@ import {
   type VoiceInputState,
 } from "@t3tools/client-runtime/voice-input";
 import type { PreparedConnection } from "@t3tools/client-runtime/connection";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentInternalError } from "@t3tools/contracts/environmentHttp";
+import { type ClientSettings, DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import type {
   CloudSpeechModelId,
   CloudSpeechProvider,
-  ClientSettings,
-  EnvironmentId,
   EnvironmentSpeechStatus,
   SpeechCustomWords,
   SpeechPostProcessingOptions,
   SpeechStreamText,
   SpeechTranscriptionOptions,
-} from "@t3tools/contracts";
-import { DEFAULT_CLIENT_SETTINGS, EnvironmentInternalError } from "@t3tools/contracts";
+} from "@t3tools/contracts/speech";
 import { resolveSpeechVocabulary } from "@t3tools/shared/speech";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { useEffect, useSyncExternalStore } from "react";
 
@@ -32,6 +33,8 @@ import {
   createAppleSpeechVoiceInputPlatform,
   createBrowserVoiceInputPlatform,
 } from "./browserVoiceInput";
+import { appAtomRegistry } from "../rpc/atomRegistry";
+import { environmentSession } from "../state/session";
 import { runEnvironmentSpeech } from "./runEnvironmentSpeech";
 import {
   bindAudioGrant,
@@ -126,6 +129,7 @@ function cleanupContext({ text, selection }: DraftInput): DraftInput {
  */
 export class VoiceInputSession {
   readonly key: SessionKey;
+  private readonly hasAudioConsent: () => boolean;
   private readonly controller: VoiceInputController;
   private target: VoiceInputTarget | null = null;
   private pendingSubmission: {
@@ -152,6 +156,7 @@ export class VoiceInputSession {
   constructor(key: SessionKey) {
     this.key = key;
     const hasAudioConsent = key.grantId ? bindAudioGrant(key.grantId) : () => false;
+    this.hasAudioConsent = hasAudioConsent;
     let recordingPreferences:
       | {
           readonly cleanup: SpeechPostProcessingOptions | null;
@@ -250,6 +255,26 @@ export class VoiceInputSession {
     };
     this.controller = new VoiceInputController({
       retryFailedRecording: true,
+      retryWhenOnline: () => {
+        const { target } = this;
+        if (!target?.readDraft()) return;
+        // Reconnecting gives the destination a new session; this one still has the old address.
+        const current = [...sessions.keys()].find(
+          (session) =>
+            session !== this &&
+            session.key.grantId === key.grantId &&
+            session.state.phase === "idle",
+        );
+        if (current) {
+          void this.handOver(current, target);
+          return;
+        }
+        const environmentId = key.prepared?.environmentId;
+        const connection =
+          environmentId &&
+          appAtomRegistry.get(environmentSession.preparedConnectionValueAtom(environmentId));
+        if (!connection || Option.isSome(connection)) void this.controller.start();
+      },
       recorder: platform.recorder,
       canStart: () => !this.target?.attachRecording || readRawAudioChoice() === true,
       getRecordingHandler: () => {
@@ -312,9 +337,7 @@ export class VoiceInputSession {
           recordingStartedAt,
           sendPending: voiceInputBlocksSubmission(state) && this.pendingSubmission !== null,
         });
-        if (this.target?.attachRecording) {
-          for (const listener of registryListeners) listener();
-        }
+        for (const listener of registryListeners) listener();
         if (state.phase !== "recording" && state.phase !== "transcribing")
           this.publishActivity(SILENT_ACTIVITY);
         if (state.phase === "error") {
@@ -332,6 +355,17 @@ export class VoiceInputSession {
 
   get state(): VoiceInputState {
     return this.controller.currentState;
+  }
+
+  /** Whether this session must outlive its destination's holders to keep the user's audio. */
+  get holdsRecording(): boolean {
+    const { phase } = this.state;
+    return (
+      phase !== "idle" &&
+      (Boolean(this.target?.attachRecording) ||
+        this.controller.hasKeptRecording ||
+        (phase !== "preparing" && phase !== "error" && this.hasAudioConsent()))
+    );
   }
 
   get ownerKey(): string | null {
@@ -382,6 +416,16 @@ export class VoiceInputSession {
     return this.controller.start();
   }
 
+  /** Retries this session's kept recording at another destination. */
+  handOver(next: VoiceInputSession, target: VoiceInputTarget): Promise<void> {
+    if (!next.controller.hasKeptRecording) {
+      const kept = this.controller.takeKeptRecording();
+      next.cancel();
+      if (kept) next.controller.restoreRecording(kept);
+    }
+    return next.start(target);
+  }
+
   /** A newly mounted editor for the recording's draft replaces the target that started it. */
   adopt(target: VoiceInputTarget): void {
     if (this.disposed || this.target?.ownerKey !== target.ownerKey) return;
@@ -413,6 +457,23 @@ export class VoiceInputSession {
   cancel(): void {
     this.pendingSubmission = null;
     this.controller.cancel();
+  }
+
+  /** Frees the session when its destination cannot transcribe, without losing a kept recording. */
+  release(): void {
+    if (this.controller.hasKeptRecording) this.interrupt();
+    else this.cancel();
+  }
+
+  /** Deletes the kept recording the user was asked about; a newer dictation is left alone. */
+  discardRecording(uri: string): void {
+    this.controller.discardKeptRecording(uri);
+  }
+
+  /** Ends the dictation like `cancel`, but leaves recorded audio for the user to retry or discard. */
+  interrupt(): void {
+    this.pendingSubmission = null;
+    this.controller.ownerChanged();
   }
 
   skipPostProcessing(): void {
@@ -514,11 +575,10 @@ function subscribeRegistry(listener: () => void): () => void {
   return () => registryListeners.delete(listener);
 }
 
-// A raw recording and its error belong to the draft until it finishes or is dismissed.
+// Recorded audio belongs to the draft until it finishes or is dismissed, whatever the connection does.
 function activeRecording() {
   for (const session of sessions.keys()) {
-    if (session.getSnapshot().target?.attachRecording && session.state.phase !== "idle")
-      return session;
+    if (session.holdsRecording) return session;
   }
   return null;
 }
@@ -532,7 +592,7 @@ export function useRetainedVoiceInputSession(input: {
 }) {
   const [rawAudio] = useRawAudioChoice();
   const recording = useSyncExternalStore(subscribeRegistry, activeRecording);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- retain raw capture independently of changes to the transcription destination
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- retain recorded audio independently of changes to the transcription destination
   useEffect(() => (recording ? retainVoiceInputSession(recording.key) : undefined), [recording]);
   const { cloudProvider, cloudModel } = input;
   const prepared = input.onDevice ? null : input.prepared;

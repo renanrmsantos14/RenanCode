@@ -1,11 +1,9 @@
-import type {
-  ClaudeCloudPlacementResult,
-  EnvironmentId,
-  ThreadContextRecord,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ClaudeCloudPlacementResult } from "@t3tools/contracts/claudeCloud";
+import type { ThreadContextRecord } from "@t3tools/contracts/composerContext";
 import { mSource, msg } from "gt-react";
 import type { MessageResolver } from "../../i18n/messages";
-import { collectInlineContextIds } from "../../lib/composerContextReferences";
+import { collectInlineContextIds } from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import type {
   ComposerThreadDraftState,
   PlacementRecord,

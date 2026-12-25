@@ -1,9 +1,9 @@
 import { getMessages, msg } from "gt-react";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type {
   PreviewAnnotationPayload,
   PreviewAnnotationSubmissionResult,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/ipc";
 
 import { type ComposerImageAttachment, useComposerDraftStore } from "~/composerDraftStore";
 import { capturePreviewAnnotationScreenshot } from "~/lib/previewAnnotation";

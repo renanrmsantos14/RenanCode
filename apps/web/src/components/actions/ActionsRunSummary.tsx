@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
-import type { ActionsAnnotation, ActionsGraphState, ActionsRun } from "@t3tools/contracts";
+import type { ActionsAnnotation, ActionsGraphState, ActionsRun } from "@t3tools/contracts/actions";
 import { formatSecondsDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { useGT, useMessages } from "gt-react";
 import { CircleXIcon, InfoIcon, TriangleAlertIcon, type LucideIcon } from "lucide-react";
 
 import { cn } from "~/lib/utils";
-import { formatRelativeTimeLabel } from "../../timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { ActionsGraphCanvas } from "./ActionsGraphCanvas";
 import { ActionsStatusIcon } from "./ActionsStatusIcon";
 import type { ActionsGraphLayout } from "./actionsGraph.logic";
@@ -48,7 +48,7 @@ export function ActionsRunSummary({
   const resolve = useMessages();
   const duration = actionsRunDurationMs(run, nowMs);
   const event = run.event;
-  const when = formatRelativeTimeLabel(run.startedAt ?? run.createdAt, nowMs, resolve);
+  const when = formatRelativeTimeLabel(run.startedAt ?? run.createdAt, resolve, nowMs);
   const actor = run.actor;
   const errors = annotations.filter((annotation) => annotation.level === "failure").length;
   const warnings = annotations.filter((annotation) => annotation.level === "warning").length;

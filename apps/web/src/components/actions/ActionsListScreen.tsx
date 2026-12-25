@@ -1,4 +1,5 @@
-import { ProjectId, type ActionsRun, type EnvironmentId } from "@t3tools/contracts";
+import type { ActionsRun } from "@t3tools/contracts/actions";
+import { ProjectId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { T, useGT, useMessages } from "gt-react";
 import { ArrowLeftIcon, FolderIcon, WorkflowIcon } from "lucide-react";
 import type { ReactNode } from "react";

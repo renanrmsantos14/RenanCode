@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { createStore } from "zustand";
 import type { ThreadPanelPresentation } from "../../rightPanelLayout";
 import type { DetailsCardMeasurement } from "./ChatCanvasContext";
@@ -367,9 +367,8 @@ function reserveWaitingCardLane(
         insetEnd: Math.max(0, width - lane.chatLeft * 2 - chat.width),
       },
     },
-    // resolveChatCanvasLayout's end inset beside the stand-in, for the live width: the chat stops
-    // at the card's clearance, a chat at full width is pushed off center by it, and its left edge
-    // stays within maxChatLeft.
-    chatLaneInsetEnd: `max(0px, min(${lane.liveCardReserve} - ${padding - DETAILS_CARD_CLEARANCE}px, 2 * ${lane.liveCardReserve} + ${DETAILS_CARD_CLEARANCE * 2 + maxChatWidth}px - 100%), 100% - ${lane.maxChatLeft * 2 + maxChatWidth}px)`,
+    // resolveChatCanvasLayout's end inset beside the stand-in, for the live width: the chat is
+    // centered in the lane left of the card's clearance, and its left edge stays within maxChatLeft.
+    chatLaneInsetEnd: `max(0px, ${lane.liveCardReserve} - ${padding - DETAILS_CARD_CLEARANCE}px, 100% - ${lane.maxChatLeft * 2 + maxChatWidth}px)`,
   };
 }

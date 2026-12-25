@@ -1,15 +1,16 @@
 import {
-  ClaudeCloudLocalSessionRequestError,
   CommandId,
-  ExecutionEnvironmentPlatform,
-  isClaudeCloudThreadId,
   IsoDateTime,
   MessageId,
   NonNegativeInt,
   ProjectId,
-  ProviderDriverKind,
-  RepositoryIdentity,
   TrimmedNonEmptyString,
+  type EnvironmentId,
+  type RuntimeRequestId,
+  type ThreadId,
+} from "@t3tools/contracts/baseSchemas";
+import {
+  ClaudeCloudLocalSessionRequestError,
   type ClaudeCloudAddLocalSessionProjectInput,
   type ClaudeCloudAddLocalSessionProjectResult,
   type ClaudeCloudAnswerLocalSessionRequestInput,
@@ -17,17 +18,19 @@ import {
   type ClaudeCloudDiagnoseLocalSessionRequestInput,
   type ClaudeCloudDiagnoseLocalSessionRequestResult,
   type ClaudeCloudLocalSessionMachineState,
-  type EnvironmentId,
+} from "@t3tools/contracts/claudeCloud";
+import { ExecutionEnvironmentPlatform, RepositoryIdentity } from "@t3tools/contracts/environment";
+import {
+  isClaudeCloudThreadId,
   type OrchestrationV2AppThread,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2LocalSessionPlatform,
   type OrchestrationV2LocalSessionProgress,
   type OrchestrationV2LocalSessionRequestStatus,
   type OrchestrationV2TurnItem,
-  type PeerLinkName,
-  type RuntimeRequestId,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { PeerLinkName } from "@t3tools/contracts/peerLink";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
@@ -216,7 +219,10 @@ const make = Effect.gen(function* () {
 
   const record = (
     threadId: ThreadId,
-    request: Pick<LocalSessionRequestItem, "requestId" | "task" | "reason" | "model" | "platform">,
+    request: Pick<
+      LocalSessionRequestItem,
+      "requestId" | "summary" | "task" | "reason" | "model" | "platform"
+    >,
     status: OrchestrationV2LocalSessionRequestStatus,
     options: RecordOptions = {},
   ) => {
@@ -232,6 +238,7 @@ const make = Effect.gen(function* () {
       ...(askedIn?.nodeId == null ? {} : { nodeId: askedIn.nodeId }),
       turnItemId: localSessionRequestTurnItemId(threadId, request.requestId),
       requestId: request.requestId,
+      ...(request.summary === undefined ? {} : { summary: request.summary }),
       task: request.task,
       reason: request.reason,
       ...(request.model === undefined ? {} : { model: request.model }),
@@ -317,7 +324,7 @@ const make = Effect.gen(function* () {
         commandId: CommandId.make(`server:local-session-launch:${cloud.id}:${card.requestId}`),
         threadId: localSessionThreadId(card.requestId),
         projectId: cloud.projectId,
-        title: `Local: ${card.task.split("\n")[0]!.trim().slice(0, 72) || card.requestId}`,
+        title: `Local: ${(card.summary ?? card.task).split("\n")[0]!.trim().slice(0, 72) || card.requestId}`,
         modelSelection,
         // Nobody watches this session, so it runs without asking; the user opted into this.
         runtimeMode: "full-access",

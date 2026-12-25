@@ -1,4 +1,7 @@
-import { ComputerToolUnavailableError, type ComputerMouseButton } from "@t3tools/contracts";
+import {
+  ComputerToolUnavailableError,
+  type ComputerMouseButton,
+} from "@t3tools/contracts/computer";
 import { windowsPowerShellPath } from "@t3tools/shared/windowsSystem";
 import * as Cause from "effect/Cause";
 import * as Duration from "effect/Duration";

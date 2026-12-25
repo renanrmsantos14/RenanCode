@@ -1,4 +1,4 @@
-import type { ActionsGraphState, ActionsJob, ActionsStatus } from "@t3tools/contracts";
+import type { ActionsGraphState, ActionsJob, ActionsStatus } from "@t3tools/contracts/actions";
 
 import { aggregateActionsStatus } from "./actionsRun.logic";
 

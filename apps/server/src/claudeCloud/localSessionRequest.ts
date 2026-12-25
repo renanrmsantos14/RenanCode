@@ -2,22 +2,19 @@
 import * as NodeCrypto from "node:crypto";
 import * as Effect from "effect/Effect";
 
+import { EnvironmentId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
-  EnvironmentId,
-  ProviderDriverKind,
-  ThreadId,
-  TurnItemId,
-  type HostPressure,
-  type HostResourcesSnapshot,
-  type ModelSelection,
   type OrchestrationV2AppThreadLineage,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2LocalSessionPlatform,
   type OrchestrationV2LocalSessionProgress,
   type OrchestrationV2UserInputQuestion,
-  type ServerProvider,
   isClaudeCloudThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { HostPressure, HostResourcesSnapshot } from "@t3tools/contracts/resourceTelemetry";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import {
   LOCAL_SESSION_FENCE,
   LOCAL_SESSION_RESULT_PATTERN,
@@ -37,7 +34,7 @@ export const LOCAL_SESSION_REQUEST_NOTE = `
 Note from T3 Code: you run on a cloud VM, not on the user's machines. When a step needs something only a local machine has (a real login, data or secrets on the user's machine, the desktop/Electron app, a physical device, or several machines at once), do not fake or skip it. Finish what you can, then end your reply with exactly one block in this shape, with each <placeholder> replaced by a JSON string, and end your turn:
 
 \`\`\`${LOCAL_SESSION_FENCE}
-{"task": <what the local session must do, self-contained>, "reason": <why it cannot run in the cloud>, "model": <optional model id>, "platform": <optional "windows", "macos" or "linux">}
+{"title": <one short sentence, in the user's language, saying what the local session will do>, "task": <what the local session must do, self-contained>, "reason": <why it cannot run in the cloud>, "model": <optional model id>, "platform": <optional "windows", "macos" or "linux">}
 \`\`\`
 
 Set "platform" only when the task needs that OS; then only a machine on it runs the task.

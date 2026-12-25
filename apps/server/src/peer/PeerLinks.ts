@@ -2,20 +2,26 @@ import {
   AuthMcpClientAccess,
   AuthMcpRegistrationError,
   AuthMcpTokenError,
-  EnvironmentHttpApi,
-  EnvironmentId,
-  type ExecutionEnvironmentCapabilities,
   MCP_PEER_LINK_RENEWAL_GRANT,
-  managedCapabilityDenial,
   MCP_PEER_LINK_SOFTWARE_ID,
   PEER_LINK_MAX_LIFETIME_DAYS,
+} from "@t3tools/contracts/auth";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import {
+  type ExecutionEnvironmentCapabilities,
   type ExecutionEnvironmentDescriptor,
+  WakeOnLanTarget,
+} from "@t3tools/contracts/environment";
+import { EnvironmentHttpApi } from "@t3tools/contracts/environmentHttp";
+import { managedCapabilityDenial } from "@t3tools/contracts/managedPolicy";
+import {
   type PeerLink,
   type PeerLinkCreateInput,
-  PeerLinkError,
   type PeerLinkName,
   type PeerLinkSummary,
-} from "@t3tools/contracts";
+  type PeerLinkWakeResult,
+  PeerLinkError,
+} from "@t3tools/contracts/peerLink";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -49,6 +55,7 @@ import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as PeerNameLookup from "./PeerNameLookup.ts";
+import { sendWakePackets } from "./WakeOnLan.ts";
 
 const PeerHttpApi = HttpApi.make(EnvironmentHttpApi.identifier)
   .add(EnvironmentHttpApi.groups.metadata)
@@ -135,6 +142,10 @@ export class PeerLinks extends Context.Service<
       environmentId: EnvironmentId,
       outcome: { readonly error: string | null },
     ) => Effect.Effect<void>;
+    /** Sends Wake-on-LAN packets to the peer, at the cards it shared when it last answered. */
+    readonly wake: (
+      environmentId: EnvironmentId,
+    ) => Effect.Effect<PeerLinkWakeResult, PeerLinkError>;
     /** Records a later end the peer gives the link's session: using a link renews it there. */
     readonly recordExpiry: (
       environmentId: EnvironmentId,
@@ -154,11 +165,16 @@ interface PeerLinkRow {
   readonly last_reached_at: string | null;
   readonly last_error: string | null;
   readonly fenced: number;
+  readonly wake_json: string | null;
 }
 
 const decodeUrls = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Array(Schema.String)));
 const encodeUrls = Schema.encodeEffect(Schema.fromJsonString(Schema.Array(Schema.String)));
 const decodeAccess = Schema.decodeUnknownEffect(AuthMcpClientAccess);
+const decodeWakeTarget = Schema.decodeUnknownEffect(Schema.fromJsonString(WakeOnLanTarget));
+const encodeWakeTarget = Schema.encodeSync(Schema.fromJsonString(WakeOnLanTarget));
+const wakeJsonOf = (peer: ExecutionEnvironmentDescriptor) =>
+  peer.wakeOnLan === undefined ? null : encodeWakeTarget(peer.wakeOnLan);
 
 /** Fails with a fixed storage error that keeps its cause; the log gets the details. */
 const failStorage = (cause: unknown) =>
@@ -351,7 +367,11 @@ const make = Effect.gen(function* () {
     return Option.filter(found, (peer) => peer.environmentId === environmentId);
   });
 
+  // What each row holds for waking its peer, so a peer that answers unchanged costs no write.
+  const storedWake = new Map<string, string | null>();
+
   const toLink = Effect.fn("PeerLinks.toLink")(function* (row: PeerLinkRow) {
+    storedWake.set(row.environment_id, row.wake_json);
     return {
       environmentId: EnvironmentId.make(row.environment_id),
       label: row.label,
@@ -363,6 +383,7 @@ const make = Effect.gen(function* () {
       expiresAt: DateTime.makeUnsafe(row.fenced === 1 ? row.expires_at : row.linked_at),
       lastReachedAt: row.last_reached_at === null ? null : DateTime.makeUnsafe(row.last_reached_at),
       lastError: row.last_error,
+      canWake: row.wake_json !== null,
     } satisfies PeerLink;
   }, Effect.catch(failStorage));
 
@@ -620,7 +641,9 @@ const make = Effect.gen(function* () {
       expiresAt: DateTime.add(now, { seconds: issued.expires_in }),
       lastReachedAt: now,
       lastError: null,
+      canWake: peer.wakeOnLan !== undefined,
     };
+    const wakeJson = wakeJsonOf(peer);
     // The token goes under a name of its own before the row points at it,
     // so the row and its token are replaced together.
     const secretName = yield* newSecretName;
@@ -634,11 +657,11 @@ const make = Effect.gen(function* () {
       yield* sql`
         INSERT INTO peer_environment_links (
           environment_id, secret_name, label, urls_json, access, linked_at, expires_at,
-          last_reached_at, last_error, fenced
+          last_reached_at, last_error, fenced, wake_json
         ) VALUES (
           ${linked.environmentId}, ${secretName}, ${linked.label}, ${urlsJson}, ${linked.access},
           ${DateTime.formatIso(linked.linkedAt)}, ${DateTime.formatIso(linked.expiresAt)},
-          ${DateTime.formatIso(now)}, NULL, 1
+          ${DateTime.formatIso(now)}, NULL, 1, ${wakeJson}
         )
         ON CONFLICT (environment_id) DO UPDATE SET
           secret_name = excluded.secret_name,
@@ -649,8 +672,10 @@ const make = Effect.gen(function* () {
           linked_at = excluded.linked_at,
           expires_at = excluded.expires_at,
           last_reached_at = excluded.last_reached_at,
-          last_error = NULL
+          last_error = NULL,
+          wake_json = excluded.wake_json
       `.pipe(Effect.catch(failStorage));
+      storedWake.set(linked.environmentId, wakeJson);
       return previous;
     }).pipe(Effect.onError(() => secrets.remove(secretName).pipe(Effect.ignore)));
     // Linking again replaces the old token and ends its session there, as unlinking does.
@@ -684,6 +709,21 @@ const make = Effect.gen(function* () {
           UPDATE peer_environment_links SET label = ${label}
           WHERE environment_id = ${link.environmentId}
         `.pipe(Effect.ignoreCause({ log: true }), Effect.as({ ...link, label }));
+
+  /** Keeps what the peer shares for waking it, or forgets it once the peer stops sharing it. */
+  const rememberWake = (link: PeerLink, peer: ExecutionEnvironmentDescriptor) => {
+    const wakeJson = wakeJsonOf(peer);
+    const updated = { ...link, canWake: wakeJson !== null };
+    if (storedWake.get(link.environmentId) === wakeJson) return Effect.succeed(updated);
+    return sql`
+      UPDATE peer_environment_links SET wake_json = ${wakeJson}
+      WHERE environment_id = ${link.environmentId}
+    `.pipe(
+      Effect.tap(() => Effect.sync(() => storedWake.set(link.environmentId, wakeJson))),
+      Effect.ignoreCause({ log: true }),
+      Effect.as(updated),
+    );
+  };
 
   // One renewal at a time per link, so a slow peer holds up only its own.
   const renewalLocks = new Map<string, Semaphore.Semaphore>();
@@ -819,7 +859,10 @@ const make = Effect.gen(function* () {
     const { url, peer } = answered.value;
     const renewed = yield* renewIfDue(link, url, peer);
     const current = Option.isSome(renewed) ? { ...link, expiresAt: renewed.value.expiresAt } : link;
-    return { ...(yield* withLabel(current, peer.label)), status: "reachable" };
+    return {
+      ...(yield* rememberWake(yield* withLabel(current, peer.label), peer)),
+      status: "reachable",
+    };
   });
 
   const list: PeerLinks["Service"]["list"] = Effect.gen(function* () {
@@ -990,9 +1033,12 @@ const make = Effect.gen(function* () {
       }
       const renewed = yield* renewIfDue(link, url, peer);
       return {
-        link: yield* withLabel(
-          Option.isSome(renewed) ? { ...link, expiresAt: renewed.value.expiresAt } : link,
-          peer.label,
+        link: yield* rememberWake(
+          yield* withLabel(
+            Option.isSome(renewed) ? { ...link, expiresAt: renewed.value.expiresAt } : link,
+            peer.label,
+          ),
+          peer,
         ),
         url,
         token: Option.isSome(renewed)
@@ -1002,6 +1048,48 @@ const make = Effect.gen(function* () {
       };
     },
   );
+
+  const wake: PeerLinks["Service"]["wake"] = Effect.fn("PeerLinks.wake")(function* (environmentId) {
+    if (disabled !== undefined) {
+      return yield* new PeerLinkError({ reason: "disabled", message: disabled });
+    }
+    const row = yield* readRow(environmentId);
+    if (Option.isNone(row)) {
+      return yield* new PeerLinkError({
+        reason: "unknown_link",
+        message: `This environment is not linked to ${environmentId}.`,
+      });
+    }
+    const { label, wake_json: wakeJson } = row.value;
+    if (wakeJson === null) {
+      return yield* new PeerLinkError({
+        reason: "incompatible",
+        message: `${label} does not allow waking it. Turn on Wake-on-LAN in ${label}'s settings while it is on.`,
+      });
+    }
+    const target = yield* decodeWakeTarget(wakeJson).pipe(Effect.catch(failStorage));
+    const sent = yield* sendWakePackets(target).pipe(
+      Effect.mapError(
+        (cause) =>
+          new PeerLinkError({
+            reason: "unreachable",
+            message: `Could not send the wake packet to ${label} from this machine.`,
+            cause,
+          }),
+      ),
+    );
+    if (sent === 0) {
+      return yield* new PeerLinkError({
+        reason: "unreachable",
+        message: `Could not send the wake packet to ${label} from this machine.`,
+      });
+    }
+    yield* Effect.logInfo("Sent Wake-on-LAN packets to a linked environment", {
+      environmentId,
+      sent,
+    });
+    return { sent };
+  });
 
   const recordOutcome: PeerLinks["Service"]["recordOutcome"] = (environmentId, outcome) =>
     DateTime.now.pipe(
@@ -1036,6 +1124,7 @@ const make = Effect.gen(function* () {
     get,
     unlink,
     resolve,
+    wake,
     recordOutcome,
     recordExpiry,
   });

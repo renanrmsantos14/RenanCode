@@ -1,4 +1,4 @@
-import type { ActionsRefreshEvent } from "@t3tools/contracts";
+import type { ActionsRefreshEvent } from "@t3tools/contracts/actions";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as Mac from "effect/crypto/Mac";
@@ -9,6 +9,7 @@ import * as Schema from "effect/Schema";
 
 import * as ActionsRefreshes from "../actions/ActionsRefreshes.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import * as PullRequestSyncReactor from "../orchestration-v2/PullRequestSyncReactor.ts";
 import * as PullRequestWatchReactor from "../orchestration-v2/PullRequestWatchReactor.ts";
 import {
   constantTimeEquals,
@@ -165,6 +166,7 @@ export class GitHubPullRequestWebhook extends Context.Service<
 const make = Effect.gen(function* () {
   const secrets = yield* ServerSecretStore.ServerSecretStore;
   const reactor = yield* PullRequestWatchReactor.PullRequestWatchReactor;
+  const syncReactor = yield* PullRequestSyncReactor.PullRequestSyncReactor;
   const actionsRefreshes = yield* ActionsRefreshes.ActionsRefreshes;
   const digest = yield* Digest.Digest;
   const mac = yield* Mac.Mac;
@@ -205,6 +207,7 @@ const make = Effect.gen(function* () {
     }
     if (Option.isSome(refresh)) {
       yield* reactor.refresh(refresh.value).pipe(Effect.forkIn(scope));
+      yield* syncReactor.refreshFromHost(refresh.value);
     }
     if (Option.isSome(actionsRefresh)) {
       yield* actionsRefreshes.publish(actionsRefresh.value);

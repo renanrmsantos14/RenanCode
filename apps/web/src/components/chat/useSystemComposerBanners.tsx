@@ -4,7 +4,7 @@ import { T, msg, useGT, useMessages } from "gt-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
 import { useStableCallback } from "../../hooks/useStableCallback";
-import { type EnvironmentId, type ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { type EnvironmentConnectionPresentation } from "@t3tools/client-runtime/connection";
 import { useAtomValue } from "@effect/atom-react";
@@ -17,6 +17,7 @@ import {
 import { WifiOffIcon } from "lucide-react";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { environmentCatalog } from "../../connection/catalog";
+import { retryClerkLoad } from "../clerk/clerkLoadFailure";
 import { ConnectionDiagnosisHeadline } from "../settings/ConnectionDiagnosisDetails";
 import { isDesktopLocalConnectionTarget } from "../../connection/desktopLocal";
 import {
@@ -24,6 +25,7 @@ import {
   useEnvironmentStateHeldFor,
 } from "../../hooks/useEnvironmentDisconnectDelay";
 import { serverEnvironment } from "../../state/server";
+import { useWakeEnvironment } from "../../state/peerLinks";
 import { type EnvironmentPresentation } from "../../state/environments";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
 import { ENVIRONMENT_RECONNECT_WARNING_GRACE_MS } from "../ChatView.logic";
@@ -31,7 +33,12 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
 import { continuationKey, continuationOfAtom } from "./continuationLinks";
 import { openContinueThreadDialog } from "./continueThreadDialogState";
-import { ServerUpdateAction, serverUpdateStageLabel } from "../ServerUpdateAction";
+import { serverUpdateFailureText } from "@t3tools/client-runtime/state/server";
+import {
+  ServerUpdateAction,
+  ServerUpdateErrorText,
+  serverUpdateStageLabel,
+} from "../ServerUpdateAction";
 import { useAutoBalanceUpdateBanner } from "./useAutoBalanceUpdateBanner";
 import { ComposerServerUpdateIcon } from "./ComposerServerUpdateStatus";
 import {
@@ -125,6 +132,34 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
   const handleReconnectActiveEnvironmentStable = useStableCallback(
     handleReconnectActiveEnvironment,
   );
+  // A machine asleep looks offline or stuck reconnecting; one awaiting approval is awake.
+  const wakeTarget = useWakeEnvironment(
+    activeEnvironmentUnavailableState !== null &&
+      activeEnvironmentUnavailableState.connection.awaitingApproval !== true
+      ? activeEnvironmentUnavailableState.environmentId
+      : null,
+  );
+  const handleWakeActiveEnvironment = async (label: string) => {
+    const result = await wakeTarget.wake();
+    if (result === null || isAtomCommandInterrupted(result)) return;
+    toastManager.add(
+      stackedThreadToast(
+        result._tag === "Failure"
+          ? {
+              type: "error",
+              title: messages(msg("Could not turn on the machine")),
+              description:
+                thrownErrorMessage(squashAtomCommandFailure(result), messages) ??
+                messages(msg("The wake packet was not sent.")),
+            }
+          : {
+              type: "info",
+              title: gt`Turning on ${{ environment: label }}`,
+              description: gt`It reconnects on its own once it is up, usually within a minute.`,
+            },
+      ),
+    );
+  };
   const disconnectDelayElapsed = useEnvironmentDisconnectDelay(
     activeEnvironmentUnavailable && activeEnvironment ? activeEnvironment.environmentId : null,
   );
@@ -209,6 +244,7 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
       (unavailableConnection.phase === "connecting" ||
         unavailableConnection.phase === "reconnecting");
     const awaitingApproval = unavailableConnection?.awaitingApproval === true;
+    const signInMissing = unavailableConnection?.signInMissing === true;
     const suppressUnavailableBanner =
       environmentReconnecting &&
       !awaitingApproval &&
@@ -232,11 +268,15 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
           ),
         title: awaitingApproval
           ? gt`${{ environment: activeEnvironmentUnavailableState.label }} is waiting to approve this device`
-          : environmentReconnecting
-            ? gt`${{ environment: activeEnvironmentUnavailableState.label }} is reconnecting`
-            : gt`${{ environment: activeEnvironmentUnavailableState.label }} is offline`,
+          : signInMissing
+            ? gt`T3 Connect sign-in did not load`
+            : environmentReconnecting
+              ? gt`${{ environment: activeEnvironmentUnavailableState.label }} is reconnecting`
+              : gt`${{ environment: activeEnvironmentUnavailableState.label }} is offline`,
         description: awaitingApproval ? (
           (unavailableConnection.error ?? undefined)
+        ) : signInMissing ? (
+          gt`Reload to reconnect ${{ environment: activeEnvironmentUnavailableState.label }}.`
         ) : activeEnvironment ? (
           <ConnectionDiagnosisHeadline environment={activeEnvironment} />
         ) : undefined,
@@ -258,17 +298,32 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
               </Button>
             ) : null}
             {disconnectAction}
+            {wakeTarget.available ? (
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={wakeTarget.waking}
+                title={gt`Send a Wake-on-LAN packet from a linked machine on the same network.`}
+                onClick={() =>
+                  void handleWakeActiveEnvironment(activeEnvironmentUnavailableState.label)
+                }
+              >
+                {wakeTarget.waking ? gt`Turning on…` : gt`Turn on`}
+              </Button>
+            ) : null}
             <Button
               size="xs"
               variant="ghost"
-              disabled={unavailableConnection.phase === "connecting"}
+              disabled={!signInMissing && unavailableConnection.phase === "connecting"}
               onClick={() =>
-                void handleReconnectActiveEnvironmentStable(
-                  activeEnvironmentUnavailableState.environmentId,
-                )
+                signInMissing
+                  ? retryClerkLoad()
+                  : void handleReconnectActiveEnvironmentStable(
+                      activeEnvironmentUnavailableState.environmentId,
+                    )
               }
             >
-              {environmentReconnecting ? gt`Retry now` : gt`Reconnect`}
+              {signInMissing ? gt`Reload` : environmentReconnecting ? gt`Retry now` : gt`Reconnect`}
             </Button>
           </>
         ),
@@ -297,9 +352,11 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
               ? gt`Could not update server`
               : gt`Updating server`,
         description:
-          serverUpdateState.status === "failed"
-            ? serverUpdateState.message
-            : serverUpdateStageLabel(serverUpdateState.stage, messages),
+          serverUpdateState.status === "failed" ? (
+            <ServerUpdateErrorText message={serverUpdateFailureText(serverUpdateState, messages)} />
+          ) : (
+            serverUpdateStageLabel(serverUpdateState.stage, messages)
+          ),
         actions: !updateFailed ? (
           disconnectAction
         ) : !versionMismatch ||

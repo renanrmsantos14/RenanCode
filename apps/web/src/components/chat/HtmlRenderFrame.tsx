@@ -1,9 +1,12 @@
-import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
+import type { AssetResource } from "@t3tools/contracts/assets";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
   HTML_RENDER_COLUMN_WIDTH,
   HTML_RENDER_FULLSCREEN_PARAM,
+  HTML_RENDER_SELECTION_PARAM,
   htmlRenderFileName,
-  htmlRenderFrameHeight,
+  htmlRenderFitHeight,
   type HtmlRenderReference,
 } from "@t3tools/shared/htmlRender";
 import { T, useGT, Var } from "gt-react";
@@ -14,36 +17,53 @@ import {
   Maximize2Icon,
   RotateCwIcon,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { type ComponentProps, useEffect, useState } from "react";
 
 import { useAssetUrlRefresh } from "~/assets/assetUrls";
 import { useLongLivedAssetUrl } from "~/assets/longLivedAssetUrls";
+import { useOpenAssetUrlState } from "~/assets/openAssetUrl";
 import { useOpenInNewTab } from "~/browser/useOpenInNewTab";
 import { cn } from "~/lib/utils";
 
 import { HtmlRenderDocument } from "../files/BrowserDocumentFrame";
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
+import { readRenderHeights, rememberRenderHeight, renderHeightKey } from "./htmlRenderHeights";
 import { HtmlRenderDialog } from "./HtmlRenderDialog";
 import { observeResize } from "~/lib/observeResize";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 const MIN_URL_LIFE_MS = 5 * 60_000;
-const MAX_MEASURED_CONTENT_HEIGHTS = 200;
 
-// The height each render's page last reported, so a remounted frame opens at it before its page loads.
-const measuredContentHeights = new Map<string, number>();
+function previewSrc(url: string, fullscreen: boolean) {
+  const src = new URL(url, window.location.href);
+  src.searchParams.set(HTML_RENDER_SELECTION_PARAM, "");
+  if (fullscreen) src.searchParams.set(HTML_RENDER_FULLSCREEN_PARAM, "");
+  return src.href;
+}
 
-function rememberContentHeight(attachmentId: string, height: number) {
-  measuredContentHeights.delete(attachmentId);
-  measuredContentHeights.set(attachmentId, height);
-  if (measuredContentHeights.size > MAX_MEASURED_CONTENT_HEIGHTS) {
-    const oldest = measuredContentHeights.keys().next().value;
-    if (oldest !== undefined) measuredContentHeights.delete(oldest);
+/** The full-screen page. One that a dropped connection left unfinished loads again afterwards. */
+function ExpandedHtmlRender(
+  props: Omit<ComponentProps<typeof HtmlRenderDialog>, "onComplete"> & {
+    readonly environmentId: EnvironmentId;
+    readonly resource: AssetResource;
+  },
+) {
+  const { environmentId, resource, ...dialog } = props;
+  const { assetUrl, reconnects } = useOpenAssetUrlState(environmentId, resource);
+  const [page, setPage] = useState({ src: props.src, reconnects });
+  const [completeSrc, setCompleteSrc] = useState<string | null>(null);
+  if (page.reconnects !== reconnects && page.src !== completeSrc && assetUrl._tag === "Success") {
+    setPage({ src: previewSrc(assetUrl.url, true), reconnects });
   }
+  return (
+    <HtmlRenderDialog {...dialog} src={page.src} onComplete={() => setCompleteSrc(page.src)} />
+  );
 }
 
 export function HtmlRenderFrame(props: {
+  readonly onAskInSideChat?: ((text: string) => boolean) | undefined;
+  readonly onCite?: ((text: string) => boolean) | undefined;
   readonly environmentId: EnvironmentId;
   readonly htmlRender: HtmlRenderReference;
   readonly threadRef: ScopedThreadRef | undefined;
@@ -64,16 +84,17 @@ export function HtmlRenderFrame(props: {
     });
   };
   // Client fonts can exceed the server-measured height and cause nested scrolling.
-  const [contentHeight, setContentHeight] = useState(() =>
-    measuredContentHeights.get(attachmentId),
-  );
+  const [contentHeight, setContentHeight] = useState<number>();
+  const [remembered] = useState(readRenderHeights);
   // Only a page that overflowed its frame counts as fixed width; a fluid page tracks the frame.
   const [fixedWidth, setFixedWidth] = useState<number>();
   const scale = fixedWidth !== undefined && fixedWidth > width + 1 ? width / fixedWidth : 1;
   const innerWidth = width / scale;
+  const knownHeight =
+    contentHeight ?? remembered.get(renderHeightKey(props.environmentId, attachmentId, width));
   const height = Math.max(
     props.minHeight ?? 0,
-    htmlRenderFrameHeight(props.htmlRender, innerWidth, contentHeight) * scale,
+    htmlRenderFitHeight(props.htmlRender, innerWidth, knownHeight) * scale,
   );
   const fileName = htmlRenderFileName(title);
   const resource = {
@@ -122,9 +143,7 @@ export function HtmlRenderFrame(props: {
       });
       return;
     }
-    const fullscreenUrl = new URL(url, window.location.href);
-    fullscreenUrl.searchParams.set(HTML_RENDER_FULLSCREEN_PARAM, "");
-    setExpandedSrc(fullscreenUrl.href);
+    setExpandedSrc(previewSrc(url, true));
   };
   const openUrlInNewTab = useOpenInNewTab(props.environmentId);
   const openInNewTab = () => openUrlInNewTab(freshUrl);
@@ -157,14 +176,29 @@ export function HtmlRenderFrame(props: {
             }
           >
             <HtmlRenderDocument
-              src={src}
+              src={previewSrc(src, false)}
               title={title}
               threadRef={props.threadRef}
+              onAskInSideChat={props.onAskInSideChat}
+              onCite={props.onCite}
               className="block size-full"
               containScroll
-              onContentHeight={(height, contentWidth) => {
-                rememberContentHeight(attachmentId, height);
-                setContentHeight(height);
+              awaitingHeight={knownHeight === undefined}
+              onContentHeight={(displayHeight, measured) => {
+                const contentWidth = measured.width;
+                const scaledDown = contentWidth !== undefined && contentWidth > width + 1;
+                // Older published pages only send a height. A fixed-width page is looked up by
+                // the frame's width, not by the wider one it lays out at, and remembered at the
+                // height it shows scaled down.
+                rememberRenderHeight(
+                  renderHeightKey(
+                    props.environmentId,
+                    attachmentId,
+                    contentWidth === undefined || scaledDown ? width : contentWidth,
+                  ),
+                  scaledDown ? (measured.height * width) / contentWidth : measured.height,
+                );
+                setContentHeight(displayHeight);
                 if (contentWidth === undefined) return;
                 if (contentWidth > innerWidth + 1) setFixedWidth(contentWidth);
                 else if (Math.abs(contentWidth - (fixedWidth ?? -1)) > 1) setFixedWidth(undefined);
@@ -250,10 +284,14 @@ export function HtmlRenderFrame(props: {
         frame
       )}
       {expandedSrc !== null ? (
-        <HtmlRenderDialog
+        <ExpandedHtmlRender
+          environmentId={props.environmentId}
+          resource={resource}
           src={expandedSrc}
           htmlRender={props.htmlRender}
           threadRef={props.threadRef}
+          onAskInSideChat={props.onAskInSideChat}
+          onCite={props.onCite}
           onClose={() => setExpandedSrc(null)}
           onOpenInNewTab={() => void openInNewTab()}
         />

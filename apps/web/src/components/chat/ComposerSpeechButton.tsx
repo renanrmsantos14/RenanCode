@@ -194,6 +194,7 @@ export function ComposerSpeechControls(
         error={props.state.error}
         errorAction={props.state.errorAction}
         errorCode={props.state.errorCode}
+        recordingUri={props.state.recordingUri}
         disabled={props.disabled ?? false}
         cancelShortcutLabel="Esc"
         onRetry={props.onStart}
@@ -310,7 +311,8 @@ export function ComposerDictationLevelPill(props: { ownerKey: string; live: bool
  * which `onDismiss` ends after a moment.
  */
 export function useQuietNoSpeech(state: VoiceInputState, onDismiss: () => void): boolean {
-  const heardNothing = state.phase === "error" && state.errorCode === "no-speech";
+  const heardNothing =
+    state.phase === "error" && state.errorCode === "no-speech" && state.recordingUri === undefined;
   const dismiss = useEffectEvent(onDismiss);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a timer clears the "no speech" note
   useEffect(() => {
@@ -353,6 +355,7 @@ export function ComposerSpeechNotice(props: {
         error={props.state.error}
         errorAction={props.state.errorAction}
         errorCode={props.state.errorCode}
+        recordingUri={props.state.recordingUri}
         disabled={props.disabled ?? false}
         cancelShortcutLabel="Esc"
         onRetry={props.onStart}
@@ -380,7 +383,7 @@ export function ComposerSpeechNotice(props: {
     ) : null;
   // The capsules are translucent; this backs them so text under the notice does not show through.
   return content ? (
-    <div className="absolute end-0 bottom-full z-20 mb-2 w-max max-w-[min(22rem,100%)] rounded-full bg-popover shadow-lg">
+    <div className="absolute end-0 bottom-full z-20 mb-2 w-max max-w-[min(28rem,100%)] rounded-full bg-popover shadow-lg">
       {content}
     </div>
   ) : null;

@@ -1,4 +1,4 @@
-import { OrchestratorMcpFailure } from "@t3tools/contracts";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import { hostPreviewMimeTypeFromExtension } from "@t3tools/shared/filePreview";
 import { imageMimeTypeFromBytes } from "@t3tools/shared/image";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";

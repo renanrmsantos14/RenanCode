@@ -1,13 +1,11 @@
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
-  EnvironmentId,
-  ProjectId,
-  ThreadId,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
@@ -169,7 +167,7 @@ vi.mock("../state/entities", () => ({
     ) ?? null,
   readThreadShells: () => state.threads,
   readRunningSubsessionRefs: () => [],
-  readSubsessionRows: () => [],
+  readAllSubsessionRows: () => [],
   readEnvironmentThreadRefs: (environmentId: EnvironmentId) =>
     state.threads
       .filter((thread) => thread.environmentId === environmentId)

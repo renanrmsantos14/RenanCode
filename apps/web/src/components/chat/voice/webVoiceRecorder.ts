@@ -16,6 +16,8 @@ export function createWebVoiceRecorder(
   let analyser: AnalyserNode | null = null;
   let uri: string | null = null;
   const chunks: Blob[] = [];
+  let started = false;
+  let stopped = Promise.resolve();
 
   const stopTracks = () => {
     stream?.getTracks().forEach((track) => track.stop());
@@ -25,25 +27,11 @@ export function createWebVoiceRecorder(
     analyser = null;
   };
 
-  const finish = () =>
-    new Promise<void>((resolve) => {
-      const active = recorder;
-      if (!active || active.state === "inactive") {
-        stopTracks();
-        resolve();
-        return;
-      }
-      active.addEventListener(
-        "stop",
-        () => {
-          uri = URL.createObjectURL(new Blob(chunks, { type: active.mimeType }));
-          stopTracks();
-          resolve();
-        },
-        { once: true },
-      );
-      active.stop();
-    });
+  const finish = async () => {
+    if (recorder && recorder.state !== "inactive") recorder.stop();
+    if (started) await stopped;
+    stopTracks();
+  };
 
   return {
     get uri() {
@@ -52,14 +40,29 @@ export function createWebVoiceRecorder(
     async prepareToRecordAsync() {
       chunks.length = 0;
       uri = null;
+      started = false;
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
         ? "audio/webm;codecs=opus"
         : "";
-      recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      // Clear for speech, and keeps about 100 minutes under the 25 MB transcription limit.
+      const active = new MediaRecorder(stream, {
+        audioBitsPerSecond: 32_000,
+        ...(mimeType ? { mimeType } : {}),
+      });
+      recorder = active;
+      const closed = Promise.withResolvers<void>();
+      stopped = closed.promise;
+      active.addEventListener("stop", () => {
+        if (chunks.length > 0)
+          uri = URL.createObjectURL(new Blob(chunks, { type: active.mimeType }));
+        closed.resolve();
+        // The browser also stops on its own when the microphone disconnects.
+        onStatus({ isFinished: true, hasError: false, error: null, url: uri });
+      });
       const m = await getMessages();
-      recorder.addEventListener("dataavailable", (event) => chunks.push(event.data));
-      recorder.addEventListener("error", () =>
+      active.addEventListener("dataavailable", (event) => chunks.push(event.data));
+      active.addEventListener("error", () =>
         onStatus({
           isFinished: false,
           hasError: true,
@@ -76,6 +79,7 @@ export function createWebVoiceRecorder(
     },
     record() {
       recorder?.start(1000);
+      started = true;
     },
     async stop() {
       await finish();

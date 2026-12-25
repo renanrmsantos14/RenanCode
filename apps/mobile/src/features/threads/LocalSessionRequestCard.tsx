@@ -5,13 +5,12 @@ import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  ThreadId,
-  type ClaudeCloudLocalSessionMachineState,
-  type EnvironmentId,
-  type OrchestrationV2LocalSessionPlatform,
-  type OrchestrationV2ProjectedTurnItem,
-} from "@t3tools/contracts";
+import { ThreadId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ClaudeCloudLocalSessionMachineState } from "@t3tools/contracts/claudeCloud";
+import type {
+  OrchestrationV2LocalSessionPlatform,
+  OrchestrationV2ProjectedTurnItem,
+} from "@t3tools/contracts/orchestrationV2";
 import { T, useGT } from "gt-react-native";
 import { useContext, useEffect, useRef, useState } from "react";
 import { Pressable, View, type ColorValue } from "react-native";
@@ -109,7 +108,7 @@ function AnsweredLocalSessionRequest(props: {
         />
         <View className="min-w-0 flex-1 gap-0.5">
           <Text className="font-t3-medium text-sm text-foreground" numberOfLines={1}>
-            {item.task}
+            {item.summary ?? item.task}
           </Text>
           <Text
             className={
@@ -388,7 +387,7 @@ function PendingLocalSessionRequest(props: {
     <View className="mb-3 gap-3 rounded-[20px] border border-border bg-card-alt p-4">
       <View className="gap-1">
         <Text className="font-t3-bold text-base text-foreground">
-          <T>Open a local session?</T>
+          {item.summary ?? <T>Open a local session?</T>}
         </Text>
         <Text className="font-sans text-xs text-foreground-muted">
           <T>The cloud session asks for work that needs this machine.</T>

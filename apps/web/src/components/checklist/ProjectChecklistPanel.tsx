@@ -26,12 +26,14 @@ import {
 } from "@t3tools/client-runtime/projectChecklist";
 import type {
   EnvironmentId,
-  ProjectChecklistItem,
   ProjectChecklistItemId,
-  ProjectChecklistUpsertInput,
   ProjectId,
-} from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+} from "@t3tools/contracts/baseSchemas";
+import type {
+  ProjectChecklistItem,
+  ProjectChecklistUpsertInput,
+} from "@t3tools/contracts/projectChecklist";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { T, useGT, plural, part } from "gt-react";
 import { EyeOffIcon, GripVerticalIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";

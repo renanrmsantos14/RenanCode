@@ -2,12 +2,13 @@ import { useMessages } from "gt-react-native";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { useAtomValue } from "@effect/atom-react";
 import { AudioModule, RecordingPresets, type RecordingStatus } from "expo-audio";
-import { File } from "expo-file-system";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useCallback, useSyncExternalStore } from "react";
 import { Platform } from "react-native";
-import { Effect } from "effect";
-import { Atom, AtomRegistry, AsyncResult } from "effect/reactivity";
+import * as Effect from "effect/Effect";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { makeMutable } from "react-native-reanimated";
 
 import {
@@ -18,6 +19,9 @@ import {
 } from "../../lib/microphonePriority";
 import { getLocalVoiceTranscriber } from "../../native/voiceTranscription";
 import { createVoiceRecorder } from "../../native/voiceRecorder";
+import { isQueuedEditDraftKey } from "../../state/queued-edit-draft-key";
+import { getComposerDraftSnapshot, setComposerDraftText } from "../../state/use-composer-drafts";
+import { environmentPresentations } from "../../state/presentation";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { getNativeShowcaseScene } from "../showcase/nativeShowcaseScene";
 import {
@@ -25,9 +29,15 @@ import {
   voiceInputBlocksSubmission,
   type VoiceTranscriber,
 } from "@t3tools/client-runtime/voice-input";
+import {
+  deleteVoiceRecording,
+  keepVoiceRecording,
+  moveKeptVoiceRecording,
+  readKeptVoiceRecording,
+} from "./keptVoiceRecording";
 import { createLazyVoiceRecorder } from "./lazyVoiceRecorder";
 import { VOICE_WAVEFORM_SAMPLE_COUNT } from "./voiceInputMetering";
-import { VoiceInputSession } from "./voiceInputSession";
+import { createVoiceInputTarget, VoiceInputSession } from "./voiceInputSession";
 import { createVoiceRecordingPermission } from "./voiceRecordingPermission";
 import {
   cloudVoiceKeysAtom,
@@ -38,6 +48,7 @@ import {
 import { subscribeAppActive } from "../../lib/appState";
 import { getServerVoiceTranscriber, SERVER_VOICE_TRANSCRIPTION } from "./serverVoiceTranscriber";
 import { makePermissionStatusAtom } from "../../lib/permissionStatusAtom";
+import { whenLaunchSettled } from "../../lib/launchSettled";
 import {
   acquireAudioSession,
   activateAudioSession,
@@ -50,8 +61,9 @@ const { ios: IOS_RECORDING_OPTIONS, android: ANDROID_RECORDING_OPTIONS } =
 const VOICE_RECORDING_OPTIONS = {
   extension: RecordingPresets.HIGH_QUALITY.extension,
   sampleRate: RecordingPresets.HIGH_QUALITY.sampleRate,
-  numberOfChannels: RecordingPresets.HIGH_QUALITY.numberOfChannels,
-  bitRate: RecordingPresets.HIGH_QUALITY.bitRate,
+  // Mono speech at this rate stays clear and uploads at under 0.5 MB per minute.
+  numberOfChannels: 1,
+  bitRate: 64_000,
   isMeteringEnabled: true,
   ...(Platform.OS === "ios" ? IOS_RECORDING_OPTIONS : ANDROID_RECORDING_OPTIONS),
 };
@@ -66,13 +78,19 @@ function keepScreenAwake(tag: string): () => void {
 export const deviceMicrophoneOrder = (saved?: ReadonlyArray<MicrophoneEntry>) =>
   microphoneOrder(saved, Platform.OS === "android" ? "android" : "ios");
 
-/** "checking" until the first availability probe settles; re-probed on foreground. */
+/**
+ * "checking" until the first availability probe settles; re-probed on foreground. The Android
+ * probe binds Google's speech service, so it waits until the launch splash is gone.
+ */
 export const localVoiceTranscriberAtom = makePermissionStatusAtom<
   VoiceTranscriber | null | "checking"
 >({
   label: "mobile:voice-input:transcriber",
   initial: "checking",
-  read: () => getLocalVoiceTranscriber().catch(() => null),
+  read: async () => {
+    if (Platform.OS === "android") await whenLaunchSettled();
+    return getLocalVoiceTranscriber().catch(() => null);
+  },
 }).pipe(Atom.keepAlive);
 
 export const rawAudioChoiceAtom = Atom.make((get) => {
@@ -107,11 +125,15 @@ export const voiceInputAvailableAtom = Atom.make((get) => {
   if (!get(dictationEnabledAtom)) return false;
   if (getNativeShowcaseScene() !== null) return true;
   const route = get(voiceRouteAtom);
-  if (route) return route.transcriber !== null;
+  if (route) return route.connected;
   if (SERVER_VOICE_TRANSCRIPTION) return true;
   const transcriber = get(localVoiceTranscriberAtom);
   return transcriber !== null && transcriber !== "checking";
 });
+
+// Issue comments, scheduled tasks and queued edits live only while their screen is open.
+const isThreadDraftKey = (ownerKey: string) =>
+  !/^(issue-comment|scheduled-task):/.test(ownerKey) && !isQueuedEditDraftKey(ownerKey);
 
 /**
  * The app has one microphone and one dictation at a time, so the session
@@ -165,6 +187,7 @@ export const voiceInputAtom = Atom.make((get) => {
   });
   const session: VoiceInputSession = new VoiceInputSession({
     recorder,
+    recordingDurationMillis: () => recorder.getStatus()?.durationMillis,
     canStart: (rawAudio) =>
       rawAudio ? registry.get(rawAudioChoiceAtom) === true : registry.get(voiceInputAvailableAtom),
     getTranscriber: (environmentId) => {
@@ -206,7 +229,29 @@ export const voiceInputAtom = Atom.make((get) => {
       if (audioToken) await releaseAudioSession(audioToken);
       audioToken = null;
     },
-    deleteRecording: (uri) => new File(uri).delete(),
+    deleteRecording: deleteVoiceRecording,
+    persistRecording: (uri, ownerKey) =>
+      keepVoiceRecording(uri, {
+        ownerKey,
+        label: session.label,
+        environmentId: session.environmentId,
+      }),
+    moveRecording: (uri, ownerKey) =>
+      moveKeptVoiceRecording(uri, {
+        ownerKey,
+        label: session.label,
+        environmentId: session.environmentId,
+      }),
+    isOnline: (environmentId) => {
+      const route = registry.get(voiceRouteAtom);
+      if (route) return route.connected;
+      if (!SERVER_VOICE_TRANSCRIPTION) return true;
+      return (
+        environmentId !== null &&
+        registry.get(environmentPresentations.presentationAtom(environmentId))?.connection.phase ===
+          "connected"
+      );
+    },
     sampleRecording: () => {
       const status = recorder.getStatus();
       return status?.isRecording
@@ -216,24 +261,45 @@ export const voiceInputAtom = Atom.make((get) => {
     publishAudioLevels: (levels) => audioLevels.set(levels),
     keepAwake: () => keepScreenAwake(`voice-input:${++keepAwakeSequence}`),
   });
-  get.subscribe(voiceRouteAtom, () => {
-    if (!session.getSnapshot().rawAudio) session.controller.cancel();
+  // Mounted so a reconnect is visible to a recording that waits for it.
+  get.mount(voiceRouteAtom);
+  get.subscribe(voiceGrantAtom, () => {
+    if (!session.getSnapshot().rawAudio) session.controller.ownerChanged();
   });
   get.subscribe(rawAudioChoiceAtom, (enabled) => {
     const { rawAudio, state } = session.getSnapshot();
     if (!enabled && rawAudio && (state.phase === "preparing" || state.phase === "error")) {
-      session.controller.cancel();
+      session.controller.ownerChanged();
     }
   });
   get.subscribe(voiceInputAvailableAtom, (available) => {
     if (
       !available &&
       !session.getSnapshot().rawAudio &&
+      !session.controller.hasKeptRecording &&
       session.controller.currentState.phase === "preparing"
     ) {
       session.controller.cancel();
     }
   });
+  const kept = readKeptVoiceRecording();
+  if (kept) {
+    const { ownerKey } = kept;
+    session.restore({
+      ...kept,
+      draft: isThreadDraftKey(ownerKey)
+        ? createVoiceInputTarget(
+            ownerKey,
+            () => getComposerDraftSnapshot(ownerKey).text,
+            (text) => setComposerDraftText(ownerKey, text),
+            () => {
+              const end = getComposerDraftSnapshot(ownerKey).text.length;
+              return { start: end, end };
+            },
+          )
+        : null,
+    });
+  }
   get.addFinalizer(() => {
     permission.dispose();
     session.dispose();
@@ -255,7 +321,8 @@ export function useGlobalVoiceInput() {
     isAvailable: isTranscriberAvailable,
     requiresEnvironment:
       SERVER_VOICE_TRANSCRIPTION && route === null && getNativeShowcaseScene() === null,
-    canRetry: !snapshot.rawAudio && isTranscriberAvailable,
+    canRetry:
+      snapshot.state.recordingUri !== undefined || (!snapshot.rawAudio && isTranscriberAvailable),
     audioLevels,
     isBusy: voiceInputBlocksSubmission(snapshot.state),
     session,

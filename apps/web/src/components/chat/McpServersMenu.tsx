@@ -1,5 +1,8 @@
 import { mcpServerNote, splitMcpServers } from "@t3tools/client-runtime/mcp-server-request";
-import { mcpServerIsOn, type OrchestrationV2ProviderMcpServer } from "@t3tools/contracts";
+import {
+  mcpServerIsOn,
+  type OrchestrationV2ProviderMcpServer,
+} from "@t3tools/contracts/orchestrationV2";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { PlugIcon, StarIcon } from "lucide-react";
 

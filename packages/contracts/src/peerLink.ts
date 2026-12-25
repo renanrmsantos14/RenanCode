@@ -19,6 +19,8 @@ export const PeerLink = Schema.Struct({
   expiresAt: Schema.DateTimeUtc,
   lastReachedAt: Schema.NullOr(Schema.DateTimeUtc),
   lastError: Schema.NullOr(Schema.String),
+  /** The peer allowed waking it, and this environment kept where to send the packet. */
+  canWake: Schema.optionalKey(Schema.Boolean),
 });
 export type PeerLink = typeof PeerLink.Type;
 
@@ -62,6 +64,15 @@ export type PeerLinkCreateInput = typeof PeerLinkCreateInput.Type;
 
 export const PeerLinkRemoveInput = Schema.Struct({ environmentId: EnvironmentId });
 export type PeerLinkRemoveInput = typeof PeerLinkRemoveInput.Type;
+
+export const PeerLinkWakeInput = Schema.Struct({ environmentId: EnvironmentId });
+export type PeerLinkWakeInput = typeof PeerLinkWakeInput.Type;
+
+export const PeerLinkWakeResult = Schema.Struct({
+  /** Wake-on-LAN packets sent. A sent packet does not prove the machine woke. */
+  sent: Schema.Int,
+});
+export type PeerLinkWakeResult = typeof PeerLinkWakeResult.Type;
 
 export const PeerLinkRemoveResult = Schema.Struct({
   removed: Schema.Boolean,

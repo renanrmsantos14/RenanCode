@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { UiCardState } from "@t3tools/client-runtime/work-log/thread-feed";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
   isUiCardAnswer,
   readUiCardAnswer,

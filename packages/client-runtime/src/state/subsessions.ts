@@ -1,11 +1,8 @@
-import type {
-  EnvironmentId,
-  OrchestrationV2ThreadShell,
-  ScopedThreadRef,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import { backgroundWorkNeedsUserAction } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { scopeThreadRef } from "../environment/scoped.ts";
 import { parseThreadKey, setsEqual, threadKey } from "./entities.ts";
@@ -76,20 +73,48 @@ export function createSubsessionAtoms(input: {
     Atom.withLabel(`${labelPrefix}-listed-under-parent`),
   );
 
-  const subsessionRowsAtomFamily = Atom.family((key: string) => {
+  const allSubsessionRowsAtomFamily = Atom.family((key: string) => {
     const ref = parseThreadKey(key);
     return Atom.make((get) =>
       get(subsessionEnvironmentIdsAtom).has(ref.environmentId)
         ? get(threadShells.subsessionsOfAtom(ref))
         : EMPTY_SUBSESSION_ROWS,
-    ).pipe(Atom.withLabel(`${labelPrefix}-subsession-rows:${key}`));
+    ).pipe(Atom.withLabel(`${labelPrefix}-all-subsession-rows:${key}`));
   });
+
+  const subsessionRowsAtomFamily = Atom.family((key: string) =>
+    Atom.make((get) => withoutSettledSubsessions(get(allSubsessionRowsAtomFamily(key)))).pipe(
+      Atom.withLabel(`${labelPrefix}-subsession-rows:${key}`),
+    ),
+  );
 
   return {
     nestedSubsessionsAtom,
     listedUnderParentAtom,
+    /** Rows drawn under the parent: settled subsessions sit in the Settled shelf instead. */
     subsessionRowsAtom: (ref: ScopedThreadRef) => subsessionRowsAtomFamily(threadKey(ref)),
+    /** Every subsession the parent's archive cascade and stop reach, settled ones included. */
+    allSubsessionRowsAtom: (ref: ScopedThreadRef) => allSubsessionRowsAtomFamily(threadKey(ref)),
   };
+}
+
+/** Drops settled subsessions and the rows nested beneath them, which their own row draws. */
+function withoutSettledSubsessions(
+  rows: ReadonlyArray<SubsessionRow>,
+): ReadonlyArray<SubsessionRow> {
+  if (!rows.some(({ thread }) => thread.settledOverride === "settled")) return rows;
+  const kept: SubsessionRow[] = [];
+  let skipDeeperThan: number | null = null;
+  for (const row of rows) {
+    if (skipDeeperThan !== null && row.depth > skipDeeperThan) continue;
+    skipDeeperThan = null;
+    if (row.thread.settledOverride === "settled") {
+      skipDeeperThan = row.depth;
+      continue;
+    }
+    kept.push(row);
+  }
+  return kept.length === 0 ? EMPTY_SUBSESSION_ROWS : kept;
 }
 
 /**

@@ -5,11 +5,11 @@ import {
   deriveThreadStructureRuntime,
 } from "@t3tools/client-runtime/state/thread-execution";
 import { createQuestionHistoryProjector } from "@t3tools/client-runtime/state/thread-requests";
-import {
-  EnvironmentId,
-  type OrchestrationV2ProjectedTurnItem,
-  type OrchestrationV2ThreadProjection,
-} from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2ProjectedTurnItem,
+  OrchestrationV2ThreadProjection,
+} from "@t3tools/contracts/orchestrationV2";
 import type { HtmlVariantReference } from "@t3tools/shared/htmlRender";
 import { useRef, useState, type ReactNode } from "react";
 
@@ -17,6 +17,12 @@ import { useIncrementalTimelineEntries } from "~/hooks/useIncrementalTimelineEnt
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { SideThreadsOpenContext } from "~/hooks/useSideThreadTrigger";
 import { useTheme } from "~/hooks/useTheme";
+import { useOwnerWindow } from "~/lib/ownerWindow";
+import { cn } from "~/lib/utils";
+import {
+  lockSelectionDuringTimelineDrag,
+  TIMELINE_SELECTION_DRAG_LOCK_CLASS,
+} from "~/lib/timelineSelectionDragLock";
 import { deriveActiveWorkStartedAt, derivePhase } from "~/session-logic";
 import type { ChatFileAttachment } from "~/types";
 
@@ -30,7 +36,6 @@ import { ReviewViewer } from "./review/ReviewViewer";
 import { ReviewSheetHandle, reviewChatColumnClassName } from "./review/reviewLayout";
 import { useMockupViewer } from "./review/useMockupViewer";
 import { MediaReviewContext, useReviewMode, useThreadOpenMedia } from "./review/useReviewMode";
-import { cn } from "~/lib/utils";
 
 // The timeline needs an environment id to key its rows. No environment answers to this one, so a
 // row that would ask the thread's environment for something gets nothing.
@@ -84,6 +89,8 @@ export function ReadOnlyThreadTimeline(props: {
 }) {
   const { threadKey, projection } = props;
   const listRef = useRef<LegendListRef | null>(null);
+  const composerSlotRef = useRef<HTMLDivElement | null>(null);
+  const ownerWindow = useOwnerWindow();
   const { resolvedTheme } = useTheme();
   // The rest is what ChatView derives from the same projection.
   const [projectQuestionHistory] = useState(() => createQuestionHistoryProjector());
@@ -110,7 +117,9 @@ export function ReadOnlyThreadTimeline(props: {
     activeThreadKey: threadKey,
     // Not a server thread: new turns follow the end instead of anchoring near the top.
     isServerThread: false,
-    serverProjection: null,
+    detailLoaded: false,
+    conversationRows: [],
+    workRows: [],
     threadStatus: "live",
     activeActivityRun: activityRun,
     activeRunningTurnId: runningRunId,
@@ -118,6 +127,7 @@ export function ReadOnlyThreadTimeline(props: {
     timelineAnchorMessageId: null,
     setTimelineAnchor: ignore,
   });
+  const scrollToEnd = useStableCallback(() => follow.scrollToEnd(true));
   const reviewSource = { cwd: undefined, hostImageUrl: props.review?.hostImageUrl ?? null };
   const reviewMode = useReviewMode(threadKey);
   const review = props.review ? reviewMode : { ...reviewMode, active: false };
@@ -159,7 +169,13 @@ export function ReadOnlyThreadTimeline(props: {
         )}
       >
         <ReviewSheetHandle review={viewerChat} peekLabel={props.review?.peekLabel ?? null} />
-        <div className="relative min-h-0 flex-1">
+        <div
+          className="relative min-h-0 flex-1"
+          onPointerDownCapture={(event) => {
+            if (!event.isPrimary || event.button !== 0) return;
+            lockSelectionDuringTimelineDrag(composerSlotRef.current, ownerWindow);
+          }}
+        >
           <SideThreadsOpenContext value={false}>
             <MessagesTimeline
               listRef={listRef}
@@ -203,14 +219,12 @@ export function ReadOnlyThreadTimeline(props: {
             />
           </SideThreadsOpenContext>
           {follow.showScrollToBottom ? (
-            <ScrollToEndButton
-              summary={null}
-              bottom={4}
-              onScrollToEnd={() => follow.scrollToEnd(true)}
-            />
+            <ScrollToEndButton summary={null} bottom={4} onScrollToEnd={scrollToEnd} />
           ) : null}
         </div>
-        {props.children({ scrollToEnd: () => follow.scrollToEnd(true) })}
+        <div ref={composerSlotRef} className={cn("contents", TIMELINE_SELECTION_DRAG_LOCK_CLASS)}>
+          {props.children({ scrollToEnd })}
+        </div>
       </div>
     </div>
   );

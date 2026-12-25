@@ -1,4 +1,5 @@
-import type { ContextMenuItem, ProjectIconColor } from "@t3tools/contracts";
+import type { ContextMenuItem } from "@t3tools/contracts/ipc";
+import type { ProjectIconColor } from "@t3tools/contracts/project";
 import { PROJECT_ICON_COLOR_HEX } from "@t3tools/shared/projectAccentColor";
 
 import type { MessageResolver } from "./i18n/messages";

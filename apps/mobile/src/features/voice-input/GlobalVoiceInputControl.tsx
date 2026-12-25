@@ -11,11 +11,14 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
 import { CompactVoiceWaveform, ComposerDictationError } from "./ComposerDictationControl";
+import { useKeptRecordingActions } from "./useKeptRecordingActions";
 import { useGlobalVoiceInput } from "./VoiceInputProvider";
 import { resolveVoiceComposerPresentation } from "./voiceInputPresentation";
+import { isSilenceNote } from "./voiceInputSession";
 
 const PILL_HEIGHT = 36;
-const ERROR_MAX_WIDTH = 280;
+const ERROR_PILL_HEIGHT = 48;
+const ERROR_MAX_WIDTH = 340;
 const IOS_BOTTOM_CHROME_CLEARANCE = 64;
 const ENTERING = MOTION_ENTER;
 
@@ -41,6 +44,7 @@ export function GlobalVoiceInputControl(props: { readonly children: ReactNode })
  */
 function EdgeDictationPill() {
   const voice = useGlobalVoiceInput();
+  const kept = useKeptRecordingActions();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { fabClearance } = useAndroidControlSizing();
@@ -53,6 +57,7 @@ function EdgeDictationPill() {
   );
   const phase = voice.state.phase;
   const isError = phase === "error";
+  const { recordingUri } = voice.state;
   const openSettings = isError && voice.state.errorAction === "settings";
   const label = voice.label ?? gt({ context: "noun, the draft being dictated into" })`Draft`;
 
@@ -61,7 +66,7 @@ function EdgeDictationPill() {
       ? insets.bottom + fabClearance + 16
       : Math.max(insets.bottom, 12) + IOS_BOTTOM_CHROME_CLEARANCE;
 
-  if (isError && voice.state.errorCode === "no-speech") {
+  if (isSilenceNote(voice.state)) {
     return (
       <View pointerEvents="none" className="absolute inset-x-4 items-center" style={{ bottom }}>
         <ComposerDictationError
@@ -82,17 +87,25 @@ function EdgeDictationPill() {
         style={{
           bottom,
           right: insets.right,
-          height: PILL_HEIGHT,
+          height: isError ? ERROR_PILL_HEIGHT : PILL_HEIGHT,
           ...(isError
             ? { width: Math.min(width - insets.left - insets.right - 32, ERROR_MAX_WIDTH) }
             : null),
         }}
       >
         <Pressable
-          accessibilityLabel={isError ? gt`Dismiss voice input error` : gt`Cancel dictation`}
+          accessibilityLabel={
+            recordingUri !== undefined
+              ? gt`Discard recording`
+              : isError
+                ? gt`Dismiss voice input error`
+                : gt`Cancel dictation`
+          }
           accessibilityRole="button"
           className="size-[30px] items-center justify-center active:opacity-70"
-          onPress={voice.cancel}
+          onPress={
+            recordingUri === undefined ? voice.cancel : () => kept.confirmDiscard(recordingUri)
+          }
         >
           <SymbolView
             name="xmark"
@@ -109,18 +122,30 @@ function EdgeDictationPill() {
               className="min-w-0 flex-1 justify-center self-stretch active:opacity-70"
               onPress={() => voice.session.openDraft()}
             >
-              <Text className="text-xs text-danger-foreground" numberOfLines={1}>
+              <Text className="text-xs text-danger-foreground" numberOfLines={2}>
                 {presentation.statusLabel}
               </Text>
             </Pressable>
+            {recordingUri === undefined ? null : (
+              <Pressable
+                accessibilityLabel={gt`Share audio`}
+                accessibilityRole="button"
+                className="size-[36px] items-center justify-center active:opacity-70"
+                onPress={() => void kept.share(recordingUri)}
+              >
+                <SymbolView name="square.and.arrow.up" size={16} tintColorClassName="accent-icon" />
+              </Pressable>
+            )}
             {voice.canRetry || openSettings ? (
               <Pressable
                 accessibilityLabel={
                   openSettings
                     ? gt`Open microphone settings`
-                    : voice.rawAudio
-                      ? gt`Retry`
-                      : gt`Retry dictation`
+                    : recordingUri !== undefined
+                      ? gt`Try again`
+                      : voice.rawAudio
+                        ? gt`Retry`
+                        : gt`Retry dictation`
                 }
                 accessibilityRole="button"
                 className="size-[30px] items-center justify-center active:opacity-70"
@@ -133,7 +158,11 @@ function EdgeDictationPill() {
                   void Linking.openSettings();
                 }}
               >
-                <SymbolView name="mic" size={16} tintColorClassName="accent-icon" />
+                <SymbolView
+                  name={recordingUri === undefined ? "mic" : "arrow.clockwise"}
+                  size={16}
+                  tintColorClassName="accent-icon"
+                />
               </Pressable>
             ) : null}
           </>

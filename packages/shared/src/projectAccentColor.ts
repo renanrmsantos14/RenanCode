@@ -1,4 +1,4 @@
-import type { ProjectIconColor, ProjectIconOverride } from "@t3tools/contracts";
+import type { ProjectIconColor, ProjectIconOverride } from "@t3tools/contracts/project";
 
 /** Tailwind 500-level hex values for each project icon color. */
 export const PROJECT_ICON_COLOR_HEX: Readonly<Record<ProjectIconColor, string>> = {

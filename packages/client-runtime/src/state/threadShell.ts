@@ -1,25 +1,22 @@
 import { mSource, msg, select, part } from "gt-i18n";
 import type { M } from "gt-i18n";
-import type {
-  EnvironmentId,
-  OrchestrationV2ShellSnapshot,
-  OrchestrationV2ThreadFamily,
-  ProjectId,
-  ScopedProjectRef,
-  ScopedThreadRef,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
+  type OrchestrationV2ShellSnapshot,
+  type OrchestrationV2ThreadFamily,
   isClaudeCloudThreadId,
+  type OrchestrationV2ThreadShell,
   isListedThreadLineage,
   isProviderNativeSubagentThread,
   isSubsessionLineage,
-  type OrchestrationV2ThreadShell,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { requestOutlivesRun } from "@t3tools/shared/agentAwareness";
 import { backgroundWorkNeedsUserAction } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { copySorted } from "@t3tools/shared/Array";
 import { sameData, sameDataIgnoring } from "./sameData.ts";
 import { getShellArrayReplacementIndex } from "./shellReducer.ts";
@@ -32,6 +29,7 @@ import {
   threadFollowsConnection,
   threadRuntimeIsActive,
 } from "./models.ts";
+import { createListedThreadGroupsCache } from "./threadGroups.ts";
 import { hiddenThreadKeys, NO_HIDDEN_THREADS } from "./threadTagFilter.ts";
 import { type EnvironmentCatalogState, enabledEnvironmentIds } from "./connections.ts";
 import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
@@ -235,12 +233,9 @@ export function subagentRequest(thread: OrchestrationV2ThreadShell): PendingSuba
   ) {
     return null;
   }
-  // A link card still asks the user after the run that posted it ends.
   return (
     // A Claude cloud session's turn runs in the cloud, so its ask is live with no T3 run.
-    (isChildRunLive(thread) ||
-    isClaudeCloudThreadId(thread.id) ||
-    thread.pendingRuntimeRequest?.userOnly === true
+    (isChildRunLive(thread) || isClaudeCloudThreadId(thread.id) || requestOutlivesRun(thread)
       ? requestOf(thread)
       : null) ?? (waitsOnUser(thread) ? "user_input" : null)
   );
@@ -1357,14 +1352,19 @@ export function createEnvironmentThreadShellAtoms(input: {
   }).pipe(Atom.withLabel("environment-delegated-under-parent"));
 
   // Web lists nest a subsession under its parent. Without a visible parent (missing, archived,
-  // another project, or itself not listed) the subsession keeps its own root row.
+  // another project, or itself not listed) or once settled, the subsession keeps its own root row.
   const subsessionUnderParentAtom = Atom.make((get) => {
     const next = new Set<string>();
     for (const environmentId of enabledEnvironmentIds(get(input.catalogValueAtom))) {
       let index: ReadonlyMap<ThreadId, OrchestrationV2ThreadShell> | undefined;
       for (const thread of get(environmentThreadsAtom(environmentId))) {
         const parentId = thread.lineage.parentThreadId;
-        if (parentId === null || parentId === thread.id || !isSubsessionLineage(thread.lineage)) {
+        if (
+          parentId === null ||
+          parentId === thread.id ||
+          !isSubsessionLineage(thread.lineage) ||
+          thread.settledOverride === "settled"
+        ) {
           continue;
         }
         index ??= get(environmentThreadIndexAtom(environmentId));
@@ -1481,6 +1481,12 @@ export function createEnvironmentThreadShellAtoms(input: {
     sameQuietThreadShell,
   ).pipe(Atom.withLabel("environment-navigation-thread-shells"));
 
+  // Hidden members (including older subagents with a group) must not keep a settled group in pickers.
+  const readListedGroups = createListedThreadGroupsCache();
+  const listedThreadGroupsAtom = Atom.make((get) =>
+    readListedGroups(get(navigationThreadShellsAtom)),
+  );
+
   // Quiet subagent children grouped by parent thread; suppresses streaming ticks on running subagents.
   const subagentChildrenByParentAtomFamily = Atom.family((environmentId: EnvironmentId) => {
     const quietThreads = quietRows(
@@ -1548,6 +1554,7 @@ export function createEnvironmentThreadShellAtoms(input: {
     quietThreadShellsAtom,
     liveNavigationThreadShellsAtom,
     navigationThreadShellsAtom,
+    listedThreadGroupsAtom,
     delegatedUnderParentAtom,
     subsessionUnderParentAtom,
     pendingSubagentRequestsAtom,

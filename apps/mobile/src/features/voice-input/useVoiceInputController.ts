@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { StackActions, useFocusEffect, useRoute } from "@react-navigation/native";
 import { useAtomValue } from "@effect/atom-react";
 import { useCallback, useEffect, useRef } from "react";
@@ -14,7 +14,7 @@ import { selectedIssueKeyOf } from "../issues/issueParams";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { useGlobalVoiceInput, voiceInputAvailableAtom } from "./VoiceInputProvider";
 import { prewarmVoiceDestination, voicePrewarmConnectionAtom } from "./voiceDestination";
-import { createVoiceInputTarget, type VoiceInputTarget } from "./voiceInputSession";
+import { createVoiceInputTarget, isSilenceNote, type VoiceInputTarget } from "./voiceInputSession";
 
 const IDLE_STATE: VoiceInputState = { phase: "idle", error: null, errorAction: null };
 
@@ -126,13 +126,14 @@ export function useVoiceInputController(input: {
     });
   }, [input.ownerKey, route.key, route.name, route.params, session]);
   const owns = global.ownerKey === input.ownerKey;
-  const globalNote = !global.ownerFocused && global.state.errorCode === "no-speech";
+  const globalNote = !global.ownerFocused && isSilenceNote(global.state);
   const state = owns && !globalNote ? global.state : IDLE_STATE;
   const isBusy = voiceInputBlocksSubmission(state);
   const sendPending =
     global.pendingSendOwnerKey !== null && global.pendingSendOwnerKey === input.ownerKey;
   const isAvailable =
     isBusy ||
+    state.recordingUri !== undefined ||
     (!global.isBusy &&
       (!!input.recordingHandler ||
         (global.isAvailable &&
@@ -167,7 +168,8 @@ export function useVoiceInputController(input: {
     start,
     stop: global.stop,
     cancel: global.cancel,
-    discard: useCallback(() => session.cancel(input.ownerKey), [session, input.ownerKey]),
+    /** For a draft that goes away: ends its dictation but keeps the recorded audio. */
+    leave: useCallback(() => session.leave(input.ownerKey), [session, input.ownerKey]),
     sendPending,
     /** Finishes dictation and calls `send` once the transcript is in the draft. */
     queueSend: (send: () => void) =>

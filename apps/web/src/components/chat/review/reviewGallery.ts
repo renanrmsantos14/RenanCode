@@ -2,7 +2,7 @@ import { chatMarkdownImageSources } from "@t3tools/shared/markdownPipeline";
 import { classifyMarkdownImageSource } from "@t3tools/shared/markdownLinks";
 import { mediaKindFromPath } from "@t3tools/shared/mediaPreview";
 
-import type { SnapShotSource } from "@t3tools/contracts";
+import type { SnapShotSource } from "@t3tools/contracts/chatAttachment";
 
 import {
   isFileAttachment,

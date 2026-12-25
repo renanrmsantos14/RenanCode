@@ -2,8 +2,9 @@ import { useAtomValue } from "@effect/atom-react";
 import type { DeviceScreenSize } from "@t3tools/client-runtime/device/stream";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { PreviewStreamViewport } from "@t3tools/client-runtime/preview/server-browser-stream";
-import { FILL_PREVIEW_VIEWPORT, type ScopedThreadRef } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { FILL_PREVIEW_VIEWPORT } from "@t3tools/contracts/preview";
+import * as Atom from "effect/reactivity/Atom";
 import { create } from "zustand";
 
 import { useBrowserSurfaceStore } from "~/browser/browserSurfaceStore";
@@ -11,18 +12,19 @@ import { rendersServerTabNatively } from "~/browser/previewRuntime";
 import { previewRuntimeTabId } from "~/browser/previewRuntimeTabId";
 import { useBrowserLayoutZoomFactor } from "~/browser/useBrowserLayoutZoomFactor";
 import {
-  type PreviewMiniPlayerSize,
   type PreviewMiniPlayerSource,
   type PreviewMiniPlayerState,
   browserMiniPlayerSource,
   previewMiniPlayerSourceKey,
   previewMiniPlayerSourceThreadRef,
+  type PreviewMiniPlayerSize,
 } from "~/previewMiniPlayerStore";
 import { useThreadPreviewState } from "~/previewStateStore";
 import { primaryEnvironmentIdAtom } from "~/state/primaryEnvironment";
 import type { ChatCanvasPreview } from "../chat/chatCanvasLayout";
 import { deviceScreenKey, deviceStreamScreenAtom } from "../device/deviceStreamScreen";
 import {
+  type PreviewMiniPlayerSourceSize,
   resolveDeviceMiniPlayerSourceSize,
   resolvePreviewMiniPlayerSourceSize,
 } from "./previewMiniPlayerLayout";
@@ -36,11 +38,15 @@ export const useStreamedSourceSize = create<{
   readonly viewport: PreviewStreamViewport;
 } | null>(() => null);
 
+// The control bar's last measured height. Kept across players and threads, since it rarely differs:
+// a player that opens again starts at the right size, and an unchanged report renders nothing.
+export const useControlBarHeight = create<number>(() => 0);
+
 // The source size a resize in progress lays the frame out from, so a source that changes shape
-// under a held handle cannot resize the player by itself. Same single slot as above.
+// under a held handle cannot resize the player by itself. Same single slot as the streamed size.
 export const useHeldSourceSize = create<{
   readonly key: string;
-  readonly source: PreviewMiniPlayerSize;
+  readonly source: PreviewMiniPlayerSourceSize;
 } | null>(() => null);
 
 // Source size an edge drag stretches to until its viewport commit lands.
@@ -101,7 +107,8 @@ export function useBrowserMiniPlayerSource(
       ? state.size
       : null,
   );
-  const sourceSize: PreviewMiniPlayerSize =
+  const barHeight = useControlBarHeight((height) => (serverTab ? height : 0));
+  const pageSize =
     draftSize ??
     (serverTab && streamViewport
       ? streamViewport
@@ -110,6 +117,7 @@ export function useBrowserMiniPlayerSource(
           fittedSourceContent,
           layoutZoomFactor,
         ));
+  const sourceSize: PreviewMiniPlayerSourceSize = { ...pageSize, barHeight };
   return {
     serverEpoch: previewState.serverEpoch,
     snapshot,

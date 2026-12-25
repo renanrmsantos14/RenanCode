@@ -1,4 +1,5 @@
-import { OrchestratorMcpFailure, type ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import { applyTaskPlanUpdate, formatTaskPlan, type TaskPlanItem } from "@t3tools/shared/taskPlan";
 import { readUiCard, uiCardAnswerTag } from "@t3tools/shared/uiCard";
 import * as SecureRandom from "effect/crypto/SecureRandom";

@@ -1,17 +1,15 @@
 import { useMessages, msg, useGT } from "gt-react";
+import { pastedSecretReferenceFiles } from "@t3tools/client-runtime/secret-request";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
 import { useLoadBalancedEnvironment } from "../../hooks/useLoadBalancedEnvironment";
 import { useLogicalProjectEnvironments } from "../../hooks/useLogicalProjectEnvironments";
 import { useScratchProject } from "../../hooks/useScratchProject";
 import { useStableCallback } from "../../hooks/useStableCallback";
-import {
-  type EnvironmentId,
-  type ProviderDriverKind,
-  ProviderInstanceId,
-  type ScopedProjectRef,
-  type ThreadContextRecord,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ThreadContextRecord } from "@t3tools/contracts/composerContext";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
+import { type ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
   scopedThreadKey,
   scopeProjectRef,
@@ -51,6 +49,7 @@ import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { retargetDraftWorkspace } from "../../lib/retargetDraftWorkspace";
 import { trackPendingWorkspaceDefault } from "../../lib/draftWorkspaceDefaults";
 import { vcsEnvironment } from "../../state/vcs";
+import { readInitialBranchRefs } from "../../state/queries";
 import { resolveDefaultWorktreeBaseBranch } from "../BranchToolbar.logic";
 import { seedDraftModelSelection } from "../../lib/seedDraftModelSelection";
 import { draftFanoutSelectionsAtom } from "./chatViewSend";
@@ -232,26 +231,33 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
   /**
    * A `detached` send keeps the draft's machine even if the user left the draft meanwhile.
    * `keepWhenOverloaded` keeps it when every machine is overloaded, so the cloud can take the task.
-   * Resolves false when the send must stop.
+   * Resolves false when the send must stop, "changed" when the draft moved under the user.
    */
   const refreshBeforeSend = (options?: {
     readonly detached?: boolean;
     readonly signal?: AbortSignal;
     readonly keepWhenOverloaded?: boolean;
+    readonly isGitRepo?: boolean;
   }) => {
-    if (
-      !automaticEnvironment ||
-      !draftId ||
-      !draftThread ||
-      // Overloaded from the start, the draft never got a machine; cloud routing still must know.
-      (!draftThread.loadBalancedEnvironmentId && !options?.keepWhenOverloaded) ||
-      draftThread.promotedTo ||
-      composerHasAttachments
-    )
-      return null;
+    if (!draftId || !draftThread || draftThread.promotedTo) return null;
     const originalDraft = getDraftSession(draftId);
     const scope = mountedRoutingScope.current;
-    if (!originalDraft || !scope) return null;
+    if (!originalDraft || originalDraft.promotedTo || !scope) return null;
+    const shouldBalance =
+      automaticEnvironment &&
+      !composerHasAttachments &&
+      // Overloaded from the start, the draft never got a machine; cloud routing still must know.
+      (draftThread.loadBalancedEnvironmentId != null || options?.keepWhenOverloaded === true);
+    if (
+      !shouldBalance &&
+      (options?.detached ||
+        options?.isGitRepo === false ||
+        activeProjectIsScratch ||
+        originalDraft.envMode !== "worktree" ||
+        originalDraft.worktreePath !== null ||
+        originalDraft.branch !== null)
+    )
+      return null;
     const composerDraft = useComposerDraftStore.getState().getComposerDraft(draftId);
     const readCurrentRouting = () => {
       const current = readRouting();
@@ -259,31 +265,60 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
       const draftMatches =
         latestDraft === originalDraft ||
         // The picker may fill an empty base while any of the routing reads are pending.
-        // Its automatic write keeps the routing mode; a manual pick switches it to manual.
+        // A local pick also switches to manual. Accept that only when staying on this machine.
         (originalDraft.envMode === "worktree" &&
           originalDraft.branch === null &&
           latestDraft?.branch != null &&
           shallow(latestDraft, {
             ...originalDraft,
             branch: latestDraft.branch,
-            environmentSelection: originalDraft.environmentSelection ?? "auto",
+            environmentSelection:
+              !shouldBalance && latestDraft.environmentSelection === "manual"
+                ? "manual"
+                : (originalDraft.environmentSelection ?? "auto"),
+            // A fresh draft lacks this key; any store update writes it as null.
+            loadBalancedEnvironmentId: originalDraft.loadBalancedEnvironmentId ?? null,
           }));
       return mountedRoutingScope.current === scope &&
         current.input.draftId === draftId &&
-        current.input.automaticEnvironment &&
-        !current.input.composerHasAttachments &&
         current.input.activeProjectKey === activeProjectKey &&
         current.input.selectedProvider === selectedProvider &&
         current.input.activeProviderInstanceId === activeProviderInstanceId &&
-        current.input.loadBalancingSettings.loadBalancingWeights ===
-          loadBalancingSettings.loadBalancingWeights &&
-        current.loadBalancingCandidates.join("\n") === loadBalancingCandidates.join("\n") &&
         draftMatches &&
-        (options?.detached ||
-          useComposerDraftStore.getState().getComposerDraft(draftId) === composerDraft)
+        (!shouldBalance ||
+          (current.input.automaticEnvironment &&
+            !current.input.composerHasAttachments &&
+            current.input.loadBalancingSettings.loadBalancingWeights ===
+              loadBalancingSettings.loadBalancingWeights &&
+            current.loadBalancingCandidates.join("\n") === loadBalancingCandidates.join("\n") &&
+            (options?.detached ||
+              useComposerDraftStore.getState().getComposerDraft(draftId) === composerDraft)))
         ? current
         : null;
     };
+    // A first send can beat the branch picker even when the machine is already chosen.
+    if (!shouldBalance) {
+      const { environmentId, projectId } = originalDraft;
+      const cwd = readProject(scopeProjectRef(environmentId, projectId))?.workspaceRoot;
+      if (!cwd) return null;
+      return readInitialBranchRefs(environmentId, cwd).then((refs): boolean | "changed" => {
+        if (!readCurrentRouting()) return "changed";
+        const branch = resolveDefaultWorktreeBaseBranch(refs);
+        const currentBranch = getDraftSession(draftId)?.branch;
+        // A failed or empty lookup cannot contradict a base the user has already picked.
+        if (currentBranch != null)
+          return branch === null || currentBranch === branch ? true : "changed";
+        if (branch !== null) {
+          flushSync(() =>
+            setDraftThreadContext(draftId, {
+              branch,
+              environmentSelection: originalDraft.environmentSelection ?? "auto",
+            }),
+          );
+        }
+        return true;
+      });
+    }
     const keepWhenLeft = () =>
       options?.detached && mountedRoutingScope.current !== scope
         ? { environmentId: originalDraft.environmentId, reason: keptMachineReason(m) }
@@ -536,6 +571,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
       const currentDraft = getDraftSession(draftId);
       if (
         environmentChangeRef.current !== request ||
+        pastedSecretReferenceFiles(getComposerDraft(draftId)?.prompt ?? "").length > 0 ||
         environmentChangeScopeRef.current !== request.scope ||
         sendInFlightRef.current ||
         !currentDraft ||

@@ -1,4 +1,4 @@
-import type { ActionsRefreshEvent } from "@t3tools/contracts";
+import type { ActionsRefreshEvent } from "@t3tools/contracts/actions";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

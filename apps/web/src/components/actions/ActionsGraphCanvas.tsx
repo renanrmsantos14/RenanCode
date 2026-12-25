@@ -1,4 +1,4 @@
-import type { ActionsGraphState } from "@t3tools/contracts";
+import type { ActionsGraphState } from "@t3tools/contracts/actions";
 import { formatSecondsDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { useGT, useMessages } from "gt-react";
 import { MaximizeIcon, MinusIcon, PlusIcon } from "lucide-react";

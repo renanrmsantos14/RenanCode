@@ -1,8 +1,11 @@
+import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
@@ -11,10 +14,12 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
-import type { OrchestrationV2DomainEvent } from "@t3tools/contracts";
+import type { OrchestrationV2DomainEvent } from "@t3tools/contracts/orchestrationV2";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 
+import { PULL_REQUEST_WATCH_CANDIDATE_CONDITION } from "../orchestration-v2/pullRequestWatch.ts";
 import * as OrchestrationEventStore from "../persistence/OrchestrationEventStore.ts";
 import { windowsPowerShellPath } from "@t3tools/shared/windowsSystem";
 import { forkParked } from "../serverActivation.ts";
@@ -200,9 +205,8 @@ export const hasActiveWork = Effect.gen(function* () {
       OR ${pendingBackgroundWork(sql)}
       OR EXISTS (
         SELECT 1 FROM orchestration_v2_projection_threads AS thread
-          INDEXED BY orchestration_v2_projection_threads_pull_requests_idx
-        WHERE thread.deleted_at IS NULL
-          AND thread.archived_at IS NULL
+          INDEXED BY orchestration_v2_projection_threads_pull_request_watch_idx
+        WHERE ${sql.literal(PULL_REQUEST_WATCH_CANDIDATE_CONDITION)}
           AND (CASE WHEN json_valid(thread.payload_json)
                THEN json_type(thread.payload_json, '$.pullRequests[0]')
                END) IS NOT NULL
@@ -232,11 +236,70 @@ export const hasProviderWork = Effect.gen(function* () {
       EXISTS (
         SELECT 1 FROM orchestration_v2_projection_runs
         WHERE status IN ('queued', 'preparing', 'starting', 'running', 'waiting')
+          -- A held message waits until the queue resumes.
+          AND NOT (status = 'queued' AND json_valid(payload_json)
+            AND json_extract(payload_json, '$.queueHeld') IS 1)
       )
       OR ${pendingBackgroundWork(sql)}
     ) AS active
   `.pipe(NodeSqliteClient.readOnly);
   return rows[0]?.active === 1;
+});
+
+/**
+ * Suspending moments before a scheduled task would skip it until the machine is woken again, so
+ * an enabled task due within this window (or overdue and not yet run) holds the machine awake.
+ */
+const SCHEDULED_TASK_HOLD = Duration.minutes(30);
+
+const pendingScheduledTask = (sql: SqlClient.SqlClient) => sql`
+  enabled = 1 AND next_run_at IS NOT NULL
+    -- The scheduler skips 'running' rows; expanded years such as +010000 sort before 2026.
+    AND last_run_status <> 'running' AND next_run_at NOT LIKE '+%'
+`;
+
+export const hasScheduledTaskSoon = Effect.fn("KeepAwake.hasScheduledTaskSoon")(function* (
+  now: DateTime.Utc,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const until = DateTime.formatIso(DateTime.addDuration(now, SCHEDULED_TASK_HOLD));
+  const rows = yield* sql<{ readonly soon: number }>`
+    SELECT EXISTS (
+      SELECT 1 FROM scheduled_tasks
+      WHERE ${pendingScheduledTask(sql)} AND next_run_at <= ${until}
+    ) AS soon
+  `.pipe(NodeSqliteClient.readOnly);
+  return rows[0]?.soon === 1;
+});
+
+/** When the next enabled scheduled task after `now` is due, if any. */
+export const nextScheduledTaskAt = Effect.fn("KeepAwake.nextScheduledTaskAt")(function* (
+  now: DateTime.Utc,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const rows = yield* sql<{ readonly next: string | null }>`
+    SELECT MIN(next_run_at) AS next FROM scheduled_tasks
+    WHERE ${pendingScheduledTask(sql)} AND next_run_at > ${DateTime.formatIso(now)}
+  `.pipe(NodeSqliteClient.readOnly);
+  const next = rows[0]?.next;
+  return next
+    ? Option.getOrUndefined(DateTime.make(next).pipe(Option.map(DateTime.toUtc)))
+    : undefined;
+});
+
+/** Whether a scheduled task is due soon, read again every minute. */
+const scheduledTaskSoon = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  return Stream.tick("1 minute").pipe(
+    Stream.mapEffect(() =>
+      DateTime.now.pipe(
+        Effect.flatMap(hasScheduledTaskSoon),
+        Effect.provideService(SqlClient.SqlClient, sql),
+        Effect.orElseSucceed(() => false),
+      ),
+    ),
+    Stream.changes,
+  );
 });
 
 /** Whether this server has active work, read again on every event that can change it. */
@@ -256,11 +319,12 @@ export const activeWork = Effect.fn("KeepAwake.activeWork")(function* (
       Effect.map((afterSequence) =>
         Stream.concat(
           Stream.succeed(undefined),
-          events
-            .streamApplicationEvents({ afterSequence })
-            .pipe(
-              Stream.filter((stored) => "event" in stored && workEvents.has(stored.event.type)),
-            ),
+          // Filter before the live buffer so streaming message updates are never queued or sized.
+          events.streamProjectedApplicationEvents({
+            afterSequence,
+            filter: (stored) => "event" in stored && workEvents.has(stored.event.type),
+            project: ({ sequence }) => ({ sequence }),
+          }),
         ),
       ),
     ),
@@ -272,35 +336,42 @@ export const activeWork = Effect.fn("KeepAwake.activeWork")(function* (
   );
 });
 
+// Services started by systemd lack WSL_DISTRO_NAME and WSL_INTEROP; the kernel release does not.
+const isWslHost = Effect.fn("KeepAwake.isWslHost")(function* (platform: NodeJS.Platform) {
+  if (platform !== "linux") return false;
+  const fileSystem = yield* FileSystem.FileSystem;
+  return yield* fileSystem.readFileString("/proc/sys/kernel/osrelease").pipe(
+    Effect.map((release) => release.toLowerCase().includes("microsoft")),
+    Effect.orElseSucceed(() => false),
+  );
+});
+
+const settingStream = <A>(read: (settings: ServerSettings) => A, fallback: A) =>
+  Stream.unwrap(
+    Effect.gen(function* () {
+      const settings = yield* Settings.ServerSettingsService;
+      const changes = yield* settings.subscribeChanges;
+      const current = yield* settings.getSettings.pipe(
+        Effect.map(read),
+        Effect.orElseSucceed(() => fallback),
+      );
+      return Stream.concat(Stream.succeed(current), Stream.map(changes, read));
+    }),
+  );
+
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
     const platform = yield* HostProcess.Platform;
-    const fileSystem = yield* FileSystem.FileSystem;
-    // Services started by systemd lack WSL_DISTRO_NAME and WSL_INTEROP; the kernel release does not.
-    const isWsl =
-      platform === "linux" &&
-      (yield* fileSystem.readFileString("/proc/sys/kernel/osrelease").pipe(
-        Effect.map((release) => release.toLowerCase().includes("microsoft")),
-        Effect.orElseSucceed(() => false),
-      ));
+    const isWsl = yield* isWslHost(platform);
     const command = inhibitorCommand(platform, process.pid, isWsl, yield* HostProcess.Environment);
     if (command === undefined) return;
-    const settings = yield* Settings.ServerSettingsService;
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const active = yield* activeWork(hasActiveWork);
-    const enabled = Stream.unwrap(
-      Effect.gen(function* () {
-        const changes = yield* settings.subscribeChanges;
-        const current = yield* settings.getSettings.pipe(
-          Effect.map((value) => value.keepAwakeWhileAgentsWork),
-          Effect.orElseSucceed(() => true),
-        );
-        return Stream.concat(
-          Stream.succeed(current),
-          Stream.map(changes, (value) => value.keepAwakeWhileAgentsWork),
-        );
-      }),
+    const active = Stream.zipLatestWith(
+      yield* activeWork(hasActiveWork),
+      yield* scheduledTaskSoon,
+      (busy, taskSoon) => busy || taskSoon,
     );
+    const enabled = settingStream((value) => value.keepAwakeWhileAgentsWork, true);
 
     const holdSubprocess = Effect.gen(function* () {
       const child = yield* spawner.spawn(
@@ -355,6 +426,96 @@ export const layer = Layer.effectDiscard(
         Stream.zipLatestWith(enabled, active, (on, busy) => on && busy),
         hold,
       ).pipe(Effect.catchCause((cause) => Effect.logWarning("keep-awake stopped", { cause }))),
+    );
+  }),
+);
+
+const WAKE_ALARM_PATH = "/sys/class/rtc/rtc0/wakealarm";
+const WAKE_ALARM_LEAD = Duration.minutes(2);
+
+/**
+ * Seconds from `now` until the wake alarm for a task due at `next`, or undefined when it is too
+ * close to need one (keep-awake already holds the machine then).
+ */
+export const wakeAlarmDelaySeconds = (next: DateTime.Utc, now: DateTime.Utc) => {
+  const seconds = Math.floor(
+    (DateTime.toEpochMillis(next) -
+      DateTime.toEpochMillis(now) -
+      Duration.toMillis(WAKE_ALARM_LEAD)) /
+      1000,
+  );
+  return seconds > 60 ? seconds : undefined;
+};
+
+/**
+ * Linux: keeps the RTC wake alarm two minutes before the next scheduled task, so a suspended
+ * machine wakes to run it. Writing the alarm needs the one-time permission in the user docs.
+ */
+export const wakeAlarmLayer = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const platform = yield* HostProcess.Platform;
+    if (platform !== "linux" || (yield* isWslHost(platform))) return;
+    const fileSystem = yield* FileSystem.FileSystem;
+    const sql = yield* SqlClient.SqlClient;
+    // Due time (epoch ms) of the task whose alarm this process set, and of the last failed write.
+    const armedFor = yield* Ref.make<number | undefined>(undefined);
+    const failedFor = yield* Ref.make<number | undefined | null>(null);
+    // "+N" is relative to the RTC's own clock, so an RTC kept in local time still wakes on time.
+    // The kernel refuses "+N" while an alarm is set, hence the clear first.
+    const write = (value: string) => fileSystem.writeFileString(WAKE_ALARM_PATH, value);
+    // A new process starts unarmed, so an alarm left behind would never be cleared.
+    yield* Effect.addFinalizer(() =>
+      Effect.when(
+        write("0").pipe(Effect.ignore),
+        Ref.get(armedFor).pipe(Effect.map((due) => due !== undefined)),
+      ),
+    );
+    // Runs every minute but writes only when the target changes; a failed write (e.g. before the
+    // permission rule is added) is retried on the next minute and warned about once per target.
+    const arm = Effect.fn("KeepAwake.armWakeAlarm")(function* (next: DateTime.Utc | undefined) {
+      const due = next?.epochMilliseconds;
+      if (due === (yield* Ref.get(armedFor))) return;
+      const delay =
+        next === undefined ? undefined : wakeAlarmDelaySeconds(next, yield* DateTime.now);
+      if (delay === undefined && (yield* Ref.get(armedFor)) === undefined) return;
+      const result = yield* Effect.exit(
+        delay === undefined ? write("0") : write("0").pipe(Effect.andThen(write(`+${delay}`))),
+      );
+      if (Exit.isFailure(result)) {
+        if ((yield* Ref.getAndSet(failedFor, due)) !== due) {
+          yield* Effect.logWarning("could not set the wake alarm", {
+            path: WAKE_ALARM_PATH,
+            cause: result.cause,
+          });
+        }
+        return;
+      }
+      yield* Ref.set(failedFor, null);
+      yield* Ref.set(armedFor, delay === undefined ? undefined : due);
+      if (next !== undefined && delay !== undefined) {
+        yield* Effect.logInfo("wake alarm set for the next scheduled task", {
+          next: DateTime.formatIso(next),
+        });
+      }
+    });
+    const nextTask = Stream.tick("1 minute").pipe(
+      Stream.mapEffect(() =>
+        DateTime.now.pipe(
+          Effect.flatMap(nextScheduledTaskAt),
+          Effect.provideService(SqlClient.SqlClient, sql),
+          Effect.orElseSucceed(() => undefined),
+        ),
+      ),
+    );
+    yield* forkParked(
+      Stream.zipLatestWith(
+        settingStream((value) => value.wakeForScheduledTasks, false),
+        nextTask,
+        (on, next) => (on ? next : undefined),
+      ).pipe(
+        Stream.runForEach(arm),
+        Effect.catchCause((cause) => Effect.logWarning("wake alarm stopped", { cause })),
+      ),
     );
   }),
 );

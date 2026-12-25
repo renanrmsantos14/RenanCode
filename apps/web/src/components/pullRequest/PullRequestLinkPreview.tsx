@@ -2,9 +2,11 @@ import type { PreviewCard as PreviewCardPrimitive } from "@base-ui/react/preview
 import { isAtomCommandInterrupted } from "@t3tools/client-runtime/state/runtime";
 import { T, useMessages, Var } from "gt-react";
 import { parsePullRequestAnchor, pullRequestLinkCommit } from "@t3tools/shared/pullRequestAnchor";
-import type { EnvironmentId, PullRequestRef } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { PullRequestRef } from "@t3tools/contracts/pullRequest";
 import {
   cloneElement,
+  createContext,
   useRef,
   useState,
   type ComponentPropsWithoutRef,
@@ -37,6 +39,9 @@ type PullRequestLinkElement = ReactElement<
   ComponentPropsWithoutRef<"a"> | ComponentPropsWithoutRef<"button">
 >;
 
+/** Lets a custom `popup` close the card, e.g. before opening a dialog the card would cover. */
+export const PullRequestPreviewCloseContext = createContext<() => void>(() => {});
+
 export function PullRequestLinkPreview({
   link,
   originalUrl,
@@ -46,6 +51,7 @@ export function PullRequestLinkPreview({
   onOpenPullRequest,
   onOpenFallback,
   fallback,
+  popup,
 }: {
   link: PullRequestLinkElement;
   originalUrl: string;
@@ -56,13 +62,15 @@ export function PullRequestLinkPreview({
   onOpenPullRequest?: (url: string) => boolean;
   onOpenFallback?: (url: string) => Promise<void>;
   fallback?: ReactNode;
+  /** Replaces the preview card, for a caller that shows its own state for the pull request. */
+  popup?: ReactNode;
 }) {
   const messages = useMessages();
   const [open, setOpen] = useState(false);
   const previewActionsRef = useRef<PreviewCardPrimitive.Root.Actions | null>(null);
   const [resolvingClick, setResolvingClick] = useState(false);
   const previewQuery = useEnvironmentQuery(
-    open
+    open && popup === undefined
       ? pullRequestEnvironment.previewCard({
           environmentId: target.environmentId,
           input: target.input,
@@ -117,7 +125,8 @@ export function PullRequestLinkPreview({
       : link;
   const preview = previewQuery.data;
   const card = preview ?? summary;
-  const showCard = card !== null || (previewQuery.error !== null && fallback !== undefined);
+  const showCard =
+    popup !== undefined || card !== null || (previewQuery.error !== null && fallback !== undefined);
   const showUrlTooltip = open && previewQuery.error !== null && !showCard;
   const state =
     card === null
@@ -149,7 +158,11 @@ export function PullRequestLinkPreview({
       {showCard ? (
         <PreviewCardPopup align="center" className="w-80 max-w-[calc(100vw-2rem)]">
           <div className="p-3">
-            {card === null ? (
+            {popup !== undefined ? (
+              <PullRequestPreviewCloseContext value={() => setOpen(false)}>
+                {popup}
+              </PullRequestPreviewCloseContext>
+            ) : card === null ? (
               fallback
             ) : (
               <div className="min-w-0">
@@ -227,7 +240,11 @@ function LinkedComment({
         ) : (
           <>
             {author}
-            <PullRequestReviewOutcomeBadge outcome={outcome} className="shrink-0" />
+            <PullRequestReviewOutcomeBadge
+              outcome={outcome}
+              historical={subject.approvalConfirmed === false}
+              className="shrink-0"
+            />
           </>
         )}
         <span aria-hidden>·</span>
