@@ -322,7 +322,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
     const keepWhenLeft = () =>
       options?.detached && mountedRoutingScope.current !== scope
         ? { environmentId: originalDraft.environmentId, reason: keptMachineReason(m) }
-        : false;
+        : ("changed" as const);
     return loadBalancing.refreshSelection(loadBalancingCandidates).then(async (choice) => {
       if (options?.signal?.aborted) return false;
       const current = readCurrentRouting();

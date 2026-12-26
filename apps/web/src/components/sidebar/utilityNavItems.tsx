@@ -1,10 +1,11 @@
-import { ChartNoAxesColumnIcon, PlayIcon, SettingsIcon } from "lucide-react";
+import { ChartNoAxesColumnIcon, GiftIcon, PlayIcon, SettingsIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useGT } from "gt-react";
 import { useNavigate } from "@tanstack/react-router";
 
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
 import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
+import { useWrappedUnopened } from "../../state/wrappedNotice";
 import { readIssueListPreferences } from "../issue/issueListPreferences";
 import { IssueGlyph } from "../issue/issuePresentation";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
@@ -18,7 +19,8 @@ export type UtilityNavKey =
   | "actions"
   | "workflows"
   | "scheduledTasks"
-  | "usage";
+  | "usage"
+  | "wrapped";
 
 export interface UtilityNavItem {
   readonly key: UtilityNavKey;
@@ -37,6 +39,7 @@ export function useUtilityNavItems(): readonly UtilityNavItem[] {
   const pullRequestsSupported = usePullRequestsSupported();
   const issuesSupported = useIssuesSupported();
   const [hiddenEntries] = useHiddenNavigationEntries();
+  const isWrappedUnopened = useWrappedUnopened();
   const go = (navigation: () => Promise<void>) => () => {
     if (isMobile) setOpenMobile(false);
     void navigation();
@@ -89,5 +92,22 @@ export function useUtilityNavItems(): readonly UtilityNavItem[] {
       onClick: go(() => navigate({ to: "/usage" })),
     });
   }
+  items.push({
+    key: "wrapped",
+    icon: (
+      <>
+        <GiftIcon />
+        {isWrappedUnopened ? (
+          <span
+            aria-hidden
+            className="absolute right-1 top-1 size-2 rounded-full bg-primary ring-2 ring-sidebar"
+          />
+        ) : null}
+      </>
+    ),
+    label: gt`Wrapped 2026`,
+    route: "/wrapped",
+    onClick: go(() => navigate({ to: "/wrapped" })),
+  });
   return items;
 }
