@@ -2364,6 +2364,7 @@ export function useComposerSend(input: ComposerSendInput) {
       // A detached refresh only balances, so it never resolves to a bare flag.
       if (typeof refreshed !== "object" || refreshed === null) {
         stop();
+        if (refreshed === "changed") reportDraftChangedBeforeSend();
         return true;
       }
       machineReason = refreshed.reason;

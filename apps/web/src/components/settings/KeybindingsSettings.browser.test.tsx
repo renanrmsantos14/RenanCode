@@ -172,7 +172,10 @@ it("adds a condition row that changes nothing until a variable is picked", async
   );
   const expression = screen.getByRole("textbox", { name: "When expression" });
 
-  await screen.getByRole("button", { name: "Edit when clause for Terminal: Toggle" }).click();
+  await screen
+    .getByRole("button", { name: "Edit when clause for Terminal: Toggle" })
+    .first()
+    .click();
   await userEvent.type(expression, "!terminalFocus");
   await screen.getByRole("button", { name: "Condition" }).first().click();
 
