@@ -21,6 +21,8 @@ import * as Schema from "effect/Schema";
 
 import * as ServerConfig from "../config.ts";
 import * as GitWorkflow from "../git/GitWorkflowService.ts";
+import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
+import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as ProjectService from "./ProjectService.ts";
 
@@ -69,6 +71,10 @@ export const scratchFolderRoot = (baseDir: string, path: Path.Path) =>
 
 /** Where the single Chats project keeps its folder; chat threads share it. */
 export const chatFolderRoot = (baseDir: string, path: Path.Path) => path.resolve(baseDir, "chats");
+// The receipt of this command is what identifies the No project after its folder moved.
+const SCRATCH_PROJECT_COMMAND_PREFIX = "scratch-project";
+const scratchProjectCommandId = (projectId: string) =>
+  CommandId.make(`${SCRATCH_PROJECT_COMMAND_PREFIX}:${projectId}`);
 
 export type ScratchError = ScratchUnavailableError | ScratchFolderError | ScratchProjectError;
 
@@ -114,6 +120,12 @@ export class ManagedProjectFolders extends Context.Service<
     readonly scratchRoot: Effect.Effect<Option.Option<string>>;
     /** Like scratchRoot, but waits out failed Git checks until Git answers. */
     readonly settledScratchRoot: Effect.Effect<Option.Option<string>>;
+    /**
+     * Points the No project and its threads at today's scratch folder when the data folder was
+     * moved or renamed. Settles once per process; a failed move, or one waiting for Scratch to be
+     * available, is tried again by the next caller.
+     */
+    readonly relocateScratchProject: Effect.Effect<void>;
     readonly ensureScratchProject: Effect.Effect<{ readonly projectId: ProjectId }, ScratchError>;
     readonly isScratchProject: (projectId: ProjectId) => Effect.Effect<boolean>;
     readonly chatRoot: Effect.Effect<Option.Option<string>>;
@@ -244,6 +256,8 @@ const make = Effect.gen(function* () {
   const gitWorkflow = yield* GitWorkflow.GitWorkflowService;
   const git = yield* GitVcsDriver.GitVcsDriver;
   const projects = yield* ProjectService.ProjectService;
+  const projectStore = yield* ProjectStore.ProjectStoreV2;
+  const receipts = yield* CommandReceiptStore.CommandReceiptStoreV2;
   const random = yield* SecureRandom.SecureRandom;
 
   // Non-recursive mkdir atomically claims a name; racers move on after AlreadyExists.
@@ -331,15 +345,82 @@ const make = Effect.gen(function* () {
       .makeDirectory(folder, { recursive: true })
       .pipe(Effect.mapError((cause) => new ScratchFolderError({ folder, cause })));
 
+  const isMissing = (folder: string) =>
+    fileSystem.stat(folder).pipe(
+      Effect.as(false),
+      Effect.catch((error) => Effect.succeed(error.reason._tag === "NotFound")),
+    );
+
+  /** False when a needed move did not happen and can be tried again. */
+  const relocateIfMoved = Effect.fn("ManagedProjectFolders.relocateIfMoved")(
+    function* (project: ProjectStore.ProjectRow, root: string) {
+      const previousRoot = project.workspaceRoot;
+      if (previousRoot === root || path.basename(previousRoot) !== path.basename(root)) return true;
+      const receipt = yield* receipts.getProjectByCommandId(
+        scratchProjectCommandId(project.projectId),
+      );
+      if (!Option.exists(receipt, ({ status }) => status === "accepted")) return true;
+      if (!(yield* isMissing(previousRoot))) return true;
+      if (Result.isFailure(yield* scratchProbe)) return false;
+      yield* makeScratchFolder(root);
+      yield* projects.update({
+        commandId: CommandId.make(`scratch-project-relocate:${yield* random.uuidV4()}`),
+        projectId: project.projectId,
+        workspaceRoot: root,
+        expectedMissingWorkspaceRoot: previousRoot,
+        moveThreadFolders: true,
+      });
+      return true;
+    },
+    // Another project already owns the new folder, so trying again cannot help.
+    Effect.catchTags({ ProjectConflictError: () => Effect.succeed(true) }),
+    Effect.catchCause((cause) =>
+      Effect.logWarning("Failed to move the No project to the current data folder.", cause).pipe(
+        Effect.as(false),
+      ),
+    ),
+  );
+
+  const [relocateOnce] = yield* Effect.cachedInvalidateWithTTL(
+    projectStore.list().pipe(
+      Effect.flatMap(
+        Effect.forEach((project) =>
+          relocateIfMoved(project, scratchFolderRoot(config.baseDir, path)),
+        ),
+      ),
+      Effect.map((settled) => settled.every(Boolean)),
+      Effect.catchCause((cause) =>
+        Effect.logWarning("Failed to look for a moved No project.", cause).pipe(Effect.as(false)),
+      ),
+      // An interrupted caller must not leave its interruption cached for the others.
+      Effect.uninterruptible,
+      Effect.withSpan("ManagedProjectFolders.relocateScratchProject"),
+    ),
+    // A move that did not happen, remembered as done, would let a second No project in.
+    Exit.match({
+      onSuccess: (settled) => (settled ? Duration.infinity : Duration.zero),
+      onFailure: () => Duration.zero,
+    }),
+  );
+  const relocateScratchProject = Effect.asVoid(relocateOnce);
+
   const ensureManagedProject = Effect.fn("ManagedProjectFolders.ensureManagedProject")(
     function* (managed: {
       readonly probedRoot: Effect.Effect<string, ScratchError>;
       readonly commandPrefix: string;
       readonly title: string;
       readonly icon: string;
+      /** Only the No project follows a moved data folder. */
+      readonly relocated: Effect.Effect<boolean>;
     }) {
       const probedRoot = yield* managed.probedRoot;
       yield* makeScratchFolder(probedRoot);
+      if (!(yield* managed.relocated)) {
+        return yield* new ScratchProjectError({
+          workspaceRoot: probedRoot,
+          cause: "The existing No project could not be moved to this folder.",
+        });
+      }
       const workspaceRoot = yield* scratchProjectRoot(probedRoot);
       const id = yield* random
         .uuidV4()
@@ -379,9 +460,10 @@ const make = Effect.gen(function* () {
   const ensureScratchProject: ManagedProjectFolders["Service"]["ensureScratchProject"] =
     ensureManagedProject({
       probedRoot: scratchProbe.pipe(Effect.flatMap(Effect.fromResult)),
-      commandPrefix: "scratch-project",
+      commandPrefix: SCRATCH_PROJECT_COMMAND_PREFIX,
       title: "No project",
       icon: "message-square-dashed",
+      relocated: relocateOnce,
     });
 
   // Chats follow the scratch gate: a T3 home inside a checkout would hand the folder
@@ -400,6 +482,7 @@ const make = Effect.gen(function* () {
       commandPrefix: "chat-project",
       title: "Chats",
       icon: "message-square",
+      relocated: Effect.succeed(true),
     });
 
   const isScratchRoot = (projectId: ProjectId, root: string) =>
@@ -592,6 +675,7 @@ const make = Effect.gen(function* () {
   return ManagedProjectFolders.of({
     scratchRoot,
     settledScratchRoot,
+    relocateScratchProject,
     ensureScratchProject,
     isScratchProject,
     chatRoot,
@@ -603,4 +687,6 @@ const make = Effect.gen(function* () {
   });
 });
 
-export const layer = Layer.effect(ManagedProjectFolders, make);
+export const layer = Layer.effect(ManagedProjectFolders, make).pipe(
+  Layer.provide(Layer.merge(ProjectStore.layer, CommandReceiptStore.layer)),
+);

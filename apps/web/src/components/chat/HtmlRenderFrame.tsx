@@ -2,8 +2,10 @@ import type { AssetResource } from "@t3tools/contracts/assets";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
+  clampHtmlRenderFitHeight,
   HTML_RENDER_COLUMN_WIDTH,
   HTML_RENDER_FULLSCREEN_PARAM,
+  HTML_RENDER_MAX_FIT_HEIGHT,
   HTML_RENDER_SELECTION_PARAM,
   htmlRenderFileName,
   htmlRenderFitHeight,
@@ -187,6 +189,9 @@ export function HtmlRenderFrame(props: {
               onContentHeight={(displayHeight, measured) => {
                 const contentWidth = measured.width;
                 const scaledDown = contentWidth !== undefined && contentWidth > width + 1;
+                // A held page asks for more than it gets, so its height would reopen it taller.
+                const held =
+                  !scaledDown && displayHeight < clampHtmlRenderFitHeight(measured.height);
                 // Older published pages only send a height. A fixed-width page is looked up by
                 // the frame's width, not by the wider one it lays out at, and remembered at the
                 // height it shows scaled down.
@@ -196,7 +201,11 @@ export function HtmlRenderFrame(props: {
                     attachmentId,
                     contentWidth === undefined || scaledDown ? width : contentWidth,
                   ),
-                  scaledDown ? (measured.height * width) / contentWidth : measured.height,
+                  held
+                    ? HTML_RENDER_MAX_FIT_HEIGHT
+                    : scaledDown
+                      ? (measured.height * width) / contentWidth
+                      : measured.height,
                 );
                 setContentHeight(displayHeight);
                 if (contentWidth === undefined) return;
