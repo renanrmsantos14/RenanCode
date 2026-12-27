@@ -32,10 +32,7 @@ export function windowControlsOverlayHeight(view?: Window): number {
   return overlay?.visible ? overlay.getTitlebarAreaRect().height : 0;
 }
 
-export function onWindowControlsOverlayGeometryChange(
-  listener: () => void,
-  view?: Window,
-): () => void {
+function onWindowControlsOverlayGeometryChange(listener: () => void, view?: Window): () => void {
   const overlay = getWindowControlsOverlay(view);
   if (!overlay) {
     return () => {};
