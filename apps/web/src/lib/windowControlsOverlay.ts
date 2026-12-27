@@ -26,8 +26,17 @@ function getWindowControlsOverlay(view?: Window): WindowControlsOverlayLike | nu
   return (nav as NavigatorWithWindowControlsOverlay | undefined)?.windowControlsOverlay ?? null;
 }
 
-function onWindowControlsOverlayGeometryChange(listener: () => void): () => void {
-  const overlay = getWindowControlsOverlay();
+/** Height of the native caption strip drawn over the page, or 0 when the window has none. */
+export function windowControlsOverlayHeight(view?: Window): number {
+  const overlay = getWindowControlsOverlay(view);
+  return overlay?.visible ? overlay.getTitlebarAreaRect().height : 0;
+}
+
+export function onWindowControlsOverlayGeometryChange(
+  listener: () => void,
+  view?: Window,
+): () => void {
+  const overlay = getWindowControlsOverlay(view);
   if (!overlay) {
     return () => {};
   }
