@@ -1840,7 +1840,7 @@ it("the Cite shortcut quotes HTML preview text when the last input in the chat w
     injectHtmlRenderBootstrap(`<!doctype html><html><body style="margin:0;font:20px sans-serif"><span>Revenue</span><script>
     parent.postMessage({ loaded: true }, "*");
     addEventListener("message", ({ data }) => {
-      if (data.params?.shortcuts?.some(({ key }) => key === "u")) parent.postMessage({ canCite: true }, "*");
+      if (data.params?.shortcuts?.some(({ key }) => key === "y")) parent.postMessage({ canCite: true }, "*");
     });
   </script></body></html>`);
   using _asset = answerRpc(WS_METHODS.assetsCreateUrl, () =>
@@ -1886,12 +1886,13 @@ it("the Cite shortcut quotes HTML preview text when the last input in the chat w
       },
     ],
     {
+      // RenanCode: Ctrl+Shift+U is the fork's dictation shortcut, so the chord here is another one.
       keybindings: [
         ...DEFAULT_RESOLVED_KEYBINDINGS,
         {
           command: "chat.citeSelection",
           shortcut: {
-            key: "u",
+            key: "y",
             ctrlKey: true,
             shiftKey: true,
             altKey: false,
@@ -1930,7 +1931,7 @@ it("the Cite shortcut quotes HTML preview text when the last input in the chat w
   const windowFocused = new Promise((resolve) =>
     window.addEventListener("focus", resolve, { once: true }),
   );
-  const chord = { modifiers: 10, key: "U", code: "KeyU", windowsVirtualKeyCode: 85 };
+  const chord = { modifiers: 10, key: "Y", code: "KeyY", windowsVirtualKeyCode: 89 };
   {
     using _timers = fakeTimers();
     await cdp().send("Input.dispatchKeyEvent", { ...chord, type: "rawKeyDown" });
