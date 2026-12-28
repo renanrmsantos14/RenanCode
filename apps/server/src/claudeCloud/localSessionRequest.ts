@@ -34,10 +34,10 @@ export const LOCAL_SESSION_REQUEST_NOTE = `
 Note from T3 Code: you run on a cloud VM, not on the user's machines. When a step needs something only a local machine has (a real login, data or secrets on the user's machine, the desktop/Electron app, a physical device, or several machines at once), do not fake or skip it. Finish what you can, then end your reply with exactly one block in this shape, with each <placeholder> replaced by a JSON string, and end your turn:
 
 \`\`\`${LOCAL_SESSION_FENCE}
-{"title": <one short sentence, in the user's language, saying what the local session will do>, "task": <what the local session must do, self-contained>, "reason": <why it cannot run in the cloud>, "model": <optional model id>, "platform": <optional "windows", "macos" or "linux">}
+{"title": <one short sentence, in the user's language, saying what the local session will do>, "task": <what the local session must do, self-contained>, "reason": <why it cannot run in the cloud>, "model": <optional model id>, "platform": <optional "windows", "macos" or "linux">, "machine": <optional name of one machine>}
 \`\`\`
 
-Set "platform" only when the task needs that OS; then only a machine on it runs the task.
+Set "platform" only when the task needs that OS; then only a machine on it runs the task. Set "machine" only when the user named the machine to use, with the name exactly as they gave it; then only that machine runs the task.
 
 A human approves or declines it. Replies arrive as messages that start with \`${LOCAL_SESSION_RESULT_PREFIX} <id>\`: \`... <id> accepted\` means a local session started, \`... <id> declined\` means the human said no, \`... <id> waiting\` carries a question the local session is stuck on (relay it to the user, who answers it in that local session), \`... <id> resumed\` means it got its answer (keep waiting), and otherwise the rest of the message is the local session's answer. Continue from that message. Do not ask again with the same task and reason after a decline.`;
 
@@ -47,8 +47,16 @@ const PLATFORM_LABELS: Record<OrchestrationV2LocalSessionPlatform, string> = {
   linux: "Linux",
 };
 
-export const localSessionPlatformLabel = (platform: OrchestrationV2LocalSessionPlatform) =>
-  PLATFORM_LABELS[platform];
+/** The machine a request must run on, as the end of "This request needs ...". */
+export const localSessionTargetLabel = ({
+  platform,
+  machine,
+}: Pick<LocalSessionRequestBlock, "platform" | "machine">) =>
+  machine !== undefined
+    ? `the machine ${machine}`
+    : platform !== undefined
+      ? `a ${PLATFORM_LABELS[platform]} machine`
+      : "another machine";
 
 /** The request a `t3-local-session-result <id>` message answers. */
 export function parseLocalSessionResultRequestId(text: string): string | undefined {
@@ -57,14 +65,16 @@ export function parseLocalSessionResultRequestId(text: string): string | undefin
 
 /**
  * Every machine mirroring the session derives the same id from the same message, so the card,
- * its answers, and the result message line up across machines and re-syncs.
+ * its answers, and the result message line up across machines and re-syncs. Asking again for
+ * another machine is a new request.
  */
 export function localSessionRequestId(
   threadId: ThreadId,
-  request: Pick<LocalSessionRequestBlock, "task" | "reason">,
+  request: Pick<LocalSessionRequestBlock, "task" | "reason" | "machine">,
 ): string {
+  const machine = request.machine === undefined ? "" : `\n${request.machine.toLowerCase()}`;
   return NodeCrypto.createHash("sha256")
-    .update(`${threadId}\n${request.task}\n${request.reason}`)
+    .update(`${threadId}\n${request.task}\n${request.reason}${machine}`)
     .digest("hex")
     .slice(0, 12);
 }

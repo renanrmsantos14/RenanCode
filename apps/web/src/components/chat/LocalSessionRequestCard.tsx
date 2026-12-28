@@ -70,11 +70,10 @@ type MachineDiagnosis =
       }>;
     };
 
-/** Why no machine has taken a request that needs another system, with a way to add the project where it is missing. */
+/** Why no machine has taken a request that needs another one, with a way to add the project where it is missing. */
 function LocalSessionMachines(props: {
   readonly environmentId: EnvironmentId;
   readonly item: LocalSessionRequestItem;
-  readonly platform: OrchestrationV2LocalSessionPlatform;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -149,6 +148,14 @@ function LocalSessionMachines(props: {
     });
   };
 
+  const { machine: machineName, platform } = item;
+  const noLinkedMachine =
+    machineName !== undefined
+      ? gt`No linked machine is named ${{ machineName }}. Link it in Settings.`
+      : platform !== undefined
+        ? m(NO_LINKED_MACHINE[platform])
+        : null;
+
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <div className="flex min-w-0 items-center justify-between gap-2">
@@ -156,7 +163,7 @@ function LocalSessionMachines(props: {
           {diagnosis.status === "loading"
             ? gt`Checking machines…`
             : diagnosis.status === "ready" && diagnosis.machines.length === 0
-              ? m(NO_LINKED_MACHINE[props.platform])
+              ? noLinkedMachine
               : null}
         </p>
         <Button
@@ -411,8 +418,15 @@ function PendingLocalSessionRequest(props: {
     const failure = squashAtomCommandFailure(result);
     setError(failure instanceof Error ? failure.message : gt`The request could not be answered.`);
   };
-  const waitingForPlatform =
-    item.status === "pending" && item.platform !== undefined ? item.platform : undefined;
+  const { machine: machineName, platform } = item;
+  const waitingFor =
+    item.status !== "pending"
+      ? null
+      : machineName !== undefined
+        ? gt`Waiting for ${{ machineName }}. It starts there on its own once that machine is on and has this project.`
+        : platform !== undefined
+          ? m(WAITING_FOR_PLATFORM[platform])
+          : null;
   const disabled = submitting || !canAnswer;
 
   return (
@@ -431,17 +445,9 @@ function PendingLocalSessionRequest(props: {
         </p>
       </div>
       <RequestDetails item={item} />
-      {waitingForPlatform !== undefined ? (
-        <p className="text-xs text-muted-foreground">
-          {m(WAITING_FOR_PLATFORM[waitingForPlatform])}
-        </p>
-      ) : null}
-      {waitingForPlatform !== undefined && canAnswer ? (
-        <LocalSessionMachines
-          environmentId={props.environmentId}
-          item={item}
-          platform={waitingForPlatform}
-        />
+      {waitingFor !== null ? <p className="text-xs text-muted-foreground">{waitingFor}</p> : null}
+      {waitingFor !== null && canAnswer ? (
+        <LocalSessionMachines environmentId={props.environmentId} item={item} />
       ) : null}
       {error !== null ? (
         <p role="alert" className="text-xs text-destructive">
@@ -462,7 +468,7 @@ function PendingLocalSessionRequest(props: {
         >
           <T>Decline</T>
         </Button>
-        {waitingForPlatform === undefined ? (
+        {waitingFor === null ? (
           <Button type="button" size="sm" disabled={disabled} onClick={() => void send(true)}>
             <T>Approve</T>
           </Button>

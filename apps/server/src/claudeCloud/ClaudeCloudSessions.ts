@@ -386,7 +386,7 @@ export function gitHubRepository(url: string | undefined): CloudRepository | nul
     : null;
 }
 
-/** The project comes first: mirroring maps a session to its project by the first source. */
+/** The project comes first: mirroring starts a session in the project of its first source. */
 export function cloudSessionSources(
   repo: string,
   branch: string,
@@ -406,13 +406,91 @@ export function cloudSessionSources(
   ];
 }
 
-export function cloudSessionRepository(session: CloudSession): CloudRepository | null {
-  for (const source of session.config?.sources ?? []) {
-    if (source.type !== "git_repository") continue;
-    const repository = gitHubRepository(source.url);
-    if (repository !== null) return repository;
+/**
+ * The repositories a session may be about: its first, then the others it clones that are not the
+ * user's extra repositories, which every session gets.
+ */
+export function cloudSessionRepositories(
+  session: CloudSession,
+  extraRepositories: ReadonlyArray<string>,
+): ReadonlyArray<CloudRepository> {
+  const extras = extraRepositories.map((entry) =>
+    gitHubRepository(`https://github.com/${entry.trim()}`),
+  );
+  return (session.config?.sources ?? [])
+    .flatMap((source) => {
+      const repository = source.type === "git_repository" ? gitHubRepository(source.url) : null;
+      return repository === null ? [] : [repository];
+    })
+    .filter(
+      ({ owner, name }, index) =>
+        index === 0 || !extras.some((extra) => extra?.owner === owner && extra.name === name),
+    );
+}
+
+const CLOUD_CHECKOUT_PATTERN = /\/home\/user\/([\w.-]*[\w-])/gu;
+
+/**
+ * The project whose checkout the most tool calls name; the earlier one on a tie. The Claude app
+ * can open a session with every repository used before, so the list alone does not tell.
+ */
+function cloudSessionWorkProject(
+  candidates: ReadonlyArray<CloudSessionProject>,
+  toolInputs: ReadonlyArray<string>,
+): ProjectId | undefined {
+  const calls = new Map<string, number>();
+  for (const input of toolInputs) {
+    const names = Array.from(input.matchAll(CLOUD_CHECKOUT_PATTERN), (match) =>
+      match[1]!.toLowerCase(),
+    );
+    for (const name of new Set(names)) calls.set(name, (calls.get(name) ?? 0) + 1);
   }
-  return null;
+  let work: CloudSessionProject | undefined;
+  let workCalls = 0;
+  for (const candidate of candidates) {
+    const count = calls.get(candidate.repository.name) ?? 0;
+    if (count <= workCalls) continue;
+    work = candidate;
+    workCalls = count;
+  }
+  return work?.projectId;
+}
+
+/** The project a session's thread belongs to: the one it works in, until the user moves it. */
+export function cloudSessionPlacement(input: {
+  readonly candidates: ReadonlyArray<CloudSessionProject>;
+  readonly listedProjectId: ProjectId;
+  readonly currentProjectId: ProjectId | null;
+  /** `workProjectId` at the last sync; unknown after a restart, when the stored calls tell instead. */
+  readonly syncedWorkProjectId: ProjectId | undefined;
+  readonly storedInputs: ReadonlyArray<string>;
+  readonly newInputs: ReadonlyArray<string>;
+}): { readonly projectId: ProjectId; readonly workProjectId: ProjectId } {
+  const { candidates, listedProjectId, currentProjectId, syncedWorkProjectId, storedInputs } =
+    input;
+  const workProject = (toolInputs: ReadonlyArray<string>) =>
+    cloudSessionWorkProject(candidates, toolInputs) ?? listedProjectId;
+  const workProjectId = workProject([...storedInputs, ...input.newInputs]);
+  const movedByUser =
+    currentProjectId !== null &&
+    currentProjectId !== (syncedWorkProjectId ?? listedProjectId) &&
+    (syncedWorkProjectId !== undefined || currentProjectId !== workProject(storedInputs));
+  return { projectId: movedByUser ? currentProjectId : workProjectId, workProjectId };
+}
+
+function toolItemInput(item: OrchestrationV2TurnItem): string {
+  switch (item.type) {
+    case "command_execution":
+      return item.input;
+    case "file_change":
+      return item.fileName;
+    case "dynamic_tool":
+      return JSON.stringify(item.input) ?? "";
+    case "subagent":
+      return item.prompt;
+    default:
+      return "";
+  }
 }
 
 /** The cloud suffixes the branch T3 requests, so only the session knows the name its PR uses. */
@@ -452,6 +530,12 @@ export function undefangCloudPullRequestImages(
     if (!url.searchParams.has("raw")) url.searchParams.set("raw", "true");
     return `![${alt}](${url.origin}${pathname}${url.search})`;
   });
+}
+
+interface CloudSessionProject {
+  readonly repository: CloudRepository;
+  /** Absent when this machine has no project for the repository. */
+  readonly projectId: ProjectId | undefined;
 }
 
 type MatchableProject = Pick<OrchestrationProjectShell, "id" | "archivedAt" | "repositoryIdentity">;
@@ -819,7 +903,8 @@ export function cloudRevision(known: OrchestrationV2TurnItem | undefined, nonce:
 
 /**
  * A write with no new cloud event (a revival or status change only) would repeat the last
- * metadata event id, so it takes the poll's nonce.
+ * metadata event id, so it takes the poll's nonce. So does a project move: after a restart, old
+ * events that made no item count as new again.
  */
 export function cloudThreadUpdatedEventId(input: {
   readonly threadId: ThreadId;
@@ -828,11 +913,13 @@ export function cloudThreadUpdatedEventId(input: {
   readonly updatedAt: DateTime.Utc;
   readonly branch: string | null;
   readonly working: boolean;
+  readonly moved: boolean;
   readonly nonce: number;
 }): EventId {
   const base = `${EVENT_ID_PREFIX}:thread:${input.threadId}:updated:${input.lastSequence}`;
   const state = `${DateTime.toEpochMillis(input.updatedAt)}:${input.branch ?? ""}:${input.working ? "working" : "idle"}`;
-  const revision = input.lastSequence > input.afterSequence ? "" : `:r${input.nonce}`;
+  const repeats = input.moved || input.lastSequence <= input.afterSequence;
+  const revision = repeats ? `:r${input.nonce}` : "";
   return EventId.make(`${base}:${state}${revision}`);
 }
 
@@ -1773,7 +1860,10 @@ const make = Effect.gen(function* () {
   // The last turn end seen per session: rows before it are not revived, nor fetched again for that.
   const turnEnds = new Map<string, number>();
   const quietSessions = new Map<string, { key: string; checkedAt: number }>();
-  const projectBySession = new Map<string, ProjectId>();
+  // The projects each session may belong to, first the one its repository list points at.
+  const projectsBySession = new Map<string, ReadonlyArray<CloudSessionProject>>();
+  // The project each session worked in at its last sync: a thread elsewhere was moved by the user.
+  const syncedWorkProjects = new Map<string, ProjectId>();
   const sessionTasks = new Map<string, ClaudeCloudSessionTask>();
   // The last event each idle session was checked for a pull request at, so a quiet poll skips it.
   const pullRequestCheckedAt = new Map<string, string>();
@@ -1876,16 +1966,16 @@ const make = Effect.gen(function* () {
   );
 
   const linkPullRequest = Effect.fn("ClaudeCloudSessions.linkPullRequest")(
-    function* (session: CloudSession, projectId: ProjectId, url: string) {
+    function* (session: CloudSession, listedProjectId: ProjectId, url: string) {
       const threadId = cloudThreadId(session.id);
       const target = yield* resolveTarget({ url }, undefined);
       const { thread } = yield* orchestrator.getThreadRecords(threadId, []);
       const key = threadPullRequestKeyOf(target);
       if (threadPullRequestsOf(thread).some((link) => threadPullRequestKeyOf(link) === key)) return;
-      const found = yield* findGitHubProject(projectId);
+      const found = yield* findGitHubProject(listedProjectId);
       const projectRepository =
         found === null ? null : `${found.repository.owner}/${found.repository.name}`.toLowerCase();
-      // The project's PRs keep the number-only id earlier links used, so their unlinks still hold.
+      // The listed project's PRs keep the number-only id earlier links used, so their unlinks hold.
       const prId =
         target.repository.toLowerCase() === projectRepository
           ? `${target.number}`
@@ -1901,9 +1991,9 @@ const make = Effect.gen(function* () {
         url: target.url,
         source: "agent",
       });
-      yield* repairPullRequestImages(projectId, target);
+      yield* repairPullRequestImages(listedProjectId, target);
     },
-    (effect, session, _projectId, url) =>
+    (effect, session, _listedProjectId, url) =>
       effect.pipe(
         Effect.catchCause((cause) =>
           Effect.logWarning("Claude cloud session PR link failed", {
@@ -1917,13 +2007,18 @@ const make = Effect.gen(function* () {
 
   // The cloud agent opens its PR without T3's tools, so the thread links its branch's PR itself.
   const linkSessionPullRequest = Effect.fn("ClaudeCloudSessions.linkSessionPullRequest")(
-    function* (session: CloudSession, projectId: ProjectId, branch: string) {
+    function* (
+      session: CloudSession,
+      listedProjectId: ProjectId,
+      workProjectId: ProjectId,
+      branch: string,
+    ) {
       const eventAt = session.last_event_at ?? session.created_at;
       if (pullRequestCheckedAt.get(session.id) === eventAt) return;
       pullRequestCheckedAt.set(session.id, eventAt);
       // A session reuses its branch for PR after PR, so an earlier link must not stop this one;
       // `linkPullRequest` skips PRs already linked and its command id keeps an unlink in place.
-      const found = yield* findGitHubProject(projectId);
+      const found = yield* findGitHubProject(workProjectId);
       if (found === null) return;
       const cwd = found.project.workspaceRoot;
       const provider = yield* sourceControlProviders.resolve({ cwd });
@@ -1935,7 +2030,7 @@ const make = Effect.gen(function* () {
         repository: `${found.repository.owner}/${found.repository.name}`,
       });
       const pr = open.find((candidate) => candidate.headRefName === branch);
-      if (pr !== undefined) yield* linkPullRequest(session, projectId, pr.url);
+      if (pr !== undefined) yield* linkPullRequest(session, listedProjectId, pr.url);
     },
     (effect, session) =>
       effect.pipe(
@@ -1951,7 +2046,8 @@ const make = Effect.gen(function* () {
   const syncSession = Effect.fn("ClaudeCloudSessions.syncSession")(function* (
     account: CloudAccount,
     session: CloudSession,
-    projectId: ProjectId,
+    listedProjectId: ProjectId,
+    candidates: ReadonlyArray<CloudSessionProject>,
   ) {
     const threadId = cloudThreadId(session.id);
     const sessionRunning = isCloudSessionBusy(session);
@@ -2114,6 +2210,23 @@ const make = Effect.gen(function* () {
             ),
           );
     const writingCalls = new Set(toolCalls.map((call) => call.toolUseId));
+    const severalProjects = candidates.length > 1;
+    const currentProjectId = Option.isSome(existing) ? existing.value.thread.projectId : null;
+    const { projectId, workProjectId } = cloudSessionPlacement({
+      candidates,
+      listedProjectId,
+      currentProjectId,
+      syncedWorkProjectId: syncedWorkProjects.get(session.id),
+      storedInputs: severalProjects ? [...knownItems.values()].map(toolItemInput) : [],
+      newInputs: severalProjects
+        ? toolCalls
+            .filter((call) => !knownItems.has(cloudToolItemId(threadId, call)))
+            .flatMap((call) => toolEvents(threadId, call, 0, false))
+            .flatMap((event) =>
+              event.type === "turn-item.updated" ? [toolItemInput(event.payload)] : [],
+            )
+        : [],
+    });
     // Running launches stay open: their subagent can add text or finish without a new tool.
     const launches = cloudToolCalls(events).filter(
       (call) =>
@@ -2188,11 +2301,11 @@ const make = Effect.gen(function* () {
     const linkPullRequests = Effect.gen(function* () {
       yield* Effect.forEach(
         cloudAgentPullRequestUrls(events),
-        (url) => linkPullRequest(session, projectId, url),
+        (url) => linkPullRequest(session, listedProjectId, url),
         { discard: true },
       );
       if (!sessionRunning && branch !== null) {
-        yield* linkSessionPullRequest(session, projectId, branch);
+        yield* linkSessionPullRequest(session, listedProjectId, workProjectId, branch);
       }
     });
     // A prompt sent from T3 moves the thread's updatedAt without new cloud content; nothing to write.
@@ -2200,6 +2313,7 @@ const make = Effect.gen(function* () {
       entries.length === 0 &&
       existingSubagentEvents.length === 0 &&
       Option.isSome(existing) &&
+      currentProjectId === projectId &&
       existing.value.thread.title === title &&
       existing.value.thread.branch === branch &&
       (existing.value.thread.cloudWorkStartedAt != null) === sessionRunning &&
@@ -2207,6 +2321,7 @@ const make = Effect.gen(function* () {
     ) {
       syncedSequence.set(session.id, lastSequence);
       syncedEventAt.set(session.id, session.last_event_at ?? session.created_at);
+      syncedWorkProjects.set(session.id, workProjectId);
       yield* linkPullRequests;
       return;
     }
@@ -2218,13 +2333,25 @@ const make = Effect.gen(function* () {
       ? ((Option.isSome(existing) ? existing.value.thread.cloudWorkStartedAt : null) ??
         (yield* DateTime.now))
       : null;
-    // Re-read after the cloud fetch: a settle, snooze or pin made meanwhile must not be overwritten.
-    const current = Option.isSome(existing)
+    // Re-read after the cloud fetch: a settle, snooze, pin or move made meanwhile must not be overwritten.
+    const latest = Option.isSome(existing)
       ? Option.getOrElse(
           yield* Effect.option(orchestrator.getThreadRecords(threadId, [])),
           () => existing.value,
         ).thread
       : null;
+    const automaticMove =
+      latest !== null && latest.projectId === currentProjectId && latest.projectId !== projectId;
+    const current = automaticMove ? { ...latest, projectId, worktreePath: null } : latest;
+    const movedChildren = !automaticMove
+      ? []
+      : yield* Effect.forEach(
+          [...knownItems.values()].flatMap((item) =>
+            item.type === "subagent" && item.childThreadId !== null ? [item.childThreadId] : [],
+          ),
+          (childThreadId) =>
+            orNullWhenThreadMissing(orchestrator.getThreadRecords(childThreadId, [])),
+        );
     const threadEvent: OrchestrationV2DomainEvent = current
       ? {
           id: cloudThreadUpdatedEventId({
@@ -2234,6 +2361,7 @@ const make = Effect.gen(function* () {
             updatedAt,
             branch,
             working: cloudWorkStartedAt !== null,
+            moved: automaticMove,
             nonce,
           }),
           type: "thread.metadata-updated",
@@ -2328,8 +2456,23 @@ const make = Effect.gen(function* () {
             cloudRevision(known, nonce),
           );
         }),
-        ...(Option.isSome(existing)
-          ? existingSubagentEvents
+        ...movedChildren.flatMap((child): ReadonlyArray<OrchestrationV2DomainEvent> =>
+          child === null
+            ? []
+            : [
+                {
+                  id: EventId.make(
+                    `${EVENT_ID_PREFIX}:thread:${child.thread.id}:project:${projectId}:${nonce}`,
+                  ),
+                  type: "thread.metadata-updated",
+                  threadId: child.thread.id,
+                  occurredAt: updatedAt,
+                  payload: { ...child.thread, projectId },
+                },
+              ],
+        ),
+        ...(current !== null
+          ? subagentEvents(current)
           : threadEvent.type === "thread.created"
             ? subagentEvents(threadEvent.payload)
             : []),
@@ -2337,6 +2480,7 @@ const make = Effect.gen(function* () {
     });
     syncedSequence.set(session.id, lastSequence);
     syncedEventAt.set(session.id, session.last_event_at ?? session.created_at);
+    syncedWorkProjects.set(session.id, workProjectId);
     yield* linkPullRequests;
   });
 
@@ -2425,9 +2569,10 @@ const make = Effect.gen(function* () {
     );
     const sessions = page.data.filter(isMirroredCloudSession);
     // listPage reads the git remote when the enrichment cache is cold; listShells would not.
-    const projectList = sessions.some((session) => !projectBySession.has(session.id))
+    const projectList = sessions.some((session) => !projectsBySession.has(session.id))
       ? (yield* projects.listPage({ cursor: 0, limit: 1000 })).projects
       : [];
+    const { claudeCloudExtraRepositories } = yield* settings.getSettings.pipe(Effect.orDie);
     let busy = false;
     for (const session of sessions) {
       if (isCloudSessionArchived(session)) {
@@ -2441,15 +2586,21 @@ const make = Effect.gen(function* () {
         );
         continue;
       }
-      const repository = cloudSessionRepository(session);
-      const projectId =
-        projectBySession.get(session.id) ??
-        (repository === null ? undefined : projectForRepository(projectList, repository)?.id);
+      const candidates =
+        projectsBySession.get(session.id) ??
+        cloudSessionRepositories(session, claudeCloudExtraRepositories).map((repository) => ({
+          repository,
+          projectId: projectForRepository(projectList, repository)?.id,
+        }));
+      const projectId = candidates[0]?.projectId;
       if (projectId === undefined) continue;
-      projectBySession.set(session.id, projectId);
+      // A repository without a project may get one later, so only a complete list is kept.
+      if (candidates.every((candidate) => candidate.projectId !== undefined)) {
+        projectsBySession.set(session.id, candidates);
+      }
       busy ||= isCloudSessionBusy(session);
       if (shouldStreamCloudSession(session, now)) watched.set(session.id, account);
-      yield* syncSession(account, session, projectId).pipe(
+      yield* syncSession(account, session, projectId, candidates).pipe(
         Effect.catch((cause) =>
           Effect.logWarning("Could not sync a Claude cloud session", {
             sessionId: session.id,
@@ -2757,7 +2908,8 @@ const make = Effect.gen(function* () {
     if (sessionId === undefined) {
       return yield* startError("unavailable", "claude.ai did not return a session id.");
     }
-    projectBySession.set(sessionId, project.id);
+    const candidates = [{ repository, projectId: project.id }];
+    projectsBySession.set(sessionId, candidates);
     const commandId = CommandId.make(`server:claude-cloud-start:${input.messageId}`);
     if (parent !== undefined) {
       sessionTasks.set(sessionId, {
@@ -2777,6 +2929,7 @@ const make = Effect.gen(function* () {
         ...(input.model === undefined ? {} : { config: { model: input.model } }),
       },
       project.id,
+      candidates,
     ).pipe(Effect.mapError((cause) => startError("unavailable", cause.message)));
     const threadId = cloudThreadId(sessionId);
     yield* orchestrator

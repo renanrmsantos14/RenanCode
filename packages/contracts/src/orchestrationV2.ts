@@ -2424,6 +2424,8 @@ const OrchestrationV2LocalSessionRequestFields = {
   localThreadId: Schema.optional(ThreadId),
   /** Only a machine on this OS may run it. */
   platform: Schema.optional(OrchestrationV2LocalSessionPlatform),
+  /** Only the machine with this name may run it. */
+  machine: Schema.optional(Schema.String),
   ...OrchestrationV2LocalSessionProgressFields,
 } as const;
 
@@ -4841,7 +4843,8 @@ const OrchestrationV2InternalCommand = Schema.Union([
     localSessionStatus: OrchestrationV2LocalSessionRequestStatus,
     localThreadId: Schema.optional(ThreadId),
     platform: Schema.optional(OrchestrationV2LocalSessionPlatform),
-    /** False when this machine's OS cannot run it: the card waits without asking for input. */
+    machine: Schema.optional(Schema.String),
+    /** False when another machine must run it: the card waits without asking for input. */
     runnableHere: Schema.optional(Schema.Boolean),
     ...OrchestrationV2LocalSessionProgressFields,
   }),

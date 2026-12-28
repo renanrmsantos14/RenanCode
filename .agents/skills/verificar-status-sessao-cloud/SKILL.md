@@ -68,6 +68,15 @@ O espelho lê o log da sessão e vincula todo PR que o agente abre ou acompanha:
 
 Teste: `ClaudeCloudSessions.test.ts` ("GitHub API or watched by the cloud agent").
 
+## Projeto da sessão com vários repositórios
+
+O app Android do Claude manda a lista acumulada de repositórios, sempre na mesma ordem, então o primeiro não diz em qual a sessão trabalha. O espelho põe a thread no projeto do repositório mais citado pelos caminhos `/home/user/<repo>` das chamadas de ferramenta (`cloudSessionPlacement`); empate ou nenhuma chamada fica no primeiro da lista.
+
+18. No app Android, abra uma sessão cuja lista tenha 2+ repositórios com projeto no RenanCode e peça trabalho num que não seja o primeiro. Esperado: no sync seguinte às primeiras chamadas, a thread está no projeto desse repositório, e o PR aberto da branch dela é vinculado.
+19. Mova essa thread à mão para outro projeto e deixe a sessão trabalhar mais. Esperado: ela fica onde você pôs, também depois de reiniciar o app.
+
+Teste: `ClaudeCloudSessions.test.ts` ("puts a session in the project it works in when the app lists every repository").
+
 ## Ordem do que a nuvem faz sozinha
 
 Itens que a sessão cloud produz sem turno do T3 (`runId: null`) entram depois do último run da thread (`appendRunlessTurnItems` no write do espelho → `afterLatestRun` no `TurnItemPositionStore`). Antes caíam na faixa 0..999999 e apareciam acima da última resposta do T3, com a aprovação pendente fora da tela.
