@@ -51,7 +51,10 @@ const PLATFORM_LABELS: Record<OrchestrationV2LocalSessionPlatform, string> = {
 export const localSessionTargetLabel = ({
   platform,
   machine,
-}: Pick<LocalSessionRequestBlock, "platform" | "machine">) =>
+}: {
+  readonly platform?: OrchestrationV2LocalSessionPlatform | undefined;
+  readonly machine?: string | undefined;
+}) =>
   machine !== undefined
     ? `the machine ${machine}`
     : platform !== undefined
