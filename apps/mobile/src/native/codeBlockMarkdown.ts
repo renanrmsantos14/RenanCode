@@ -18,7 +18,7 @@ type CodeFenceRenderer =
  * restyled from here. Mermaid and math first, since highlights knows `mermaid` too.
  */
 export function codeFenceRenderer(fence: string, mathRenderingEnabled: boolean): CodeFenceRenderer {
-  if (fence === "mermaid") return { kind: "mermaid" };
+  if (fence.toLowerCase() === "mermaid") return { kind: "mermaid" };
   if (fence === "math" && mathRenderingEnabled) return { kind: "math" };
   return { kind: "highlight", language: resolveHighlightLanguage({ language: fence }) };
 }

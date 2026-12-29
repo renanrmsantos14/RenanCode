@@ -45,7 +45,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Platform, Pressable, ScrollView, View } from "react-native";
 import { READABLE_WIDTH_STYLE, ROW_MIN_HEIGHT } from "../../components/ui/listMetrics";
 import { RefreshControl } from "../../components/ui/RefreshControl";
 import Animated, {
@@ -61,6 +61,7 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { AppBar } from "../../components/ui/AppBar";
 import { ProviderIcon, ProviderInstanceIcon } from "../../components/ProviderIcon";
+import { RadioIndicator } from "../../components/ui/RadioIndicator";
 import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { themeColorWithAlpha } from "../../lib/mobileTheme";
 import { withUniwind } from "uniwind";
@@ -74,6 +75,7 @@ import {
   type ProviderGroup,
   withStoredThreadModelOptions,
 } from "../../lib/modelOptions";
+import { textGenerationConfig } from "@t3tools/client-runtime/settings-models";
 import { groupModelsBySubProvider } from "@t3tools/client-runtime/providerSubProviders";
 import { applyProviderOptionSelection } from "../../lib/providerOptions";
 import { resolveProviderOptionDescriptors } from "../../lib/providerOptions";
@@ -290,9 +292,15 @@ function SwitchRow(props: {
   readonly value: boolean;
   readonly onValueChange: (value: boolean) => void;
   readonly disabled?: boolean;
+  readonly isLast: boolean;
 }) {
   return (
-    <View className="ml-4 min-h-[48px] flex-row items-center justify-between gap-2 border-b border-border-subtle pr-3.5 py-2">
+    <View
+      className={cn(
+        "ml-4 min-h-[48px] flex-row items-center justify-between gap-2 pr-3.5 py-2",
+        !props.isLast && "border-b border-border-subtle",
+      )}
+    >
       <View className="min-w-0 shrink">
         <Text className="text-base text-foreground" numberOfLines={1}>
           {props.label}
@@ -344,11 +352,22 @@ type ThreadSettingsSessionProps = {
   readonly onClose: () => void;
   readonly restoreSelection?: (selection: ModelSelection) => ModelSelection;
   readonly onUpdateOptionSelections: (selections: ReadonlyArray<ProviderOptionSelection>) => void;
-  readonly runtimeMode: RuntimeMode;
-  readonly onUpdateRuntimeMode: (mode: RuntimeMode) => void;
   readonly mcpServers?: ThreadMcpServers | undefined;
   readonly team?: ThreadTeam | undefined;
   readonly becomeAgent?: ThreadBecomeAgent | undefined;
+  /** Left out where only a model is chosen. */
+  readonly runtimeMode?: RuntimeMode;
+  readonly onUpdateRuntimeMode?: (mode: RuntimeMode) => void;
+  /** Lists only models that can write text such as titles. */
+  readonly textGeneration?: boolean;
+  /** A first row for choosing no model. */
+  readonly noModel?: NoModelChoice;
+};
+
+type NoModelChoice = {
+  readonly label: string;
+  readonly selected: boolean;
+  readonly onSelect: () => void;
 };
 
 /** The composer draft the sheet edits: the thread's own, or a queued message being edited. */
@@ -365,9 +384,10 @@ type ThreadSettingsSessionValue = {
   readonly favoriteKeys: ReadonlySet<string>;
   readonly favoritesLoaded: boolean;
   readonly toggleFavorite: (option: ModelOption) => void;
-  readonly runtimeMode: RuntimeMode;
+  readonly runtimeMode: RuntimeMode | undefined;
   readonly runtimeModeChoices: ReadonlyArray<RuntimeModeChoice>;
-  readonly onUpdateRuntimeMode: (mode: RuntimeMode) => void;
+  readonly onUpdateRuntimeMode: ((mode: RuntimeMode) => void) | undefined;
+  readonly noModel: NoModelChoice | undefined;
   readonly mcpServers: ThreadMcpServers | undefined;
   readonly team: ThreadTeam | undefined;
   readonly becomeAgent: ThreadBecomeAgent | undefined;
@@ -399,7 +419,11 @@ function ThreadSettingsSessionProvider(
   const registry = use(RegistryContext);
   const preferences = useAtomValue(mobilePreferencesAtom);
   const configs = useAtomValue(environmentServerConfigsAtom);
-  const config = props.environmentId ? configs.get(props.environmentId) : undefined;
+  const environmentConfig = props.environmentId ? configs.get(props.environmentId) : undefined;
+  const config =
+    props.textGeneration && environmentConfig
+      ? textGenerationConfig(environmentConfig)
+      : environmentConfig;
   const settings = config?.settings;
   const connection = useEnvironmentQuery(
     props.environmentId ? environmentCatalog.stateAtom(props.environmentId) : null,
@@ -558,10 +582,8 @@ function ThreadSettingsSessionProvider(
     appliedRuntimeModeLimits,
     messages,
   );
-  const compatibleRuntimeMode = compatibleRuntimeModeForChoices(
-    props.runtimeMode,
-    runtimeModeChoices,
-  );
+  const compatibleRuntimeMode =
+    props.runtimeMode && compatibleRuntimeModeForChoices(props.runtimeMode, runtimeModeChoices);
 
   const applyOptionChange = (id: string, value: string | boolean) => {
     const descriptor = displayedDescriptors.find((entry) => entry.id === id);
@@ -610,11 +632,13 @@ function ThreadSettingsSessionProvider(
     void Haptics.selectionAsync();
     if (selection) {
       props.onSelectModel(selection);
-      const mode = compatibleRuntimeModeForChoices(
-        props.runtimeMode,
-        runtimeModeChoicesForSupportedModes(selection.supportedRuntimeModes),
-      );
-      if (mode !== props.runtimeMode) props.onUpdateRuntimeMode(mode);
+      if (props.runtimeMode) {
+        const mode = compatibleRuntimeModeForChoices(
+          props.runtimeMode,
+          runtimeModeChoicesForSupportedModes(selection.supportedRuntimeModes),
+        );
+        if (mode !== props.runtimeMode) props.onUpdateRuntimeMode?.(mode);
+      }
     }
     props.onClose();
   };
@@ -637,6 +661,14 @@ function ThreadSettingsSessionProvider(
     mcpServers: props.mcpServers,
     team: props.team,
     becomeAgent: props.becomeAgent,
+    noModel: props.noModel && {
+      ...props.noModel,
+      onSelect: () => {
+        void Haptics.selectionAsync();
+        props.noModel?.onSelect();
+        props.onClose();
+      },
+    },
     displayedDescriptors,
     promptTraits,
     displayedModelSelection: props.selectedModel,
@@ -717,6 +749,7 @@ type ThreadSettingsCatalogItem =
       readonly kind: "empty";
       readonly key: "empty";
     }
+  | { readonly kind: "noModel"; readonly key: "noModel"; readonly choice: NoModelChoice }
   | {
       readonly kind: "options";
       readonly key: "options";
@@ -739,6 +772,41 @@ function ThreadSettingsModelListRow(props: {
       showProvider={props.showProvider === true}
       selected={session.isApplied(props.option)}
     />
+  );
+}
+
+function NoModelRow({ choice }: { readonly choice: NoModelChoice }) {
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityLabel={choice.label}
+      accessibilityState={{ checked: choice.selected }}
+      className={cn(
+        "mx-[8px] mb-[2px] min-h-[48px] flex-row items-center gap-[8px] rounded-xl px-[12px] active:opacity-70 android:min-h-[56px]",
+        choice.selected && "bg-grouped-card",
+      )}
+      onPress={choice.onSelect}
+    >
+      {Platform.OS === "android" ? <RadioIndicator selected={choice.selected} /> : null}
+      <Text
+        className={cn(
+          "min-w-0 flex-1 text-base text-foreground",
+          choice.selected ? "font-t3-semibold" : "font-t3-medium",
+        )}
+        numberOfLines={1}
+      >
+        {choice.label}
+      </Text>
+      {Platform.OS !== "android" && choice.selected ? (
+        <SymbolView
+          name="checkmark"
+          size={17}
+          tintColorClassName="accent-icon"
+          type="monochrome"
+          weight="semibold"
+        />
+      ) : null}
+    </Pressable>
   );
 }
 
@@ -824,6 +892,9 @@ function buildThreadSettingsCatalogItems(
   const searching = session.searchQuery.trim().length > 0;
   const groups = session.providerGroups;
   const items: ThreadSettingsCatalogItem[] = [];
+  if (!searching && session.noModel) {
+    items.push({ kind: "noModel", key: "noModel", choice: session.noModel });
+  }
   if (searching || session.rail === FAVORITES_SECTION_KEY) {
     const models = searching
       ? searchCatalogModels(groups, session.searchQuery, session.favoriteKeys)
@@ -860,7 +931,7 @@ function buildThreadSettingsCatalogItems(
       if (text) items.push({ kind: "notice", key: `notice:${group.providerKey}`, text });
     }
   }
-  if (!items.some((item) => item.kind !== "header"))
+  if (!items.some((item) => item.kind !== "header" && item.kind !== "noModel"))
     return [...items, { kind: "empty", key: "empty" }];
   return items;
 }
@@ -932,7 +1003,9 @@ function ThreadSettingsOptionsItem(props: {
         className="overflow-hidden rounded-2xl bg-grouped-card"
         layout={THREAD_SETTINGS_OPTIONS_LAYOUT_TRANSITION}
       >
-        {session.displayedDescriptors.map((descriptor) => {
+        {session.displayedDescriptors.map((descriptor, index) => {
+          const isLast =
+            session.runtimeMode === undefined && index === session.displayedDescriptors.length - 1;
           if (descriptor.type === "select") {
             const primary = descriptor.id === session.promptTraits.primarySelectDescriptor?.id;
             const controlled = primary && session.promptTraits.ultrathinkPromptControlled;
@@ -953,6 +1026,7 @@ function ThreadSettingsOptionsItem(props: {
                 layout={THREAD_SETTINGS_OPTIONS_LAYOUT_TRANSITION}
               >
                 <OptionMenu
+                  isLast={isLast}
                   label={descriptor.label}
                   value={
                     controlled
@@ -991,6 +1065,7 @@ function ThreadSettingsOptionsItem(props: {
               layout={THREAD_SETTINGS_OPTIONS_LAYOUT_TRANSITION}
             >
               <SwitchRow
+                isLast={isLast}
                 label={descriptor.label}
                 value={descriptor.currentValue ?? false}
                 onValueChange={(value) => session.applyOptionChange(descriptor.id, value)}
@@ -998,26 +1073,28 @@ function ThreadSettingsOptionsItem(props: {
             </Animated.View>
           );
         })}
-        <Animated.View layout={THREAD_SETTINGS_OPTIONS_LAYOUT_TRANSITION}>
-          <OptionMenu
-            isLast
-            label={gt({ context: "agent permission mode setting" })`Runtime`}
-            value={(() => {
-              const label = session.runtimeModeChoices.find(
-                (choice) => choice.mode === session.runtimeMode,
-              )?.label;
-              return label === undefined ? undefined : m(label);
-            })()}
-            choices={session.runtimeModeChoices.map((choice) => ({
-              id: choice.mode,
-              label: m(choice.label),
-              description: choice.disabledReason ?? m(choice.description),
-              disabled: choice.disabledReason !== undefined,
-              selected: choice.mode === session.runtimeMode,
-              onPress: () => session.onUpdateRuntimeMode(choice.mode),
-            }))}
-          />
-        </Animated.View>
+        {session.runtimeMode === undefined ? null : (
+          <Animated.View layout={THREAD_SETTINGS_OPTIONS_LAYOUT_TRANSITION}>
+            <OptionMenu
+              isLast
+              label={gt({ context: "agent permission mode setting" })`Runtime`}
+              value={(() => {
+                const label = session.runtimeModeChoices.find(
+                  (choice) => choice.mode === session.runtimeMode,
+                )?.label;
+                return label === undefined ? undefined : m(label);
+              })()}
+              choices={session.runtimeModeChoices.map((choice) => ({
+                id: choice.mode,
+                label: m(choice.label),
+                description: choice.disabledReason ?? m(choice.description),
+                disabled: choice.disabledReason !== undefined,
+                selected: choice.mode === session.runtimeMode,
+                onPress: () => session.onUpdateRuntimeMode?.(choice.mode),
+              }))}
+            />
+          </Animated.View>
+        )}
       </Animated.View>
 
       {session.mcpServers && session.mcpServers.servers.length > 0 ? (
@@ -1138,7 +1215,7 @@ function ThreadSettingsMcpServers(props: { readonly mcpServers: ThreadMcpServers
         <T>MCP servers</T>
       </Text>
       <View className="overflow-hidden rounded-2xl bg-grouped-card">
-        {visible.map((server) => {
+        {visible.map((server, index) => {
           const on = mcpServerIsOn(server, enabled);
           return (
             <SwitchRow
@@ -1147,6 +1224,7 @@ function ThreadSettingsMcpServers(props: { readonly mcpServers: ThreadMcpServers
               description={mcpServerNote(server, on, m)}
               value={on}
               disabled={server.alwaysOn}
+              isLast={more.length === 0 && index === visible.length - 1}
               onValueChange={(value) => onChange(server.name, value)}
             />
           );
@@ -1176,11 +1254,12 @@ function ThreadSettingsTeam(props: { readonly team: ThreadTeam }) {
         <T>Team</T>
       </Text>
       <View className="overflow-hidden rounded-2xl bg-grouped-card">
-        {teams.map((team) => (
+        {teams.map((team, index) => (
           <SwitchRow
             key={team.id}
             label={team.name}
             value={team.id === teamId}
+            isLast={index === teams.length - 1}
             onValueChange={(value) => onChange(value ? team.id : null)}
           />
         ))}
@@ -1246,13 +1325,16 @@ function ThreadSettingsMainContent(props: {
   const catalogItems = buildThreadSettingsCatalogItems(session, m, locale);
   const [height, setHeight] = useState(0);
   const searching = session.searchQuery.trim().length > 0;
+  const hasOptions = session.runtimeMode !== undefined || session.displayedDescriptors.length > 0;
   const pinsOptions =
-    !searching && height >= Math.max(400, 200 + session.displayedDescriptors.length * 50);
+    hasOptions &&
+    !searching &&
+    height >= Math.max(400, 200 + session.displayedDescriptors.length * 50);
   const showModel = !catalogItems.some(
     (item) => item.kind === "model" && session.isApplied(item.option),
   );
   const listItems =
-    searching || pinsOptions
+    searching || pinsOptions || !hasOptions
       ? catalogItems
       : [...catalogItems, { kind: "options", key: "options" } as const];
   const options = (
@@ -1312,6 +1394,7 @@ function ThreadSettingsMainContent(props: {
     if (item.kind === "model") {
       return <ThreadSettingsModelListRow option={item.option} showProvider={item.showProvider} />;
     }
+    if (item.kind === "noModel") return <NoModelRow choice={item.choice} />;
     if (item.kind === "notice") {
       return <Text className="mx-8 mt-2 text-xs text-foreground-muted">{item.text}</Text>;
     }

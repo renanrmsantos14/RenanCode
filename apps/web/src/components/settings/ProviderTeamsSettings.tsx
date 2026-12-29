@@ -251,7 +251,7 @@ function ProviderTeamDialog({
                       member.modelSelection.model,
                     )}
                     triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
-                    triggerAriaLabel={gt`Member model`}
+                    settingLabel={gt`Member model`}
                     onInstanceModelChange={(instanceId, model) =>
                       setMember(index, {
                         ...member,
