@@ -428,6 +428,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                       <button
                         type="button"
                         aria-pressed={isSelected}
+                        data-pending-user-input-option
                         disabled={disabled || isResponding}
                         onClick={() => {
                           handleOptionSelection(activeQuestion.id, optionValue);

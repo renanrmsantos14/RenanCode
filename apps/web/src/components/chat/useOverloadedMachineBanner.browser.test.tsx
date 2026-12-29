@@ -12,9 +12,13 @@ const state = vi.hoisted(() => ({
   pressure: undefined as HostPressure | undefined,
   configAtom: Symbol("configAtom"),
 }));
-vi.mock("../../state/server", () => ({
-  serverEnvironment: { configValueAtom: () => state.configAtom },
-}));
+vi.mock("../../state/server", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../state/server")>();
+  return {
+    ...actual,
+    serverEnvironment: { ...actual.serverEnvironment, configValueAtom: () => state.configAtom },
+  };
+});
 vi.mock("@effect/atom-react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@effect/atom-react")>();
   return {
