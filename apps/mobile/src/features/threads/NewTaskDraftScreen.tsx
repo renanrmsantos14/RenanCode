@@ -976,23 +976,20 @@ export function NewTaskDraftScreen(props: {
       onChooseEnvironment={() => openContextPicker("NewTaskEnvironment")}
     />
   );
-  const machineList =
+  const automaticMachineLabel =
+    flow.loadBalancing?.resolved === false ? environmentChoiceLabel : selectedEnvironmentLabel;
+  const choiceCount =
     flow.environments.length +
-      (flow.autoEnvironmentOffered ? 1 : 0) +
-      (flow.claudeCloudAvailable ? 1 : 0) >
-    1 ? (
+    (flow.autoEnvironmentOffered ? 1 : 0) +
+    (flow.claudeCloudAvailable ? 1 : 0);
+  const machineList =
+    choiceCount > 1 ? (
       <NewTaskMachineList
         environments={flow.environments}
         selection={flow.environmentSelection}
         selectedEnvironmentId={flow.selectedEnvironmentId}
         automaticOffered={flow.autoEnvironmentOffered}
-        automaticDetail={
-          flow.environmentSelection !== "automatic"
-            ? null
-            : flow.loadBalancing?.resolved === false
-              ? environmentChoiceLabel
-              : selectedEnvironmentLabel
-        }
+        automaticDetail={flow.environmentSelection === "automatic" ? automaticMachineLabel : null}
         claudeCloudOffered={flow.claudeCloudAvailable}
         disabled={isComposerInteractionLocked || flow.switchingToEnvironmentId !== null}
         onChooseAutomatic={flow.chooseAutomatic}
