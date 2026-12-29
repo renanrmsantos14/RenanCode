@@ -263,6 +263,21 @@ export function withoutSidebarRowItem(
   return moveSidebarRowToken(layout, id, "hidden", Number.POSITIVE_INFINITY);
 }
 
+/** The card layout for a row under a project folder, whose heading already names the project. */
+export function folderSidebarRowLayout(layout: SidebarRowLayout): SidebarRowLayout {
+  const stripped = withoutSidebarRowItem(
+    withoutSidebarRowItem(layout, "projectIcon"),
+    "projectName",
+  );
+  const hasItems = (tokens: ReadonlyArray<SidebarRowToken>) =>
+    tokens.some((token) => token.id !== "spacer");
+  // A line that held only the project would stay as a blank line, so the lines below move up.
+  const [top = [], middle = [], bottom = []] = (["top", "middle", "bottom"] as const)
+    .filter((line) => hasItems(stripped[line]) || !hasItems(layout[line]))
+    .map((line) => stripped[line]);
+  return { ...stripped, top, middle, bottom };
+}
+
 export type SidebarRowVisibleLine = Exclude<SidebarRowLine, "hidden">;
 
 /**

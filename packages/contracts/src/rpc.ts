@@ -256,6 +256,7 @@ import {
   GuestShareCreateError,
   GuestShareCreateInput,
   GuestShareCreateResult,
+  GuestShareListResult,
 } from "./guestShare.ts";
 import {
   WhatsAppInboxError,
@@ -821,6 +822,7 @@ export const WS_METHODS = {
   whatsappListContacts: "whatsapp.listContacts",
   whatsappLink: "whatsapp.link",
   whatsappUnlink: "whatsapp.unlink",
+  guestShareList: "guestShare.list",
   scheduledTasksListWebhookDeliveries: "scheduledTasks.listWebhookDeliveries",
   scheduledTasksGetWebhookDelivery: "scheduledTasks.getWebhookDelivery",
 
@@ -3011,6 +3013,12 @@ const WsWhatsAppUnlinkRpc = Rpc.make(WS_METHODS.whatsappUnlink, {
   error: Schema.Union([WhatsAppInboxError, EnvironmentAuthorizationError]),
 });
 
+const WsGuestShareListRpc = Rpc.make(WS_METHODS.guestShareList, {
+  payload: Schema.Struct({}),
+  success: GuestShareListResult,
+  error: Schema.Union([OrchestrationV2GetShellSnapshotError, EnvironmentAuthorizationError]),
+});
+
 const WsSecretsAnswerRequestRpc = Rpc.make(WS_METHODS.secretsAnswerRequest, {
   payload: SecretRequestAnswerInput,
   error: Schema.Union([SecretRequestError, EnvironmentAuthorizationError]),
@@ -3115,6 +3123,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsWhatsAppListContactsRpc,
   WsWhatsAppLinkRpc,
   WsWhatsAppUnlinkRpc,
+  WsGuestShareListRpc,
   WsServerProbeRpc,
   WsServerGetConfigRpc,
   WsServerRefreshProvidersRpc,

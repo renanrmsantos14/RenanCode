@@ -133,6 +133,7 @@ Link two T3 Code machines so agents on one can launch, message, delegate to, and
 - **Delegation**: Agents can target a linked machine with `delegate_task`, or ask you to link an unlinked machine via an in-thread approval card.
 - **Renewal**: A link renews itself when used or listed during its last week, if the other machine is reachable and supports it. It ends 180 days after it was first paired; link again with a new pairing code then. If the other machine refuses a renewal, **Linked environments** shows the reason.
 - **Sending files**: An agent can send a file (up to 50 MB) from this machine to a linked machine's Downloads folder over a full-access link; it never overwrites a file already there.
+- **Plain HTTP on a LAN**: A link can use a machine's plain `http://` IP address in a private range (`10.x`, `172.16–31.x`, `192.168.x`) when it is the only kind of address offered. If you also offer an HTTPS, Tailscale, or T3 Connect address, as picking a machine from the list does when it has one, the link uses only that and never falls back to plain HTTP. Forget an existing encrypted link before switching to plain HTTP. Plain HTTP to any other address or hostname is refused, except loopback and Tailscale addresses. If the server sends its requests through a proxy, add the exact LAN address to `NO_PROXY` (ranges like `192.168.0.0/16` don't work). Otherwise the link's credentials pass through the proxy unencrypted.
 
 ### Read a linked machine's threads
 

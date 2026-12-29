@@ -98,7 +98,7 @@ import { useThreadListActions } from "../home/useThreadListActions";
 import { useFabScroll } from "../home/FabScrollContext";
 import { WorkspaceListHeader } from "../layout/workspace/WorkspaceListHeader";
 import { WorkspaceSidebarColumn } from "../layout/workspace/WorkspaceSidebarColumn";
-import { useThreadRowLayout, useThreadSwipes } from "./thread-row-layout";
+import { useFolderThreadRowLayout, useThreadRowLayout, useThreadSwipes } from "./thread-row-layout";
 import {
   renderThreadListProjectFolderRow,
   ThreadListGroupHeader,
@@ -180,6 +180,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   const rememberSearch = useRememberThreadSearch();
   const [searchActive, setSearchActive] = useState(false);
   const rowLayout = useThreadRowLayout();
+  const folderRowLayout = useFolderThreadRowLayout(rowLayout);
   const threadSwipes = useThreadSwipes();
   const messages = useMessages();
   const floatingTabsEnabled = useAndroidFloatingTabs();
@@ -323,6 +324,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   } = useThreadListSearchMatches({
     threads,
     projects,
+    projectDisplayNameByKey,
     environmentLabelsById,
     environmentIds: searchEnvironmentIds,
     projectRefs: selectedProjectScope?.projectRefs ?? null,
@@ -598,6 +600,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     rowPermissionsByEnvironmentId,
     threadSearchMatchByKey,
     rowLayout,
+    folderRowLayout,
     threadSwipes,
     listedThreadGroups,
   };
@@ -701,6 +704,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
           <ThreadListRow
             threadSwipes={threadSwipes}
             rowLayout={rowLayout}
+            folderRowLayout={folderRowLayout}
             selectionMode={selectionMode}
             multiSelected={selectedThreadKeys.has(threadKey)}
             onStartMultiSelect={startSelection}

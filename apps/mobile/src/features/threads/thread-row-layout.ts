@@ -2,8 +2,10 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   MOBILE_DEFAULT_STORED_LAYOUT,
   SIDEBAR_ROW_ITEMS,
+  folderSidebarRowLayout,
   resolveSidebarRowLayout,
   withoutSidebarRowItem,
+  type SidebarRowLayout,
 } from "@t3tools/client-runtime/thread-row-layout";
 import { DEFAULT_THREAD_SWIPES } from "@t3tools/client-runtime/state/thread-list";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -48,6 +50,16 @@ export function useThreadRowLayout() {
           ),
     [simpleRows, stored],
   );
+}
+
+/** The layout for rows in project folders, or null when they stay on one compact line. */
+export function useFolderThreadRowLayout(rowLayout: SidebarRowLayout) {
+  const compact = useAtomValue(
+    mobilePreferencesAtom,
+    (preferences) =>
+      AsyncResult.isSuccess(preferences) && preferences.value.boringSidebarCompactRows === true,
+  );
+  return useMemo(() => (compact ? null : folderSidebarRowLayout(rowLayout)), [compact, rowLayout]);
 }
 
 export function useThreadSwipes() {
