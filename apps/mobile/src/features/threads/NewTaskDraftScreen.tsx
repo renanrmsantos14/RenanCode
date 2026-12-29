@@ -2,6 +2,7 @@ import { createWorktreeWhileTyping } from "@t3tools/client-runtime/state/vcs";
 import { T, useGT, useMessages, Var } from "gt-react-native";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { DraftEnvironmentControl } from "./DraftEnvironmentControl";
+import { NewTaskMachineList } from "./NewTaskMachineList";
 import { NativeScrollEdgeEffectsContext } from "../../native/NativeScrollViewMarker";
 import { DraftThreadHeader } from "./DraftThreadHeader";
 import { useComposerAttachmentActions } from "../../state/use-composer-attachment-actions";
@@ -975,6 +976,31 @@ export function NewTaskDraftScreen(props: {
       onChooseEnvironment={() => openContextPicker("NewTaskEnvironment")}
     />
   );
+  const machineList =
+    flow.environments.length +
+      (flow.autoEnvironmentOffered ? 1 : 0) +
+      (flow.claudeCloudAvailable ? 1 : 0) >
+    1 ? (
+      <NewTaskMachineList
+        environments={flow.environments}
+        selection={flow.environmentSelection}
+        selectedEnvironmentId={flow.selectedEnvironmentId}
+        automaticOffered={flow.autoEnvironmentOffered}
+        automaticDetail={
+          flow.loadBalancing === null
+            ? null
+            : flow.loadBalancing.resolved
+              ? selectedEnvironmentLabel
+              : environmentChoiceLabel
+        }
+        claudeCloudOffered={flow.claudeCloudAvailable}
+        disabled={isComposerInteractionLocked || flow.switchingToEnvironmentId !== null}
+        onChooseAutomatic={flow.chooseAutomatic}
+        onChooseClaudeCloud={flow.chooseClaudeCloud}
+        onChooseEnvironment={(environmentId) => void flow.switchEnvironment(environmentId)}
+        onShowAll={() => openContextPicker("NewTaskEnvironment")}
+      />
+    ) : null;
   const shareUnavailableNotice = isIncomingShareUnavailable ? (
     <Text textRole="footnote" className="text-center text-foreground-muted">
       <T>The shared content is no longer in the inbox. You can continue editing this task draft.</T>
@@ -999,7 +1025,7 @@ export function NewTaskDraftScreen(props: {
     : gt`No project`;
   const hero =
     flow.isScratchDraft || flow.isChatDraft ? (
-      <View className="items-center gap-2 px-6" testID="new-task-hero">
+      <View className="w-full items-center gap-2 px-6" testID="new-task-hero">
         <Text className="text-center text-2xl font-t3-medium tracking-tight text-foreground">
           <T>What should we work on?</T>
         </Text>
@@ -1013,13 +1039,14 @@ export function NewTaskDraftScreen(props: {
             label={noProjectLabel}
             onPress={chooseProject}
           />
-          {environmentControl}
+          {machineList === null ? environmentControl : null}
         </View>
+        {machineList}
         {groupNote}
         {shareUnavailableNotice}
       </View>
     ) : (
-      <View className="items-center gap-6 px-6" testID="new-task-hero">
+      <View className="w-full items-center gap-6 px-6" testID="new-task-hero">
         <View className="w-full items-center gap-1.5">
           <Text className="text-center text-2xl font-t3-medium tracking-tight text-foreground">
             {headingFirstLine}
@@ -1049,7 +1076,7 @@ export function NewTaskDraftScreen(props: {
           </View>
         </View>
 
-        {environmentControl}
+        {machineList ?? environmentControl}
         {groupNote}
         {shareUnavailableNotice}
       </View>

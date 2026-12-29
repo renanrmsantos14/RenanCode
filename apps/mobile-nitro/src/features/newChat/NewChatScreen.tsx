@@ -59,7 +59,8 @@ import { useTheme } from "../../ui/theme.ts";
 import { alert, dismissKeyboard } from "../../ui/uikit.ts";
 import { changeRequestTermKind } from "../pull-requests/pullRequestPresentation.ts";
 import { Composer } from "../thread/Composer.tsx";
-import { useNewChatContext } from "./newChatContext.ts";
+import { NewChatMachineList } from "./NewChatMachineList.tsx";
+import { selectNewChatEnvironment, useNewChatContext } from "./newChatContext.ts";
 import { ProjectCloneBanner } from "./ProjectCloneBanner.tsx";
 import { useDraftGitMenu } from "./useDraftGitMenu.ts";
 import { useBottomInset } from "../../ui/bottomInsets.ts";
@@ -464,6 +465,16 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
     </Pressable>
   );
 
+  const machineList =
+    context.targets.length > 1 ? (
+      <NewChatMachineList
+        machines={context.targets}
+        selectedId={environmentId}
+        onSelect={(chosen) => selectNewChatEnvironment(draft, context, chosen)}
+        onShowAll={chooseEnvironment}
+      />
+    ) : null;
+
   const contextControls = (
     <View layout={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
       <InlineControl icon="folder" label={contextProjectLabel} onPress={chooseProject} chevron />
@@ -614,7 +625,7 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
             </View>
           )
         ) : editing ? null : isScratchDraft ? (
-          <View layout={{ alignItems: "center", gap: 8 }}>
+          <View layout={{ alignSelf: "stretch", alignItems: "center", gap: 8 }}>
             <Text {...headingText}>{m(msg("What should we work on?"))}</Text>
             <View layout={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
               <InlineControl
@@ -623,12 +634,13 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
                 onPress={chooseProject}
                 chevron
               />
-              {environmentControl}
+              {machineList === null ? environmentControl : null}
             </View>
+            {machineList}
             {groupNote}
           </View>
         ) : (
-          <View layout={{ alignItems: "center", gap: 24 }}>
+          <View layout={{ alignSelf: "stretch", alignItems: "center", gap: 24 }}>
             <View layout={{ alignItems: "center", gap: 9 }}>
               <Text {...headingText}>{headingFirstLine}</Text>
               <View layout={{ flexDirection: "row", alignItems: "center" }}>
@@ -643,7 +655,7 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
               </View>
               {groupNote}
             </View>
-            {environmentControl}
+            {machineList ?? environmentControl}
           </View>
         )}
         <View layout={{ flexGrow: 2 }} />

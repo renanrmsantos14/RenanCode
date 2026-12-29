@@ -5,11 +5,13 @@ import {
   linkedEnvironmentNames,
   offersLinkedEnvironments,
 } from "@t3tools/client-runtime/link-request";
+import { createMachineWakeAtoms } from "@t3tools/client-runtime/state/machineWake";
 import { createPeerLinkEnvironmentAtoms } from "@t3tools/client-runtime/state/peerLinks";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Atom from "effect/reactivity/Atom";
 import { useContext, useEffect, useEffectEvent, useMemo } from "react";
 
+import { environmentCatalog } from "../connection/catalog";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { useEnvironments } from "./environments";
 import {
@@ -19,9 +21,19 @@ import {
 } from "./presentation";
 import { relayEnvironmentDiscovery } from "./relay";
 import { useEnvironmentQuery } from "./query";
+import { environmentSession } from "./session";
 import { useAtomCommand } from "./use-atom-command";
 
 export const peerLinkEnvironment = createPeerLinkEnvironmentAtoms(connectionAtomRuntime);
+
+/** Turning on a sleeping machine from the new task's machine list. */
+export const machineWake = createMachineWakeAtoms({
+  presentationsAtom: environmentPresentations.presentationsAtom,
+  connectionAtom: environmentPresentations.connectionAtom,
+  sessionStateAtom: environmentSession.sessionStateAtom,
+  peerLinks: peerLinkEnvironment,
+  retryNow: environmentCatalog.retryNow,
+});
 
 const offersLinkedEnvironmentsAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.make((get) =>
