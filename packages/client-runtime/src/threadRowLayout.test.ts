@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  folderSidebarRowLayout,
   insertSidebarRowSpacer,
   MOBILE_DEFAULT_STORED_LAYOUT,
   moveSidebarRowToken,
@@ -105,4 +106,25 @@ it("takes the newest agent set across servers, and none older than a local edit"
   });
   expect(newestAgentSidebarRowLayout(configs, "2026-11-29")).toBeNull();
   expect(newestAgentSidebarRowLayout([config("")], "")).toBeNull();
+});
+
+it("drops the project from folder rows without leaving its line blank", () => {
+  const lines = (stored: Parameters<typeof resolveSidebarRowLayout>[0]) => {
+    const layout = folderSidebarRowLayout(
+      resolveSidebarRowLayout(stored, MOBILE_DEFAULT_STORED_LAYOUT),
+    );
+    return VISIBLE_LINES.map((line) => ids(layout[line]));
+  };
+  expect(lines({})).toEqual([
+    ["title", "time"],
+    [],
+    ["environment", "spacer", "pullRequest", "agents"],
+  ]);
+  expect(
+    lines({
+      top: ["projectIcon", "projectName"],
+      middle: ["title", "time"],
+      bottom: ["environment", "pullRequest", "agents"],
+    }),
+  ).toEqual([["title", "time"], ["environment", "pullRequest", "agents"], []]);
 });

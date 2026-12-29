@@ -7482,6 +7482,8 @@
   "ed5a32eddd489a9d": "Warten auf die Verbindung des Rechners",
   "60886391b6fa0380": "Der Schlüssel dieser Anfrage passt nicht. Lehne sie ab.",
   "305873990baf4738": "Threads in der Seitenleiste in Projektordnern gruppieren. Angeheftete Threads bleiben oben, Zurückgestellte und Erledigte bleiben unter den Ordnern.",
+  "04733db7dc73a57e": "Kompakte Ordnerzeilen",
+  "15d3dfd361a50f90": "Eine Zeile pro Thread anzeigen. Wenn dies deaktiviert ist, folgen Ordnerzeilen deinem Layout für Thread-Zeilen.",
   "76d55f86413808ad": "Gruppenfarbe als Hintergrund",
   "36cb362e5532a52c": "Schlichte Seitenleiste ausschalten",
   "2538540e3b2f58ed": "Schlichte Seitenleiste einschalten",

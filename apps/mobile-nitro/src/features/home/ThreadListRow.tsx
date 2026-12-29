@@ -217,6 +217,17 @@ const SIDEBAR_FOLDER_ROW_LAYOUT = {
   paddingLeft: 38.5,
   paddingRight: 10.5,
 } as const;
+const FOLDER_CARD_CONTAINER_LAYOUT = {
+  ...CARD_CONTAINER_LAYOUT,
+  paddingTop: 8,
+  paddingBottom: 8,
+  paddingLeft: FOLDER_ROW_LAYOUT.paddingLeft,
+} as const;
+const SIDEBAR_FOLDER_CARD_CONTAINER_LAYOUT = {
+  ...FOLDER_CARD_CONTAINER_LAYOUT,
+  paddingLeft: SIDEBAR_FOLDER_ROW_LAYOUT.paddingLeft,
+  paddingRight: SIDEBAR_FOLDER_ROW_LAYOUT.paddingRight,
+} as const;
 const TOP_ROW_LAYOUT = {
   flexDirection: "row" as const,
   alignItems: "flex-start" as const,
@@ -407,6 +418,8 @@ export interface ThreadRowContext {
   /** The typed search, which titles bold at once; searchQuery lags it until messages answer. */
   readonly titleQuery: string;
   readonly rowLayout: SidebarRowLayout;
+  /** A project folder row drawn with `rowLayout` instead of on one compact line. */
+  readonly folderCard?: boolean;
   readonly threadSwipes: ThreadSwipePreferences;
   readonly selected: boolean;
   readonly selectionMode: boolean;
@@ -1694,17 +1707,20 @@ function ThreadListRowView(props: ThreadRowData) {
       ? rowStyles.sidebarSelectedTone
       : rowStyles.sidebarTone;
   preloadRowIcons(theme, tone);
-  const inFolder = variant === "folder";
-  const folderCard = inFolder ? threadCardStatus(thread, item.item.wokeAt, context) : null;
+  const folderCard = context.folderCard === true;
+  const cardRow = variant === "card" || folderCard;
+  const inFolder = variant === "folder" && !cardRow;
+  const folderStatus = inFolder ? threadCardStatus(thread, item.item.wokeAt, context) : null;
   const syncDimmed =
     context.syncing === true &&
-    (folderCard?.syncDimmed ?? resolveThreadListRowStatus(thread) === "ready");
+    (folderStatus?.syncDimmed ?? resolveThreadListRowStatus(thread) === "ready");
   const syncStyle = syncDimmed ? OPACITY_SYNC_STYLE : OPACITY_FULL_STYLE;
   const usesCustomLayout =
-    variant === "card" &&
-    !isDefaultSidebarRowLayout(context.rowLayout, MOBILE_DEFAULT_STORED_LAYOUT);
+    folderCard ||
+    (variant === "card" &&
+      !isDefaultSidebarRowLayout(context.rowLayout, MOBILE_DEFAULT_STORED_LAYOUT));
   const showsSlimIssues =
-    variant !== "card" &&
+    !cardRow &&
     firstIssue !== undefined &&
     !context.rowLayout.hidden.some((token) => token.id === "issues");
   const showsSlimProjectIcon = !context.rowLayout.hidden.some(
@@ -1715,7 +1731,7 @@ function ThreadListRowView(props: ThreadRowData) {
     selectionMode &&
     !grouped &&
     project !== null &&
-    (variant === "card"
+    (cardRow
       ? !usesCustomLayout ||
         (["top", "middle", "bottom"] as const).some((line) =>
           context.rowLayout[line].some((token) => token.id === "projectIcon"),
@@ -1726,11 +1742,15 @@ function ThreadListRowView(props: ThreadRowData) {
     ? sidebarPane
       ? SIDEBAR_GROUP_CARD_CONTAINER_LAYOUT
       : GROUP_CARD_CONTAINER_LAYOUT
-    : variant === "card"
+    : folderCard
       ? sidebarPane
-        ? SIDEBAR_CARD_CONTAINER_LAYOUT
-        : CARD_CONTAINER_LAYOUT
-      : null;
+        ? SIDEBAR_FOLDER_CARD_CONTAINER_LAYOUT
+        : FOLDER_CARD_CONTAINER_LAYOUT
+      : variant === "card"
+        ? sidebarPane
+          ? SIDEBAR_CARD_CONTAINER_LAYOUT
+          : CARD_CONTAINER_LAYOUT
+        : null;
   const body =
     cardLayout !== null ? (
       grouped ? (
@@ -1812,13 +1832,13 @@ function ThreadListRowView(props: ThreadRowData) {
             <Text
               fontSize={16}
               lineHeight={TITLE_LINE_HEIGHT}
-              fontWeight={inFolder && !folderCard?.recede ? "medium" : "regular"}
+              fontWeight={inFolder && !folderStatus?.recede ? "medium" : "regular"}
               color={
-                tone.status ?? (inFolder && !folderCard?.muteTitle ? tone.foreground : tone.muted)
+                tone.status ?? (inFolder && !folderStatus?.muteTitle ? tone.foreground : tone.muted)
               }
               numberOfLines={1}
               iosRenderer="core-text"
-              style={regenerating || folderCard?.fade ? OPACITY_DIM_STYLE : OPACITY_FULL_STYLE}
+              style={regenerating || folderStatus?.fade ? OPACITY_DIM_STYLE : OPACITY_FULL_STYLE}
             >
               {thread.title}
             </Text>
@@ -1826,9 +1846,9 @@ function ThreadListRowView(props: ThreadRowData) {
             <HighlightedTitle
               parts={folderTitleParts}
               color={
-                tone.status ?? (inFolder && !folderCard?.muteTitle ? tone.foreground : tone.muted)
+                tone.status ?? (inFolder && !folderStatus?.muteTitle ? tone.foreground : tone.muted)
               }
-              style={regenerating || folderCard?.fade ? OPACITY_DIM_STYLE : OPACITY_FULL_STYLE}
+              style={regenerating || folderStatus?.fade ? OPACITY_DIM_STYLE : OPACITY_FULL_STYLE}
             />
           )}
           {context.searchMatch === undefined ? null : (
@@ -1856,9 +1876,9 @@ function ThreadListRowView(props: ThreadRowData) {
         {item.hasQueuedMessages ? (
           <Icon name="tray.and.arrow.up" size={12} color={tone.muted} />
         ) : null}
-        {folderCard !== null ? (
+        {folderStatus !== null ? (
           renderStatusControl({
-            card: folderCard,
+            card: folderStatus,
             environmentId: thread.environmentId,
             timeLabel: item.timeLabel,
             tone,
@@ -1994,7 +2014,7 @@ function ThreadListRowView(props: ThreadRowData) {
     <SwipeActions
       actions={swipeActionSpecs}
       hasActions={canSwipe}
-      compact={variant !== "card"}
+      compact={!cardRow}
       resetKey={`${thread.environmentId}:${thread.id}:${variant}:${snoozedRow}:${thread.settledAt}:${thread.unsettledAt}:${thread.snoozedUntil}:${thread.pinnedAt}:${canSwipe}:${customButtons?.primary}:${customButtons?.secondary}`}
       background={
         sidebarPane ? theme.drawer : context.selected ? theme.splitSelection : theme.screen

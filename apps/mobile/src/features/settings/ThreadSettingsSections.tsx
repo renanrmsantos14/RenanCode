@@ -74,6 +74,15 @@ export function SettingsLabsRouteScreen() {
                 void savePreferences({ boringSidebarEnabled: value });
               }}
             />
+            {boringSidebarEnabled ? (
+              <SettingsSwitchRow
+                icon="line.3.horizontal"
+                label={gt`Compact folder rows`}
+                subtitle={gt`Show one line per thread. When off, folder rows follow your Thread rows layout.`}
+                value={preferences.value.boringSidebarCompactRows === true}
+                onValueChange={(value) => void savePreferences({ boringSidebarCompactRows: value })}
+              />
+            ) : null}
             <SettingsSwitchRow
               icon="paintbrush"
               label={gt`Group color background`}
