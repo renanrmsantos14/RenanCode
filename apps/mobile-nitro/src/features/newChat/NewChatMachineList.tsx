@@ -61,7 +61,7 @@ function MachineRow(props: {
             {props.title}
           </Text>
           {wakeText === null ? null : (
-            <Text fontSize={12} color={theme.muted} numberOfLines={2}>
+            <Text fontSize={12} color={theme.muted} numberOfLines={4}>
               {wakeText}
             </Text>
           )}

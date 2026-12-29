@@ -985,7 +985,7 @@
   "38eeb45ad3f80152": [["count", "plural", { "one": ["Conectado como ", ["account"], " · ", ["count"], " projeto vinculado"], "other": ["Conectado como ", ["account"], " · ", ["count"], " projetos vinculados"] }]],
   "f3bb6171c9de2619": "Enviando o sinal para ligar…",
   "f3fb767228224eee": ["Ligando… ", ["elapsed"]],
-  "a7769e7ba51539eb": "Sem resposta depois de 2 minutos",
+  "a7769e7ba51539eb": "Sem resposta em 2 minutos",
   "a338ec1b5745c745": [["count"], "s"],
   "416268289fa2ef0f": [["count"], "min"],
   "87bf9917a9349f91": [["hours"], " h ", ["minutes"], " min"],

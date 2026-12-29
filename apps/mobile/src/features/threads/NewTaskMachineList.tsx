@@ -50,7 +50,7 @@ function MachineListRow(props: {
             {props.title}
           </Text>
           {props.detail ? (
-            <Text className="text-xs text-foreground-muted" numberOfLines={2}>
+            <Text className="text-xs text-foreground-muted" numberOfLines={4}>
               {props.detail}
             </Text>
           ) : null}
