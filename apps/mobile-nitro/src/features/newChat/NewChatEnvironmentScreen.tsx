@@ -28,7 +28,7 @@ import {
   environmentStatusText,
   phaseColor,
 } from "../settings/environmentStatus.ts";
-import { MachineWakeButton, useMachineWakeText } from "./MachineWake.tsx";
+import { MachineWakeButton, MachineWakeSpinner, useMachineWake } from "./MachineWake.tsx";
 import { selectNewChatEnvironment, useNewChatContext } from "./newChatContext.ts";
 
 function EnvironmentRow(props: {
@@ -45,9 +45,9 @@ function EnvironmentRow(props: {
   const state = connectionState(useAtomValue(environmentCatalog.stateAtom(props.environmentId)));
   const diagnosis = connectionDiagnosis(presentation, state, m);
   const connection = presentation?.connection;
-  const wakeText = useMachineWakeText(props.environmentId);
+  const wake = useMachineWake(props.environmentId);
   const status =
-    wakeText ??
+    wake.text ??
     diagnosis?.headline ??
     (connection === undefined
       ? m(msg("Offline"))
@@ -91,13 +91,17 @@ function EnvironmentRow(props: {
               {props.title}
             </Text>
             <View layout={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-              <View
-                layout={{ width: 6, height: 6 }}
-                style={{
-                  background: phaseColor(theme, connection?.phase ?? "offline"),
-                  cornerRadius: 3,
-                }}
-              />
+              {wake.waking ? (
+                <MachineWakeSpinner />
+              ) : (
+                <View
+                  layout={{ width: 6, height: 6 }}
+                  style={{
+                    background: phaseColor(theme, connection?.phase ?? "offline"),
+                    cornerRadius: 3,
+                  }}
+                />
+              )}
               <Text fontSize={12} color={theme.muted} numberOfLines={2} layout={{ flexShrink: 1 }}>
                 {status}
               </Text>
