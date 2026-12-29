@@ -51,7 +51,13 @@ import {
 } from "@t3tools/client-runtime/state/pending-user-input";
 import type { PendingUserInput } from "@t3tools/client-runtime/work-log/thread-feed";
 
+/** A request to show one question; each new object is a new request. */
+export interface QuestionJump {
+  readonly questionId: string;
+}
+
 export interface PendingUserInputCardProps {
+  readonly jump: QuestionJump | null;
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly workspaceRoot: string | null;
@@ -147,6 +153,12 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
   const questions = props.pendingUserInput.questions;
   const questionCount = questions.length;
   const [requestedIndex, setRequestedIndex] = useState(0);
+  const [handledJump, setHandledJump] = useState(props.jump);
+  if (props.jump !== handledJump) {
+    setHandledJump(props.jump);
+    const index = questions.findIndex((question) => question.id === props.jump?.questionId);
+    if (index >= 0) setRequestedIndex(index);
+  }
   const autoAdvanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clearAutoAdvance = () => {
     if (autoAdvanceTimer.current !== null) {

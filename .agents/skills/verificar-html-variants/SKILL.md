@@ -13,7 +13,7 @@ description: "Verifica a ferramenta MCP html_variants, o bloco Comparar e decidi
 - Visualizador ao vivo: `chat/review/{MockupViewer,useMockupViewer,HtmlVariantStage}` (web/desktop), ligado em `ChatView.tsx` e, para o convidado, em `ReadOnlyThreadTimeline.tsx` (`renderHtmlVariantStage`) com `GuestHtmlRender fill`.
 - Bloco `html_render`: `HtmlRenderFrame.tsx` (moldura, legenda com ícone, título, "New tab" e "Full screen"; esqueleto estático; erro com "Try again"); `caption={false}` dentro das células de variações. Tela cheia em diálogo: `HtmlRenderDialog.tsx` (barra no topo com título, zoom −/%/+, "New tab", fechar). Tela cheia no painel: `AttachmentFilePreview.tsx` + `BrowserDocumentFrame` (`zoom`).
 - Limite: de 2 a 26 opções (`HTML_VARIANTS_MAX`, letras A–Z).
-- Mobile: legenda do bloco (`ThreadHtmlRender`, "Nova aba" abre o navegador, "Tela cheia" abre `ThreadAttachment`) e o mesmo em `apps/mobile-nitro/src/features/thread/HtmlRender.tsx`; `lib/htmlVariantChoice.ts`, `threadActivity.ts`, `ThreadHtmlVariants` em `HtmlRenderWebView.tsx`, botão Chat em `features/files/AttachmentFileScreen.tsx`.
+- Mobile: legenda do bloco (`ThreadHtmlRender`, "Nova aba" abre o navegador, "Tela cheia" abre `ThreadAttachment`) e o mesmo em `apps/mobile-nitro/src/features/thread/HtmlRender.tsx`; `lib/htmlVariantChoice.ts`, `threadActivity.ts`, `ThreadHtmlVariants` em `HtmlRenderWebView.tsx` (título, setas, "Escolher X"), galeria em tela cheia `HtmlVariantsGallery.tsx`, `findHtmlVariantAnswer` em `client-runtime/state/pendingUserInput` (qual pergunta recebe a escolha), botão Chat em `features/files/AttachmentFileScreen.tsx`.
 
 ## Roteiro
 
@@ -25,7 +25,11 @@ description: "Verifica a ferramenta MCP html_variants, o bloco Comparar e decidi
 6. Tela cheia (botão no canto da célula ou de um `html_render`): painel maximizado com coluna de chat (~26 rem) e composer utilizável. No topo à direita, "Hide chat"/"Show chat": esconder zera a coluna e grava `t3code:html-fullscreen-chat-hidden=true` no localStorage; mostrar volta. Esc ou "Restore panel size" sai.
    6b. Bloco `html_render`: moldura com borda; legenda embaixo com título, "New tab" (abre a página no navegador do sistema, URL assinada renovada) e "Full screen", desativados enquanto carrega. Carregando: esqueleto parado (sem animação). Erro (desligar o servidor ou expirar a URL): "Unable to load <título>" + "Try again". Tela cheia: barra no topo com título, −/100%/+ (o % volta a 100), "New tab" e fechar; o mesmo zoom aparece nas ações do painel maximizado.
 7. Largura < 768 px (`preview_resize` pixel-7): render ocupa a tela, chat numa folha inferior com alça "Chat"; tocar abre a folha com o composer.
-8. Mobile (precisa de Device hub ligado, test-t3-mobile): bloco com chips A/B/C, "Escolher X" envia na hora (com pergunta aberta que não casa, vai para o composer), recolhe quando a mensagem chega; tela cheia de um render → botão "Chat" no cabeçalho abre o feed com composer, Voltar retorna ao render.
+8. Mobile (precisa de Device hub ligado, test-t3-mobile), com 3 variações e duas perguntas abertas, a 1ª sobre elas:
+   - Bloco: título "A · rótulo", setas com "1/3" e "Escolher A"; arrastar ou tocar na seta troca título e botão juntos.
+   - Tocar no mockup abre a galeria naquela opção; arrastar troca o título e "2 de 3"; rolagem vertical até o fim da página. "Interagir" passa os toques ao mockup e trava o arrasto; "Arrastar" volta. Voltar do Android fecha. Girar o aparelho mantém a opção.
+   - Recolha as perguntas e escolha: o cartão sobe na próxima pergunta sem resposta; sem nenhuma, a resposta é enviada. Escolher de novo muda a 1ª resposta, não a 2ª. Sem opção correspondente, a escolha vira texto na pergunta e o cartão sobe nela.
+   - Sem pergunta aberta, a escolha é enviada na hora e o bloco recolhe. Tela cheia de um `html_render` → botão "Chat" no cabeçalho abre o feed com composer, Voltar retorna ao render.
 9. Visualizador (web/desktop): seletor Uma · Comparar · Todas no topo. Comparar (só ≥ 768 px e 2+ opções): dois iframes lado a lado, cada lado com suas letras (a do outro lado desativada) e "Choose X"; ←/→ trocam o lado direito. Todas: grade de miniaturas ao vivo (`inert`, n iframes); clicar abre Uma naquela opção. Com 6 opções, a faixa de letras do bloco rola. Clicar numa célula só marca o rádio; o botão "Open X" do cabeçalho da célula (ou a tela cheia do quadro) abre o visualizador na opção. Topo: seletor Uma · Comparar · Todas, título, "Choose X", esconder chat, "Close"; as letras A…F ficam nas miniaturas do rodapé (modo Uma) e em cada lado (Comparar). No modo Uma, só um iframe no DOM (`document.querySelectorAll('iframe')` dentro do visualizador). ←/→ e o seletor trocam; com foco no composer ou dentro do mockup as setas não trocam. "Choose B" envia a escolha na hora e fecha o visualizador; o bloco recolhe quando a mensagem chega. Rodapé com miniaturas (letra + rótulo, sem iframe). Esc fecha; trocar de thread fecha; o painel direito volta como estava. Em < 768 px o chat vira folha inferior.
 10. Convidado: compartilhar a thread; variações visíveis, sem "Choose"; o mesmo visualizador abre pelo botão "Open X" e pelas setas, sem "Choose X".
 
@@ -39,5 +43,5 @@ description: "Verifica a ferramenta MCP html_variants, o bloco Comparar e decidi
 ## Limites
 
 - Comparar e Todas montam 2 e n iframes: medir CPU com 10+ opções.
-- Mobile não tem o visualizador ao vivo nem zoom na tela cheia (cabeçalho nativo) (só os chips rolando com 5+ opções).
+- Mobile não tem Comparar, Todas nem zoom. No Android o WebView fica com todo arrasto horizontal, por isso a galeria só repassa toques ao mockup em "Interagir".
 - Antigravity/ACP (recuperação só reconstrói `html_render`) não coberto.

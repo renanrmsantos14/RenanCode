@@ -93,13 +93,13 @@ function postTheme(view: WebView<object> | null, theme: HtmlRenderTheme) {
 
 const OVERFLOW_MESSAGE_TYPE = "t3-html-render-overflow";
 
-const OVERFLOW_SCRIPT = `(function(){var last;function report(){var d=document.documentElement,b=document.body;var x=Math.max(d.scrollWidth,b?b.scrollWidth:0)>window.innerWidth+1,y=Math.max(d.scrollHeight,b?b.scrollHeight:0)>window.innerHeight+1,o=x+","+y;if(o===last)return;last=o;window.ReactNativeWebView.postMessage(JSON.stringify({type:${JSON.stringify(OVERFLOW_MESSAGE_TYPE)},x:x,y:y}));}report();if(window.ResizeObserver){var r=new ResizeObserver(report);r.observe(document.documentElement);if(document.body)r.observe(document.body);}window.addEventListener("resize",report);})();true;`;
+const OVERFLOW_SCRIPT = `(function(){var last;function report(){var d=document.documentElement,b=document.body;var x=Math.max(d.scrollWidth,b?b.scrollWidth:0)>window.innerWidth+1,h=Math.max(d.scrollHeight,b?b.scrollHeight:0),y=h>window.innerHeight+1,o=x+","+(y&&h);if(o===last)return;last=o;window.ReactNativeWebView.postMessage(JSON.stringify({type:${JSON.stringify(OVERFLOW_MESSAGE_TYPE)},x:x,y:y,height:h}));}report();if(window.ResizeObserver){var r=new ResizeObserver(report);r.observe(document.documentElement);if(document.body)r.observe(document.body);}window.addEventListener("resize",report);})();true;`;
 
 type Overflow = { readonly x: boolean; readonly y: boolean };
 
 const NO_OVERFLOW: Overflow = { x: false, y: false };
 
-function readOverflowMessage(message: unknown): Overflow | null {
+function readOverflowMessage(message: unknown): (Overflow & { readonly height: number }) | null {
   return typeof message === "object" &&
     message !== null &&
     "type" in message &&
@@ -107,8 +107,10 @@ function readOverflowMessage(message: unknown): Overflow | null {
     "x" in message &&
     typeof message.x === "boolean" &&
     "y" in message &&
-    typeof message.y === "boolean"
-    ? { x: message.x, y: message.y }
+    typeof message.y === "boolean" &&
+    "height" in message &&
+    typeof message.height === "number"
+    ? { x: message.x, y: message.y, height: message.height }
     : null;
 }
 
@@ -139,6 +141,8 @@ export function HtmlRenderWebView(props: {
   readonly title: string;
   readonly onCite?: ((text: string) => boolean) | undefined;
   readonly nested: boolean;
+  /** The page's full height, sent while a nested frame is too short for it. */
+  readonly onOverflowHeight?: ((height: number) => void) | undefined;
   readonly onLoad?: () => void;
   readonly onLoadError?: () => void;
 }) {
@@ -259,7 +263,9 @@ export function HtmlRenderWebView(props: {
             );
           }
           const next = props.nested ? readOverflowMessage(message) : null;
-          if (next !== null) setOverflow(next);
+          if (next === null) return;
+          if (next.x !== overflow.x || next.y !== overflow.y) setOverflow({ x: next.x, y: next.y });
+          if (next.y) props.onOverflowHeight?.(next.height);
         }}
       />
       <FilePreviewModal source={preview} onRequestClose={() => setPreview(null)} />
@@ -314,6 +320,13 @@ export function ThreadHtmlRender(props: {
   readonly frameWidth: number;
   readonly height?: number;
   readonly iconColor: ColorValue;
+  /** Makes the frame a preview: a tap anywhere on it runs this, and the page takes no touches. */
+  readonly onPress?: () => void;
+  /** Drops the border and caption for a gallery page, which takes touches only when interactive. */
+  readonly galleryPage?: {
+    readonly interactive: boolean;
+    readonly onOverflowHeight: (height: number) => void;
+  };
 }) {
   const gt = useGT();
   const navigation = useNavigation();
@@ -355,7 +368,11 @@ export function ThreadHtmlRender(props: {
   };
 
   const ready = uri !== null && !failed;
-  const openFullScreen = () =>
+  const openFullScreen = () => {
+    if (props.onPress) {
+      props.onPress();
+      return;
+    }
     navigation.navigate("ThreadAttachment", {
       environmentId: String(props.environmentId),
       threadId: String(props.threadId),
@@ -366,26 +383,46 @@ export function ThreadHtmlRender(props: {
       htmlRender: "1",
       ...(props.citeItemId ? { citeItemId: props.citeItemId } : {}),
     });
+  };
   // The page's URL is signed and expires, so the browser gets a fresh one.
   const openInBrowser = () =>
     void refresh().then((next) =>
       next === null ? false : tryOpenExternalUrl(next, "file-preview"),
     );
+  const { galleryPage } = props;
+  const takesTouches = galleryPage ? galleryPage.interactive : props.onPress === undefined;
   return (
-    <View style={{ marginBottom: ROW_BOTTOM_MARGIN }}>
+    <View style={{ marginBottom: galleryPage ? 0 : ROW_BOTTOM_MARGIN }}>
       <View
         style={{ height }}
-        className="overflow-hidden rounded-xl border border-border/70 bg-card"
+        className={
+          galleryPage
+            ? "overflow-hidden"
+            : "overflow-hidden rounded-xl border border-border/70 bg-card"
+        }
       >
         {ready ? (
-          <HtmlRenderWebView
-            key={`${uri}:${attempt}`}
-            uri={uri}
-            title={title}
-            onCite={props.onCite}
-            nested
-            onLoadError={handleLoadError}
-          />
+          <>
+            <View className="flex-1" pointerEvents={takesTouches ? "auto" : "none"}>
+              <HtmlRenderWebView
+                key={`${uri}:${attempt}`}
+                uri={uri}
+                title={title}
+                onCite={props.onCite}
+                nested
+                onOverflowHeight={galleryPage?.onOverflowHeight}
+                onLoadError={handleLoadError}
+              />
+            </View>
+            {props.onPress ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={gt`Open ${{ title }}`}
+                className="absolute inset-0"
+                onPress={props.onPress}
+              />
+            ) : null}
+          </>
         ) : failed || asset._tag === "Failure" ? (
           <View className="flex-1 items-center justify-center gap-2 px-6">
             {failed ? (
@@ -441,37 +478,39 @@ export function ThreadHtmlRender(props: {
           </View>
         )}
       </View>
-      <View style={{ height: ACTION_ROW_HEIGHT }} className="flex-row items-center gap-1.5 pl-1">
-        <SymbolView
-          name="chevron.left.forwardslash.chevron.right"
-          size={12}
-          tintColor={props.iconColor}
-          type="monochrome"
-        />
-        <Text numberOfLines={1} className="min-w-0 flex-1 text-xs text-foreground-muted">
-          {title}
-        </Text>
-        {ready ? (
-          <>
-            <CaptionButton
-              accessibilityLabel={gt`Open ${{ title }} in the browser`}
-              icon="arrow.up.right"
-              iconColor={props.iconColor}
-              onPress={openInBrowser}
-            >
-              <T>New tab</T>
-            </CaptionButton>
-            <CaptionButton
-              accessibilityLabel={gt`Open ${{ title }}`}
-              icon="arrow.up.left.and.arrow.down.right"
-              iconColor={props.iconColor}
-              onPress={openFullScreen}
-            >
-              <T>Full screen</T>
-            </CaptionButton>
-          </>
-        ) : null}
-      </View>
+      {galleryPage ? null : (
+        <View style={{ height: ACTION_ROW_HEIGHT }} className="flex-row items-center gap-1.5 pl-1">
+          <SymbolView
+            name="chevron.left.forwardslash.chevron.right"
+            size={12}
+            tintColor={props.iconColor}
+            type="monochrome"
+          />
+          <Text numberOfLines={1} className="min-w-0 flex-1 text-xs text-foreground-muted">
+            {title}
+          </Text>
+          {ready ? (
+            <>
+              <CaptionButton
+                accessibilityLabel={gt`Open ${{ title }} in the browser`}
+                icon="arrow.up.right"
+                iconColor={props.iconColor}
+                onPress={openInBrowser}
+              >
+                <T>New tab</T>
+              </CaptionButton>
+              <CaptionButton
+                accessibilityLabel={gt`Open ${{ title }}`}
+                icon="arrow.up.left.and.arrow.down.right"
+                iconColor={props.iconColor}
+                onPress={openFullScreen}
+              >
+                <T>Full screen</T>
+              </CaptionButton>
+            </>
+          ) : null}
+        </View>
+      )}
     </View>
   );
 }
@@ -497,6 +536,28 @@ function CaptionButton(props: {
   );
 }
 
+function VariantStepButton(props: {
+  readonly accessibilityLabel: string;
+  readonly icon: AppSymbolName;
+  readonly iconColor: ColorValue;
+  readonly disabled: boolean;
+  readonly onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={props.accessibilityLabel}
+      accessibilityState={{ disabled: props.disabled }}
+      disabled={props.disabled}
+      hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+      className={`h-8 w-8 items-center justify-center active:opacity-60 ${props.disabled ? "opacity-30" : ""}`}
+      onPress={props.onPress}
+    >
+      <SymbolView name={props.icon} size={14} tintColor={props.iconColor} type="monochrome" />
+    </Pressable>
+  );
+}
+
 export function ThreadHtmlVariants(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
@@ -507,19 +568,18 @@ export function ThreadHtmlVariants(props: {
   readonly expanded: boolean;
   readonly onToggleExpanded: () => void;
   readonly onFollow?: (choice: HtmlVariantChoice) => void;
+  readonly onOpen: (index: number) => void;
 }) {
   const gt = useGT();
   const m = useMessages();
   const scroll = useRef<ScrollViewInstance>(null);
   const [active, setActive] = useState(0);
-  const [chosen, setChosen] = useState<number | null>(null);
   const height = htmlVariantsFrameHeight(props.variants, props.frameWidth);
-  const chosenVariant = chosen === null ? undefined : props.variants[chosen];
+  const activeVariant = props.variants[active];
   const summarized = props.choice === null ? undefined : props.variants[props.choice.index];
-  const select = (index: number) => {
+  const show = (index: number) => {
     void Haptics.selectionAsync().catch(() => undefined);
     setActive(index);
-    setChosen(index);
     scroll.current?.scrollTo({ x: index * props.frameWidth, animated: true });
   };
   const handleScrollEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -569,61 +629,46 @@ export function ThreadHtmlVariants(props: {
         className="flex-row items-center gap-2"
         style={{ height: VARIANTS_HEADER_HEIGHT, width: props.frameWidth }}
       >
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          className="min-w-0 flex-1"
-          contentContainerClassName="gap-1.5"
+        <Text
+          accessibilityRole="header"
+          numberOfLines={1}
+          className="min-w-0 flex-1 text-sm font-medium text-foreground"
         >
-          {props.variants.map((variant, index) => (
-            <PressScale
-              key={variant.attachmentId}
-              accessibilityRole={props.onFollow ? "radio" : "button"}
-              accessibilityState={{ selected: index === active, checked: index === chosen }}
-              accessibilityLabel={gt`Show variant ${{ letter: htmlVariantLetter(index) }}`}
-              hitSlop={4}
-              className={`shrink-0 flex-row items-center gap-1.5 rounded-full border px-2.5 py-1 ${
-                index === active ? "border-foreground/40 bg-card" : "border-border/60"
-              }`}
-              onPress={() => select(index)}
-            >
-              {props.onFollow ? (
-                <View className="h-3 w-3 items-center justify-center rounded-full border border-foreground/50">
-                  {index === chosen ? (
-                    <View className="h-1.5 w-1.5 rounded-full bg-foreground" />
-                  ) : null}
-                </View>
-              ) : null}
-              <Text
-                numberOfLines={1}
-                className={`shrink text-xs ${index === active ? "text-foreground" : "text-foreground-muted"}`}
-              >
-                {`${htmlVariantLetter(index)} · ${variant.label}`}
-              </Text>
-            </PressScale>
-          ))}
-        </ScrollView>
-        {props.onFollow ? (
+          {activeVariant ? `${htmlVariantLetter(active)} · ${activeVariant.label}` : null}
+        </Text>
+        <VariantStepButton
+          accessibilityLabel={gt`Previous option`}
+          icon="chevron.left"
+          iconColor={props.iconColor}
+          disabled={active === 0}
+          onPress={() => show(active - 1)}
+        />
+        <Text className="text-xs tabular-nums text-foreground-muted">
+          {`${active + 1}/${props.variants.length}`}
+        </Text>
+        <VariantStepButton
+          accessibilityLabel={gt`Next option`}
+          icon="chevron.right"
+          iconColor={props.iconColor}
+          disabled={active >= props.variants.length - 1}
+          onPress={() => show(active + 1)}
+        />
+        {props.onFollow && activeVariant ? (
           <PressScale
             accessibilityRole="button"
-            accessibilityState={{ disabled: chosenVariant === undefined }}
-            disabled={chosenVariant === undefined}
-            hitSlop={4}
-            className={`rounded-full bg-foreground px-3 py-1 ${chosenVariant === undefined ? "opacity-40" : ""}`}
+            hitSlop={8}
+            className="rounded-full bg-foreground px-3 py-1.5"
             onPress={() => {
-              if (chosen === null || chosenVariant === undefined) return;
               void Haptics.selectionAsync().catch(() => undefined);
               props.onFollow?.({
-                index: chosen,
-                label: chosenVariant.label,
-                text: htmlVariantChoiceText(chosen, chosenVariant.label, m),
+                index: active,
+                label: activeVariant.label,
+                text: htmlVariantChoiceText(active, activeVariant.label, m),
               });
             }}
           >
             <Text className="text-xs font-medium text-background">
-              {chosen === null
-                ? gt({ context: "button, picks the selected variant" })`Choose`
-                : gt`Choose ${{ letter: htmlVariantLetter(chosen) }}`}
+              {gt`Choose ${{ letter: htmlVariantLetter(active) }}`}
             </Text>
           </PressScale>
         ) : null}
@@ -634,9 +679,13 @@ export function ThreadHtmlVariants(props: {
         pagingEnabled
         showsHorizontalScrollIndicator={false}
         onMomentumScrollEnd={handleScrollEnd}
+        // A new width moves every page, so the pager has to follow the one the header names.
+        onContentSizeChange={() =>
+          scroll.current?.scrollTo({ x: active * props.frameWidth, animated: false })
+        }
         style={{ width: props.frameWidth }}
       >
-        {props.variants.map((variant) => (
+        {props.variants.map((variant, index) => (
           <View key={variant.attachmentId} style={{ width: props.frameWidth }}>
             <ThreadHtmlRender
               citeItemId={undefined}
@@ -646,6 +695,7 @@ export function ThreadHtmlVariants(props: {
               frameWidth={props.frameWidth}
               height={height}
               iconColor={props.iconColor}
+              onPress={() => props.onOpen(index)}
             />
           </View>
         ))}
