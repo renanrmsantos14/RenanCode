@@ -39,6 +39,7 @@ import {
 } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 
+import { HtmlVariantSelector } from "./HtmlVariantSelector";
 import { useBarOverlap } from "../../components/ui/useBarInset";
 import { type AppSymbolName, SymbolView } from "../../components/ui/AppSymbol";
 import { FilePreviewModal, type FilePreviewSource } from "../../components/ui/FilePreviewModal";
@@ -58,7 +59,7 @@ import { webViewDecelerationRate } from "../../lib/webViewDecelerationRate";
 const ROW_BOTTOM_MARGIN = 8;
 const ACTION_ROW_HEIGHT = 32;
 const FULL_SCREEN_GUTTER = 16;
-const VARIANTS_HEADER_HEIGHT = 40;
+const VARIANTS_HEADER_HEIGHT = 92;
 const VARIANTS_COLLAPSED_HEIGHT = 56;
 
 export function htmlRenderRowHeight(frameHeight: number) {
@@ -536,28 +537,6 @@ function CaptionButton(props: {
   );
 }
 
-function VariantStepButton(props: {
-  readonly accessibilityLabel: string;
-  readonly icon: AppSymbolName;
-  readonly iconColor: ColorValue;
-  readonly disabled: boolean;
-  readonly onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={props.accessibilityLabel}
-      accessibilityState={{ disabled: props.disabled }}
-      disabled={props.disabled}
-      hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
-      className={`h-8 w-8 items-center justify-center active:opacity-60 ${props.disabled ? "opacity-30" : ""}`}
-      onPress={props.onPress}
-    >
-      <SymbolView name={props.icon} size={14} tintColor={props.iconColor} type="monochrome" />
-    </Pressable>
-  );
-}
-
 export function ThreadHtmlVariants(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
@@ -573,17 +552,23 @@ export function ThreadHtmlVariants(props: {
   const gt = useGT();
   const m = useMessages();
   const scroll = useRef<ScrollViewInstance>(null);
+  // Android ends the momentum of an interrupted scroll halfway, on a page nobody selected.
+  const target = useRef<number | null>(null);
   const [active, setActive] = useState(0);
   const height = htmlVariantsFrameHeight(props.variants, props.frameWidth);
   const activeVariant = props.variants[active];
   const summarized = props.choice === null ? undefined : props.variants[props.choice.index];
   const show = (index: number) => {
     void Haptics.selectionAsync().catch(() => undefined);
+    target.current = index;
     setActive(index);
     scroll.current?.scrollTo({ x: index * props.frameWidth, animated: true });
   };
   const handleScrollEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    setActive(Math.round(event.nativeEvent.contentOffset.x / props.frameWidth));
+    const index = Math.round(event.nativeEvent.contentOffset.x / props.frameWidth);
+    if (target.current !== null && index !== target.current) return;
+    target.current = null;
+    setActive(index);
   };
 
   if (props.choice !== null && summarized !== undefined && !props.expanded) {
@@ -625,59 +610,50 @@ export function ThreadHtmlVariants(props: {
 
   return (
     <View>
-      <View
-        className="flex-row items-center gap-2"
-        style={{ height: VARIANTS_HEADER_HEIGHT, width: props.frameWidth }}
-      >
-        <Text
-          accessibilityRole="header"
-          numberOfLines={1}
-          className="min-w-0 flex-1 text-sm font-medium text-foreground"
-        >
-          {activeVariant ? `${htmlVariantLetter(active)} · ${activeVariant.label}` : null}
-        </Text>
-        <VariantStepButton
-          accessibilityLabel={gt`Previous option`}
-          icon="chevron.left"
-          iconColor={props.iconColor}
-          disabled={active === 0}
-          onPress={() => show(active - 1)}
+      <View style={{ minHeight: VARIANTS_HEADER_HEIGHT, width: props.frameWidth }}>
+        <HtmlVariantSelector
+          variants={props.variants}
+          active={active}
+          width={props.frameWidth}
+          onSelect={show}
         />
-        <Text className="text-xs tabular-nums text-foreground-muted">
-          {`${active + 1}/${props.variants.length}`}
-        </Text>
-        <VariantStepButton
-          accessibilityLabel={gt`Next option`}
-          icon="chevron.right"
-          iconColor={props.iconColor}
-          disabled={active >= props.variants.length - 1}
-          onPress={() => show(active + 1)}
-        />
-        {props.onFollow && activeVariant ? (
-          <PressScale
-            accessibilityRole="button"
-            hitSlop={8}
-            className="rounded-full bg-foreground px-3 py-1.5"
-            onPress={() => {
-              void Haptics.selectionAsync().catch(() => undefined);
-              props.onFollow?.({
-                index: active,
-                label: activeVariant.label,
-                text: htmlVariantChoiceText(active, activeVariant.label, m),
-              });
-            }}
+        <View className="grow flex-row items-center gap-3 ps-1">
+          <Text
+            accessibilityRole="header"
+            numberOfLines={1}
+            className="min-w-0 flex-1 text-base font-t3-medium text-foreground"
           >
-            <Text className="text-xs font-medium text-background">
-              {gt`Choose ${{ letter: htmlVariantLetter(active) }}`}
-            </Text>
-          </PressScale>
-        ) : null}
+            {activeVariant?.label}
+          </Text>
+          {props.onFollow && activeVariant ? (
+            <PressScale
+              accessibilityRole="button"
+              hitSlop={8}
+              className="rounded-full bg-foreground px-4 py-2"
+              onPress={() => {
+                void Haptics.selectionAsync().catch(() => undefined);
+                props.onFollow?.({
+                  index: active,
+                  label: activeVariant.label,
+                  text: htmlVariantChoiceText(active, activeVariant.label, m),
+                });
+              }}
+            >
+              <Text className="text-sm font-t3-medium text-background">
+                {gt`Choose ${{ letter: htmlVariantLetter(active) }}`}
+              </Text>
+            </PressScale>
+          ) : null}
+        </View>
       </View>
       <ScrollView
         ref={scroll}
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
+        onScrollBeginDrag={() => {
+          target.current = null;
+        }}
         onMomentumScrollEnd={handleScrollEnd}
         // A new width moves every page, so the pager has to follow the one the header names.
         onContentSizeChange={() =>

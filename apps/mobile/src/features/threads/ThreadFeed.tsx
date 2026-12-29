@@ -5581,6 +5581,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     }
     if (entry.type === "html-variants") {
       if (!htmlChoices.has(entry.id)) {
+        // Scaled text can outgrow the header; leave those rows measured.
+        if (workRowSizing.fixedRowHeight === undefined) return undefined;
         return htmlVariantsRowHeight(htmlVariantsFrameHeight(entry.variants, contentWidth));
       }
       return expandedWorkRows[entry.id] ? undefined : htmlVariantsCollapsedRowHeight();
