@@ -7346,6 +7346,8 @@
   "ed5a32eddd489a9d": "En attente de la connexion de la machine",
   "60886391b6fa0380": "La clé de cette demande ne correspond pas. Refusez-la.",
   "305873990baf4738": "Regroupe les fils de la barre latérale dans des dossiers de projet. Les fils épinglés restent en haut, les fils reportés et clos restent sous les dossiers.",
+  "04733db7dc73a57e": "Lignes de dossier compactes",
+  "15d3dfd361a50f90": "Affiche une ligne par fil. Si cette option est désactivée, les lignes de dossier suivent votre disposition « Lignes des fils ».",
   "76d55f86413808ad": "Fond à la couleur du groupe",
   "36cb362e5532a52c": "Désactiver la barre latérale classique",
   "2538540e3b2f58ed": "Activer la barre latérale classique",
