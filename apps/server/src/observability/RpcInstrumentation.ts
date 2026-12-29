@@ -157,6 +157,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.whatsappListContacts]: "whatsapp",
   [WS_METHODS.whatsappLink]: "whatsapp",
   [WS_METHODS.whatsappUnlink]: "whatsapp",
+  [WS_METHODS.guestShareList]: "guest-share",
   [WS_METHODS.cloudGetRelayClientStatus]: "cloud",
   [WS_METHODS.cloudInstallRelayClient]: "cloud",
   [WS_METHODS.pullRequestsList]: "pull-requests",

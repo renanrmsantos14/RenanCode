@@ -105,6 +105,7 @@ describe("decodePreferences", () => {
       ],
       workingShelfEnabled: false,
       boringSidebarEnabled: true,
+      foldBackgroundUpdates: true,
       boringSidebarCompactRows: true,
       labsWarningAccepted: true,
       useLastProjectForNewThreads: false,

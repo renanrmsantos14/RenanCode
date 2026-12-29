@@ -268,6 +268,7 @@ const Preferences = Schema.Struct({
   sidebarThreadGroupTint: Schema.Boolean,
   workingShelfEnabled: Schema.Boolean,
   boringSidebarEnabled: Schema.Boolean,
+  foldBackgroundUpdates: Schema.Boolean,
   /** One-line rows in project folders instead of the Thread rows layout. */
   boringSidebarCompactRows: Schema.Boolean,
   /** Set once the Labs page's experimental-features notice is dismissed. */
@@ -348,6 +349,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   sidebarThreadGroupTint: false,
   workingShelfEnabled: true,
   boringSidebarEnabled: false,
+  foldBackgroundUpdates: false,
   boringSidebarCompactRows: false,
   labsWarningAccepted: false,
   useLastProjectForNewThreads: true,
@@ -537,6 +539,10 @@ export function decodePreferences(raw: string | undefined): Preferences {
     boringSidebarEnabled: boolOr(
       record.boringSidebarEnabled,
       DEFAULT_PREFERENCES.boringSidebarEnabled,
+    ),
+    foldBackgroundUpdates: boolOr(
+      record.foldBackgroundUpdates,
+      DEFAULT_PREFERENCES.foldBackgroundUpdates,
     ),
     boringSidebarCompactRows: boolOr(
       record.boringSidebarCompactRows,
