@@ -7,18 +7,18 @@ import {
 } from "@t3tools/client-runtime/link-request";
 import { linkBackOffer, type LinkBackOffer } from "@t3tools/client-runtime/link-batch";
 import {
+  createMachineWakeAtoms,
+  type MachineWakeStatus,
+} from "@t3tools/client-runtime/state/machineWake";
+import {
   createPeerLinkEnvironmentAtoms,
   linkThroughRoutes,
 } from "@t3tools/client-runtime/state/peerLinks";
-import {
-  AuthAccessReadScope,
-  AuthAccessWriteScope,
-  AuthOrchestrationOperateScope,
-} from "@t3tools/contracts/auth";
+import { AuthAccessReadScope, AuthAccessWriteScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import * as Atom from "effect/reactivity/Atom";
-import { useContext, useEffect, useEffectEvent, useRef, useState } from "react";
+import { useContext, useEffect, useEffectEvent } from "react";
 
 import { useNowMinute } from "../hooks/useNowMinute";
 import { environmentCatalog } from "../connection/catalog";
@@ -28,7 +28,7 @@ import { useEnvironmentIdentities, useEnvironmentLabel, useEnvironments } from "
 import { environmentPresentations } from "./presentation";
 import { relayEnvironmentDiscovery } from "./relay";
 import { useEnvironmentQuery } from "./query";
-import { useEnvironmentsWithScope } from "./session";
+import { environmentSession, useEnvironmentsWithScope } from "./session";
 import { useAtomCommand } from "./use-atom-command";
 
 export const peerLinkEnvironment = createPeerLinkEnvironmentAtoms(connectionAtomRuntime);
@@ -243,64 +243,23 @@ export function useLinkBackOffers(
   };
 }
 
-/**
- * A connected environment that can wake `targetId` with Wake-on-LAN, while `targetId` is offline:
- * one linked to it that kept where to send the packet. Reads links only while asked, since listing
- * them asks every linked machine whether it answers.
- */
-function useWakeRoute(targetId: EnvironmentId | null): EnvironmentId | null {
-  const connected = usePeerLinkHosts();
-  // Sending the packet needs the operate scope on the host, beyond reading its links.
-  const operable = useEnvironmentsWithScope(connected, AuthOrchestrationOperateScope);
-  const hosts =
-    targetId === null
-      ? []
-      : connected
-          .map((environment) => environment.environmentId)
-          .filter((environmentId) => environmentId !== targetId && operable.has(environmentId));
-  const lists = useAtomValue(peerLinkListsAtom(environmentIdsKey(hosts)));
-  if (targetId === null) return null;
-  return (
-    hosts.find((_, index) => {
-      const list = lists[index];
-      return (
-        list?._tag === "Success" &&
-        list.value.links.some((link) => link.environmentId === targetId && link.canWake === true)
-      );
-    }) ?? null
-  );
-}
+const machineWake = createMachineWakeAtoms({
+  presentationsAtom: environmentPresentations.presentationsAtom,
+  connectionAtom: environmentPresentations.connectionAtom,
+  sessionStateAtom: environmentSession.sessionStateAtom,
+  peerLinks: peerLinkEnvironment,
+  retryNow: environmentCatalog.retryNow,
+});
+const noWakeRouteAtom = Atom.make<EnvironmentId | null>(null);
+const notWakingAtom = Atom.make<MachineWakeStatus>({ phase: "hidden" });
 
-/** A machine resuming from sleep answers within seconds; one booting takes longer. */
-const RECONNECT_AFTER_WAKE_MS = [8_000, 20_000, 45_000] as const;
-
-/**
- * Turns on `targetId` from a linked machine on its network, then asks to reconnect a few times,
- * since a sleeping machine's reconnect backoff can be minutes long.
- */
+/** Turns on `targetId`, while it is offline, from a linked machine on its network. */
 export function useWakeEnvironment(targetId: EnvironmentId | null) {
-  const route = useWakeRoute(targetId);
-  const sendWake = useAtomCommand(peerLinkEnvironment.wake, { reportFailure: false });
-  const retry = useAtomCommand(environmentCatalog.retryNow, { reportFailure: false });
-  const [wakingId, setWakingId] = useState<EnvironmentId | null>(null);
-  const timers = useRef<number[]>([]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears reconnect timers a wake started once the notice that started it is gone
-  useEffect(() => () => timers.current.forEach((timer) => window.clearTimeout(timer)), []);
-  const wake = async () => {
-    if (route === null || targetId === null) return null;
-    setWakingId(targetId);
-    const result = await sendWake({ environmentId: route, input: { environmentId: targetId } });
-    if (result._tag === "Failure") {
-      setWakingId(null);
-      return result;
-    }
-    timers.current = [
-      ...RECONNECT_AFTER_WAKE_MS.map((delay) =>
-        window.setTimeout(() => void retry(targetId), delay),
-      ),
-      window.setTimeout(() => setWakingId(null), 60_000),
-    ];
-    return result;
-  };
-  return { available: route !== null, waking: wakingId !== null && wakingId === targetId, wake };
+  const route = useAtomValue(targetId === null ? noWakeRouteAtom : machineWake.routeAtom(targetId));
+  const { phase } = useAtomValue(
+    targetId === null ? notWakingAtom : machineWake.statusAtom(targetId),
+  );
+  const sendWake = useAtomCommand(machineWake.wake, { reportFailure: false });
+  const wake = async () => (route === null || targetId === null ? null : await sendWake(targetId));
+  return { available: route !== null, waking: phase === "sending" || phase === "waking", wake };
 }

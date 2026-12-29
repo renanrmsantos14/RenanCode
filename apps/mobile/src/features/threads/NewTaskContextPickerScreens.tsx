@@ -46,6 +46,7 @@ import { setPendingConnectionError } from "../../state/use-remote-environment-re
 import { useEnvironmentPresentation } from "../../state/presentation";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
 import { ConnectionStatusDot } from "../connection/ConnectionStatusDot";
+import { MachineWakeButton, useMachineWakeText } from "../connection/MachineWake";
 import {
   ConnectionDiagnosisDetails,
   useConnectionDiagnosis,
@@ -71,7 +72,9 @@ function EnvironmentPickerRow(props: {
   const { diagnosis, state } = useConnectionDiagnosis(props.environmentId, presentation);
   const { onReconnectEnvironment } = useRemoteConnections();
   const connection = presentation?.connection;
+  const wakeText = useMachineWakeText(props.environmentId);
   const status =
+    wakeText ??
     diagnosis?.headline ??
     (connection ? environmentStatusText({ ...connection, error: null }, messages) : gt`Offline`);
   return (
@@ -105,6 +108,7 @@ function EnvironmentPickerRow(props: {
             <SymbolView name="checkmark" size={16} tintColorClassName="accent-icon" />
           ) : null}
         </Pressable>
+        <MachineWakeButton environmentId={props.environmentId} label={props.title} />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={
