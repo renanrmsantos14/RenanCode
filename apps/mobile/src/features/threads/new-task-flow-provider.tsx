@@ -1268,6 +1268,16 @@ function useNewTaskEnvironmentRouting(input: {
     needsLoadBalancing ? loadBalancingCandidates : NO_LOAD_BALANCING_CANDIDATES,
     loadBalancingWeights,
   );
+  // A machine still on its first connection may yet be picked, so nothing has failed.
+  const awaitsConnection =
+    loadBalancingCandidates.length === 0 &&
+    input.repositoryProjects.some(({ environmentId }) =>
+      input.connectedEnvironments.some(
+        (environment) =>
+          environment.environmentId === environmentId &&
+          environment.connectionState === "connecting",
+      ),
+    );
   const applyLoadBalancedEnvironment = useEffectEvent((environmentId: EnvironmentId) =>
     selectEnvironment(environmentId, {
       environmentSelection: "automatic",
@@ -1302,7 +1312,7 @@ function useNewTaskEnvironmentRouting(input: {
     loadBalancing: balancing
       ? {
           resolved: loadBalancedEnvironmentId !== null,
-          pending: needsLoadBalancing && loadBalanced.pending,
+          pending: needsLoadBalancing && (loadBalanced.pending || awaitsConnection),
           failed: needsLoadBalancing && loadBalanced.failed,
         }
       : null,

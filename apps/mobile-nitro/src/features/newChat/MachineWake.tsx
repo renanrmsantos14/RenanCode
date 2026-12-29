@@ -1,5 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
-import { machineWakeAction, machineWakeText } from "@t3tools/client-runtime/state/machineWake";
+import {
+  isMachineWaking,
+  machineWakeAction,
+  machineWakeText,
+} from "@t3tools/client-runtime/state/machineWake";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { Text, View } from "nitro-ui-renderer";
@@ -14,15 +18,25 @@ import { Pressable } from "../../ui/Pressable.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { impactHaptic } from "../../ui/uikit.ts";
 
-/** What turning this machine on is doing now, or null while its connection status says it all. */
-export function useMachineWakeText(environmentId: EnvironmentId): string | null {
+/** What turning this machine on is doing now, and the clock its elapsed time is read on. */
+export function useMachineWake(environmentId: EnvironmentId) {
   const m = useMessages();
   const status = useAtomValue(machineWake.statusAtom(environmentId));
   const now = useSecondClock(status.phase === "waking");
-  return machineWakeText(status, now, m);
+  return {
+    status,
+    now,
+    waking: isMachineWaking(status),
+    /** Null while the machine's connection status says it all. */
+    text: machineWakeText(status, now, m),
+  };
 }
 
-/** Turns on a machine that is asleep; a spinner takes its place until the machine connects. */
+export function MachineWakeSpinner() {
+  return <ActivityIndicator layout={{ width: 14, height: 14 }} />;
+}
+
+/** Turns on a machine that is asleep; gone while that is under way, which the row's status shows. */
 export function MachineWakeButton(props: {
   readonly environmentId: EnvironmentId;
   readonly label: string;
@@ -30,13 +44,6 @@ export function MachineWakeButton(props: {
   const theme = useTheme();
   const m = useMessages();
   const status = useAtomValue(machineWake.statusAtom(props.environmentId));
-  if (status.phase === "sending" || status.phase === "waking") {
-    return (
-      <View layout={{ width: 56, minHeight: 48, alignItems: "center", justifyContent: "center" }}>
-        <ActivityIndicator />
-      </View>
-    );
-  }
   const action = machineWakeAction(status, m);
   if (action === null) return null;
   return (
@@ -59,8 +66,13 @@ export function MachineWakeButton(props: {
           paddingRight: 12,
           paddingTop: 6,
           paddingBottom: 6,
+          borderWidth: 1,
         }}
-        style={{ background: theme.secondaryFill, cornerRadius: 16 }}
+        style={{
+          background: theme.secondaryFill,
+          borderColor: theme.iconMuted,
+          cornerRadius: 16,
+        }}
       >
         <Icon name="power" size={13} color={theme.secondaryFillForeground} />
         <Text
