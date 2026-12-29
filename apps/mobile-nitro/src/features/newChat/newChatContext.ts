@@ -7,7 +7,10 @@ import {
   type WorktreeRepositoryChoice,
   worktreeRepositoryChoices,
 } from "@t3tools/client-runtime/state/thread-repositories";
+import { readRefExists } from "@t3tools/client-runtime/state/vcs";
 import { AuthFilesystemReadScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { findSameRepositoryFolderProject } from "@t3tools/client-runtime/state/project-grouping";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { useMemo } from "react";
@@ -19,7 +22,9 @@ import { filesystemEnvironment } from "../../state/filesystem.ts";
 import {
   defaultWorkspaceModeAtom,
   type NewChatDraft,
+  newChatDraftAtom,
   projectSettingsOf,
+  updateNewChat,
 } from "../../state/newChat.ts";
 import { newChatFallbackProject } from "../../state/newThreadProject.ts";
 import { preferencesAtom } from "../../state/preferences.ts";
@@ -217,4 +222,47 @@ export function useNewChatContext(draft: NewChatDraft) {
     tracksGitRepositories: repositories.tracksGitRepositories,
     repositorySelection,
   };
+}
+
+/** Moves the draft to `chosen`, with the same project and base branch where that machine has them. */
+export function selectNewChatEnvironment(
+  draft: NewChatDraft,
+  context: Pick<
+    ReturnType<typeof useNewChatContext>,
+    "allProjects" | "environmentId" | "project" | "workspaceMode"
+  >,
+  chosen: EnvironmentId,
+): void {
+  if (chosen === context.environmentId) return;
+  // An open project at the same folder of the repository on the other machine, else the same title.
+  const onChosen = context.allProjects.filter((entry) => entry.environmentId === chosen);
+  const match =
+    (context.project ? findSameRepositoryFolderProject(context.project, onChosen) : undefined) ??
+    onChosen.find((entry) => entry.title === context.project?.title);
+  // A base picked for a new worktree goes along; one the destination lacks falls back below.
+  const base =
+    match !== undefined && match.workspaceRoot !== "" && context.workspaceMode === "worktree"
+      ? draft.baseBranch
+      : null;
+  updateNewChat({
+    environmentId: chosen,
+    projectId: match?.id ?? null,
+    baseBranch: base,
+    repositories: null,
+  });
+  if (match === undefined || base === null) return;
+  void readRefExists(appAtomRegistry, vcsEnvironment.readRefs, {
+    environmentId: chosen,
+    cwd: match.workspaceRoot,
+    name: base,
+  }).then((exists) => {
+    const current = appAtomRegistry.get(newChatDraftAtom);
+    if (
+      exists === false &&
+      current?.environmentId === chosen &&
+      current.projectId === match.id &&
+      current.baseBranch === base
+    )
+      updateNewChat({ baseBranch: null });
+  });
 }

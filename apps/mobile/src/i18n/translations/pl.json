@@ -4297,6 +4297,11 @@
       }
     ]
   ],
+  "f3bb6171c9de2619": "Wysyłanie sygnału wybudzenia…",
+  "f3fb767228224eee": ["Włączanie… ", ["elapsed"]],
+  "a7769e7ba51539eb": "Brak odpowiedzi po 2 minutach",
+  "a28b0c99c696dcdd": "Pakiet wybudzający nie został wysłany.",
+  "a47bb017dec53b65": "Włącz",
   "a338ec1b5745c745": [["count"], "s"],
   "416268289fa2ef0f": [["count"], " min"],
   "87bf9917a9349f91": [["hours"], " godz. ", ["minutes"], " min"],
@@ -6431,6 +6436,8 @@
   "b76bd86598f18228": "Osiągalna",
   "4c6b2d924da2c94d": "Nie połączono jeszcze żadnych środowisk.",
   "28494052dfb4647a": ["Dotknij ", { "t": "Text", "i": 1, "c": "+" }, " aby dodać jedno."],
+  "7297ee5156be288a": ["Włączanie: ", ["machine"]],
+  "ab5ae16f2b983884": "Inny komputer w tej samej sieci wysyła mu sygnał wybudzenia",
   "b745d481a18e6108": "Wyłączone",
   "c0c0088eed04bdaa": "Zachowuj żądania kontroli wersji na tym środowisku.",
   "66767f7dc1521327": "Czytaj PR-y",
@@ -7873,6 +7880,7 @@
   "330909a8f9f827e3": [["project"], ", pracuje"],
   "ef49c6f22f633457": "Przypięte",
   "aeb972e11dbabcdc": "Pozostałe środowiska",
+  "77b412babfa42110": "Wszystkie komputery",
   "58781dc210c29b9b": "Przypnij",
   "7e5ae6b7615b70f6": "Przypięte środowiska są pierwsze w selektorach środowisk.",
   "5ad6230195833b32": ["Odepnij ", ["environment"]],

@@ -1,7 +1,5 @@
 import { MACHINE_SYMBOLS } from "@t3tools/client-runtime/machine-symbols";
 import { useAtomValue } from "@effect/atom-react";
-import { findSameRepositoryFolderProject } from "@t3tools/client-runtime/state/project-grouping";
-import { readRefExists } from "@t3tools/client-runtime/state/vcs";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { msg } from "gt-i18n";
@@ -11,9 +9,7 @@ import { Text, View } from "nitro-ui-renderer";
 
 import { useMessages } from "../../i18n/messages.ts";
 import { environmentCatalog, environmentPresentations } from "../../state/environments.ts";
-import { type NewChatDraft, newChatDraftAtom, updateNewChat } from "../../state/newChat.ts";
-import { appAtomRegistry } from "../../state/registry.ts";
-import { vcsEnvironment } from "../../state/vcs.ts";
+import { type NewChatDraft, newChatDraftAtom } from "../../state/newChat.ts";
 import { Button } from "../../ui/Button.tsx";
 import { GroupedSection } from "../../ui/Grouped.tsx";
 import { Icon } from "../../ui/Icon.tsx";
@@ -32,7 +28,8 @@ import {
   environmentStatusText,
   phaseColor,
 } from "../settings/environmentStatus.ts";
-import { useNewChatContext } from "./newChatContext.ts";
+import { MachineWakeButton, useMachineWakeText } from "./MachineWake.tsx";
+import { selectNewChatEnvironment, useNewChatContext } from "./newChatContext.ts";
 
 function EnvironmentRow(props: {
   readonly environmentId: EnvironmentId;
@@ -48,7 +45,9 @@ function EnvironmentRow(props: {
   const state = connectionState(useAtomValue(environmentCatalog.stateAtom(props.environmentId)));
   const diagnosis = connectionDiagnosis(presentation, state, m);
   const connection = presentation?.connection;
+  const wakeText = useMachineWakeText(props.environmentId);
   const status =
+    wakeText ??
     diagnosis?.headline ??
     (connection === undefined
       ? m(msg("Offline"))
@@ -106,6 +105,7 @@ function EnvironmentRow(props: {
           </View>
           {props.selected ? <Icon name="checkmark" size={16} color={theme.foreground} /> : null}
         </Pressable>
+        <MachineWakeButton environmentId={props.environmentId} label={props.title} />
         <Pressable
           onPress={() => setEnvironmentPinned(props.environmentId, !props.pinned)}
           accessibilityTitle={
@@ -159,44 +159,10 @@ function EnvironmentPicker(props: { readonly draft: NewChatDraft }) {
   const theme = useTheme();
   const m = useMessages();
   const navigation = useNavigation();
-  const { targets, allProjects, environmentId, project, workspaceMode } = useNewChatContext(
-    props.draft,
-  );
+  const context = useNewChatContext(props.draft);
+  const { targets, environmentId } = context;
   const select = (chosen: EnvironmentId) => {
-    if (chosen !== environmentId) {
-      // An open project at the same folder of the repository on the other machine, else the same title.
-      const onChosen = allProjects.filter((entry) => entry.environmentId === chosen);
-      const match =
-        (project ? findSameRepositoryFolderProject(project, onChosen) : undefined) ??
-        onChosen.find((entry) => entry.title === project?.title);
-      // A base picked for a new worktree goes along; one the destination lacks falls back below.
-      const base =
-        match !== undefined && match.workspaceRoot !== "" && workspaceMode === "worktree"
-          ? props.draft.baseBranch
-          : null;
-      updateNewChat({
-        environmentId: chosen,
-        projectId: match?.id ?? null,
-        baseBranch: base,
-        repositories: null,
-      });
-      if (match !== undefined && base !== null) {
-        void readRefExists(appAtomRegistry, vcsEnvironment.readRefs, {
-          environmentId: chosen,
-          cwd: match.workspaceRoot,
-          name: base,
-        }).then((exists) => {
-          const draft = appAtomRegistry.get(newChatDraftAtom);
-          if (
-            exists === false &&
-            draft?.environmentId === chosen &&
-            draft.projectId === match.id &&
-            draft.baseBranch === base
-          )
-            updateNewChat({ baseBranch: null });
-        });
-      }
-    }
+    selectNewChatEnvironment(props.draft, context, chosen);
     navigation.goBack();
   };
   const pinnedTargets = targets.filter((target) => target.pinned);

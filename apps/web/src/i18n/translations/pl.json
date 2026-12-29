@@ -1311,6 +1311,9 @@
       }
     ]
   ],
+  "f3bb6171c9de2619": "Wysyłanie sygnału wybudzenia…",
+  "f3fb767228224eee": ["Włączanie… ", ["elapsed"]],
+  "a7769e7ba51539eb": "Brak odpowiedzi po 2 minutach",
   "a338ec1b5745c745": [["count"], "s"],
   "416268289fa2ef0f": [["count"], "m"],
   "87bf9917a9349f91": [["hours"], "h ", ["minutes"], "m"],
@@ -13659,6 +13662,7 @@
   "c26b11160a1551d9": "Wyślij do Claude cloud",
   "93f9bad34c6a90a8": "Could not turn on the machine",
   "a28b0c99c696dcdd": "The wake packet was not sent.",
+  "a47bb017dec53b65": "Włącz",
   "561302e11f0c4126": ["Turning on ", ["environment"]],
   "5bc3947487069359": "It reconnects on its own once it is up, usually within a minute.",
   "90ff6c735c0ae0c8": "Send a Wake-on-LAN packet from a linked machine on the same network.",
