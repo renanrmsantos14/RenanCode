@@ -379,6 +379,7 @@ import {
   htmlRenderFrameHeight,
   htmlVariantsFrameHeight,
   type HtmlVariantChoice,
+  type HtmlVariantReference,
 } from "@t3tools/shared/htmlRender";
 import {
   htmlRenderRowHeight,
@@ -387,6 +388,7 @@ import {
   ThreadHtmlRender,
   ThreadHtmlVariants,
 } from "./HtmlRenderWebView";
+import { HtmlVariantsGallery } from "./HtmlVariantsGallery";
 import { ThreadMcpApp } from "./McpAppWebView";
 import { ThreadUiCard, UiCardContext } from "./ThreadUiCard";
 import { assetEnvironment, useAssetUrl, useRefreshAssetUrl } from "../../state/assets";
@@ -2432,6 +2434,10 @@ function renderFeedEntry(
     readonly copiedRowId: string | null;
     readonly expandedWorkRows: Record<string, boolean>;
     readonly htmlVariantChoices: ReturnType<typeof htmlVariantChoices>;
+    readonly onOpenHtmlVariants: (
+      variants: ReadonlyArray<HtmlVariantReference>,
+      index: number,
+    ) => void;
     readonly workRowSizing: ReturnType<typeof deriveThreadWorkLogSizing>;
     readonly workGroupScrollPositions: Map<string, ThreadWorkGroupScrollPosition>;
     readonly expandedWorkRowHeights: Map<string, number>;
@@ -2622,6 +2628,7 @@ function renderFeedEntry(
           expanded={props.expandedWorkRows[entry.id] ?? false}
           onToggleExpanded={() => props.onToggleWorkRow(entry.id, entry.id)}
           onFollow={props.onFollowHtmlVariant}
+          onOpen={(index) => props.onOpenHtmlVariants(entry.variants, index)}
         />
       </Animated.View>
     );
@@ -3999,6 +4006,20 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         video: "video" in media ? media.video : (live?.video ?? null),
       };
     });
+  const [variantsGallery, setVariantsGallery] = useState<{
+    readonly scope: string;
+    readonly variants: ReadonlyArray<HtmlVariantReference>;
+    readonly index: number;
+  } | null>(null);
+  if (variantsGallery !== null && variantsGallery.scope !== markdownLinkScope) {
+    setVariantsGallery(null);
+  }
+  // A link followed inside a mockup can push a screen, which would open behind the gallery.
+  useFocusEffect(useCallback(() => () => setVariantsGallery(null), []));
+  const onOpenHtmlVariants = useStableCallback(
+    (variants: ReadonlyArray<HtmlVariantReference>, index: number) =>
+      setVariantsGallery({ scope: markdownLinkScope, variants, index }),
+  );
   const closeFilePreview = () =>
     setPreview((current) => (current === null ? null : { ...current, file: null }));
   const closeVideoPreview = () =>
@@ -5566,6 +5587,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     }
     if (entry.type === "html-variants") {
       if (!htmlChoices.has(entry.id)) {
+        // Scaled text can outgrow the header; leave those rows measured.
+        if (workRowSizing.fixedRowHeight === undefined) return undefined;
         return htmlVariantsRowHeight(htmlVariantsFrameHeight(entry.variants, contentWidth));
       }
       return expandedWorkRows[entry.id] ? undefined : htmlVariantsCollapsedRowHeight();
@@ -5739,6 +5762,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             copiedRowId,
             expandedWorkRows,
             htmlVariantChoices: htmlChoices,
+            onOpenHtmlVariants,
             workRowSizing,
             workGroupScrollPositions,
             expandedWorkRowHeights,
@@ -6033,6 +6057,17 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             <WorktreeSetupDetails
               {...props.worktreeSetup}
               onClose={() => setSetupDetailsThreadId(null)}
+            />
+          ) : null}
+          {variantsGallery ? (
+            <HtmlVariantsGallery
+              environmentId={props.environmentId}
+              threadId={props.threadId}
+              variants={variantsGallery.variants}
+              initialIndex={variantsGallery.index}
+              iconColor={iconSubtleColor}
+              onChoose={props.onFollowHtmlVariant}
+              onClose={() => setVariantsGallery(null)}
             />
           ) : null}
           <FilePreviewModal

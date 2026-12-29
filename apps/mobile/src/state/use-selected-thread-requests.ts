@@ -51,13 +51,14 @@ import * as Atom from "effect/reactivity/Atom";
 import { environmentThreadDetails, threadEnvironment } from "./threads";
 import {
   buildPendingUserInputAnswers,
+  findHtmlVariantAnswer,
   isPendingUserInputOptionSelected,
-  resolvePendingUserInputAnswer,
+  isPendingUserInputQuestionOpen,
   setPendingUserInputCustomAnswer,
   togglePendingUserInputOptionSelection,
   type PendingUserInputDraftAnswer,
 } from "@t3tools/client-runtime/state/pending-user-input";
-import { matchHtmlVariantOption } from "@t3tools/shared/htmlRender";
+import type { HtmlVariantChoice } from "@t3tools/shared/htmlRender";
 import { appAtomRegistry } from "./atom-registry";
 import { useSelectedThreadPendingRequests } from "./use-thread-detail";
 import { useThreadSelection } from "./use-thread-selection";
@@ -252,6 +253,11 @@ export function useSelectedThreadRequests() {
   const pendingRequests = useSelectedThreadPendingRequests();
   const userInputDraftsByRequestKey = useAtomValue(userInputDraftsByRequestKeyAtom);
   const userInputResponsesInFlight = useRef(new Set<string>());
+  const typedHtmlVariant = useRef<{
+    readonly requestId: RuntimeRequestId;
+    readonly questionId: string;
+    readonly text: string;
+  } | null>(null);
   const [respondingApprovalId, setRespondingApprovalId] = useState<RuntimeRequestId | null>(null);
   const [respondingUserInputId, setRespondingUserInputId] = useState<RuntimeRequestId | null>(null);
 
@@ -327,13 +333,14 @@ export function useSelectedThreadRequests() {
     ? buildPendingUserInputAnswers(activePendingUserInput.questions, activePendingUserInputDrafts)
     : null;
 
+  /** False when the option could not be taken. */
   const onSelectUserInputOption = (
     requestId: RuntimeRequestId,
     question: ThreadUserInputQuestion,
     value: string,
-  ) => {
+  ): boolean => {
     if (!selectedThreadShell) {
-      return;
+      return false;
     }
 
     const requestKey = userInputDraftKey(
@@ -353,7 +360,7 @@ export function useSelectedThreadRequests() {
       );
       if ((appAtomRegistry.get(questionAttachmentPreparationAtom)[key] ?? 0) > 0) {
         Dialog.alert(m(msg("Attachments are not ready")));
-        return;
+        return false;
       }
       if (
         !moveQuestionAttachmentsToThread(
@@ -362,7 +369,7 @@ export function useSelectedThreadRequests() {
         )
       ) {
         Dialog.alert(m(msg("Too many attachments")));
-        return;
+        return false;
       }
     }
     // The typed text is the user's own words: keep it in the thread's draft, not nowhere.
@@ -374,6 +381,7 @@ export function useSelectedThreadRequests() {
         appendUnsentAnswers(getComposerDraftSnapshot(threadKey).text, [displaced]),
       );
     }
+    return true;
   };
 
   const onChangeUserInputCustomAnswer = (
@@ -556,30 +564,61 @@ export function useSelectedThreadRequests() {
     return result;
   };
 
-  /** Answers the first open question with a mockup variant when one option names it; false leaves it to the composer. */
-  const onChooseHtmlVariant = (index: number, label: string) => {
+  /**
+   * Answers the open question with a picked mockup variant: by its option when one names it, else as
+   * typed text. Null when no question can take it, otherwise the question left to show, if any.
+   */
+  const onChooseHtmlVariant = ({
+    index,
+    label,
+    text,
+  }: HtmlVariantChoice): { readonly nextQuestionId: string | null } | null => {
     if (!activePendingUserInput || activePendingUserInput.responseCapability === "not_resumable") {
-      return false;
+      return null;
     }
-    const { questions } = activePendingUserInput;
-    const question = questions.find(
-      (entry) =>
-        resolvePendingUserInputAnswer(entry, activePendingUserInputDrafts[entry.id]) === null,
-    );
-    const option = question?.options[matchHtmlVariantOption(question.options, index, label)];
-    if (!question || !option) return false;
+    const { questions, requestId } = activePendingUserInput;
+    const drafts: Record<string, PendingUserInputDraftAnswer> = activePendingUserInputDrafts;
+    const match = findHtmlVariantAnswer(questions, drafts, index, label);
+    if (match === null) {
+      const typed = typedHtmlVariant.current;
+      const answer = text.trimEnd().replace(/:$/, "");
+      const question =
+        questions.find(
+          ({ id }) =>
+            typed?.requestId === requestId &&
+            typed.questionId === id &&
+            drafts[id]?.customAnswer === typed.text,
+        ) ??
+        questions.find(
+          (entry) =>
+            entry.allowCustomAnswer !== false &&
+            isPendingUserInputQuestionOpen(entry, drafts[entry.id]),
+        );
+      if (question === undefined) return null;
+      onChangeUserInputCustomAnswer(requestId, question.id, answer);
+      typedHtmlVariant.current = { requestId, questionId: question.id, text: answer };
+      return { nextQuestionId: question.id };
+    }
+    const { question, option } = match;
     const value = option.value ?? option.label;
-    const draft = activePendingUserInputDrafts[question.id];
+    const draft = drafts[question.id];
     const selected = isPendingUserInputOptionSelected(question, draft, value);
-    if (!selected) onSelectUserInputOption(activePendingUserInput.requestId, question, value);
-    const answers = buildPendingUserInputAnswers(questions, {
-      ...activePendingUserInputDrafts,
+    const taken = selected || onSelectUserInputOption(requestId, question, value);
+    if (!taken || question.multiSelect) return { nextQuestionId: question.id };
+    const nextDrafts = {
+      ...drafts,
       [question.id]: selected
         ? (draft ?? {})
         : togglePendingUserInputOptionSelection(question, draft, value),
-    });
-    if (answers && !question.multiSelect) void onSubmitUserInput(answers);
-    return true;
+    };
+    const next = questions.find((entry) =>
+      isPendingUserInputQuestionOpen(entry, nextDrafts[entry.id]),
+    );
+    if (next) return { nextQuestionId: next.id };
+    const answers = buildPendingUserInputAnswers(questions, nextDrafts);
+    if (!answers) return { nextQuestionId: question.id };
+    void onSubmitUserInput(answers);
+    return { nextQuestionId: null };
   };
 
   return {

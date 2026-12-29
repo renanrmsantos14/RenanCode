@@ -103,7 +103,11 @@ import { DEFAULT_THREAD_ROW_PERMISSIONS } from "../../state/thread-row-permissio
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import { useQueuedThreadKeys } from "../../state/use-thread-outbox";
 import { showMoreOlderSettled } from "../../state/olderSettledShelf";
-import { useThreadRowLayout, useThreadSwipes } from "../threads/thread-row-layout";
+import {
+  useFolderThreadRowLayout,
+  useThreadRowLayout,
+  useThreadSwipes,
+} from "../threads/thread-row-layout";
 import {
   chatProjectKeys,
   useChatStartEnvironment,
@@ -303,6 +307,7 @@ function renderHomeScrollView(props: ScrollViewProps) {
 export function HomeScreen(props: HomeScreenProps) {
   const gt = useGT();
   const rowLayout = useThreadRowLayout();
+  const folderRowLayout = useFolderThreadRowLayout(rowLayout);
   const threadSwipes = useThreadSwipes();
   const m = useMessages();
   const usesNativeWorkspaceColumns = useNativeWorkspaceColumnsSupported();
@@ -953,6 +958,7 @@ export function HomeScreen(props: HomeScreenProps) {
       <ThreadListRow
         threadSwipes={threadSwipes}
         rowLayout={rowLayout}
+        folderRowLayout={folderRowLayout}
         pane={sidebarSurface ? "sidebar" : "screen"}
         selected={threadKey === selectedThreadKey}
         selectionMode={selectionMode}
@@ -1064,6 +1070,7 @@ export function HomeScreen(props: HomeScreenProps) {
     folderScopeByKey,
     threadSearchMatchByKey,
     rowLayout,
+    folderRowLayout,
     threadSwipes,
   };
 

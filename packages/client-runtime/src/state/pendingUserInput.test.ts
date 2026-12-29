@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   buildPendingUserInputAnswers,
   derivePendingUserInputProgress,
+  findHtmlVariantAnswer,
   isPendingUserInputOptionSelected,
   resolvePendingUserInputAnswer,
   setPendingUserInputCustomAnswer,
@@ -243,5 +244,41 @@ describe("pending user input question progress", () => {
         1,
       ),
     ).toMatchObject({ canAdvance: true, isComplete: true });
+  });
+});
+
+describe("findHtmlVariantAnswer", () => {
+  const layout = {
+    id: "layout",
+    options: [{ label: "A · Lista em coluna (Recomendado)" }, { label: "B · Botões que quebram" }],
+  };
+  const lettered = { id: "when", options: [{ label: "A Agora" }, { label: "B Depois" }] };
+  const find = (questions: ReadonlyArray<typeof layout>, answered: Record<string, string> = {}) => {
+    const drafts = Object.fromEntries(
+      Object.entries(answered).map(([id, value]) => [id, { selectedOptionValues: [value] }]),
+    );
+    const match = findHtmlVariantAnswer(questions, drafts, 1, "Botões que quebram linha");
+    return match && [match.question.id, match.option.label];
+  };
+
+  it("answers the question that names the variant, not the first lettered one", () => {
+    expect(find([lettered, layout])).toEqual(["layout", "B · Botões que quebram"]);
+  });
+
+  it("changes an earlier pick instead of answering the next question", () => {
+    expect(find([layout, lettered], { layout: layout.options[0]!.label })).toEqual([
+      "layout",
+      "B · Botões que quebram",
+    ]);
+  });
+
+  it("gives a letter-only match to the first unanswered question", () => {
+    const first = { id: "first", options: [{ label: "Option A" }, { label: "Option B" }] };
+    const second = { ...first, id: "second" };
+    expect(find([first, second], { first: "Option A" })).toEqual(["second", "Option B"]);
+  });
+
+  it("finds nothing when no option names the variant", () => {
+    expect(find([{ id: "ok", options: [{ label: "Sim" }, { label: "Não" }] }])).toBeNull();
   });
 });

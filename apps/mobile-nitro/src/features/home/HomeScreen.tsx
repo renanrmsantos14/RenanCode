@@ -79,6 +79,7 @@ import {
 } from "@t3tools/client-runtime/state/project-grouping";
 import { createThreadRowProviderInstanceResolver } from "@t3tools/client-runtime/state/thread-provider-instance";
 import {
+  folderSidebarRowLayout,
   MOBILE_DEFAULT_STORED_LAYOUT,
   resolveSidebarRowLayout,
   withoutSidebarRowItem,
@@ -1331,6 +1332,11 @@ function ChatsContent() {
       ),
     [preferences.threadRowLayout],
   );
+  const compactFolderRows = preferences.boringSidebarCompactRows;
+  const folderRowLayout = useMemo(
+    () => (compactFolderRows ? null : folderSidebarRowLayout(threadRowLayout)),
+    [compactFolderRows, threadRowLayout],
+  );
   const syncingEnvironmentIds = useAtomValueWhileVisible(staleThreadRowEnvironmentIdsAtom, focused);
   const threadByKey = useMemo(
     () =>
@@ -1375,6 +1381,7 @@ function ChatsContent() {
   const contextFor = useCallback(
     (item: ThreadListThreadRow, subsessionDepth = 0): ThreadRowContext => {
       const { thread, pinned } = item.item;
+      const folderLayout = item.item.variant === "folder" ? folderRowLayout : null;
       const environmentId = thread.environmentId;
       const matchKey = threadSearchMatchKey({ environmentId, threadId: thread.id });
       // Only rows listed for their messages show one.
@@ -1411,7 +1418,8 @@ function ChatsContent() {
         searchQuery: searchMatch ? rowSearchQuery : "",
         threadSwipes: preferences.threadSwipes,
         titleQuery: searchQuery,
-        rowLayout: threadRowLayout,
+        rowLayout: folderLayout ?? threadRowLayout,
+        folderCard: folderLayout !== null,
         selected: selectedThreadKey === `${environmentId}:${thread.id}`,
         selectionMode,
         multiSelected: selectedThreadKeys?.has(`${environmentId}:${thread.id}`) ?? false,
@@ -1447,6 +1455,7 @@ function ChatsContent() {
       rowSearchQuery,
       searchQuery,
       threadRowLayout,
+      folderRowLayout,
       preferences.threadSwipes,
       selectedThreadKey,
       selectionMode,
