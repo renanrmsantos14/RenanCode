@@ -26,7 +26,7 @@ const connection = (phase: EnvironmentConnectionPhase): EnvironmentConnectionPre
   traceId: null,
 });
 
-function setup(options: { readonly canWake?: boolean; readonly fails?: boolean } = {}) {
+function setup(options: { readonly canWake?: boolean; readonly fails?: boolean | "defect" } = {}) {
   const registry = AtomRegistry.make();
   const connections = {
     [HOST]: Atom.make(connection("connected")).pipe(Atom.keepAlive),
@@ -68,6 +68,7 @@ function setup(options: { readonly canWake?: boolean; readonly fails?: boolean }
         run: (_: unknown, request: unknown) =>
           Effect.suspend(() => {
             sent.push(request);
+            if (options.fails === "defect") return Effect.die(new Error("server defect"));
             return options.fails ? Effect.fail("no packet") : Effect.succeed({ sent: 1 });
           }),
       },
@@ -135,6 +136,21 @@ it.effect("a packet that was not sent is a failure, not a wake under way", () =>
     expect(machine.status()).toEqual({ phase: "failed", error: "no packet" });
     yield* TestClock.adjust("3 minutes");
     expect(machine.retries).toEqual([]);
+    // It comes on some other way: the old failure is not what its next sleep shows.
+    machine.connect("connected");
+    yield* TestClock.adjust(0);
+    machine.connect("offline");
+    expect(machine.status().phase).toBe("offered");
+  }),
+);
+
+it.effect("a wake that dies can be tried again", () =>
+  Effect.gen(function* () {
+    const machine = setup({ fails: "defect" });
+    yield* Effect.exit(machine.wake);
+    expect(machine.status().phase).toBe("failed");
+    yield* Effect.exit(machine.wake);
+    expect(machine.sent).toHaveLength(2);
   }),
 );
 

@@ -112,7 +112,7 @@ export function NewTaskMachineList(props: {
 }) {
   const gt = useGT();
   const selectedId = props.selection === "machine" ? props.selectedEnvironmentId : null;
-  const { shown, hidden } = newTaskMachines(props.environments, selectedId);
+  const shown = newTaskMachines(props.environments, selectedId);
   return (
     <View
       accessibilityLabel={gt`Environment`}
@@ -147,17 +147,15 @@ export function NewTaskMachineList(props: {
           onPress={() => props.onChooseEnvironment(environment.environmentId)}
         />
       ))}
-      {hidden > 0 ? (
-        <Pressable
-          accessibilityRole="button"
-          className="min-h-12 flex-row items-center gap-1.5 px-3 active:opacity-65"
-          disabled={props.disabled}
-          onPress={props.onShowAll}
-        >
-          <Text className="text-sm text-foreground-muted">{gt`All machines`}</Text>
-          <SymbolView name="chevron.right" size={11} tintColorClassName="accent-icon-muted" />
-        </Pressable>
-      ) : null}
+      <Pressable
+        accessibilityRole="button"
+        className="min-h-12 flex-row items-center gap-1.5 px-3 active:opacity-65"
+        disabled={props.disabled}
+        onPress={props.onShowAll}
+      >
+        <Text className="text-sm text-foreground-muted">{gt`All machines`}</Text>
+        <SymbolView name="chevron.right" size={11} tintColorClassName="accent-icon-muted" />
+      </Pressable>
     </View>
   );
 }

@@ -1,6 +1,6 @@
 ---
 name: verificar-wake-on-lan
-description: "Verifica o ligar/desligar sob demanda de uma máquina: KeepAwake segurando o sono com tarefa agendada em até 30 min, alvo Wake-on-LAN no descritor (setting allowWakeOnLan), PeerLinks guardando wake_json e enviando o magic packet (peerLinks.wake), o botão Ligar no aviso de máquina offline do chat e o despertador RTC antes de tarefas agendadas (setting wakeForScheduledTasks). Use após mudar apps/server/src/peer/WakeOnLan*, apps/server/src/background/KeepAwake*, o wake em PeerLinks useWakeEnvironment/useSystemComposerBanners, packages/client-runtime/src/state/machineWake.ts ou a lista de máquinas da nova tarefa no mobile (NewTaskMachineList, NewChatMachineList, MachineWake)."
+description: "Verifica o ligar/desligar sob demanda de uma máquina: KeepAwake segurando o sono com tarefa agendada em até 30 min, alvo Wake-on-LAN no descritor (setting allowWakeOnLan), PeerLinks guardando wake_json e enviando o magic packet (peerLinks.wake), o botão Ligar no aviso de máquina offline do chat e o despertador RTC antes de tarefas agendadas (setting wakeForScheduledTasks). Use após mudar apps/server/src/peer/WakeOnLan*, apps/server/src/background/KeepAwake*, o wake em PeerLinks, useWakeEnvironment/useSystemComposerBanners, packages/client-runtime/src/state/machineWake.ts ou a lista de máquinas da nova tarefa no mobile (NewTaskMachineList, NewChatMachineList, MachineWake)."
 ---
 
 # Verificar Wake-on-LAN e suspensão por ociosidade
@@ -12,7 +12,7 @@ description: "Verifica o ligar/desligar sob demanda de uma máquina: KeepAwake s
 - Despertador RTC (Linux, fora de WSL): com `wakeForScheduledTasks` ligado, a cada minuto grava em `/sys/class/rtc/rtc0/wakealarm` `0` e depois `+N` (relativo ao relógio do RTC) para 2 min antes da próxima tarefa futura habilitada; limpa quando desliga ou não há tarefa. Sem permissão de escrita: só log `could not set the wake alarm`.
 - Web: aviso "X está offline" mostra **Ligar** quando um ambiente conectado tem vínculo com `canWake`; após enviar, pede reconexão em 8, 20, 45, 75 e 105 s.
 - Regra compartilhada: `packages/client-runtime/src/state/machineWake.ts` (rota pela máquina vinculada, fases e prazo de 120 s). Só some quando a máquina conecta; sem resposta em 2 min vira "Sem resposta depois de 2 minutos" com **Tentar novamente**.
-- Mobile e Nitro: na nova tarefa com mais de uma opção, lista em coluna (Automático, Claude cloud, até 4 máquinas, "Todas as máquinas") com **Ligar** na linha da máquina desligada; o seletor completo tem o mesmo botão.
+- Mobile e Nitro: na nova tarefa com mais de uma opção, lista em coluna (Automático, Claude cloud, até 4 máquinas, e "Todas as máquinas", que abre o seletor completo) com **Ligar** na linha da máquina desligada; o seletor completo tem o mesmo botão.
 
 ## Testes (sem UI)
 

@@ -9,7 +9,7 @@ import { environmentPresentations } from "../../state/environments.ts";
 import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { useTheme } from "../../ui/theme.ts";
-import { phaseColor } from "../settings/environmentStatus.ts";
+import { environmentStatusText, phaseColor } from "../settings/environmentStatus.ts";
 import { MachineWakeButton, useMachineWakeText } from "./MachineWake.tsx";
 
 function MachineRow(props: {
@@ -19,8 +19,10 @@ function MachineRow(props: {
   readonly onPress: () => void;
 }) {
   const theme = useTheme();
+  const m = useMessages();
   const connection = useAtomValue(environmentPresentations.connectionAtom(props.environmentId));
   const wakeText = useMachineWakeText(props.environmentId);
+  const status = connection ? environmentStatusText(connection, m) : m(msg("Offline"));
   return (
     <View
       layout={{ flexDirection: "row", alignItems: "center" }}
@@ -28,6 +30,7 @@ function MachineRow(props: {
     >
       <Pressable
         onPress={props.onPress}
+        accessibilityTitle={`${props.title}, ${wakeText ?? status}`}
         layout={{
           flex: 1,
           flexDirection: "row",
@@ -82,7 +85,7 @@ export function NewChatMachineList(props: {
 }) {
   const theme = useTheme();
   const m = useMessages();
-  const { shown, hidden } = newTaskMachines(props.machines, props.selectedId);
+  const shown = newTaskMachines(props.machines, props.selectedId);
   return (
     <View layout={{ alignSelf: "center", width: "100%", maxWidth: 420 }}>
       {shown.map((machine) => (
@@ -94,23 +97,21 @@ export function NewChatMachineList(props: {
           onPress={() => props.onSelect(machine.environmentId)}
         />
       ))}
-      {hidden > 0 ? (
-        <Pressable
-          onPress={props.onShowAll}
-          layout={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 6,
-            minHeight: 48,
-            paddingLeft: 16,
-          }}
-        >
-          <Text fontSize={14} color={theme.muted} numberOfLines={1} iosRenderer="label">
-            {m(msg("All machines"))}
-          </Text>
-          <Icon name="chevron.right" size={11} color={theme.iconMuted} />
-        </Pressable>
-      ) : null}
+      <Pressable
+        onPress={props.onShowAll}
+        layout={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 6,
+          minHeight: 48,
+          paddingLeft: 16,
+        }}
+      >
+        <Text fontSize={14} color={theme.muted} numberOfLines={1} iosRenderer="label">
+          {m(msg("All machines"))}
+        </Text>
+        <Icon name="chevron.right" size={11} color={theme.iconMuted} />
+      </Pressable>
     </View>
   );
 }

@@ -465,8 +465,9 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
     </Pressable>
   );
 
+  // With the keyboard up a long list would run under the bar and the draft: the hero never scrolls.
   const machineList =
-    context.targets.length > 1 ? (
+    context.targets.length > 1 && !focused && !submitting ? (
       <NewChatMachineList
         machines={context.targets}
         selectedId={environmentId}

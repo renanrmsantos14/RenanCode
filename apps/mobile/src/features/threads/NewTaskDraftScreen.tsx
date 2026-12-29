@@ -987,11 +987,11 @@ export function NewTaskDraftScreen(props: {
         selectedEnvironmentId={flow.selectedEnvironmentId}
         automaticOffered={flow.autoEnvironmentOffered}
         automaticDetail={
-          flow.loadBalancing === null
+          flow.environmentSelection !== "automatic"
             ? null
-            : flow.loadBalancing.resolved
-              ? selectedEnvironmentLabel
-              : environmentChoiceLabel
+            : flow.loadBalancing?.resolved === false
+              ? environmentChoiceLabel
+              : selectedEnvironmentLabel
         }
         claudeCloudOffered={flow.claudeCloudAvailable}
         disabled={isComposerInteractionLocked || flow.switchingToEnvironmentId !== null}

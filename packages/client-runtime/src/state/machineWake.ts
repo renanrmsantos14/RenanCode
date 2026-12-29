@@ -7,6 +7,7 @@ import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { formatWholeSecondsDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
+import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -116,8 +117,8 @@ export function createMachineWakeAtoms<R, E, SE, RE>(input: {
     }).pipe(Atom.withLabel(`machine-wake:status:${targetId}`)),
   );
 
-  /** Asks to reconnect until the machine answers, since its reconnect backoff can be minutes long. */
-  const follow = Effect.fn("MachineWake.follow")(function* (
+  /** Keeps an attempt's outcome until the machine connects or another attempt takes its place. */
+  const clearOnceConnected = Effect.fn("MachineWake.clearOnceConnected")(function* (
     registry: AtomRegistry.AtomRegistry,
     targetId: EnvironmentId,
     attempt: WakeAttempt,
@@ -128,23 +129,37 @@ export function createMachineWakeAtoms<R, E, SE, RE>(input: {
       Stream.runHead,
       Effect.tap(() => Effect.sync(() => registry.set(attempts, null))),
     );
-    const retry = Effect.gen(function* () {
-      let elapsed = 0;
-      for (const delay of RECONNECT_AFTER_WAKE_MS) {
-        yield* Effect.sleep(delay - elapsed);
-        elapsed = delay;
-        yield* input.retryNow.run(registry, targetId).pipe(Effect.ignore, Effect.forkChild);
-      }
-      yield* Effect.sleep(WAKE_TIMEOUT_MS - elapsed);
-      if (registry.get(attempts) === attempt) registry.set(attempts, { phase: "unanswered" });
-      // A machine that answers late still clears the notice.
-      return yield* Effect.never;
-    });
     const replaced = AtomRegistry.toStream(registry, attempts).pipe(
       Stream.filter((current) => current !== attempt && current?.phase !== "unanswered"),
       Stream.runHead,
     );
-    yield* Effect.raceAllFirst([settled, retry, replaced]);
+    yield* Effect.raceAllFirst([settled, replaced]);
+  });
+
+  /** Asks to reconnect until the machine answers, since its reconnect backoff can be minutes long. */
+  const follow = Effect.fn("MachineWake.follow")(function* (
+    registry: AtomRegistry.AtomRegistry,
+    targetId: EnvironmentId,
+    attempt: WakeAttempt,
+  ) {
+    const attempts = attemptAtom(targetId);
+    const retry = Effect.gen(function* () {
+      // Measured on the clock: a phone that locks pauses the timers, not the wake.
+      const startedAt = yield* Clock.currentTimeMillis;
+      const until = (delay: number) =>
+        Clock.currentTimeMillis.pipe(Effect.map((now) => startedAt + delay - now));
+      for (const delay of RECONNECT_AFTER_WAKE_MS) {
+        const wait = yield* until(delay);
+        if (wait <= 0) continue;
+        yield* Effect.sleep(wait);
+        yield* input.retryNow.run(registry, targetId).pipe(Effect.ignore, Effect.forkChild);
+      }
+      yield* Effect.sleep(Math.max(0, yield* until(WAKE_TIMEOUT_MS)));
+      if (registry.get(attempts) === attempt) registry.set(attempts, { phase: "unanswered" });
+      // A machine that answers late still clears the notice.
+      return yield* Effect.never;
+    });
+    yield* Effect.raceAllFirst([clearOnceConnected(registry, targetId, attempt), retry]);
   });
 
   /** Resolves once the packet is sent, or `false` when nothing can send it or one is under way. */
@@ -163,10 +178,18 @@ export function createMachineWakeAtoms<R, E, SE, RE>(input: {
       yield* input.peerLinks.wake
         .run(registry, { environmentId: route, input: { environmentId: targetId } })
         .pipe(
-          Effect.tapError((error) =>
-            Effect.sync(() => registry.set(attempts, { phase: "failed", error })),
-          ),
-          Effect.onInterrupt(() => Effect.sync(() => registry.set(attempts, null))),
+          // Also on a defect, which would otherwise leave the machine "sending" for good.
+          Effect.onError((cause) => {
+            if (Cause.hasInterruptsOnly(cause)) {
+              return Effect.sync(() => registry.set(attempts, null));
+            }
+            const failed: WakeAttempt = { phase: "failed", error: Cause.squash(cause) };
+            registry.set(attempts, failed);
+            return clearOnceConnected(registry, targetId, failed).pipe(
+              Effect.forkDetach,
+              Effect.asVoid,
+            );
+          }),
         );
       const attempt: WakeAttempt = {
         phase: "waking",
