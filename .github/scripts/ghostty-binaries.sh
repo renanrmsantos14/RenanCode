@@ -16,14 +16,18 @@ differs() {
 }
 
 # Zig 0.17 aborts at random on GitHub's runners ("General protection exception", exit 134) before it writes a
-# library. Only that crash is tried again; any other failure, and every comparison below, still counts at once.
+# library. Only that crash is tried again, on one CPU so Zig runs one thread, and every third time without the
+# build cache the crash may have damaged. Any other failure, and every comparison below, still counts at once.
 build() {
   local attempt status
-  for attempt in 1 2 3 4 5 6; do
+  local -a one_cpu=()
+  for attempt in 1 2 3 4 5 6 7 8 9; do
     status=0
-    bash "$@" || status=$?
+    "${one_cpu[@]}" bash "$@" || status=$?
     [[ "$status" == 134 ]] || return "$status"
     echo "::warning::Zig crashed while building (attempt $attempt)."
+    one_cpu=(taskset -c 0)
+    if ((attempt % 3 == 0)); then rm -rf "$HOME"/.cache/t3code/ghostty-*/.zig-cache; fi
   done
   return "$status"
 }
