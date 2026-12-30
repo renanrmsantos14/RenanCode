@@ -14688,6 +14688,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     }
     const now = yield* DateTime.now;
     const platform = command.platform ?? existing?.platform;
+    const machine = command.machine ?? existing?.machine;
     const localThreadId = command.localThreadId ?? existing?.localThreadId;
     const localEnvironment = answered
       ? existing?.localEnvironment
@@ -14697,7 +14698,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       command.localSessionProgress === undefined
         ? existing?.localSessionQuestion
         : command.localSessionQuestion;
-    // A request for another OS waits without asking this machine's user for input, and an
+    // A request for another machine waits without asking this one's user for input, and an
     // answered one asks again while its local session waits on a question.
     const status =
       command.localSessionStatus === "pending"
@@ -14739,6 +14740,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         reason: command.reason,
         ...(command.model === undefined ? {} : { model: command.model }),
         ...(platform === undefined ? {} : { platform }),
+        ...(machine === undefined ? {} : { machine }),
         localSessionStatus: command.localSessionStatus,
         ...(localThreadId === undefined ? {} : { localThreadId }),
         ...(localEnvironment === undefined ? {} : { localEnvironment }),

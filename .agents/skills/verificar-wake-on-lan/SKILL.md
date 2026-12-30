@@ -12,7 +12,7 @@ description: "Verifica o ligar/desligar sob demanda de uma máquina: KeepAwake s
 - Despertador RTC (Linux, fora de WSL): com `wakeForScheduledTasks` ligado, a cada minuto grava em `/sys/class/rtc/rtc0/wakealarm` `0` e depois `+N` (relativo ao relógio do RTC) para 2 min antes da próxima tarefa futura habilitada; limpa quando desliga ou não há tarefa. Sem permissão de escrita: só log `could not set the wake alarm`.
 - Web: aviso "X está offline" mostra **Ligar** quando um ambiente conectado tem vínculo com `canWake`; após enviar, pede reconexão em 8, 20, 45, 75 e 105 s.
 - Regra compartilhada: `packages/client-runtime/src/state/machineWake.ts` (rota pela máquina vinculada, fases e prazo de 120 s). Só some quando a máquina conecta; sem resposta em 2 min vira "Sem resposta em 2 minutos" com **Tentar novamente**.
-- Mobile e Nitro: na nova tarefa com mais de uma opção, lista em coluna (Automático, Claude cloud, até 4 máquinas, e "Todas as máquinas", que abre o seletor completo) com **Ligar** na linha da máquina desligada; o seletor completo tem o mesmo botão.
+- Mobile e Nitro: na nova tarefa com mais de uma opção, lista em coluna (Automático, Claude cloud, até 4 máquinas, e "Todas as máquinas", que abre o seletor completo) com **Ligar** na linha da máquina desligada; o seletor completo tem o mesmo botão. Cada linha tem ícone do tipo, nome inteiro e estado escrito (`machineRowStatus`): "Conectado", "Ligando… (até 2 min)", "Não conectado" e, quando nenhuma máquina ligada consegue acordá-la, "Não conectado, não liga daqui". Automático sem máquina escolhida mostra aviso.
 
 ## Testes (sem UI)
 

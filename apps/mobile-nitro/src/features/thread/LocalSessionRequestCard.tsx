@@ -6,10 +6,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { ThreadId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ClaudeCloudLocalSessionMachineState } from "@t3tools/contracts/claudeCloud";
-import type {
-  OrchestrationV2LocalSessionPlatform,
-  OrchestrationV2ProjectedTurnItem,
-} from "@t3tools/contracts/orchestrationV2";
+import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
 import { msg } from "gt-i18n";
 import { useEffect, useRef, useState } from "react";
 import { Text, View } from "nitro-ui-renderer";
@@ -166,11 +163,10 @@ type MachineDiagnosis =
       }>;
     };
 
-/** Why no machine has taken a request that needs another system, with a way to add the project where it is missing. */
+/** Why no machine has taken a request that needs another one, with a way to add the project where it is missing. */
 function LocalSessionMachines(props: {
   readonly environmentId: EnvironmentId;
   readonly item: LocalSessionRequestItem;
-  readonly platform: OrchestrationV2LocalSessionPlatform;
 }) {
   const theme = useTheme();
   const m = useMessages();
@@ -261,12 +257,15 @@ function LocalSessionMachines(props: {
         : state === "provider_signed_out"
           ? m(msg("Claude is not signed in there"))
           : m(msg("Ready, it will start on its own"));
+  const { machine: machineName } = item;
   const empty =
-    props.platform === "windows"
-      ? m(msg("No linked Windows machine. Link one in Settings."))
-      : props.platform === "darwin"
-        ? m(msg("No linked Mac. Link one in Settings."))
-        : m(msg("No linked Linux machine. Link one in Settings."));
+    machineName !== undefined
+      ? m(msg`No linked machine is named ${{ machineName }}. Link it in Settings.`)
+      : item.platform === "windows"
+        ? m(msg("No linked Windows machine. Link one in Settings."))
+        : item.platform === "darwin"
+          ? m(msg("No linked Mac. Link one in Settings."))
+          : m(msg("No linked Linux machine. Link one in Settings."));
 
   return (
     <View layout={{ gap: 8 }}>
@@ -326,8 +325,9 @@ function PendingLocalSessionRequest(props: {
   const canAnswer = useAtomValue(
     claudeCloudEnvironment.answerLocalSessionRequest.permissionAtom(props.environmentId),
   );
-  const waitingForPlatform =
-    item.status === "pending" && item.platform !== undefined ? item.platform : undefined;
+  const { machine: machineName, platform } = item;
+  const waiting =
+    item.status === "pending" && (machineName !== undefined || platform !== undefined);
   const [busy, setBusy] = useState<"approve" | "decline" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef(false);
@@ -369,33 +369,33 @@ function PendingLocalSessionRequest(props: {
         </RequestNote>
       </View>
       <RequestDetails item={item} />
-      {waitingForPlatform !== undefined ? (
+      {waiting ? (
         <RequestNote>
-          {waitingForPlatform === "windows"
+          {machineName !== undefined
             ? m(
-                msg(
-                  "Waiting for a Windows machine with this project. Add the project there and it starts on its own.",
-                ),
+                msg`Waiting for ${{ machineName }}. It starts there on its own once that machine is on and has this project.`,
               )
-            : waitingForPlatform === "darwin"
+            : platform === "windows"
               ? m(
                   msg(
-                    "Waiting for a Mac with this project. Add the project there and it starts on its own.",
+                    "Waiting for a Windows machine with this project. Add the project there and it starts on its own.",
                   ),
                 )
-              : m(
-                  msg(
-                    "Waiting for a Linux machine with this project. Add the project there and it starts on its own.",
-                  ),
-                )}
+              : platform === "darwin"
+                ? m(
+                    msg(
+                      "Waiting for a Mac with this project. Add the project there and it starts on its own.",
+                    ),
+                  )
+                : m(
+                    msg(
+                      "Waiting for a Linux machine with this project. Add the project there and it starts on its own.",
+                    ),
+                  )}
         </RequestNote>
       ) : null}
-      {waitingForPlatform !== undefined && canAnswer ? (
-        <LocalSessionMachines
-          environmentId={props.environmentId}
-          item={item}
-          platform={waitingForPlatform}
-        />
+      {waiting && canAnswer ? (
+        <LocalSessionMachines environmentId={props.environmentId} item={item} />
       ) : null}
       {error !== null ? (
         <RequestError message={error} />
@@ -404,7 +404,7 @@ function PendingLocalSessionRequest(props: {
           {m(msg("Only someone who can run agents on this machine can approve or decline."))}
         </RequestNote>
       ) : null}
-      {waitingForPlatform === undefined ? (
+      {!waiting ? (
         <Button
           label={busy === "approve" ? m(msg("Approving…")) : m(msg("Approve"))}
           tone="primary"

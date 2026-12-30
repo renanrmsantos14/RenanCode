@@ -16,7 +16,7 @@ import type {
   EnvironmentConnectionPresentation,
   EnvironmentPresentation,
 } from "../connection/presentation.ts";
-import { createMachineWakeAtoms } from "./machineWake.ts";
+import { createMachineWakeAtoms, machineRowStatus } from "./machineWake.ts";
 
 const HOST = EnvironmentId.make("host");
 const TARGET = EnvironmentId.make("target");
@@ -26,10 +26,16 @@ const connection = (phase: EnvironmentConnectionPhase): EnvironmentConnectionPre
   traceId: null,
 });
 
-function setup(options: { readonly canWake?: boolean; readonly fails?: boolean | "defect" } = {}) {
+function setup(
+  options: {
+    readonly canWake?: boolean;
+    readonly fails?: boolean | "defect";
+    readonly host?: EnvironmentConnectionPhase;
+  } = {},
+) {
   const registry = AtomRegistry.make();
   const connections = {
-    [HOST]: Atom.make(connection("connected")).pipe(Atom.keepAlive),
+    [HOST]: Atom.make(connection(options.host ?? "connected")).pipe(Atom.keepAlive),
     [TARGET]: Atom.make(connection("reconnecting")).pipe(Atom.keepAlive),
   };
   const retries: string[] = [];
@@ -155,7 +161,18 @@ it.effect("a wake that dies can be tried again", () =>
 );
 
 it("offers nothing for a machine no connected one can wake, or one still on its first attempt", () => {
-  expect(setup({ canWake: false }).status().phase).toBe("hidden");
+  const strandedMachine = setup({ canWake: false });
+  const stranded = strandedMachine.status();
+  expect(stranded.phase).toBe("unavailable");
+  // The row says so, and only while the machine really has no connection.
+  expect(machineRowStatus(connection("reconnecting"), stranded, 0).text).toContain("can't be");
+  expect(machineRowStatus(connection("reconnecting"), { phase: "hidden" }, 0).text).toBe(
+    "Not connected",
+  );
+  // This device has no network, or the other machine is still connecting: nothing is known yet.
+  strandedMachine.connect("offline");
+  expect(strandedMachine.status().phase).toBe("hidden");
+  expect(setup({ host: "connecting" }).status().phase).toBe("hidden");
   const starting = setup();
   starting.connect("connecting");
   expect(starting.status().phase).toBe("hidden");

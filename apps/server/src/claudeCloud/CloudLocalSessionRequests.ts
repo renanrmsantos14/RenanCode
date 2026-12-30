@@ -32,6 +32,7 @@ import {
 import type { PeerLinkName } from "@t3tools/contracts/peerLink";
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
+import { localSessionMachineMatches } from "@t3tools/shared/localSession";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -63,7 +64,7 @@ import {
   localSessionClaimDelayMillis,
   localSessionClaimText,
   localSessionModel,
-  localSessionPlatformLabel,
+  localSessionTargetLabel,
   localSessionQuestionText,
   localSessionRequestId,
   localSessionRequestTurnItemId,
@@ -221,7 +222,7 @@ const make = Effect.gen(function* () {
     threadId: ThreadId,
     request: Pick<
       LocalSessionRequestItem,
-      "requestId" | "summary" | "task" | "reason" | "model" | "platform"
+      "requestId" | "summary" | "task" | "reason" | "model" | "platform" | "machine"
     >,
     status: OrchestrationV2LocalSessionRequestStatus,
     options: RecordOptions = {},
@@ -243,6 +244,7 @@ const make = Effect.gen(function* () {
       reason: request.reason,
       ...(request.model === undefined ? {} : { model: request.model }),
       ...(request.platform === undefined ? {} : { platform: request.platform }),
+      ...(request.machine === undefined ? {} : { machine: request.machine }),
       localSessionStatus: status,
       ...(localThreadId === undefined ? {} : { localThreadId }),
       ...(runnableHere === undefined ? {} : { runnableHere }),
@@ -289,12 +291,14 @@ const make = Effect.gen(function* () {
     return { type: "root" as const };
   });
 
-  const runsHere = (platform: OrchestrationV2LocalSessionPlatform | undefined) =>
-    platform === undefined
-      ? Effect.succeed(true)
-      : serverEnvironment.getDescriptor.pipe(
-          Effect.map((descriptor) => descriptor.platform.os === platform),
-        );
+  const runsHere = ({ platform, machine }: Pick<LocalSessionRequestItem, "platform" | "machine">) =>
+    serverEnvironment.getDescriptor.pipe(
+      Effect.map(
+        (descriptor) =>
+          (platform === undefined || descriptor.platform.os === platform) &&
+          localSessionMachineMatches(machine, descriptor.label),
+      ),
+    );
 
   const claimText = (requestId: string) =>
     serverEnvironment.getDescriptor.pipe(
@@ -396,10 +400,10 @@ const make = Effect.gen(function* () {
         yield* record(input.threadId, card, "declined");
         return {};
       }
-      if (card.platform !== undefined && !(yield* runsHere(card.platform))) {
+      if (!(yield* runsHere(card))) {
         return yield* new ClaudeCloudLocalSessionRequestError({
           reason: "unavailable",
-          detail: `This request needs a ${localSessionPlatformLabel(card.platform)} machine.`,
+          detail: `This request needs ${localSessionTargetLabel(card)}.`,
         });
       }
       const cloud = yield* projections.getThread(input.threadId);
@@ -435,8 +439,8 @@ const make = Effect.gen(function* () {
       Effect.andThen(Effect.fail(unavailable("The local session request failed."))),
     );
 
-  /** The platform of a request still waiting for a machine; one with no system has no machine to look for. */
-  const pendingPlatformRequest = Effect.fnUntraced(function* (
+  /** A request still waiting for a machine; one that names no system or machine has none to look for. */
+  const pendingTargetedRequest = Effect.fnUntraced(function* (
     input: ClaudeCloudDiagnoseLocalSessionRequestInput,
   ) {
     const card = (yield* requestItems(input.threadId)).find((item) => item.id === input.turnItemId);
@@ -452,10 +456,10 @@ const make = Effect.gen(function* () {
         detail: "This local session request was already answered.",
       });
     }
-    if (card.platform === undefined) {
-      return yield* unavailable("This request does not name a system.");
+    if (card.platform === undefined && card.machine === undefined) {
+      return yield* unavailable("This request does not name a system or a machine.");
     }
-    return card.platform;
+    return card;
   });
 
   /** The GitHub repository of the cloud session, from the project this machine mirrors it into. */
@@ -499,13 +503,13 @@ const make = Effect.gen(function* () {
   /** None when the machine runs another system. */
   const probePeer = Effect.fnUntraced(function* (
     link: PeerLinkName,
-    platform: OrchestrationV2LocalSessionPlatform,
+    platform: OrchestrationV2LocalSessionPlatform | undefined,
     repository: ClaudeCloudSessions.CloudRepository | null,
   ) {
     const state = yield* Effect.gen(function* () {
       const { environmentId } = link;
       const remote = yield* callPeer(environmentId, "t3_environment_read", {}, PeerEnvironmentRead);
-      if (remote.platform.os !== platform)
+      if (platform !== undefined && remote.platform.os !== platform)
         return Option.none<ClaudeCloudLocalSessionMachineState>();
       if (repository !== null && !(yield* peerHasProject(environmentId, repository))) {
         return Option.some<ClaudeCloudLocalSessionMachineState>("missing_project");
@@ -539,11 +543,11 @@ const make = Effect.gen(function* () {
     "CloudLocalSessionRequests.diagnose",
   )(
     function* (input) {
-      const platform = yield* pendingPlatformRequest(input);
+      const { platform, machine } = yield* pendingTargetedRequest(input);
       const repository = yield* sessionRepository(input.threadId);
-      const names = yield* peerLinks.names.pipe(
+      const names = (yield* peerLinks.names.pipe(
         Effect.mapError((error) => unavailable(error.message)),
-      );
+      )).filter(({ label }) => localSessionMachineMatches(machine, label));
       const probed = yield* Effect.forEach(names, (link) => probePeer(link, platform, repository), {
         concurrency: "unbounded",
       });
@@ -572,7 +576,7 @@ const make = Effect.gen(function* () {
     "CloudLocalSessionRequests.addProjectOnPeer",
   )(
     function* (input) {
-      yield* pendingPlatformRequest(input);
+      yield* pendingTargetedRequest(input);
       const repository = yield* sessionRepository(input.threadId);
       if (repository === null) {
         return yield* unavailable("The cloud session's project has no GitHub repository.");
@@ -695,8 +699,8 @@ const make = Effect.gen(function* () {
       const known = (yield* requestItems(threadId)).some(
         (candidate) => candidate.requestId === requestId,
       );
-      // Another OS's request waits here without asking; a machine that can run it claims it.
-      const runnableHere = yield* runsHere(request.platform);
+      // Another machine's request waits here without asking; a machine that can run it claims it.
+      const runnableHere = yield* runsHere(request);
       yield* record(threadId, { ...request, requestId }, "pending", {
         askedIn: item,
         runnableHere,
