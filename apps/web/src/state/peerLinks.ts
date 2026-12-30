@@ -243,7 +243,7 @@ export function useLinkBackOffers(
   };
 }
 
-const machineWake = createMachineWakeAtoms({
+export const machineWake = createMachineWakeAtoms({
   presentationsAtom: environmentPresentations.presentationsAtom,
   connectionAtom: environmentPresentations.connectionAtom,
   sessionStateAtom: environmentSession.sessionStateAtom,
