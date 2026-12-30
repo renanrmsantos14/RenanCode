@@ -75,6 +75,14 @@ function MachineRow({
   const turnOn = useAtomCommand(machineWake.wake, { reportFailure: false });
   const waking = isMachineWaking(wake);
   const action = machineWakeAction(wake, messages);
+  // From the first render, so the text does not change once the wake lookup answers.
+  const row =
+    connection.phase === "connected" ? null : machineRowStatus(connection, wake, 0, messages);
+  const dotClassName = waking
+    ? "bg-warning"
+    : row?.tone === "idle" && connection.phase === "reconnecting"
+      ? connectionPhaseDotClassName("offline")
+      : machine.dotClassName;
 
   return (
     <li className="flex min-w-0 flex-col gap-1.5">
@@ -88,10 +96,8 @@ function MachineRow({
           <span className="block text-muted-foreground tabular-nums">
             {waking ? (
               <MachineWakingText connection={connection} wake={wake} />
-            ) : wake.phase === "hidden" ? (
-              machine.status
             ) : (
-              machineRowStatus(connection, wake, 0, messages).text
+              (row?.text ?? machine.status)
             )}
           </span>
         </span>
@@ -107,7 +113,7 @@ function MachineRow({
             {action}
           </Button>
         )}
-        <ConnectionStatusDot dotClassName={waking ? "bg-warning" : machine.dotClassName} />
+        <ConnectionStatusDot dotClassName={dotClassName} />
       </div>
       <div className="-mx-1 empty:hidden">
         <ThreadDetailsMachineLoad environmentId={environmentId} compact />
