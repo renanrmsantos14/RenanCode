@@ -2,6 +2,8 @@
 // "T3 archive" workflow built and signed it on a push to the fork's T3 branch: then its source was
 // merged there first, and nobody's local build ships. See apps/mobile/deps/README.md.
 const { execFileSync } = require("node:child_process");
+const { createHash } = require("node:crypto");
+const { readFileSync } = require("node:fs");
 const path = require("node:path");
 
 const FORKS = {
@@ -12,6 +14,13 @@ const FORKS = {
   },
   "@pierre/words": { repo: "pingdotgg/pierre", branch: "fork/t3-words" },
 };
+
+// Renan accepted these unsigned archives by content: upstream shipped them before this check existed,
+// and the bytes match upstream's nightly tag. Drop an entry once upstream replaces its archive.
+const ACCEPTED_UNSIGNED = new Set([
+  // react-native-screens-5.0.0-t3.65.tgz, v0.1.19-nightly.20261229.6978
+  "78cb4103ec3161b4c067e5832660b6dc296bc2f53ced9e679d081ceb485766db",
+]);
 
 const run = (command, args) =>
   execFileSync(command, args, {
@@ -41,6 +50,11 @@ function verify(archive, fork) {
 }
 
 function problemWith(archive) {
+  const digest = createHash("sha256").update(readFileSync(archive)).digest("hex");
+  if (ACCEPTED_UNSIGNED.has(digest)) {
+    console.log(`${archive}: accepted unsigned by its sha256 ${digest}`);
+    return null;
+  }
   const fork =
     /^apps\/[^/]+\/deps\/[^/]+\.tgz$/.test(archive) &&
     FORKS[readJson(archive, "package.json").name];
