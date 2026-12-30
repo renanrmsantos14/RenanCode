@@ -10,6 +10,8 @@ export interface LocalSessionRequestBlock {
   readonly reason: string;
   readonly model?: string;
   readonly platform?: OrchestrationV2LocalSessionPlatform;
+  /** The name of the one machine that may run it, whatever its system. */
+  readonly machine?: string;
 }
 
 const FENCE_PATTERN = new RegExp(
@@ -58,7 +60,9 @@ function parseBlockBody(body: string): LocalSessionRequestBlock | undefined {
   const task = nonEmptyString(record.task);
   const reason = nonEmptyString(record.reason);
   if (task === undefined || reason === undefined) return undefined;
-  const platform = requestedPlatform(record.platform);
+  const machine = nonEmptyString(record.machine);
+  // The machine's name settles the system, so its platform is not even read.
+  const platform = machine === undefined ? requestedPlatform(record.platform) : null;
   if (platform === undefined) return undefined;
   const model = nonEmptyString(record.model);
   const summary = nonEmptyString(record.title);
@@ -68,8 +72,13 @@ function parseBlockBody(body: string): LocalSessionRequestBlock | undefined {
     reason,
     ...(model === undefined ? {} : { model }),
     ...(platform === null ? {} : { platform }),
+    ...(machine === undefined ? {} : { machine }),
   };
 }
+
+/** Whether a request that may name one machine can go to the machine with this label. */
+export const localSessionMachineMatches = (machine: string | undefined, label: string) =>
+  machine === undefined || machine.toLowerCase() === label.trim().toLowerCase();
 
 /** The first valid ```t3-local-session block in an assistant message; anything malformed is no request. */
 export function parseLocalSessionRequest(text: string): LocalSessionRequestBlock | undefined {

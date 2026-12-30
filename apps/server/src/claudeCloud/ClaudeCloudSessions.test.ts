@@ -10,6 +10,7 @@ import type {
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { CALM_HOST_PRESSURE } from "@t3tools/contracts/resourceTelemetry";
 import type { ServerProvider } from "@t3tools/contracts/server";
+import { localSessionMachineMatches } from "@t3tools/shared/localSession";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
@@ -31,7 +32,8 @@ import {
   cloudRevision,
   cloudRuntimeRequestId,
   cloudSessionBranch,
-  cloudSessionRepository,
+  cloudSessionPlacement,
+  cloudSessionRepositories,
   cloudSessionSources,
   cloudSessionStillQuiet,
   cloudSubagentEvents,
@@ -95,22 +97,69 @@ describe("Claude cloud session mirroring", () => {
   });
 
   it("clones extra repositories after the project, which stays first for mirroring", () => {
-    const sources = cloudSessionSources("owner/app", "feature", [
-      " me/kit ",
-      "Owner/App",
-      "me/kit",
-      "not a repo",
-      "me/skills",
-    ]);
+    const extras = [" me/kit ", "Owner/App", "me/kit", "not a repo", "me/skills.git"];
+    const sources = cloudSessionSources("owner/app", "feature", extras);
     expect(sources).toEqual([
       { type: "git_repository", url: "https://github.com/owner/app", revision: "feature" },
       { type: "git_repository", url: "https://github.com/me/kit" },
-      { type: "git_repository", url: "https://github.com/me/skills" },
+      { type: "git_repository", url: "https://github.com/me/skills.git" },
     ]);
-    expect(cloudSessionRepository(session({ config: { sources } }))).toEqual({
-      owner: "owner",
-      name: "app",
-    });
+    expect(cloudSessionRepositories(session({ config: { sources } }), extras)).toEqual([
+      { owner: "owner", name: "app" },
+    ]);
+  });
+
+  it("puts a session in the project it works in when the app lists every repository", () => {
+    const sources = ["me/First", "me/kit", "me/worked-on", "me/other"].map((repo) => ({
+      type: "git_repository",
+      url: `https://github.com/${repo}`,
+    }));
+    const project = (name: string) => ProjectId.make(name);
+    const candidates = cloudSessionRepositories(session({ config: { sources } }), ["Me/Kit"]).map(
+      (repository) => ({ repository, projectId: project(repository.name) }),
+    );
+    expect(candidates.map(({ projectId }) => projectId)).toEqual(["first", "worked-on", "other"]);
+    const place = (
+      storedInputs: ReadonlyArray<string>,
+      newInputs: ReadonlyArray<string>,
+      current?: string,
+      synced?: string,
+    ) =>
+      cloudSessionPlacement({
+        candidates,
+        listedProjectId: project("first"),
+        currentProjectId: current === undefined ? null : project(current),
+        syncedWorkProjectId: synced === undefined ? undefined : project(synced),
+        storedInputs,
+        newInputs,
+      }).projectId;
+    expect(
+      place(
+        [],
+        [
+          "ls /home/user/First /home/user/First/src /home/user/First/docs",
+          "cd /home/user/worked-on && git status",
+          "/home/user/worked-on/src/index.ts",
+          "cat /home/user/kit/README.md",
+          "cat /home/user/kit/setup.sh",
+          "cat /home/user/kit/AGENTS.md",
+        ],
+      ),
+    ).toBe("worked-on");
+    const worked = ["ls /home/user/worked-on"];
+    const other = ["ls /home/user/other", "cat /home/user/other/README.md"];
+    expect(place(["ls /home/user/other"], worked)).toBe("worked-on");
+    expect(place([], ["ls /home/user", "cat /home/user/kit/README.md"])).toBe("first");
+    expect(place([], ["Work in /home/user/worked-on."])).toBe("worked-on");
+    // The work moves on to another repository, before or after a restart.
+    expect(place(worked, other, "worked-on", "worked-on")).toBe("other");
+    expect(place(worked, other, "worked-on")).toBe("other");
+    // Mirrored before the tool calls counted.
+    expect(place(worked, [], "first")).toBe("worked-on");
+    // Moved by the user, also back to the first repository.
+    expect(place(worked, other, "elsewhere", "worked-on")).toBe("elsewhere");
+    expect(place(worked, other, "elsewhere")).toBe("elsewhere");
+    expect(place(worked, other, "first", "worked-on")).toBe("first");
   });
 
   it("keeps tasks local when GitHub cannot hold the work, pushing only feature branches", () => {
@@ -201,9 +250,9 @@ describe("Claude cloud session mirroring", () => {
   });
 
   it("matches the session repository to a project case-insensitively", () => {
-    const repository = cloudSessionRepository(session());
+    const [repository] = cloudSessionRepositories(session(), []);
     expect(repository).toEqual({ owner: "owner", name: "repo" });
-    expect(cloudSessionRepository(session({ config: { sources: [] } }))).toBeNull();
+    expect(cloudSessionRepositories(session({ config: { sources: [] } }), [])).toEqual([]);
     const project = (
       id: string,
       remoteUrl: string,
@@ -917,6 +966,7 @@ describe("Claude cloud session mirroring", () => {
         updatedAt: DateTime.makeUnsafe("2026-11-05T10:00:09Z"),
         branch: "main",
         working: true,
+        moved: false,
         nonce: 1,
       };
       expect(cloudThreadUpdatedEventId(input)).not.toBe(
@@ -925,6 +975,10 @@ describe("Claude cloud session mirroring", () => {
       const advanced = { ...input, afterSequence: 8 };
       expect(cloudThreadUpdatedEventId(advanced)).toBe(
         cloudThreadUpdatedEventId({ ...advanced, nonce: 2 }),
+      );
+      // After a restart, a move can repeat the sequences of an event already written.
+      expect(cloudThreadUpdatedEventId({ ...advanced, moved: true })).not.toBe(
+        cloudThreadUpdatedEventId(advanced),
       );
     });
 
@@ -1452,6 +1506,23 @@ describe("cloud requests for a local session", () => {
     expect(withPlatform("beos")).toBeUndefined();
   });
 
+  it("sends a request that names a machine only to the machine with that name", () => {
+    const request = parseLocalSessionRequest(
+      block('{"task":"T","reason":"R","platform":"linux","machine":" Office-PC "}'),
+    );
+    // The name already settles the system, so a wrong one cannot leave the request waiting.
+    expect(request).toEqual({ task: "T", reason: "R", machine: "Office-PC" });
+    expect(
+      parseLocalSessionRequest(
+        block('{"task":"T","reason":"R","platform":"Windows 11","machine":"Office-PC"}'),
+      ),
+    ).toEqual(request);
+    const machine = request?.machine;
+    expect(localSessionMachineMatches(machine, "office-pc")).toBe(true);
+    expect(localSessionMachineMatches(machine, "Office-PC-2")).toBe(false);
+    expect(localSessionMachineMatches(undefined, "Office-PC-2")).toBe(true);
+  });
+
   it("holds the result only while a completed run still has a subagent running", () => {
     expect(holdsLocalSessionResult("completed", 1)).toBe(true);
     expect(holdsLocalSessionResult("completed", 0)).toBe(false);
@@ -1466,7 +1537,11 @@ describe("cloud requests for a local session", () => {
     expect(localSessionRequestId(threadId, { ...request, task: "Other" })).not.toBe(
       localSessionRequestId(threadId, request),
     );
+    const onOffice = localSessionRequestId(threadId, { ...request, machine: "Office-PC" });
+    expect(onOffice).toBe(localSessionRequestId(threadId, { ...request, machine: "office-pc" }));
+    expect(onOffice).not.toBe(localSessionRequestId(threadId, { ...request, machine: "Home-PC" }));
     const id = localSessionRequestId(threadId, request);
+    expect(onOffice).not.toBe(id);
     expect(parseLocalSessionResultRequestId(`t3-local-session-result ${id}\n\nAll green`)).toBe(id);
     expect(parseLocalSessionResultRequestId(`t3-local-session-result ${id} declined`)).toBe(id);
     expect(
