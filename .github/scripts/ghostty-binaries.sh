@@ -15,6 +15,19 @@ differs() {
   failed=1
 }
 
+# Zig 0.17 aborts at random on GitHub's runners ("General protection exception", exit 134) before it writes a
+# library. Only that crash is tried again; any other failure, and every comparison below, still counts at once.
+build() {
+  local attempt status
+  for attempt in 1 2 3 4 5 6; do
+    status=0
+    bash "$@" || status=$?
+    [[ "$status" == 134 ]] || return "$status"
+    echo "::warning::Zig crashed while building (attempt $attempt)."
+  done
+  return "$status"
+}
+
 # "web-ios" or one Android ABI. The Android build script rejects anything else.
 target="${1-all}"
 
@@ -34,7 +47,7 @@ if [[ "$target" == web-ios || "$target" == all ]]; then
     differs "$module/Vendor/libghostty-vt" "Run scripts/vendor-libghostty-vt-ios.sh."
 
   cp -R "$web" "$scratch/web"
-  bash apps/web/scripts/build-libghostty-wasm.sh
+  build apps/web/scripts/build-libghostty-wasm.sh
   for file in "$web"/*.wasm; do
     cmp "$scratch/web/$(basename "$file")" "$file" || differs "$file" "Run apps/web/scripts/build-libghostty-wasm.sh."
   done
@@ -50,7 +63,7 @@ if [[ "$target" != web-ios ]]; then
   fi
 
   cp -R "$android" "$scratch/android"
-  bash "$module/scripts/build-libghostty-android.sh" "$target"
+  build "$module/scripts/build-libghostty-android.sh" "$target"
 
   # The compiler's name in .comment depends on the machine that built it (macOS or Linux), the code does not.
   objcopy="$(find "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt" -name llvm-objcopy -print -quit)"
