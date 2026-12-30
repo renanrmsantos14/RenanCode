@@ -7,6 +7,7 @@ import {
   subsessionsOpenThemselves,
 } from "@t3tools/client-runtime/state/subsessions";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
+import { orderPinnedEnvironmentsFirst } from "@t3tools/client-runtime/state/presentation";
 import type {
   EnvironmentProject,
   EnvironmentThreadShell,
@@ -738,11 +739,14 @@ function ChatsContent() {
   );
   const filterEnvironments = useMemo(
     () =>
-      environments
-        .filter((environment) => environment.isEnabled)
-        .toSorted((left, right) =>
-          labelCollator.compare(left.environmentLabel, right.environmentLabel),
-        ),
+      orderPinnedEnvironmentsFirst(
+        environments
+          .filter((environment) => environment.isEnabled)
+          .toSorted((left, right) =>
+            labelCollator.compare(left.environmentLabel, right.environmentLabel),
+          ),
+        (environment) => environment.isPinned,
+      ),
     [environments],
   );
   const savedFilters = preferences.threadListFilters;

@@ -74,6 +74,7 @@ export function KeyboardScreen() {
         <GroupedRow title={m(msg("Review changes"))} detail="⇧⌘R" />
         <GroupedRow title={m(msg("Copy PR link or thread"))} detail="⇧⌘C" />
         <GroupedRow title={m(msg("Next machine"))} detail="⇧⌘H" />
+        <GroupedRow title={m(msg("Arrange threads"))} detail="⌥⌘O" />
       </GroupedSection>
     </SettingsPage>
   );
@@ -141,6 +142,33 @@ export function GeneralScreen() {
           value={preferences.workingShelfEnabled}
           onChange={(workingShelfEnabled) => void savePreferences({ workingShelfEnabled })}
         />
+      </GroupedSection>
+      <GroupedSection
+        footer={m(
+          msg(
+            "Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.",
+          ),
+        )}
+      >
+        <ToggleRow
+          title={m(msg("Boring sidebar (group by project)"))}
+          value={preferences.boringSidebarEnabled}
+          onChange={(boringSidebarEnabled) => void savePreferences({ boringSidebarEnabled })}
+        />
+        {preferences.boringSidebarEnabled ? (
+          <ToggleRow
+            title={m(msg("Compact folder rows"))}
+            description={m(
+              msg(
+                "Show one line per thread. When off, folder rows follow your Thread rows layout.",
+              ),
+            )}
+            value={preferences.boringSidebarCompactRows}
+            onChange={(boringSidebarCompactRows) =>
+              void savePreferences({ boringSidebarCompactRows })
+            }
+          />
+        ) : null}
       </GroupedSection>
       <GroupedSection title={m(msg("New threads"))}>
         <ToggleRow

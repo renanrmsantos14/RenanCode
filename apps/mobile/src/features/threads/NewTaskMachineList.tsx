@@ -1,4 +1,4 @@
-import { MACHINE_KIND_LABELS } from "@t3tools/client-runtime/machine-symbols";
+import { ENVIRONMENT_MACHINE_KIND_LABELS } from "@t3tools/client-runtime/environment-identity";
 import { newTaskMachines } from "@t3tools/client-runtime/new-task-machines";
 import { type MachineRowStatus, machineRowStatus } from "@t3tools/client-runtime/state/machineWake";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
@@ -156,7 +156,9 @@ function EnvironmentRow(props: {
       title={props.title}
       // A machine this device has not heard from yet has no known kind to name.
       detail={
-        config === null ? status.text : `${messages(MACHINE_KIND_LABELS[kind])} · ${status.text}`
+        config === null
+          ? status.text
+          : `${messages(ENVIRONMENT_MACHINE_KIND_LABELS[kind])} · ${status.text}`
       }
       tone={status.tone}
       icon={

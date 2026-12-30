@@ -6,7 +6,6 @@ import { ThreadHoverCard, ThreadHoverCardTrigger } from "../ThreadHoverCard";
 import { ThreadTerminalStatusButton } from "../ThreadStatusIndicators";
 import { discardComposerDraft } from "../../lib/discardComposerDraft";
 import { formatWorktreePathForDisplay } from "../../worktreeCleanup";
-import { projectIconTintClassName } from "../../projectIconColors";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { requestCustomSnooze } from "../customSnoozeDialogStore";
 import { useSupportsMultiplePullRequests } from "~/hooks/useSupportsMultiplePullRequests";
@@ -40,7 +39,6 @@ import { type EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { EnvironmentMachineKind, ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ContextMenuSource } from "@t3tools/contracts/ipc";
 import { isClaudeCloudThreadId } from "@t3tools/contracts/orchestrationV2";
-import type { ProjectIconColor } from "@t3tools/contracts/project";
 
 import type { TimestampFormat } from "@t3tools/contracts/settings";
 import {
@@ -619,8 +617,6 @@ type SortableThreadRowBag = Pick<
 >;
 
 export const draftSurfaceClassName = "bg-warning/4 hover:bg-warning/8";
-/** Stronger inside a colored group, whose own tint mutes the amber. */
-const groupedDraftSurfaceClassName = "bg-warning/8 hover:bg-warning/12";
 export const draftPenClassName = "size-3 shrink-0 text-warning-foreground";
 
 /** A card's height in rem, from the lines it shows; summed in px at the 16px default. */
@@ -917,8 +913,6 @@ type SidebarThreadRowProps = {
   dragInGroup?: boolean | null | undefined;
   /** Outline rows: the open thread is in this group. */
   activeGroup?: boolean | undefined;
-  /** Outline rows: the group's color, drawn behind the row. */
-  groupTint?: ProjectIconColor | undefined;
   /** Folder rows in a thread group: they keep the folder row's look and add the group's rail. */
   inProjectFolder?: boolean | undefined;
   layout: SidebarRowLayout;
@@ -1485,9 +1479,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         }
       />
     ) : null;
-  // A thread dragged on its own can land in another group, so it drops its tint.
   const grouped = variant === "outline" || (variant !== "card" && props.inProjectFolder === true);
-  const groupTint = grouped && props.dragInGroup == null ? props.groupTint : undefined;
   const rowSurfaceClassName = cn(
     "group/sidebar-row relative w-full cursor-pointer overflow-hidden rounded-md text-left outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
     variantAction === "unsettle" &&
@@ -1498,10 +1490,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       : isSelected || props.sweepAction !== null
         ? "bg-sidebar-row-selected text-sidebar-foreground light:ring-1 light:ring-inset light:ring-sidebar-border/70"
         : hasUnsentDraft
-          ? cn(
-              groupTint ? groupedDraftSurfaceClassName : draftSurfaceClassName,
-              "text-sidebar-foreground",
-            )
+          ? cn(draftSurfaceClassName, "text-sidebar-foreground")
           : deliveryHighlightClassName
             ? cn(deliveryHighlightClassName, "text-sidebar-foreground")
             : shouldRecede
@@ -2135,12 +2124,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           // A dragged row sits at the depth the drop gives it.
           (props.dragInGroup ?? grouped) && (props.inProjectFolder ? "ps-12" : "ps-5"),
           (grouped || showsToggle) && "relative",
-          groupTint &&
-            cn(
-              "isolate before:absolute before:inset-x-0 before:-top-px before:bottom-0 before:-z-10",
-              props.lastInGroup && "before:rounded-b-md",
-              projectIconTintClassName(groupTint),
-            ),
         )}
       >
         {/* Folder rows have an empty gutter left of the title, where the disclosure fits; the
@@ -2706,7 +2689,6 @@ function SidebarSubsessionRow(props: { parent: SidebarThreadRowProps; row: Subse
       followsGroupDrag={undefined}
       dragInGroup={null}
       activeGroup={undefined}
-      groupTint={undefined}
       navigationParent={scopedThreadKey(scopeThreadRef(environmentId, parent.thread.id))}
       section={undefined}
       variantAction={

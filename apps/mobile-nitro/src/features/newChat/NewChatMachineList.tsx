@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import { MACHINE_KIND_LABELS, MACHINE_SYMBOLS } from "@t3tools/client-runtime/machine-symbols";
+import { ENVIRONMENT_MACHINE_KIND_LABELS } from "@t3tools/client-runtime/environment-identity";
+import { MACHINE_SYMBOLS } from "@t3tools/client-runtime/machine-symbols";
 import { newTaskMachines } from "@t3tools/client-runtime/new-task-machines";
 import { type MachineRowStatus, machineRowStatus } from "@t3tools/client-runtime/state/machineWake";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
@@ -67,7 +68,8 @@ function MachineRow(props: {
   const config = presentation?.serverConfig ?? null;
   const kind = resolveEnvironmentMachineKind(config);
   // A machine this device has not heard from yet has no known kind to name.
-  const detail = config === null ? status.text : `${m(MACHINE_KIND_LABELS[kind])} · ${status.text}`;
+  const detail =
+    config === null ? status.text : `${m(ENVIRONMENT_MACHINE_KIND_LABELS[kind])} · ${status.text}`;
   return (
     <View style={props.selected ? { background: theme.groupedCard } : {}}>
       {props.first ? null : <View layout={{ height: 1 }} style={{ background: theme.border }} />}
