@@ -8,6 +8,7 @@ import { T, useGT } from "gt-react";
 import { ExternalLinkIcon, FileCodeIcon, XIcon } from "lucide-react";
 import { use, useRef, useState } from "react";
 
+import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
 import { observeResize } from "~/lib/observeResize";
 import { textDirection } from "~/textDirection";
 
@@ -19,7 +20,9 @@ import { MediaReviewContext } from "./review/useReviewMode";
 
 export function HtmlRenderDialog(props: {
   readonly onAskInSideChat?: ((text: string) => boolean) | undefined;
-  readonly onCite?: ((text: string) => boolean) | undefined;
+  readonly onCite?:
+    | ((text: string, sourceAnchor?: AssistantCitationSourceAnchor) => boolean)
+    | undefined;
   readonly src: string;
   readonly htmlRender: HtmlRenderReference;
   readonly threadRef?: ScopedThreadRef | undefined;

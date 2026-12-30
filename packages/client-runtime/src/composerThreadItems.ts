@@ -6,7 +6,11 @@ import { fileBasename } from "@t3tools/shared/path";
 
 import { dedupeClaudeCloudThreads } from "./state/claudeCloud.ts";
 import type { EnvironmentProject, EnvironmentThreadShell } from "./state/models.ts";
-import type { ThreadOpenLedger, ThreadSearchShell } from "./state/threadSearch.ts";
+import {
+  filterWithoutMovedCopies,
+  type ThreadOpenLedger,
+  type ThreadSearchShell,
+} from "./state/threadSearch.ts";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -49,7 +53,7 @@ export function matchComposerProjectItems(input: {
 
 export type ComposerThreadCandidate = ThreadSearchShell &
   Pick<EnvironmentThreadShell, "archivedAt" | "lineage"> &
-  Partial<Pick<EnvironmentThreadShell, "delegatedFrom" | "handoff">>;
+  Partial<Pick<EnvironmentThreadShell, "delegatedFrom" | "handoff" | "movedFrom">>;
 
 export interface ComposerThreadItem {
   readonly id: string;
@@ -57,6 +61,8 @@ export interface ComposerThreadItem {
   readonly thread: ScopedThreadRef;
   readonly label: string;
   readonly description: string;
+  /** Found only by allowing for a typo in the query. */
+  readonly matchedByTypo: boolean;
 }
 
 /**
@@ -89,7 +95,8 @@ export function matchComposerThreadItems(
     shell.lineage.parentThreadId === input.excludeThreadId &&
     shell.latestUserMessageAt !== null;
   const candidates = dedupeClaudeCloudThreads(
-    input.shells.filter(
+    filterWithoutMovedCopies(
+      input.shells,
       (shell) =>
         (shell.environmentId === input.environmentId ||
           input.linkedEnvironments.has(shell.environmentId)) &&
@@ -99,7 +106,6 @@ export function matchComposerThreadItems(
           (shell.environmentId === input.environmentId || isClaudeCloudThreadId(shell.id))
         ) &&
         shell.archivedAt === null &&
-        shell.handoff?.state !== "departed" &&
         shell.delegatedFrom == null &&
         (isListedThreadLineage(shell.lineage) || isOwnSideChat(shell)),
     ),
@@ -107,12 +113,12 @@ export function matchComposerThreadItems(
     // A mention of the local copy resolves without reaching the linked machine.
     { preferredFirst: true },
   );
-  return rankSearchItems(candidates, (shell, options) =>
+  const score = (shell: ComposerThreadCandidate, options: { readonly typos: boolean }) =>
     scoreThreadSearch(query, input.threadOpens.subject(shell, null), input.now, {
       ...options,
       picks: false,
-    }),
-  )
+    });
+  return rankSearchItems(candidates, score)
     .slice(0, COMPOSER_THREAD_RESULT_LIMIT)
     .map(({ item: shell }) => {
       const machine =
@@ -129,6 +135,7 @@ export function matchComposerThreadItems(
           : machine === undefined
             ? resolve(msg({ context: "noun, search result type" })`Thread`)
             : resolve(msg`Thread on ${{ machine }}`),
+        matchedByTypo: score(shell, { typos: false }) === null,
       };
     });
 }

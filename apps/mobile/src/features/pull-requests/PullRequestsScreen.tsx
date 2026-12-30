@@ -28,6 +28,7 @@ import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics
 import { useWorkspaceState } from "../../state/workspace";
 import { useProjects } from "../../state/entities";
 import { environmentPresentations } from "../../state/presentation";
+import { appReturningAtom } from "../../state/threads";
 import { PullRequestListRow } from "./PullRequestListRow";
 import {
   PullRequestListFilters,
@@ -183,6 +184,8 @@ export function PullRequestsScreen(
         environment.connectionState === "connected",
     ),
   );
+  const reconnecting =
+    useAtomValue(appReturningAtom) && targets.length > 0 && connectedTargets.length === 0;
   // The header names the projects that could not be read, so an empty list is not "no matches".
   const readFailed =
     connectedTargets.length > 0 && result.error === null && result.data.errors.length > 0;
@@ -442,7 +445,7 @@ export function PullRequestsScreen(
           ) : undefined
         }
         ListEmptyComponent={
-          result.isPending && connectedTargets.length > 0 ? (
+          reconnecting || (result.isPending && connectedTargets.length > 0) ? (
             <Animated.View entering={MOTION_ENTER} className="items-center py-12">
               <AppActivityIndicator colorClassName="accent-icon" />
             </Animated.View>

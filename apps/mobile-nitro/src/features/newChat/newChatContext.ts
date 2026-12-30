@@ -10,6 +10,7 @@ import {
 import { readRefExists } from "@t3tools/client-runtime/state/vcs";
 import { AuthFilesystemReadScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { findSameRepositoryFolderProject } from "@t3tools/client-runtime/state/project-grouping";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { useMemo } from "react";
@@ -19,7 +20,7 @@ import { composerDraftsAtom } from "../../state/composerDrafts.ts";
 import { environmentCatalog } from "../../state/environments.ts";
 import { filesystemEnvironment } from "../../state/filesystem.ts";
 import {
-  defaultWorkspaceMode,
+  defaultWorkspaceModeAtom,
   type NewChatDraft,
   newChatDraftAtom,
   projectSettingsOf,
@@ -35,6 +36,10 @@ import { vcsEnvironment } from "../../state/vcs.ts";
 
 const NO_RESULT = Atom.make(AsyncResult.initial<never>()).pipe(
   Atom.withLabel("nitro:new-chat:none"),
+);
+
+const NO_PROJECT_WORKSPACE_MODE = Atom.make("local" as const).pipe(
+  Atom.withLabel("nitro:new-chat:no-project-workspace-mode"),
 );
 
 /** Every enabled environment, as apps/mobile's new task offers; an offline one queues the thread. */
@@ -174,9 +179,12 @@ export function useNewChatContext(draft: NewChatDraft) {
   const repositories = useWorktreeRepositoryChoices(isScratchDraft ? null : project);
   // A non-Git project folder can still start a worktree of each tracked repository.
   const canWorktree = !isScratchDraft && (isGitRepo || repositories.tracksGitRepositories);
-  const workspaceMode = canWorktree
-    ? (draft.workspaceMode ?? defaultWorkspaceMode(config, project))
-    : "local";
+  const defaultWorkspaceMode = useAtomValue(
+    project === null
+      ? NO_PROJECT_WORKSPACE_MODE
+      : defaultWorkspaceModeAtom(project.environmentId)(project.id),
+  );
+  const workspaceMode = canWorktree ? (draft.workspaceMode ?? defaultWorkspaceMode) : "local";
   // A new worktree starts from the default branch, as apps/mobile's fillNewTaskWorkspaceBranch.
   const baseBranch = draft.baseBranch ?? defaultBranch ?? currentBranch;
   const startFromOrigin =
@@ -226,10 +234,11 @@ export function selectNewChatEnvironment(
   chosen: EnvironmentId,
 ): void {
   if (chosen === context.environmentId) return;
-  // The same project on the other machine, matched by title as apps/mobile falls back to.
-  const match = context.allProjects.find(
-    (entry) => entry.environmentId === chosen && entry.title === context.project?.title,
-  );
+  // An open project at the same folder of the repository on the other machine, else the same title.
+  const onChosen = context.allProjects.filter((entry) => entry.environmentId === chosen);
+  const match =
+    (context.project ? findSameRepositoryFolderProject(context.project, onChosen) : undefined) ??
+    onChosen.find((entry) => entry.title === context.project?.title);
   // A base picked for a new worktree goes along; one the destination lacks falls back below.
   const base =
     match !== undefined && match.workspaceRoot !== "" && context.workspaceMode === "worktree"
