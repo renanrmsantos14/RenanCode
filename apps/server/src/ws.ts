@@ -112,6 +112,7 @@ import {
   type ServerConfigStreamEvent,
   type ServerDirectEndpoint,
   type ServerTelemetryStatus,
+  type ServerUpdateRefusal,
   type ServerLifecycleStreamEvent,
   type ServerProvider,
   compactProviderModelCapabilities,
@@ -168,6 +169,7 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
+import * as SubscriptionRef from "effect/SubscriptionRef";
 import { rpcInitialItems } from "./rpcInitialItems.ts";
 import { subscribeChatGptHandoff } from "./provider/CodexChatGptHandoff.ts";
 import * as HttpRouter from "effect/http/HttpRouter";
@@ -451,6 +453,7 @@ const withLateConfigDiscovery = <E, R>(
   directEndpoints: Pick<DirectEndpoints.DirectEndpoints["Service"], "resolve">,
   environmentLabel: Effect.Effect<string>,
   scratchRoot: Effect.Effect<Option.Option<string>>,
+  refusedUpdatesChanges: Stream.Stream<ReadonlyArray<ServerUpdateRefusal>>,
   options?: { readonly discoveryDeltas?: boolean },
 ) => {
   const discoveryDeltas = options?.discoveryDeltas === true;
@@ -517,8 +520,12 @@ const withLateConfigDiscovery = <E, R>(
         )
       : Stream.empty;
 
+  const refusedUpdates = refusedUpdatesChanges.pipe(
+    Stream.map((refusals) => ({ type: "refusedUpdatesChanged" as const, refusals })),
+  );
+
   return Stream.merge(
-    labelledUpdates,
+    Stream.merge(labelledUpdates, refusedUpdates),
     Stream.merge(
       lateEditorConfig,
       Stream.merge(lateRemoteOpenTargets, Stream.merge(lateDirectEndpoints, lateScratchRoot)),
@@ -581,6 +588,22 @@ const withLateConfigDiscovery = <E, R>(
           case "scratchRootResolved": {
             const next = { ...current, scratchWorkspaceRoot: event.root };
             return [next, [{ version: 1, type: "snapshot", config: next }]];
+          }
+          case "refusedUpdatesChanged": {
+            const refusedUpdates = event.refusals;
+            // The server only adds refusals, so an empty list is the one it started with.
+            if (refusedUpdates.length === 0 || refusedUpdates === current.refusedUpdates) {
+              return [current, []];
+            }
+            const next = { ...current, refusedUpdates };
+            return [
+              next,
+              [
+                discoveryDeltas
+                  ? { version: 1, type: "discoveryUpdated", payload: { refusedUpdates } }
+                  : { version: 1, type: "snapshot", config: next },
+              ],
+            ];
           }
           case "keybindingsUpdated":
             return [{ ...current, ...event.payload }, [event]];
@@ -2371,6 +2394,7 @@ export const layerServerConfigWsRpc = (options: {
       const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
       const serverEnvironment = yield* ServerEnvironment.ServerEnvironment;
       const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
+      const refusedUpdatesRef = yield* ServerSelfUpdate.RefusedUpdates;
       const eventLoopMonitor = yield* EventLoopMonitor.EventLoopMonitor;
       const hostResources = yield* HostResources.HostResources;
       const deviceHostContext =
@@ -2409,6 +2433,7 @@ export const layerServerConfigWsRpc = (options: {
           scratchWorkspaceRoot,
           chatWorkspaceRoot,
           lastEventLoopStall,
+          refusedUpdates,
         } = yield* Effect.all(
           {
             keybindingsConfig: loadOptions.omitKeybindings
@@ -2427,6 +2452,7 @@ export const layerServerConfigWsRpc = (options: {
             scratchWorkspaceRoot: managedFolders.scratchRoot,
             chatWorkspaceRoot: managedFolders.chatRoot,
             lastEventLoopStall: eventLoopMonitor.latestNoticeableStall,
+            refusedUpdates: SubscriptionRef.get(refusedUpdatesRef),
           },
           { concurrency: "unbounded" },
         );
@@ -2517,6 +2543,7 @@ export const layerServerConfigWsRpc = (options: {
           ...(serverSettings.managedPolicy === undefined
             ? {}
             : { managedPolicy: serverSettings.managedPolicy }),
+          ...(refusedUpdates.length === 0 ? {} : { refusedUpdates }),
           shellResumeCompletionMarker: true,
           shellThreadFamilies: true,
           threadLinkMetadata: true,
@@ -2935,6 +2962,10 @@ export const layerServerConfigWsRpc = (options: {
                 { resolve: () => directDiscovery.settled },
                 serverEnvironment.getDescriptor.pipe(Effect.map((descriptor) => descriptor.label)),
                 managedFolders.settledScratchRoot,
+                // Only a server that stages updates in the background can refuse one.
+                serverConfig.environment.capabilities.serverUpdateStaging === true
+                  ? SubscriptionRef.changes(refusedUpdatesRef)
+                  : Stream.empty,
                 { discoveryDeltas: input.discoveryDeltas === true },
               );
               const knownConfigMatched =
@@ -4174,6 +4205,17 @@ const layerWsRpc = (
           [WS_METHODS.whatsappUnlink]: (input) =>
             Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
               Effect.andThen(whatsapp.unlink(input)),
+            ),
+          [WS_METHODS.guestShareList]: () =>
+            orchestrationEngine.listGuestShares().pipe(
+              Effect.map((shares) => ({ shares })),
+              Effect.mapError(
+                (cause) =>
+                  new OrchestrationV2GetShellSnapshotError({
+                    message: "Failed to load shared threads",
+                    cause,
+                  }),
+              ),
             ),
           [WS_METHODS.secretsAnswerRequest]: (input) =>
             Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
@@ -5459,6 +5501,7 @@ export const layer = Layer.unwrap(
   Effect.gen(function* () {
     const serverBrowser = yield* ServerBrowser.ServerBrowser;
     const serverSelfUpdate = yield* ServerSelfUpdate.ServerSelfUpdate;
+    const refusedUpdates = yield* ServerSelfUpdate.RefusedUpdates;
     const providerMaintenanceRunner = yield* ProviderMaintenanceRunner.ProviderMaintenanceRunner;
     const npmRelease = yield* NpmRelease.NpmRelease;
     const pullRequests = yield* PullRequestService.PullRequestService;
@@ -5506,6 +5549,7 @@ export const layer = Layer.unwrap(
               ),
               Layer.provide(Layer.succeed(NpmRelease.NpmRelease, npmRelease)),
               Layer.provide(Layer.succeed(ServerSelfUpdate.ServerSelfUpdate, serverSelfUpdate)),
+              Layer.provide(Layer.succeed(ServerSelfUpdate.RefusedUpdates, refusedUpdates)),
               // Share server-lifetime PR caches so WS mutations invalidate every client's HTTP diffs.
               Layer.provide(Layer.succeed(PullRequestService.PullRequestService, pullRequests)),
               Layer.provide(Layer.succeed(ActionsService.ActionsService, actions)),
@@ -5521,9 +5565,14 @@ export const layer = Layer.unwrap(
                   reviewGuides,
                 ),
               ),
-              Layer.provide(Layer.succeed(PeerLinks.PeerLinks, peerLinks)),
-              Layer.provide(Layer.succeed(PeerLinkRequests.PeerLinkRequests, peerLinkRequests)),
-              Layer.provide(Layer.succeed(PeerThreadRelay.PeerThreadRelay, peerThreadRelay)),
+              // RenanCode: merged because pipe takes at most 20 steps.
+              Layer.provide(
+                Layer.mergeAll(
+                  Layer.succeed(PeerLinks.PeerLinks, peerLinks),
+                  Layer.succeed(PeerLinkRequests.PeerLinkRequests, peerLinkRequests),
+                  Layer.succeed(PeerThreadRelay.PeerThreadRelay, peerThreadRelay),
+                ),
+              ),
               Layer.provide(Layer.succeed(PeerClientPairing.PeerClientPairing, peerClientPairing)),
               Layer.provide(Layer.succeed(ThreadHandoff.ThreadHandoff, threadHandoff)),
               Layer.provide(

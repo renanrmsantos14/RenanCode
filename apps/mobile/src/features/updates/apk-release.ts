@@ -29,3 +29,25 @@ export function pickNewerApkRelease(
   }
   return newest;
 }
+
+/**
+ * Android releases in GitHub's releases Atom feed, shaped like the API's. The feed omits assets, so the
+ * APK URL follows the name fork-release-android.yml publishes.
+ */
+export function apkReleasesFromFeed(feed: string, repo: string) {
+  return Array.from(
+    feed.matchAll(/<id>tag:github\.com,2008:Repository\/\d+\/(android-v([^<]+))<\/id>/g),
+    ([, tag, version]) => {
+      const name = `RenanCode-Android-${version}.apk`;
+      return {
+        tag_name: tag,
+        assets: [
+          {
+            name,
+            browser_download_url: `https://github.com/${repo}/releases/download/${tag}/${name}`,
+          },
+        ],
+      };
+    },
+  );
+}

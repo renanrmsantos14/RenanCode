@@ -239,7 +239,7 @@ import { ComposerErrorNotice } from "./ComposerErrorNotice";
 import { ManagedRuntimeModeNotice } from "./ManagedRuntimeModeNotice";
 import { FreshSessionNotice } from "./FreshSessionNotice";
 import { ComposerFeedback } from "./ComposerFeedback";
-import { PendingUserInputCard } from "./PendingUserInputCard";
+import { PendingUserInputCard, type QuestionJump } from "./PendingUserInputCard";
 import { ProviderSubagentBar } from "./ProviderSubagentBar";
 import { ThreadCreationFailedCard } from "./ThreadCreationFailedCard";
 import {
@@ -398,8 +398,10 @@ export interface ThreadDetailScreenProps {
     customAnswer: string,
   ) => void;
   readonly onSubmitUserInput: () => Promise<unknown>;
-  /** Answers the open question with a picked mockup variant; false when no option names it. */
-  readonly onChooseHtmlVariant?: (index: number, label: string) => boolean;
+  /** Answers the open question with a picked mockup variant; null when no question can take it. */
+  readonly onChooseHtmlVariant?: (
+    choice: HtmlVariantChoice,
+  ) => { readonly nextQuestionId: string | null } | null;
   readonly onDismissUserInput: () => Promise<unknown>;
   readonly showContent?: boolean;
 }
@@ -710,6 +712,8 @@ function ThreadDetailBody(
   const toolCallVisibility = AsyncResult.isSuccess(preferences)
     ? (preferences.value.toolCallVisibility ?? "showAll")
     : "showAll";
+  const foldBackgroundUpdates =
+    AsyncResult.isSuccess(preferences) && preferences.value.foldBackgroundUpdates === true;
   const openAtLastUserMessage = AsyncResult.isSuccess(preferences)
     ? preferences.value.openThreadsAtLastUserMessage === true
     : false;
@@ -1274,6 +1278,7 @@ function ThreadDetailBody(
     readonly requestId: RuntimeRequestId;
     readonly collapsed: boolean;
   } | null>(null);
+  const [questionJump, setQuestionJump] = useState<QuestionJump | null>(null);
   const activeUserInputRequestId = props.activePendingUserInput?.requestId ?? null;
   const questionInFlow = Platform.OS === "android" && activeUserInputRequestId !== null;
   const composerSlotHidden =
@@ -1715,9 +1720,18 @@ function ThreadDetailBody(
       : undefined;
 
   const htmlVariantSendInFlight = useRef(false);
-  const handleFollowHtmlVariant = (choice: HtmlVariantChoice) => {
-    const { index, label, text } = choice;
-    if (props.onChooseHtmlVariant?.(index, label)) return;
+  // Feed rows keep the callback they were rendered with, and this one reads the open question.
+  const handleFollowHtmlVariant = useStableCallback((choice: HtmlVariantChoice) => {
+    const answered = props.onChooseHtmlVariant?.(choice);
+    if (answered) {
+      const { nextQuestionId } = answered;
+      if (nextQuestionId === null || activeUserInputRequestId === null) return;
+      setQuestionJump({ questionId: nextQuestionId });
+      if (userInputCollapsed) {
+        setUserInputToggle({ requestId: activeUserInputRequestId, collapsed: false });
+      }
+      return;
+    }
     if (props.activePendingUserInput === null) {
       if (htmlVariantSendInFlight.current) return;
       htmlVariantSendInFlight.current = true;
@@ -1726,7 +1740,8 @@ function ThreadDetailBody(
       });
       return;
     }
-    // An open question the variant doesn't match takes the choice as its typed answer.
+    // A question that can no longer be answered leaves the choice in the thread's own draft.
+    const { text } = choice;
     const draftMessage =
       props.composerDraftKey === null ? "" : getComposerDraftSnapshot(props.composerDraftKey).text;
     const nextDraft = draftMessage ? `${draftMessage.trimEnd()} ${text}` : text;
@@ -1735,7 +1750,7 @@ function ThreadDetailBody(
       composerEditorRef.current?.focus();
       composerEditorRef.current?.setSelection({ start: nextDraft.length, end: nextDraft.length });
     });
-  };
+  });
 
   const handleScrollToEnd = () => {
     void Haptics.selectionAsync();
@@ -1817,6 +1832,7 @@ function ThreadDetailBody(
 
   const feedProps = {
     toolCallVisibility,
+    foldBackgroundUpdates,
     windowsHost: props.serverConfig?.environment.platform.os === "windows",
     environmentId: props.environmentId,
     threadId: props.selectedThread.id,
@@ -2238,6 +2254,7 @@ function ThreadDetailBody(
                               maxHeight={pendingUserInputMaxHeight}
                               collapsed={userInputCollapsed}
                               onToggleCollapsed={handleToggleUserInputCollapsed}
+                              jump={questionJump}
                               onStopThread={props.onStopThread}
                               cardProgress={userInputCardProgress}
                               cardCoverage={userInputCardCoverage}
@@ -2282,6 +2299,7 @@ function ThreadDetailBody(
                             providerSubagentProvider?.models,
                             reportedModelSelection,
                           )}
+                          environmentId={props.environmentId}
                           status={props.providerSubagentStatus ?? null}
                           inspect={
                             providerSubagentProvider?.driver === "antigravity"

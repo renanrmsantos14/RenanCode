@@ -46,6 +46,7 @@ import { setPendingConnectionError } from "../../state/use-remote-environment-re
 import { useEnvironmentPresentation } from "../../state/presentation";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
 import { ConnectionStatusDot } from "../connection/ConnectionStatusDot";
+import { MachineWakeButton, MachineWakeSpinner, useMachineWake } from "../connection/MachineWake";
 import {
   ConnectionDiagnosisDetails,
   useConnectionDiagnosis,
@@ -71,7 +72,9 @@ function EnvironmentPickerRow(props: {
   const { diagnosis, state } = useConnectionDiagnosis(props.environmentId, presentation);
   const { onReconnectEnvironment } = useRemoteConnections();
   const connection = presentation?.connection;
+  const wake = useMachineWake(props.environmentId);
   const status =
+    wake.text ??
     diagnosis?.headline ??
     (connection ? environmentStatusText({ ...connection, error: null }, messages) : gt`Offline`);
   return (
@@ -95,7 +98,15 @@ function EnvironmentPickerRow(props: {
               {props.title}
             </Text>
             <View className="flex-row items-center gap-1.5">
-              <ConnectionStatusDot state={connection?.phase ?? "offline"} pulse={false} size={6} />
+              {wake.waking ? (
+                <MachineWakeSpinner />
+              ) : (
+                <ConnectionStatusDot
+                  state={connection?.phase ?? "offline"}
+                  pulse={false}
+                  size={6}
+                />
+              )}
               <Text className="shrink text-xs text-foreground-muted" numberOfLines={2}>
                 {status}
               </Text>
@@ -105,6 +116,7 @@ function EnvironmentPickerRow(props: {
             <SymbolView name="checkmark" size={16} tintColorClassName="accent-icon" />
           ) : null}
         </Pressable>
+        <MachineWakeButton environmentId={props.environmentId} label={props.title} />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={

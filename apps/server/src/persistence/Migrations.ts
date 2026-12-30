@@ -543,6 +543,21 @@ const migrationEntries = [
   ],
   [193, "FewerEventIndexWrites", () => import("./Migrations/193_FewerEventIndexWrites.ts")],
   [194, "ResumingMessageIndex", () => import("./Migrations/194_ResumingMessageIndex.ts")],
+  [
+    195,
+    "RunningNativeSubagentIndex",
+    () => import("./Migrations/195_RunningNativeSubagentIndex.ts"),
+  ],
+  [
+    196,
+    "RefreshMultilineInlineCodeSearchText",
+    () => import("./Migrations/196_RefreshMultilineInlineCodeSearchText.ts"),
+  ],
+  [
+    197,
+    "SharedSessionSubagentIndexes",
+    () => import("./Migrations/197_SharedSessionSubagentIndexes.ts"),
+  ],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
@@ -551,7 +566,7 @@ export const migrationManifest = migrationEntries.map(([id, name]) => [id, name]
 // database while the rest took milliseconds. Startup screens warn before these, so tag new ones.
 const LONG_MIGRATION_IDS: ReadonlySet<number> = new Set([
   60, 62, 64, 66, 68, 69, 72, 73, 82, 83, 86, 87, 89, 93, 95, 96, 100, 135, 138, 140, 145, 155, 160,
-  168, 171, 173, 176, 189, 192, 193, 194,
+  168, 171, 173, 176, 189, 192, 193, 194, 196,
 ]);
 
 // The newest migration that can outlast the fixed 30-minute deadline of older service launchers on

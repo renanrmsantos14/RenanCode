@@ -7,7 +7,8 @@ import { getMessages, msg } from "gt-react-native";
 import { AppState, Platform } from "react-native";
 
 import * as Dialog from "../../components/ui/Dialog";
-import { type ApkRelease, pickNewerApkRelease } from "./apk-release";
+import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
+import { type ApkRelease, apkReleasesFromFeed, pickNewerApkRelease } from "./apk-release";
 import type { AppUpdateCheckState } from "./app-updates";
 
 const FOREGROUND_RECHECK_AFTER_MS = 15 * 60 * 1000;
@@ -22,6 +23,36 @@ export function isApkUpdateAvailable(): boolean {
   return Platform.OS === "android" && typeof apkUpdateRepo === "string";
 }
 
+async function getOk(url: string, accept: string): Promise<Response> {
+  const response = await fetch(url, { headers: { Accept: accept } });
+  if (!response.ok) throw new Error(`GitHub answered ${response.status}.`);
+  return response;
+}
+
+/** The public feed first: the anonymous API allows 60 calls an hour for the whole network. */
+async function fetchNewerRelease(repo: string): Promise<ApkRelease | null> {
+  const installed = Number(Application.nativeBuildVersion ?? 0);
+  try {
+    const feed = await getOk(`https://github.com/${repo}/releases.atom`, "application/atom+xml");
+    const releases = apkReleasesFromFeed(await feed.text(), repo);
+    if (releases.length > 0) {
+      const newer = pickNewerApkRelease(releases, installed);
+      if (!newer) return null;
+      // The feed keeps listing the tag of a deleted release, whose APK is gone. One byte is enough to
+      // tell; GitHub's signed download URL answers 401 to HEAD.
+      const probe = await fetch(newer.apkUrl, { headers: { Range: "bytes=0-0" } });
+      if (probe.ok) return newer;
+    }
+  } catch {
+    // The API below may still answer, and reports its own failure.
+  }
+  const response = await getOk(
+    `https://api.github.com/repos/${repo}/releases`,
+    "application/vnd.github+json",
+  );
+  return pickNewerApkRelease(await response.json(), installed);
+}
+
 /** Checks GitHub for a newer APK and offers to install it; interactive checks also report "up to date" and errors. */
 export async function runApkUpdateCheck({
   interactive,
@@ -30,18 +61,11 @@ export async function runApkUpdateCheck({
   readonly interactive: boolean;
   readonly onStateChange?: (state: AppUpdateCheckState) => void;
 }): Promise<void> {
-  if (!isApkUpdateAvailable() || checkInFlight) return;
+  if (!isApkUpdateAvailable() || !apkUpdateRepo || checkInFlight) return;
   checkInFlight = true;
   onStateChange?.("checking");
   try {
-    const response = await fetch(`https://api.github.com/repos/${apkUpdateRepo}/releases`, {
-      headers: { Accept: "application/vnd.github+json" },
-    });
-    if (!response.ok) throw new Error(`GitHub answered ${response.status}.`);
-    const release = pickNewerApkRelease(
-      await response.json(),
-      Number(Application.nativeBuildVersion ?? 0),
-    );
+    const release = await fetchNewerRelease(apkUpdateRepo);
     if (!release || (!interactive && release.versionCode <= postponedVersionCode)) {
       onStateChange?.(release ? "idle" : "current");
       return;
@@ -62,8 +86,7 @@ export async function runApkUpdateCheck({
   } catch (error) {
     onStateChange?.("idle");
     if (interactive) {
-      const m = await getMessages();
-      Dialog.alert(m(msg("Update failed")), errorMessage(error));
+      await offerBrowserDownload(error, `https://github.com/${apkUpdateRepo}/releases`);
     }
   } finally {
     checkInFlight = false;
@@ -89,16 +112,21 @@ async function installApk(
     onStateChange?.("idle");
   } catch (error) {
     onStateChange?.("idle");
-    const m = await getMessages();
-    Dialog.alert(m(msg("Update failed")), errorMessage(error));
+    await offerBrowserDownload(error, release.apkUrl);
   }
 }
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+async function offerBrowserDownload(error: unknown, url: string): Promise<void> {
+  const m = await getMessages();
+  Dialog.confirm({
+    title: m(msg("Update failed")),
+    message: error instanceof Error ? error.message : String(error),
+    confirmText: m(msg("Download in browser")),
+    onConfirm: () => void tryOpenExternalUrl(url),
+  });
 }
 
-/** Checks at launch and when the app returns after a long stay in the background. */
+/** Checks at launch and when the app is reopened after a long stay in the background; never on a timer. */
 export function installApkUpdateChecks(): () => void {
   if (!isApkUpdateAvailable()) return () => undefined;
   void runApkUpdateCheck({ interactive: false });

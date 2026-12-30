@@ -8,6 +8,7 @@ import {
   connectLinkedEnvironment,
   type LinkedThreadTarget,
 } from "@t3tools/client-runtime/linked-thread";
+import { createMachineWakeAtoms } from "@t3tools/client-runtime/state/machineWake";
 import {
   createPeerLinkEnvironmentAtoms,
   createThreadHandoffEnvironmentAtoms,
@@ -26,13 +27,23 @@ import { buildPairingUrl } from "../features/settings/pairing.ts";
 import { relayEnvironmentDiscovery } from "./cloud.ts";
 import {
   connectExpectedPairingUrl,
+  environmentCatalog,
   environmentPresentations,
   reachesEnvironment,
 } from "./environments.ts";
 import { appAtomRegistry } from "./registry.ts";
+import { environmentSession } from "./server.ts";
 import { environmentServerConfigsAtom } from "./threadList.ts";
 
 export const peerLinkEnvironment = createPeerLinkEnvironmentAtoms(connectionAtomRuntime);
+/** Turning on a sleeping machine from the new task's machine list. */
+export const machineWake = createMachineWakeAtoms({
+  presentationsAtom: environmentPresentations.presentationsAtom,
+  connectionAtom: environmentPresentations.connectionAtom,
+  sessionStateAtom: environmentSession.sessionStateAtom,
+  peerLinks: peerLinkEnvironment,
+  retryNow: environmentCatalog.retryNow,
+});
 export const threadHandoffEnvironment = createThreadHandoffEnvironmentAtoms(connectionAtomRuntime);
 
 const mintPairingCode = createPeerPairingCodeCommand(connectionAtomRuntime);

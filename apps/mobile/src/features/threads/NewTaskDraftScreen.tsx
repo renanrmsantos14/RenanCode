@@ -2,6 +2,7 @@ import { createWorktreeWhileTyping } from "@t3tools/client-runtime/state/vcs";
 import { T, useGT, useMessages, Var } from "gt-react-native";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { DraftEnvironmentControl } from "./DraftEnvironmentControl";
+import { NewTaskMachineList } from "./NewTaskMachineList";
 import { NativeScrollEdgeEffectsContext } from "../../native/NativeScrollViewMarker";
 import { DraftThreadHeader } from "./DraftThreadHeader";
 import { useComposerAttachmentActions } from "../../state/use-composer-attachment-actions";
@@ -975,6 +976,44 @@ export function NewTaskDraftScreen(props: {
       onChooseEnvironment={() => openContextPicker("NewTaskEnvironment")}
     />
   );
+  const automaticFailed =
+    flow.loadBalancing !== null && !flow.loadBalancing.resolved && !flow.loadBalancing.pending;
+  const automaticIdleDetail =
+    flow.autoBalancingOffered || !flow.taskRoutingOffered
+      ? gt`Runs on the machine with the most free resources`
+      : gt`Runs here or in a Claude cloud session`;
+  const automaticUnresolvedDetail = automaticFailed
+    ? gt`No machine picked, choose one below`
+    : gt`Checking machines…`;
+  // Task routing decides on send, so the machine is not yet where the task runs.
+  const automaticResolvedDetail = flow.taskRoutingOffered
+    ? `${selectedEnvironmentLabel} · ${gt`Runs here or in a Claude cloud session`}`
+    : gt`Runs on ${{ machine: selectedEnvironmentLabel }}`;
+  const automaticActiveDetail =
+    flow.loadBalancing?.resolved === false ? automaticUnresolvedDetail : automaticResolvedDetail;
+  const choiceCount =
+    flow.environments.length +
+    (flow.autoEnvironmentOffered ? 1 : 0) +
+    (flow.claudeCloudAvailable ? 1 : 0);
+  const machineList =
+    choiceCount > 1 ? (
+      <NewTaskMachineList
+        environments={flow.environments}
+        selection={flow.environmentSelection}
+        selectedEnvironmentId={flow.selectedEnvironmentId}
+        automaticOffered={flow.autoEnvironmentOffered}
+        automaticDetail={
+          flow.environmentSelection === "automatic" ? automaticActiveDetail : automaticIdleDetail
+        }
+        automaticFailed={flow.environmentSelection === "automatic" && automaticFailed}
+        claudeCloudOffered={flow.claudeCloudAvailable}
+        disabled={isComposerInteractionLocked || flow.switchingToEnvironmentId !== null}
+        onChooseAutomatic={flow.chooseAutomatic}
+        onChooseClaudeCloud={flow.chooseClaudeCloud}
+        onChooseEnvironment={(environmentId) => void flow.switchEnvironment(environmentId)}
+        onShowAll={() => openContextPicker("NewTaskEnvironment")}
+      />
+    ) : null;
   const shareUnavailableNotice = isIncomingShareUnavailable ? (
     <Text textRole="footnote" className="text-center text-foreground-muted">
       <T>The shared content is no longer in the inbox. You can continue editing this task draft.</T>
@@ -985,9 +1024,8 @@ export function NewTaskDraftScreen(props: {
   );
   const headingBefore = headingParts[0] ?? "";
   const headingAfter = headingParts[1] ?? "";
-  const headingBreak = headingBefore.trimEnd().lastIndexOf(" ");
-  const headingFirstLine = headingBreak < 0 ? headingBefore : headingBefore.slice(0, headingBreak);
-  const headingLead = headingBreak < 0 ? "" : headingBefore.slice(headingBreak + 1);
+  // The project gets a line of its own, with only the closing mark beside it.
+  const headingAfterInline = headingAfter.trim().length <= 1;
   const groupNote = (
     <DraftGroupNote
       draftKey={flow.draftKey}
@@ -999,7 +1037,7 @@ export function NewTaskDraftScreen(props: {
     : gt`No project`;
   const hero =
     flow.isScratchDraft || flow.isChatDraft ? (
-      <View className="items-center gap-2 px-6" testID="new-task-hero">
+      <View className="w-full items-center gap-2 px-6" testID="new-task-hero">
         <Text className="text-center text-2xl font-t3-medium tracking-tight text-foreground">
           <T>What should we work on?</T>
         </Text>
@@ -1013,43 +1051,50 @@ export function NewTaskDraftScreen(props: {
             label={noProjectLabel}
             onPress={chooseProject}
           />
-          {environmentControl}
+          {machineList === null ? environmentControl : null}
         </View>
+        {machineList}
         {groupNote}
         {shareUnavailableNotice}
       </View>
     ) : (
-      <View className="items-center gap-6 px-6" testID="new-task-hero">
+      <View className="w-full items-center gap-6 px-6" testID="new-task-hero">
         <View className="w-full items-center gap-1.5">
-          <Text className="text-center text-2xl font-t3-medium tracking-tight text-foreground">
-            {headingFirstLine}
-          </Text>
-          <View className="max-w-full flex-row items-center justify-center">
-            <Text className="text-2xl font-t3-medium tracking-tight text-foreground">
-              {headingLead}
+          {headingBefore.trim() ? (
+            <Text className="text-center text-2xl font-t3-medium tracking-tight text-foreground">
+              {headingBefore.trim()}
             </Text>
+          ) : null}
+          <View className="max-w-full flex-row items-end justify-center">
             <Pressable
               accessibilityHint={gt`Opens the project picker`}
               accessibilityLabel={selectedProjectLabel ?? selectedProject.title}
               accessibilityRole="button"
               disabled={isComposerInteractionLocked}
               onPress={chooseProject}
-              className="min-w-0 max-w-[250px] border-b border-foreground-muted active:opacity-65"
+              className="min-w-0 shrink border-b border-foreground-muted active:opacity-65"
             >
               <Text
-                className="text-2xl font-t3-medium tracking-tight text-foreground"
-                numberOfLines={1}
+                className="text-center text-2xl font-t3-medium tracking-tight text-foreground"
+                numberOfLines={2}
               >
                 {selectedProjectLabel ?? selectedProject.title}
               </Text>
             </Pressable>
-            <Text className="text-2xl font-t3-medium tracking-tight text-foreground">
-              {headingAfter}
-            </Text>
+            {headingAfterInline ? (
+              <Text className="text-2xl font-t3-medium tracking-tight text-foreground">
+                {headingAfter}
+              </Text>
+            ) : null}
           </View>
+          {headingAfterInline ? null : (
+            <Text className="text-center text-2xl font-t3-medium tracking-tight text-foreground">
+              {headingAfter.trim()}
+            </Text>
+          )}
         </View>
 
-        {environmentControl}
+        {machineList ?? environmentControl}
         {groupNote}
         {shareUnavailableNotice}
       </View>

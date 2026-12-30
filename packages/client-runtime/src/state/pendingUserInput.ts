@@ -1,4 +1,5 @@
 import type { UserInputQuestion } from "@t3tools/contracts/providerRuntime";
+import { htmlVariantOptionNames, matchHtmlVariantOption } from "@t3tools/shared/htmlRender";
 
 /** The question fields answer handling reads. Web and mobile question types both fit it. */
 export interface PendingUserInputQuestion {
@@ -98,6 +99,18 @@ export function resolvePendingUserInputAnswer(
       : null;
   }
   return selectedOptionValues[0] ?? fallback;
+}
+
+/**
+ * Whether the user has yet to answer a question. An untouched multi-select or optional question can
+ * already be submitted, as "none of these" or blank, but nobody has answered it.
+ */
+export function isPendingUserInputQuestionOpen(
+  question: PendingUserInputQuestion,
+  draft: PendingUserInputDraftAnswer | undefined,
+): boolean {
+  const answer = resolvePendingUserInputAnswer(question, draft);
+  return answer === null || (answer.length === 0 && (draft?.attachmentCount ?? 0) === 0);
 }
 
 export function setPendingUserInputCustomAnswer(
@@ -255,4 +268,32 @@ export function derivePendingUserInputProgress<Q extends UserInputQuestion>(
       activeQuestion !== null &&
       buildPendingUserInputAnswers([activeQuestion], draftAnswers) !== null,
   };
+}
+
+/**
+ * The question and option a picked mockup variant answers, or null when no option names it.
+ * A question whose options carry the variant's own label wins even when already answered, so picking
+ * again changes that answer; options with only a letter ("Option A") prefer an unanswered question.
+ */
+export function findHtmlVariantAnswer<Q extends PendingUserInputQuestion>(
+  questions: ReadonlyArray<Q>,
+  drafts: Record<string, PendingUserInputDraftAnswer>,
+  index: number,
+  label: string,
+): { readonly question: Q; readonly option: Q["options"][number] } | null {
+  const matches = questions.flatMap((question) => {
+    const option: Q["options"][number] | undefined =
+      question.options[matchHtmlVariantOption(question.options, index, label)];
+    if (option === undefined) return [];
+    const named = htmlVariantOptionNames(option.label, label);
+    const open = isPendingUserInputQuestionOpen(question, drafts[question.id]);
+    return [{ question, option, named, open }];
+  });
+  const named = matches.filter((match) => match.named);
+  const best =
+    named.find((match) => match.open) ??
+    named[0] ??
+    matches.find((match) => match.open) ??
+    matches[0];
+  return best === undefined ? null : { question: best.question, option: best.option };
 }

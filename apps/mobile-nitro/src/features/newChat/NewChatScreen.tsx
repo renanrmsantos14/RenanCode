@@ -59,7 +59,8 @@ import { useTheme } from "../../ui/theme.ts";
 import { alert, dismissKeyboard } from "../../ui/uikit.ts";
 import { changeRequestTermKind } from "../pull-requests/pullRequestPresentation.ts";
 import { Composer } from "../thread/Composer.tsx";
-import { useNewChatContext } from "./newChatContext.ts";
+import { NewChatMachineList } from "./NewChatMachineList.tsx";
+import { selectNewChatEnvironment, useNewChatContext } from "./newChatContext.ts";
 import { ProjectCloneBanner } from "./ProjectCloneBanner.tsx";
 import { useDraftGitMenu } from "./useDraftGitMenu.ts";
 import { useBottomInset } from "../../ui/bottomInsets.ts";
@@ -379,10 +380,8 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
   const [headingBefore = "", headingAfter = ""] = m(
     msg`What should we build in ${{ project: HEADING_PROJECT_SLOT }}?`,
   ).split(HEADING_PROJECT_SLOT);
-  // The sentence breaks before its last word, so that word leads the project's line.
-  const headingBreak = headingBefore.trimEnd().lastIndexOf(" ");
-  const headingFirstLine = headingBreak < 0 ? headingBefore : headingBefore.slice(0, headingBreak);
-  const headingLead = headingBreak < 0 ? "" : headingBefore.slice(headingBreak + 1);
+  // The project gets a line of its own, with only the closing mark beside it.
+  const headingAfterInline = headingAfter.trim().length <= 1;
   // A machine with Thread groups off starts the thread ungrouped, so the draft names no group.
   const groupLabel =
     draft.group !== undefined && context.config?.settings.threadGroupsEnabled === true
@@ -463,6 +462,17 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
       {offlineDot}
     </Pressable>
   );
+
+  // With the keyboard up a long list would run under the bar and the draft: the hero never scrolls.
+  const machineList =
+    context.targets.length > 1 && !focused && !submitting ? (
+      <NewChatMachineList
+        machines={context.targets}
+        selectedId={environmentId}
+        onSelect={(chosen) => selectNewChatEnvironment(draft, context, chosen)}
+        onShowAll={chooseEnvironment}
+      />
+    ) : null;
 
   const contextControls = (
     <View layout={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
@@ -614,7 +624,7 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
             </View>
           )
         ) : editing ? null : isScratchDraft ? (
-          <View layout={{ alignItems: "center", gap: 8 }}>
+          <View layout={{ alignSelf: "stretch", alignItems: "center", gap: 8 }}>
             <Text {...headingText}>{m(msg("What should we work on?"))}</Text>
             <View layout={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
               <InlineControl
@@ -623,27 +633,30 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
                 onPress={chooseProject}
                 chevron
               />
-              {environmentControl}
+              {machineList === null ? environmentControl : null}
             </View>
+            {machineList}
             {groupNote}
           </View>
         ) : (
-          <View layout={{ alignItems: "center", gap: 24 }}>
+          <View layout={{ alignSelf: "stretch", alignItems: "center", gap: 24 }}>
             <View layout={{ alignItems: "center", gap: 9 }}>
-              <Text {...headingText}>{headingFirstLine}</Text>
-              <View layout={{ flexDirection: "row", alignItems: "center" }}>
-                <Text {...headingText}>{headingLead}</Text>
-                <Pressable onPress={chooseProject} layout={{ maxWidth: 250, flexShrink: 1 }}>
+              {headingBefore.trim() === "" ? null : (
+                <Text {...headingText}>{headingBefore.trim()}</Text>
+              )}
+              <View layout={{ flexDirection: "row", alignItems: "center", maxWidth: "100%" }}>
+                <Pressable onPress={chooseProject} layout={{ flexShrink: 1 }}>
                   <Text {...headingText} numberOfLines={1} iosRenderer="label" ellipsizeMode="tail">
                     {projectLabel ?? project.title}
                   </Text>
                   <View layout={{ height: 1 }} style={{ background: theme.muted }} />
                 </Pressable>
-                <Text {...headingText}>{headingAfter}</Text>
+                {headingAfterInline ? <Text {...headingText}>{headingAfter}</Text> : null}
               </View>
+              {headingAfterInline ? null : <Text {...headingText}>{headingAfter.trim()}</Text>}
               {groupNote}
             </View>
-            {environmentControl}
+            {machineList ?? environmentControl}
           </View>
         )}
         <View layout={{ flexGrow: 2 }} />

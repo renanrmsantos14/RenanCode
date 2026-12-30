@@ -243,16 +243,18 @@ export function matchHtmlVariantOption(
   if (letters.every(Boolean) && new Set(letters).size === letters.length) {
     return letters.indexOf(letter);
   }
-  const wanted = normalizeOptionText(label);
-  if (wanted === "") return -1;
   return unique(
-    options.flatMap((option, at) => {
-      const text = normalizeOptionText(withoutOptionLetter(option.label));
-      // Whole words only, so "Sim" never matches a "Simples" variant.
-      const [short, long] = text.length <= wanted.length ? [text, wanted] : [wanted, text];
-      return short !== "" && ` ${long} `.includes(` ${short} `) ? [at] : [];
-    }),
+    options.flatMap((option, at) => (htmlVariantOptionNames(option.label, label) ? [at] : [])),
   );
+}
+
+/** Whether an option's text, its letter aside, names the variant. */
+export function htmlVariantOptionNames(optionLabel: string, label: string): boolean {
+  const wanted = normalizeOptionText(label);
+  const text = normalizeOptionText(withoutOptionLetter(optionLabel));
+  // Whole words only, so "Sim" never matches a "Simples" variant.
+  const [short, long] = text.length <= wanted.length ? [text, wanted] : [wanted, text];
+  return short !== "" && ` ${long} `.includes(` ${short} `);
 }
 
 const CHOICE_PREFIX_MAX_LENGTH = 40;
@@ -844,4 +846,12 @@ export function readHtmlRenderSelection(data: unknown) {
   )
     return undefined;
   return text.trim() ? { text, left, top, bottom } : null;
+}
+
+/** Whether a selection message was sent because the page scrolled, not because it lost focus. */
+export function isHtmlRenderSelectionScrolled(data: unknown): boolean {
+  return (
+    readHtmlRenderSelection(data) === null &&
+    (data as { params: Record<string, unknown> }).params.scrolled === true
+  );
 }
