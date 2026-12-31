@@ -970,6 +970,7 @@ export function PreviewView({
           return;
         case "focus-url":
           urlInputRef.current?.focus();
+          urlInputRef.current?.select();
           return;
         case "zoom-in":
           handleZoomIn();
@@ -1066,7 +1067,7 @@ export function PreviewView({
         onRefresh={handleRefresh}
         onStopLoading={handleStopLoading}
         onSubmit={(next) => void handleSubmitUrl(next)}
-        onOpenInBrowser={tabId ? handleOpenInBrowser : undefined}
+        onOpenInBrowser={tabId && url ? handleOpenInBrowser : undefined}
         onCapture={previewBridge && tabId && !isServerTab ? handleCapture : undefined}
         captureDisabled={recordingRuntimeTabId === null && pageUnavailable}
         recording={recordingRuntimeTabId !== null}

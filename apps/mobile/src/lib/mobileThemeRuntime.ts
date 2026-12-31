@@ -6,11 +6,10 @@ import {
 } from "./fontFamilies";
 import { BUILT_IN_THEME_IDS, type BuiltInThemeId } from "@t3tools/shared/themePalettes";
 import {
-  DEFAULT_MOBILE_THEME_ID,
   type MobileThemeAppearance,
   type MobileThemeId,
-  resolveMobileThemeAppearance,
   type MobileThemeMode,
+  resolveMobileThemeAppearance,
 } from "./mobileTheme";
 
 export type MobileUniwindThemeName =
@@ -50,9 +49,11 @@ export function getMobileUniwindThemeName(
   themeId: MobileThemeId,
   appearance: MobileThemeAppearance,
 ): MobileUniwindThemeName {
-  return themeId === DEFAULT_MOBILE_THEME_ID || themeId === "material-you"
+  // Other themes have no generated stylesheet; their variables are scoped over the default one.
+  const builtIn = BUILT_IN_THEME_IDS.find((id) => id === themeId);
+  return builtIn === undefined
     ? appearance
-    : `${themeId}-${resolveMobileThemeAppearance(themeId, appearance)}`;
+    : `${builtIn}-${resolveMobileThemeAppearance(builtIn, appearance)}`;
 }
 
 export function createMobileThemeRuntimeOperations(
