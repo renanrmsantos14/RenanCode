@@ -1,4 +1,5 @@
-import { MACHINE_KIND_LABELS, MACHINE_SYMBOLS } from "@t3tools/client-runtime/machine-symbols";
+import { ENVIRONMENT_MACHINE_KIND_LABELS } from "@t3tools/client-runtime/environment-identity";
+import { MACHINE_SYMBOLS } from "@t3tools/client-runtime/machine-symbols";
 import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
 import { useMessages } from "gt-react-native";
 
@@ -15,7 +16,7 @@ export function EnvironmentMachineSymbol(props: {
   const m = useMessages();
   return (
     <SymbolView
-      accessibilityLabel={m(MACHINE_KIND_LABELS[props.kind])}
+      accessibilityLabel={m(ENVIRONMENT_MACHINE_KIND_LABELS[props.kind])}
       name={ENVIRONMENT_MACHINE_SYMBOLS[props.kind]}
       size={props.size}
       tintColorClassName={props.tintColorClassName}

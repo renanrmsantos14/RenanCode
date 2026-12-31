@@ -38,6 +38,7 @@ The first time an outside agent connects, approve its sign-in page (via your T3 
 Tools that act as a running T3 thread (`delegate_task`, `create_threads`, `request_secret`, `html_render`, `preview_*`, `device_*`, `t3_worktree_handoff`) only work for agents running **inside** T3 Code.
 
 - Use `t3_thread_launch` + `t3_thread_wait` / `t3_thread_read` to run and follow work.
+- T3 Code can't wake an outside agent when a run ends. The launch reply tells the agent how to wait for the run and any work it delegated. If you only want the thread started, or want the agent to stop waiting after a set time, say so.
 - If a launch reply is lost, call `t3_thread_list` from the same session with the original `clientRequestId`, project and environment. Use `allProjects: true` for Scratch. An empty list can mean the launch is still in flight. Retrying `t3_thread_launch` can start work if the first request never arrived.
 - Pass `projectId` or `threadId` explicitly (or `allProjects: true` on `t3_thread_list`).
 - `t3_file_read` reads a file on this machine by absolute or `~/` path, such as a screenshot a thread saved: images up to 3.75 MB come back as images, text by lines (`offset`, `limit`), and anything else as name, size and type (20 MB max). It only opens T3 attachments, T3 worktrees, Claude scratchpads, and registered projects, and refuses keys, credentials, `.env` files, and T3's own state. Read-only clients cannot use it.
