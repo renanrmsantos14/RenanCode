@@ -3,6 +3,7 @@ import type { BackgroundDemand } from "@t3tools/contracts/background";
 import type { ServerProviderUsageLimits } from "@t3tools/contracts/providerUsageLimits";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import type { ManagedServerProvider } from "@t3tools/provider-core/server/snapshot";
+import { usageCredentialKeys } from "@t3tools/provider-core/server/usageLimits";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -229,6 +230,8 @@ export const makeClaudeUsagePollTick = (input: {
     if (sinceLastPollMs < intervalMs) return;
     const snapshot = yield* input.getSnapshot;
     if (!snapshot.enabled || !snapshot.version) return;
+    // A configured token outranks the saved login this poller reads, so the limits are not its own.
+    if (usageCredentialKeys.has(snapshot.auth)) return;
     lastPollMs = nowMs;
     const read = yield* readSharedClaudeUsage(shared, input.configDir, snapshot.version, nowMs);
     if (read._tag === "noToken") return;

@@ -7,7 +7,10 @@ import {
   RunId,
   ThreadId,
 } from "@t3tools/contracts/baseSchemas";
-import { OrchestrationV2DispatchCommandError } from "@t3tools/contracts/orchestrationV2";
+import {
+  SKILL_REQUIRES_NEW_TURN_CODE,
+  OrchestrationV2DispatchCommandError,
+} from "@t3tools/contracts/orchestrationV2";
 import { serializeAssistantCitation } from "@t3tools/shared/assistantCitations";
 import {
   formatComposerContextReference,
@@ -26,7 +29,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 const state = vi.hoisted(() => ({
   threadState: null as unknown as Atom.Writable<AsyncResult.AsyncResult<EnvironmentThreadState>>,
   workflow: null as unknown,
-  commandResult: undefined as unknown,
+  command: vi.fn<() => Promise<unknown>>(),
   commandCalls: [] as Array<{ command: unknown; value: unknown }>,
 }));
 
@@ -112,9 +115,9 @@ vi.mock(import("../../state/threads"), async (importOriginal) => {
 
 vi.mock(import("../../state/use-atom-command"), async (importOriginal) => ({
   ...(await importOriginal()),
-  useAtomCommand: ((command: unknown) => async (value: unknown) => {
+  useAtomCommand: ((command: unknown) => (value: unknown) => {
     state.commandCalls.push({ command, value });
-    return state.commandResult;
+    return state.command();
   }) as never,
 }));
 
@@ -126,18 +129,18 @@ vi.mock(import("../../assets/assetUrls"), async (importOriginal) => ({
 
 import "~/index.css";
 import { threadEnvironment } from "../../state/threads";
+import { ToastProvider } from "../ui/toast";
 import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@t3tools/client-runtime/state/threads";
 
 import { act, fakeTimers, render as renderUi } from "../../../test/render";
 import { makeStreamingTimelineFixture, makeThreadProjectionFixture } from "../../test-fixtures";
 import { SharedTooltipProvider } from "../ui/shared-tooltip";
-import { ToastProvider } from "../ui/toast";
 import { QueuedRunsControl, type QueuedRunsControlHandle } from "./QueuedRunsControl";
 import type { ExpandedImagePreview } from "./ExpandedImagePreview";
 
 function setup() {
   state.workflow = null;
-  state.commandResult = undefined;
+  state.command.mockReset().mockResolvedValue(AsyncResult.success(undefined));
   state.commandCalls = [];
 }
 
@@ -478,14 +481,16 @@ it("tells the user why Send now was rejected", async () => {
       },
     ],
   };
-  state.commandResult = AsyncResult.failure(
-    Cause.fail(
-      new OrchestrationV2DispatchCommandError({
-        commandId: CommandId.make("command:promote"),
-        commandType: "queued-message.promote-to-steer",
-        message: reason,
-        detail: reason,
-      }),
+  state.command.mockResolvedValue(
+    AsyncResult.failure(
+      Cause.fail(
+        new OrchestrationV2DispatchCommandError({
+          commandId: CommandId.make("command:promote"),
+          commandType: "queued-message.promote-to-steer",
+          message: reason,
+          detail: reason,
+        }),
+      ),
     ),
   );
   await using _screen = await renderUi(
@@ -509,7 +514,6 @@ it("keeps a row moved below a collapsed queue's fold in view", async () => {
       attachments: [],
     })),
   };
-  state.commandResult = AsyncResult.success(undefined);
   await using _screen = await renderQueue();
   await page.getByRole("button", { name: "Move queued message down" }).nth(1).click();
   await expect.element(page.getByText("The second message")).toBeVisible();
@@ -526,7 +530,6 @@ it("moves a queued message up and shows the new order before the server confirms
       attachments: [],
     })),
   };
-  state.commandResult = AsyncResult.success(undefined);
   await using _screen = await renderQueue();
   const shownOrder = () =>
     page
@@ -563,7 +566,6 @@ it("shows the server's order when it settles on one the move did not predict", a
     queuedRuns: names.map(entry),
   });
   state.workflow = workflow(["first", "second", "third"]);
-  state.commandResult = AsyncResult.success(undefined);
   await using screen = await renderQueue();
   await page.getByRole("button", { name: "Move queued message up" }).nth(2).click();
 
@@ -630,13 +632,13 @@ it("keeps the send shortcut without sending while editing the first queued messa
 
   await expect.element(page.getByText("First follow up", { exact: true })).toBeVisible();
   expect(ref.current?.steerNext(false)).toBe(true);
-  expect(state.commandCalls).toHaveLength(0);
+  expect(state.command).toHaveBeenCalledTimes(0);
 
   await screen.rerender(<QueuedRunsControl {...baseProps} ref={ref} editingRunId={secondRunId} />);
   await act(async () => {
     expect(ref.current?.steerNext(false)).toBe(true);
   });
-  expect(state.commandCalls).toHaveLength(1);
+  expect(state.command).toHaveBeenCalledTimes(1);
   const moveDown = page.getByRole("button", { name: "Move queued message down" });
   await expect.element(moveDown).toBeEnabled();
   await screen.rerender(
@@ -693,6 +695,69 @@ it("shares the hover tooltip between Remove and Edit and keeps it when Edit is d
   await act(() => vi.advanceTimersByTime(50));
   expect(page.getByText("Edit in the composer").element()).toBeVisible();
   expect(page.getByText("Remove from queue").query()).toBeNull();
+});
+
+it("keeps a blocked skill confirmation available and blocks edits during the send", async () => {
+  setup();
+  state.workflow = {
+    activeRun: { id: "run:active", activeAttemptId: "attempt:active" },
+    canPromoteToSteer: true,
+    queuedRuns: [
+      {
+        run: { id: "run:queued", userMessageId: "message:queued" },
+        text: "$review",
+        attachments: [],
+      },
+      {
+        run: { id: "run:later", userMessageId: "message:later" },
+        text: "Later",
+        attachments: [],
+      },
+    ],
+  };
+  const removal = Promise.withResolvers<unknown>();
+  const retry = Promise.withResolvers<unknown>();
+  state.command
+    .mockResolvedValueOnce(
+      AsyncResult.failure(
+        Cause.fail(
+          new OrchestrationV2DispatchCommandError({
+            commandId: CommandId.make("cmd:steer"),
+            commandType: "queued-message.promote-to-steer",
+            message: "Skill requires a new turn",
+            code: SKILL_REQUIRES_NEW_TURN_CODE,
+          }),
+        ),
+      ),
+    )
+    .mockReturnValueOnce(removal.promise)
+    .mockReturnValueOnce(retry.promise);
+  const ref = createRef<QueuedRunsControlHandle>();
+  await using _screen = await renderUi(
+    <ToastProvider position="bottom-left">
+      <QueuedRunsControl {...baseProps} ref={ref} />
+    </ToastProvider>,
+  );
+  await act(async () => {
+    ref.current?.steerNext(false);
+  });
+  const confirm = page.getByRole("button", { name: "Stop turn and send" });
+  await page.getByRole("button", { name: "Remove queued message" }).nth(1).click();
+  await confirm.click();
+  expect(state.command).toHaveBeenCalledTimes(2);
+  await act(async () => {
+    removal.resolve(AsyncResult.success(undefined));
+  });
+  const edit = page.getByRole("button", { name: "Edit queued message" }).first();
+  await expect.element(edit).toBeEnabled();
+  await confirm.click();
+  expect(state.command).toHaveBeenCalledTimes(3);
+  expect(ref.current?.editLatest(false)).toBe(false);
+  await expect.element(edit).toBeDisabled();
+  await act(async () => {
+    retry.resolve(AsyncResult.success(undefined));
+  });
+  await expect.element(edit).toBeEnabled();
 });
 
 it("shows a queued code fragment with its first line's indentation", async () => {
