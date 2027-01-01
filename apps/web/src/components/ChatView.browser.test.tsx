@@ -2098,7 +2098,14 @@ it("keeps an unused side chat with an unsent draft when closing its tab", async 
   const parentRef = scopeThreadRef(ENVIRONMENT_ID, parent.id);
   const sideChatRef = scopeThreadRef(ENVIRONMENT_ID, sideChat.id);
   using _environment = installFakeEnvironment([parent, sideChat], { acceptCommands: true });
-  await using _app = await openApp(`/${ENVIRONMENT_ID}/${parent.id}`);
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${parent.id}`, () => {
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+      // The fork defaults to the simple panel, which has no tab strip to close tabs in.
+      simpleRightPanel: false,
+    });
+  });
   await expect.element(page.getByText(`Answer 0 for ${parent.id}.`)).toBeVisible();
   act(() => useRightPanelStore.getState().openThread(parentRef, sideChat.id));
   const pane = page.getByTestId("side-thread-pane");
