@@ -504,7 +504,14 @@ export function ReviewViewer({
   const edit: ReviewEdit = {
     editing,
     status: editStatus,
-    onToggle: () => (editing ? cancelEdit() : setEditingKey(image?.key ?? null)),
+    onToggle: () => {
+      if (editing) {
+        cancelEdit();
+        return;
+      }
+      zoomRef.current?.rememberPan();
+      setEditingKey(image?.key ?? null);
+    },
     onStatusChange: setEditStatus,
     onSaved: (saved) => {
       if (!shown) return;
