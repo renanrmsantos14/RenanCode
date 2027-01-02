@@ -105,6 +105,7 @@ export function GlobalVoiceInputIndicator({ hidden = false }: { hidden?: boolean
             }
             errorCode={state.errorCode}
             recordingUri={state.recordingUri}
+            hasRetainedRetry={state.hasRetainedRetry}
             onRetry={() => void session.start(target)}
             onDismiss={() => {
               const { recordingUri } = state;

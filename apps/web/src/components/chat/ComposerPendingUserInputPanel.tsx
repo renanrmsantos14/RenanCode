@@ -51,6 +51,8 @@ interface PendingUserInputPanelProps {
   /** Where the header's move button sends the question; omitted, there is no button. */
   moveTo?: QuestionPlacement;
   onMove?: (requestId: RuntimeRequestId, placement: QuestionPlacement) => void;
+  /** False where a card around the question has a header of its own. */
+  showHeader?: boolean;
 }
 
 export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserInputPanel({
@@ -67,6 +69,7 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
   onDismiss,
   moveTo,
   onMove,
+  showHeader = true,
 }: PendingUserInputPanelProps) {
   if (pendingUserInputs.length === 0) return null;
   const activePrompt = pendingUserInputs[0];
@@ -87,6 +90,7 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
       onAdvance={onAdvance}
       onDismiss={onDismiss}
       {...(moveTo && onMove ? { moveTo, onMove } : {})}
+      showHeader={showHeader}
     />
   );
 });
@@ -105,6 +109,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   onDismiss,
   moveTo,
   onMove,
+  showHeader,
 }: {
   embedded: boolean;
   prompt: PendingUserInput;
@@ -119,6 +124,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   onDismiss: (requestId: RuntimeRequestId) => void;
   moveTo?: QuestionPlacement;
   onMove?: (requestId: RuntimeRequestId, placement: QuestionPlacement) => void;
+  showHeader: boolean;
 }) {
   const gt = useGT();
   // Message-mode requests remain answerable after their provider turn ends.
@@ -272,97 +278,103 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
         setCollapsedQuestionId(open ? null : activeQuestion.id);
       }}
     >
-      <CollapsibleTrigger
-        render={<ComposerBanner.Row render={<button type="button" />} />}
-        title={
-          isCollapsed
-            ? gt`Show the question and its options`
-            : gt`Hide the question and its options`
-        }
-        data-pending-user-input-toggle={isCollapsed ? "collapsed" : "expanded"}
-        className="px-4 py-1.5"
-      >
-        <ComposerBanner.Content className="gap-1.5">
-          <Mascot state="needsYou" size={32} />
-          <span
-            className={cn(
-              "min-w-0 text-muted-foreground",
-              isCollapsed ? "max-w-1/2 truncate" : "wrap-anywhere",
-            )}
-            dir={textDirection(activeQuestion.header)}
-          >
-            {activeQuestion.header}
-          </span>
-          {isCollapsed ? (
-            <>
-              <ComposerBanner.Separator />
-              <span
-                className={cn("min-w-0 flex-1 truncate text-secondary-label", questionTextAlign)}
-                dir={markdownProseDirection(activeQuestion.question)}
-              >
-                {activeQuestion.question}
-              </span>
-            </>
-          ) : null}
-        </ComposerBanner.Content>
-        <ComposerBanner.Actions className="gap-0">
-          {prompt.questions.length > 1 ? (
-            <ComposerBanner.Count>
-              {questionIndex + 1}/{prompt.questions.length}
-            </ComposerBanner.Count>
-          ) : null}
-          <ComposerBanner.ToggleIcon expanded={!isCollapsed} />
-          {moveTo && onMove ? (
-            <ComposerBanner.Dismiss
-              render={<span role="button" tabIndex={0} />}
-              aria-label={
-                moveTo === "side" ? gt`Move question to side panel` : gt`Move question to composer`
-              }
-              title={
-                moveTo === "side" ? gt`Move question to side panel` : gt`Move question to composer`
-              }
-              data-pending-user-input-move={moveTo}
-              onClick={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                onMove(prompt.requestId, moveTo);
-              }}
-              onKeyDown={(event) => {
-                if (event.key !== "Enter" && event.key !== " ") return;
-                event.preventDefault();
-                event.stopPropagation();
-                onMove(prompt.requestId, moveTo);
-              }}
-            >
-              {moveTo === "side" ? (
-                <PanelRightIcon className="size-3.5" />
-              ) : (
-                <PanelBottomIcon className="size-3.5" />
+      {showHeader ? (
+        <CollapsibleTrigger
+          render={<ComposerBanner.Row render={<button type="button" />} />}
+          title={
+            isCollapsed
+              ? gt`Show the question and its options`
+              : gt`Hide the question and its options`
+          }
+          data-pending-user-input-toggle={isCollapsed ? "collapsed" : "expanded"}
+          className="px-4 py-1.5"
+        >
+          <ComposerBanner.Content className="gap-1.5">
+            <Mascot state="needsYou" size={32} />
+            <span
+              className={cn(
+                "min-w-0 text-muted-foreground",
+                isCollapsed ? "max-w-1/2 truncate" : "wrap-anywhere",
               )}
-            </ComposerBanner.Dismiss>
-          ) : null}
-          {prompt.dismissible ? (
-            <ComposerBanner.Dismiss
-              render={<span role="button" tabIndex={0} />}
-              aria-label={gt`Dismiss question without answering`}
-              title={gt`Dismiss question without answering`}
-              disabled={isResponding}
-              data-pending-user-input-dismiss
-              onClick={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                onDismiss(prompt.requestId);
-              }}
-              onKeyDown={(event) => {
-                if (event.key !== "Enter" && event.key !== " ") return;
-                event.preventDefault();
-                event.stopPropagation();
-                onDismiss(prompt.requestId);
-              }}
-            />
-          ) : null}
-        </ComposerBanner.Actions>
-      </CollapsibleTrigger>
+              dir={textDirection(activeQuestion.header)}
+            >
+              {activeQuestion.header}
+            </span>
+            {isCollapsed ? (
+              <>
+                <ComposerBanner.Separator />
+                <span
+                  className={cn("min-w-0 flex-1 truncate text-secondary-label", questionTextAlign)}
+                  dir={markdownProseDirection(activeQuestion.question)}
+                >
+                  {activeQuestion.question}
+                </span>
+              </>
+            ) : null}
+          </ComposerBanner.Content>
+          <ComposerBanner.Actions className="gap-0">
+            {prompt.questions.length > 1 ? (
+              <ComposerBanner.Count>
+                {questionIndex + 1}/{prompt.questions.length}
+              </ComposerBanner.Count>
+            ) : null}
+            <ComposerBanner.ToggleIcon expanded={!isCollapsed} />
+            {moveTo && onMove ? (
+              <ComposerBanner.Dismiss
+                render={<span role="button" tabIndex={0} />}
+                aria-label={
+                  moveTo === "side"
+                    ? gt`Move question to side panel`
+                    : gt`Move question to composer`
+                }
+                title={
+                  moveTo === "side"
+                    ? gt`Move question to side panel`
+                    : gt`Move question to composer`
+                }
+                data-pending-user-input-move={moveTo}
+                onClick={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  onMove(prompt.requestId, moveTo);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter" && event.key !== " ") return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  onMove(prompt.requestId, moveTo);
+                }}
+              >
+                {moveTo === "side" ? (
+                  <PanelRightIcon className="size-3.5" />
+                ) : (
+                  <PanelBottomIcon className="size-3.5" />
+                )}
+              </ComposerBanner.Dismiss>
+            ) : null}
+            {prompt.dismissible ? (
+              <ComposerBanner.Dismiss
+                render={<span role="button" tabIndex={0} />}
+                aria-label={gt`Dismiss question without answering`}
+                title={gt`Dismiss question without answering`}
+                disabled={isResponding}
+                data-pending-user-input-dismiss
+                onClick={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  onDismiss(prompt.requestId);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter" && event.key !== " ") return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  onDismiss(prompt.requestId);
+                }}
+              />
+            ) : null}
+          </ComposerBanner.Actions>
+        </CollapsibleTrigger>
+      ) : null}
       <CollapsiblePanel>
         {/* A new question starts at the top, not at the previous question's scroll offset. */}
         <ComposerBanner.ScrollGroup key={activeQuestion.id}>

@@ -76,6 +76,8 @@ import {
   setThreadTeam,
   answerThreadMcpServerRequest,
   setThreadRuntimeMode,
+  assignThreadCaptain,
+  setThreadCaptain,
   setThreadGroup,
   setThreadLineage,
   setThreadToolOverrides,
@@ -387,6 +389,8 @@ export function createThreadEnvironmentAtoms<R, E, StateError>(
       "answer-mcp-server-request",
       answerThreadMcpServerRequest,
     ),
+    setCaptain: threadCommand("set-captain", setThreadCaptain),
+    assignCaptain: threadCommand("assign-captain", assignThreadCaptain),
     setRuntimeMode: threadCommand("set-runtime-mode", setThreadRuntimeMode),
     setInteractionMode: threadCommand("set-interaction-mode", setThreadInteractionMode),
     setToolOverrides: threadCommand("set-tool-overrides", setThreadToolOverrides),
@@ -463,6 +467,11 @@ export function createThreadEnvironmentAtoms<R, E, StateError>(
       tag: WS_METHODS.serverEstimateInputCost,
     }),
     // Outside the thread's queue: finishing can wait on the agent, and messages must not.
+    /** On the captain's machine, for a thread on another one. */
+    moveLinkedToCaptain: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:commands:move-linked-to-captain",
+      tag: WS_METHODS.captainsMoveLinkedThread,
+    }),
     mcpSignInStart: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:commands:thread:mcp-sign-in-start",
       tag: WS_METHODS.providerMcpSignInStart,

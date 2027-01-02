@@ -55,6 +55,7 @@ export interface TurnItemSource {
 }
 
 export interface TimelineRowSharedState {
+  stale: boolean;
   pendingApprovals: ReadonlyMap<RuntimeRequestId, PendingApproval>;
   respondingRequestIds: ReadonlyArray<RuntimeRequestId>;
   canOperateThread: boolean;

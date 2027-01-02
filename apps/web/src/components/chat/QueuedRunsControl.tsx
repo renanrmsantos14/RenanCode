@@ -20,6 +20,7 @@ import {
 } from "@t3tools/shared/composerContextReferences";
 import { composerFileLinksToPlainText } from "@t3tools/shared/composerInlineTokens";
 import type { EnvironmentId, MessageId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ChatAttachment as ContractChatAttachment } from "@t3tools/contracts/chatAttachment";
 import type { KeybindingShortcut } from "@t3tools/contracts/keybindings";
 import { parseGoalCommand } from "@t3tools/contracts/orchestrationV2";
@@ -409,6 +410,7 @@ export function QueuedRunsControl({
                   {(dragHandle) => (
                     <QueuedMessage
                       environmentId={props.environmentId}
+                      threadRef={scopeThreadRef(props.environmentId, props.threadId)}
                       message={item.message}
                       previewText={previewText}
                       thumbnails={item.thumbnails}
@@ -684,14 +686,15 @@ function SortableQueuedRow({
 
 type QueuedRunMessage = NonNullable<ThreadQueueProjection["messages"][number]>;
 
-function QueuedMessageText(props: {
-  readonly text: string;
-  readonly environmentId: EnvironmentId;
-}) {
+function QueuedMessageText(props: { readonly text: string; readonly threadRef: ScopedThreadRef }) {
   const { text } = props;
   const chips: Array<{ start: number; end: number; node: ReactNode }> = [];
   for (const { citation, start, end } of collectAssistantCitations(text)) {
-    chips.push({ start, end, node: <AssistantCitationChip key={start} citation={citation} /> });
+    chips.push({
+      start,
+      end,
+      node: <AssistantCitationChip key={start} citation={citation} threadRef={props.threadRef} />,
+    });
   }
   for (const mention of collectModelMentionsOutsideCodeBlocks(text)) {
     chips.push({
@@ -700,7 +703,7 @@ function QueuedMessageText(props: {
       node: (
         <ModelMentionChip
           key={mention.start}
-          environmentId={props.environmentId}
+          environmentId={props.threadRef.environmentId}
           instanceId={mention.instanceId}
           model={mention.model}
           source={mention.source}
@@ -727,6 +730,7 @@ function QueuedMessageText(props: {
 /** A queued turn wears its sent form's attribution; only the dashed edge and controls differ. */
 function QueuedMessage(props: {
   readonly environmentId: EnvironmentId;
+  readonly threadRef: ScopedThreadRef;
   readonly message: QueuedRunMessage | undefined;
   readonly previewText: string;
   readonly thumbnails: ReadonlyArray<ChatImageAttachment>;
@@ -810,6 +814,7 @@ function QueuedMessage(props: {
         ) : null}
         {bodyVisible ? (
           <div
+            aria-keyshortcuts={fold !== null ? "Space Shift+Space" : undefined}
             className={cn(
               "flex flex-col gap-2",
               fold !== null && "max-h-96 overflow-auto px-3 pb-2",
@@ -847,7 +852,7 @@ function QueuedMessage(props: {
             {props.previewText ? (
               <QueuedMessageText
                 text={withoutUiCardAnswerTag(props.previewText)}
-                environmentId={props.environmentId}
+                threadRef={props.threadRef}
               />
             ) : null}
           </div>

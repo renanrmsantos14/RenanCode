@@ -51,7 +51,7 @@ export interface SidebarThreadHeaderProps {
   searchInputRef: RefObject<HTMLInputElement | null>;
   searchQuery: string;
   onSearchQueryChange: (value: string) => void;
-  onSearchFocus: () => void;
+  onSearchClick: () => void;
   onSearchKeyDown: (event: ReactKeyboardEvent<HTMLInputElement>) => void;
   isSearching: boolean;
   searchResultKeys: ReadonlyArray<string>;
@@ -76,7 +76,7 @@ export function SidebarThreadHeader({
   searchInputRef,
   searchQuery,
   onSearchQueryChange,
-  onSearchFocus,
+  onSearchClick,
   onSearchKeyDown,
   isSearching,
   searchResultKeys,
@@ -131,7 +131,11 @@ export function SidebarThreadHeader({
           ),
           onBackdrop && folded("@max-[18rem]:sidebar-on-backdrop", "sidebar-on-backdrop"),
         )}
-        onClick={() => searchInputRef.current?.focus()}
+        // Focus unfolds the field under the pointer, so the click can land here instead of on the input.
+        onClick={() => {
+          searchInputRef.current?.focus();
+          onSearchClick();
+        }}
         onBlur={(event) => {
           const next = event.relatedTarget;
           if (searchQuery !== "" || event.currentTarget.contains(next)) return;
@@ -144,10 +148,7 @@ export function SidebarThreadHeader({
           inputRef={searchInputRef}
           query={searchQuery}
           onQueryChange={onSearchQueryChange}
-          onFocus={() => {
-            setSearchOpen(true);
-            onSearchFocus();
-          }}
+          onFocus={() => setSearchOpen(true)}
           onKeyDown={(event) => {
             if (event.key === "Escape" && searchQuery === "") {
               event.preventDefault();

@@ -4,6 +4,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { useGT } from "gt-react-native";
 import { use, useCallback, useEffect, useRef } from "react";
 import {
+  retriesKeptDictation,
   voiceInputBlocksSubmission,
   type VoiceInputState,
 } from "@t3tools/client-runtime/voice-input";
@@ -75,7 +76,9 @@ export function useVoiceInputController(input: {
       !session.getSnapshot().focusedOwners.has(ownerKey)
     )
       return;
-    if (!captured.recordingHandler && disconnectedDestination !== null) {
+    // A kept recording is retried; choosing another place, as the alert suggests, would discard it.
+    const retries = retriesKeptDictation(session.getSnapshot(), ownerKey);
+    if (!captured.recordingHandler && disconnectedDestination !== null && !retries) {
       // Never another machine or this device: the person chose where their audio goes.
       const openVoice = () => navigation.navigate("SettingsVoice");
       Dialog.alert(
@@ -163,11 +166,12 @@ export function useVoiceInputController(input: {
   const isBusy = voiceInputBlocksSubmission(state);
   const sendPending =
     global.pendingSendOwnerKey !== null && global.pendingSendOwnerKey === input.ownerKey;
+  const recordsRawAudio = !!input.recordingHandler && !retriesKeptDictation(global, input.ownerKey);
   const isAvailable =
     isBusy ||
     state.recordingUri !== undefined ||
     (!global.isBusy &&
-      (!!input.recordingHandler ||
+      (recordsRawAudio ||
         disconnectedDestination !== null ||
         (global.isAvailable &&
           (!global.requiresEnvironment || input.environmentId !== undefined))));
@@ -199,6 +203,8 @@ export function useVoiceInputController(input: {
       session.getSnapshot().pendingSendOwnerKey !== input.ownerKey,
     blocksSubmission: isBusy,
     start,
+    /** Sends the kept recording again; undefined when `start` would record a new one. */
+    retry: state.hasRetainedRetry && isAvailable && !input.disabled ? start : undefined,
     stop: global.stop,
     cancel: global.cancel,
     /** For a draft that goes away: ends its dictation but keeps the recorded audio. */
