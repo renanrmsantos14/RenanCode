@@ -8,6 +8,7 @@ import { dedupeClaudeCloudThreads } from "./state/claudeCloud.ts";
 import type { EnvironmentProject, EnvironmentThreadShell } from "./state/models.ts";
 import {
   filterWithoutMovedCopies,
+  isFoundUnderParent,
   type ThreadOpenLedger,
   type ThreadSearchShell,
 } from "./state/threadSearch.ts";
@@ -53,7 +54,12 @@ export function matchComposerProjectItems(input: {
 
 export type ComposerThreadCandidate = ThreadSearchShell &
   Pick<EnvironmentThreadShell, "archivedAt" | "lineage"> &
-  Partial<Pick<EnvironmentThreadShell, "delegatedFrom" | "handoff" | "movedFrom">>;
+  Partial<
+    Pick<
+      EnvironmentThreadShell,
+      "delegatedFrom" | "handoff" | "movedFrom" | "parentMoved" | "settledOverride"
+    >
+  >;
 
 export interface ComposerThreadItem {
   readonly id: string;
@@ -106,7 +112,7 @@ export function matchComposerThreadItems(
           (shell.environmentId === input.environmentId || isClaudeCloudThreadId(shell.id))
         ) &&
         shell.archivedAt === null &&
-        shell.delegatedFrom == null &&
+        !isFoundUnderParent(shell) &&
         (isListedThreadLineage(shell.lineage) || isOwnSideChat(shell)),
     ),
     input.environmentId,

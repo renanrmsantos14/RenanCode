@@ -704,33 +704,36 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
     });
   // Interrupt stops the active run first, not this work; the composer owns that Stop.
   const stopBackgroundWorkDisabled = runIsLive || !canOperateThread || isStoppingBackgroundWork;
-  const childInputNow = childInputNowItem(
-    {
-      childThreadInputs,
-      parentAwaitingUser,
-      onOpenThread: onOpenRelatedThreadStable,
-      workActions:
-        activeThread && workOnlyAwaitsUser ? (
-          <BackgroundWorkMenu
-            stopDisabled={stopBackgroundWorkDisabled}
-            stopping={isStoppingBackgroundWork}
-            onStop={handleStopBackgroundWorkStable}
-          />
-        ) : undefined,
-      workDetails:
-        activeThread && workOnlyAwaitsUser ? (
-          <BackgroundWorkDetailsPanel
-            environmentId={environmentId}
-            threadId={activeThread.id}
-            tasks={activeBackgroundTasks}
-            turnItems={turnItems}
-            onOpenThread={onOpenRelatedThreadStable}
-            lineLabel={undefined}
-          />
-        ) : undefined,
-    },
-    messages,
-  );
+  // A captain's chat shows the requests themselves, above its composer.
+  const childInputNow = activeThreadShell?.captain
+    ? null
+    : childInputNowItem(
+        {
+          childThreadInputs,
+          parentAwaitingUser,
+          onOpenThread: onOpenRelatedThreadStable,
+          workActions:
+            activeThread && workOnlyAwaitsUser ? (
+              <BackgroundWorkMenu
+                stopDisabled={stopBackgroundWorkDisabled}
+                stopping={isStoppingBackgroundWork}
+                onStop={handleStopBackgroundWorkStable}
+              />
+            ) : undefined,
+          workDetails:
+            activeThread && workOnlyAwaitsUser ? (
+              <BackgroundWorkDetailsPanel
+                environmentId={environmentId}
+                threadId={activeThread.id}
+                tasks={activeBackgroundTasks}
+                turnItems={turnItems}
+                onOpenThread={onOpenRelatedThreadStable}
+                lineLabel={undefined}
+              />
+            ) : undefined,
+        },
+        messages,
+      );
   const backgroundWorkNow = activeThread
     ? backgroundWorkNowItems(
         {

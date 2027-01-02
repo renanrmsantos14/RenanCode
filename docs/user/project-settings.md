@@ -19,7 +19,7 @@ For sparse checkout set `worktreeSparsePatternsPath` in `t3.json` to a repo-rela
 
 ## Keep the default branch current
 
-Enable **Settings → Source control & issues → Automatically pull** for clean default branches with an upstream. Local changes or commits block the fast-forward. A checkout you have open is checked whenever its status refreshes. Others are checked when the server starts and then every 5 minutes, or at the automatic fetch interval when that is longer; turning off automatic fetch stops these periodic checks.
+Enable **Settings → Source control & issues → Automatically pull** for clean default branches with an upstream. Local changes or commits block the fast-forward, and so does an ignored file that the new commits would replace. A checkout you have open is checked whenever its status refreshes. Others are checked when the server starts and then every 5 minutes, or at the automatic fetch interval when that is longer; turning off automatic fetch stops these periodic checks.
 
 ## Scheduled tasks and webhooks
 

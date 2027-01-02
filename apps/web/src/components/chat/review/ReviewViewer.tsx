@@ -22,7 +22,7 @@ import {
 } from "react";
 
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { useAssetUrlState } from "../../../assets/assetUrls";
+import { useAssetUrlRefresh, useAssetUrlState } from "../../../assets/assetUrls";
 import { isCommandPaletteOpen } from "../../../commandPaletteBus";
 import { isContextMenuOpen } from "../../../contextMenuFallback";
 import { useStableCallback } from "../../../hooks/useStableCallback";
@@ -40,7 +40,7 @@ import {
   expandedMediaMimeType,
   type ExpandedMediaAsset,
 } from "../ExpandedMedia";
-import { buildAttachmentVideoAsset } from "../ExpandedImagePreview";
+import { buildAttachmentVideoAsset, renewExpandedImageSrc } from "../ExpandedImagePreview";
 import { resolveExternalWebLinkHost } from "../externalLinkContextMenu";
 import {
   SnapShotAccessibilityData,
@@ -171,7 +171,11 @@ function ReviewStageImage({
   readonly edit: ReviewEdit;
 }) {
   const gt = useGT();
-  const { url, failed } = useReviewImageUrl(item, source);
+  const { url: signedUrl, failed } = useReviewImageUrl(item, source);
+  const [renewed, setRenewed] = useState<{ from: string; url: string } | null>(null);
+  const url = renewed !== null && renewed.from === signedUrl ? renewed.url : signedUrl;
+  const asset = item.actionsSource?.asset;
+  const refreshAssetUrl = useAssetUrlRefresh(asset?.environmentId ?? null, asset?.resource ?? null);
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   if (contents) {
     return (
@@ -207,8 +211,20 @@ function ReviewStageImage({
       mimeType={expandedMediaMimeType({ ...item, src: url })}
       bounds={size}
       onError={() => {
-        setFailedUrl(url);
         edit.onUnavailable();
+        // A gallery signs every image when it opens, so one reached later may have expired.
+        const renewal =
+          url === signedUrl
+            ? renewExpandedImageSrc(
+                {
+                  src: url,
+                  ...(item.srcFragment ? { srcFragment: item.srcFragment } : {}),
+                  ...(item.actionsSource ? { actionsSource: item.actionsSource } : {}),
+                },
+                refreshAssetUrl,
+              )
+            : Promise.resolve(null);
+        void renewal.then((src) => (src ? setRenewed({ from: url, url: src }) : setFailedUrl(url)));
       }}
       overlay={
         edit.editing && item.edit ? (

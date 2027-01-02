@@ -36,7 +36,7 @@ Dates are inclusive UTC. Check `unpricedRecords` for missing prices and `accessR
 
 **Usage → Limits** pools subscription quotas per provider across connected environments and hubs (deduplicating the same account signed in on multiple machines).
 
-Use `/usage-limits` for the current model. Pure API keys rarely report quotas. Antigravity can count the same Google account once per environment. **Use reset** spends banked Codex or Claude reset credits where supported.
+Use `/usage-limits` for the current model. Pure API keys rarely report quotas. Antigravity can count the same Google account once per environment. It hides Claude and GPT limits until you use some of them. To always see them, turn on **Other models** in the **…** menu next to Antigravity. **Use reset** spends banked Codex or Claude reset credits where supported.
 
 - To see how much quota you have used, turn on **Settings → General → Display → Show usage consumed**.
 - **Claude meter**: With a Claude account connected, the composer shows each account's weekly use next to today's goal, for example `Claude 36/60`. Select it, or run `/usage-limits`, for the reset time, the 5-hour window, the exhaustion forecast and your other providers' limits. The goal grows by 20% each business day of the cycle (Monday to Friday, America/Sao_Paulo time). The numbers dim and show their age when the last reading is more than three minutes old.

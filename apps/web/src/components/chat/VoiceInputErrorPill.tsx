@@ -35,6 +35,7 @@ export function VoiceInputErrorPill(props: {
   errorCode?: VoiceInputErrorCode | undefined;
   /** The audio behind this error, kept until it is transcribed or discarded. */
   recordingUri?: string | undefined;
+  hasRetainedRetry?: boolean | undefined;
   disabled?: boolean;
   cancelShortcutLabel?: string | null;
   size?: "default" | "compact" | undefined;
@@ -51,7 +52,7 @@ export function VoiceInputErrorPill(props: {
   const errorLabel = props.errorCode ? VOICE_ERROR_LABELS[props.errorCode] : undefined;
   const action = openSettings
     ? { label: gt`Open voice settings`, text: gt`Settings` }
-    : recordingUri !== undefined
+    : props.hasRetainedRetry || recordingUri !== undefined
       ? {
           label: gt`Retry transcription`,
           text: gt({ context: "verb, retries transcription" })`Retry`,

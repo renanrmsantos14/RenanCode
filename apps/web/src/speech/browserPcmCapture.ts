@@ -173,6 +173,7 @@ export function createBrowserPcmCapture(
             input.onLevel(data);
             return;
           }
+          // Kept while streaming too, so a failed stream still leaves the recording to send.
           chunks.push(data);
           feed?.(data);
         };
@@ -260,7 +261,6 @@ export function createBrowserPcmCapture(
         let destination: PreparedBrowserTranscription | undefined;
         const pending = prepare(options, canStream, recording.promise)
           .then((prepared) => {
-            options.signal.throwIfAborted();
             destination = prepared;
             if (canStream() && prepared.streaming) {
               streaming = prepared.streaming;

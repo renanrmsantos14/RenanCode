@@ -33,6 +33,8 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
 import { continuationKey, continuationOfAtom } from "./continuationLinks";
 import { openContinueThreadDialog } from "./continueThreadDialogState";
+import { Spinner } from "../ui/spinner";
+import { isElectron } from "../../env";
 import { refusedUpdateReason, serverUpdateFailureText } from "@t3tools/client-runtime/state/server";
 import {
   ServerUpdateAction,
@@ -253,7 +255,21 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
       activeEnvironmentUnavailableState !== null &&
       unavailableConnection !== null &&
       !suppressUnavailableBanner;
-    if (showUnavailableBanner) {
+    if (
+      showUnavailableBanner &&
+      isElectron &&
+      unavailableConnection.phase === "connecting" &&
+      activeEnvironment?.entry.target._tag === "PrimaryConnectionTarget"
+    ) {
+      // The desktop's own server on its first connect is still starting.
+      items.push({
+        id: `environment-unavailable:${activeEnvironmentUnavailableState.environmentId}`,
+        variant: "info",
+        group: "environment",
+        icon: <Spinner size="sm" />,
+        title: gt`Connecting to ${{ label: activeEnvironmentUnavailableState.label }}…`,
+      });
+    } else if (showUnavailableBanner) {
       const activeEnvironmentUnavailableId = activeEnvironmentUnavailableState.environmentId;
       items.push({
         id: `environment-unavailable:${activeEnvironmentUnavailableState.environmentId}`,
