@@ -2185,7 +2185,14 @@ it("attaches a desktop SnapShot to the chat in use, beside or over the main one"
   const parentRef = scopeThreadRef(ENVIRONMENT_ID, parent.id);
   const sideChatRef = scopeThreadRef(ENVIRONMENT_ID, sideChat.id);
   using _environment = installFakeEnvironment([parent, sideChat], { acceptCommands: true });
-  await using _app = await openApp(`/${ENVIRONMENT_ID}/${parent.id}`);
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${parent.id}`, () => {
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+      // The fork defaults to the simple panel, which has no tab strip to close tabs in.
+      simpleRightPanel: false,
+    });
+  });
   await expect.element(page.getByText(`Answer 0 for ${parent.id}.`)).toBeVisible();
 
   let pending: DesktopSnapShot[] = [];
@@ -2274,7 +2281,8 @@ it("attaches a desktop SnapShot to the chat in use, beside or over the main one"
   await takeSnapShot("main.png", "12345678-1234-1234-1234-123456789ad2");
   await expect.element(mainEditor).toHaveFocus();
 
-  await userEvent.click(page.getByRole("button", { name: "Maximize panel" }));
+  // The fork keeps Maximize out of the panel bar, so its shortcut does it.
+  await userEvent.keyboard("{ControlOrMeta>}{Alt>}e{/Alt}{/ControlOrMeta}");
   await takeSnapShot("maximized.png", "12345678-1234-1234-1234-123456789ad3");
   await expect.element(sideEditor).toHaveFocus();
 

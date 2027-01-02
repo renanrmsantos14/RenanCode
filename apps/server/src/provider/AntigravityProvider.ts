@@ -478,7 +478,13 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
     const managed = yield* Deferred.await(managedProvider);
     const published = yield* managed.getSnapshot;
     if (usageLimits?.windows.length && auth.email === published.auth.email) {
-      const { checkedAt, windows } = usageLimits;
+      const { checkedAt, lastError, windows } = usageLimits;
+      // A failed read keeps the last windows and says why they are old.
+      if (lastError) {
+        const { at, reason, retryAt } = lastError;
+        const failure = { _tag: "failed" as const, at, reason, ...(retryAt ? { retryAt } : {}) };
+        return yield* managed.recordUsageReading?.(failure) ?? Effect.void;
+      }
       yield* managed.applyUsageLimits({
         checkedAt,
         windows,
